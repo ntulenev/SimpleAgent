@@ -159,6 +159,36 @@ We compared two portfolio tasks with `gpt-5.4-mini`, web search disabled and eig
 
 The official scorer awarded **1/2 and 2/2** on these examples. The carrier baseline uses the previously recorded v0.19.0 run on the identical package. An intermediate build listed the bounds, but answered the rack question from row 7. We then added the bottom-right address to oversized-read errors and repeated the rack task. The carrier run had no oversized reads. Each table entry represents one observation per version.
 
+### Inspect a task checkpoint
+
+Which tag occupies the last column of the last data row? Run the rack audit with the same task and request budget as the live comparison.
+
+```powershell
+$env:SimpleAgent__MaxTurns = '8'
+dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/table-range-hints/metadata.jsonl --limit 1 --max-requests 8 --no-web --output rack-predictions.jsonl --report rack-metrics.jsonl
+```
+
+![Live console excerpt showing the physical cell AA12, its verified value T182011 and six remaining model turns.](docs/task-checkpoints.png)
+
+A checkpoint runs inside the existing local tool call. The inspector shows the condition, source, observed evidence and remaining model requests. Successful checks travel back with the tool output. A mismatch returns a recoverable tool error with the condition to retry. An unresolved mismatch at the final answer fails that task. Each new task starts with a fresh set of checks. Recordings include the same checkpoint events for offline replay.
+
+| Tool | Local check |
+| --- | --- |
+| `table_read` | With `bottom_right=true`, compares the read range with the physical sheet bounds. A read of row 7 in the rack fixture requests a retry at AA12. A single-cell read at the actual bottom-right corner also records its address and value automatically. |
+| `table_query`, `table_join` | For a numeric grouped result, finds the highest aggregate across all groups, identifies ties and records the grouping column, filters and source ranges. A join also identifies the key on each side. |
+| `read_file`, `pdf_read_page`, `read_web_page` | An optional `expected_text` checks a case-insensitive literal of up to 100 characters in the returned text. PDF checks use the page body. Static HTML checks exclude appended link destinations. For a required year, an excerpt from the wrong report can prompt a retry at another source. |
+
+The model chooses which source to read and which explicit conditions to request. A verified checkpoint establishes the displayed fact. The final prediction is scored separately.
+
+We ran each portfolio task once with `gpt-5.4-mini`, web disabled and an eight-request cap. For the pre-checkpoint comparison we reused the saved v0.20.0 live runs. The v0.21.0 release added evaluation reporting and retained the model requests and local table operations for these tasks. The figures below identify the version actually measured.
+
+| Task | Accepted prediction in both runs | Model turns, v0.20.0 → v0.22.0 | Responses tokens, v0.20.0 → v0.22.0 | Tool errors, v0.20.0 → v0.22.0 |
+| --- | --- | ---: | ---: | ---: |
+| Last tag in the rack CSV | T182011 | 4 → 3 | 5,728 → 4,602 | 1 → 0 |
+| Most overdue deliveries by carrier in the ZIP | Kestrel, 3 | 7 → 6 | 10,481 → 9,273 | 0 → 0 |
+
+In the ZIP run the checkpoint identified `zip1/CSV!A1:B9 (OrderId)` and `zip2/Shipments!A1:B9 (OrderId)`. After the date and carrier filters, Kestrel had the largest count, **3**. The official scorer accepted both answers on these two examples.
+
 ### Compare two annual tables by region
 
 The [sample workbook](examples/data-analysis/regional-units.xlsx) contains shipment counts for FY2023 and FY2024. The rows are in different orders, and each year includes one region absent from the other. From the repository root, ask a question that requires matching the records.
@@ -626,6 +656,7 @@ dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --
 | v0.19.0 | 239 | 2,783 / 2,980 (93.4%) | 2,105 / 2,421 (86.9%) |
 | v0.20.0 | 240 | 2,795 / 2,992 (93.4%) | 2,112 / 2,429 (86.9%) |
 | v0.21.0 | 246 | 2,906 / 3,103 (93.7%) | 2,176 / 2,495 (87.2%) |
+| v0.22.0 | 254 | 3,021 / 3,222 (93.8%) | 2,264 / 2,585 (87.6%) |
 
 | v0.4.0 layer | Lines | Branches |
 | --- | ---: | ---: |
@@ -671,6 +702,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.22.0** verifies physical spreadsheet reads, grouped maxima and required text while a task is running. The inspector records sources, observed values and recoverable mismatches. [Checkpoint example and comparison](#inspect-a-task-checkpoint)
 
 **v0.21.0** adds an optional per-task GAIA report with local scores, tool errors, model turns and reported usage. [CLI example and field reference](#inspect-a-gaia-evaluation-report)
 

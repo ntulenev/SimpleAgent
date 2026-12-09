@@ -1,5 +1,6 @@
 using SimpleAgent.Abstractions;
 using SimpleAgent.Models.Tools;
+using SimpleAgent.Models.Runs;
 using SimpleAgent.Models.Turns;
 
 namespace SimpleAgent.Evaluation;
@@ -54,6 +55,10 @@ internal sealed class EvaluationObserver : IRunObserver
         _calls[^1] = _calls[^1] with { Status = result.Error is null ? "completed" : "failed", Error = result.Error };
         _timeline.ToolFinished(result);
     }
+
+    /// <inheritdoc/>
+    public void CheckpointObserved(TaskCheckpoint checkpoint, int remainingTurns) =>
+        _timeline.CheckpointObserved(checkpoint, remainingTurns);
 
     internal int StartedTurns { get; private set; }
     internal int CompletedTurns { get; private set; }

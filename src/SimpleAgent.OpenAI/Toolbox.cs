@@ -133,7 +133,7 @@ public sealed class Toolbox : ILocalTools
                 attachment = SelectDocument(args, attachment, catalog);
             }
 
-            return call.Name switch
+            var result = call.Name switch
             {
                 ToolNames.TABLE_JOIN => TableJoinFunction.Execute(call, args, attachment, catalog),
                 ToolNames.TABLE_COMPARE => TableComparisonFunction.Execute(call, args, attachment, catalog),
@@ -151,12 +151,56 @@ public sealed class Toolbox : ILocalTools
                     when attachment is { Sheets.IsEmpty: false } => TableFunctions.Execute(call, args, attachment),
                 _ => throw new FormatException("This tool is unavailable.")
             };
+            if (SupportsTextCheck(call.Name) && attachment is not null)
+            {
+                string source = args.TryGetProperty("document", out var handle)
+                    ? $"{handle.GetString()}/{attachment.Name}" : attachment.Name;
+                return CheckText(result, args, source);
+            }
+
+            return result;
         }
         catch (Exception ex) when (ex is ArithmeticException or FormatException or JsonException
             or KeyNotFoundException or InvalidOperationException or InvalidDataException)
         {
             return ToolExecution.Failed(call, ex.Message);
         }
+    }
+
+    private static bool SupportsTextCheck(string name) =>
+        name is ToolNames.READ_FILE or ToolNames.PDF_READ_PAGE or ToolNames.READ_WEB_PAGE;
+
+    private static ToolExecution CheckText(ToolExecution result, JsonElement args, string source)
+    {
+        if (!args.TryGetProperty(EXPECTED_TEXT, out var field) || field.ValueKind == JsonValueKind.Null)
+        {
+            return result;
+        }
+
+        string marker = args.Required(EXPECTED_TEXT);
+        if (string.IsNullOrWhiteSpace(marker))
+        {
+            throw new FormatException("Supply nonblank expected_text or null.");
+        }
+
+        string text = result.Output;
+        if (result.Call.Name == ToolNames.PDF_READ_PAGE)
+        {
+            int header = text.IndexOf('\n');
+            source += $" · {text[..header]}";
+            text = text[(header + 1)..];
+        }
+
+        if (result.Call.Name == ToolNames.READ_WEB_PAGE)
+        {
+            int links = text.IndexOf("\nLink: ", StringComparison.Ordinal);
+            if (links >= 0)
+            {
+                text = text[..links];
+            }
+        }
+
+        return result.WithCheckpoint(TaskCheckpoint.ForText(marker, source, text));
     }
 
     private static Attachment? SelectDocument(JsonElement args, Attachment? local, DocumentCatalog? catalog)
@@ -265,7 +309,8 @@ public sealed class Toolbox : ILocalTools
                     return ToolExecution.Failed(call, "The page reader is unavailable or its three reads have been used.");
                 }
 
-                return ToolExecution.FromPage(call, await _pages.ReadPageAsync(url, find, token));
+                var page = await _pages.ReadPageAsync(url, find, token);
+                return CheckText(ToolExecution.FromPage(call, page), args.RootElement, page.Source.Url);
             }
 
             if (_documents is null)
@@ -311,13 +356,25 @@ public sealed class Toolbox : ILocalTools
     internal static object Function(string name, string description, object properties, string[] required,
         DocumentHandle[]? handles = null)
     {
-        if (handles is not null)
+        bool textCheck = SupportsTextCheck(name);
+        if (handles is not null || textCheck)
         {
             var fields = JsonSerializer.SerializeToElement(properties).EnumerateObject()
                 .ToDictionary(property => property.Name, property => (object)property.Value);
-            fields["document"] = new { type = "string", @enum = handles.Select(handle => handle.Value) };
+            if (handles is not null)
+            {
+                fields["document"] = new { type = "string", @enum = handles.Select(handle => handle.Value) };
+                required = [.. required, "document"];
+            }
+
+            if (textCheck)
+            {
+                fields[EXPECTED_TEXT] = new { type = new[] { "string", "null" } };
+                required = [.. required, EXPECTED_TEXT];
+                description += " Use expected_text for a required literal such as a year, or null.";
+            }
+
             properties = fields;
-            required = [.. required, "document"];
         }
 
         return new
@@ -330,6 +387,7 @@ public sealed class Toolbox : ILocalTools
         };
     }
 
+    private const string EXPECTED_TEXT = "expected_text";
     private readonly IOcrReader? _ocr;
     private readonly IArchiveMemberReader? _archives;
     private readonly IWebPageReader? _pages;

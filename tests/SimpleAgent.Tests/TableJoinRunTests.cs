@@ -1,6 +1,7 @@
 using System.Text.Json;
 using SimpleAgent.Hosting;
 using SimpleAgent.Models.Tools;
+using SimpleAgent.Models.Runs;
 using Xunit;
 
 namespace SimpleAgent.Tests;
@@ -38,6 +39,11 @@ public sealed partial class RunTests
         Assert.Contains("zip1/CSV!A1:B9 (OrderId)", joined.TableSummary);
         Assert.Contains("zip2/Shipments!A1:B9 (OrderId)", joined.TableSummary);
         Assert.Contains("7 matched · 1 left only · 1 right only · 4 after filters", joined.TableSummary);
-        Assert.Contains("Join", session.Output.ToString());
+        var check = Assert.IsType<TaskCheckpoint>(joined.Checkpoint);
+        Assert.True(check.Verified);
+        Assert.Equal("Highest count by right.Carrier · left.DeliveredOn gt 2024-06-01", check.Requirement);
+        Assert.Equal("Kestrel = 3", check.Evidence);
+        Assert.Contains("zip1/CSV!A1:B9 (OrderId) × zip2/Shipments!A1:B9 (OrderId)", check.Source);
+        Assert.Contains("Checkpoint", session.Output.ToString());
     }
 }
