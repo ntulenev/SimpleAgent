@@ -86,6 +86,7 @@ internal static class Composition
             Path.Combine(AppContext.BaseDirectory, "tessdata"), TesseractOCR.Enums.Language.English,
             TesseractOCR.Enums.EngineMode.LstmOnly, logger: sp.GetRequiredService<ILogger<OcrReader>>())));
         builder.Services.AddSingleton<IArchiveMemberReader, ArchiveReader>();
+        builder.Services.AddSingleton<IEntityReader>(_ => new WikidataReader());
         builder.Services.AddSingleton<IWorksheetQueryReader, SqliteWorksheetReader>();
         builder.Services.AddSingleton<ILocalTools>(sp =>
         {
@@ -93,7 +94,8 @@ internal static class Composition
             return new Toolbox(sp.GetRequiredService<TranscriptionClient>(),
                 command.Report is { } report ? new MarkdownReportWriter(report) : null, reader, reader,
                 sp.GetRequiredService<IOcrReader>(), sp.GetRequiredService<IArchiveMemberReader>(),
-                sp.GetRequiredService<IWorksheetQueryReader>());
+                sp.GetRequiredService<IWorksheetQueryReader>(),
+                reader is null ? null : sp.GetRequiredService<IEntityReader>());
         });
         builder.Services.AddSingleton<ConsoleSession>();
         builder.Services.AddSingleton<AgentRunner>();

@@ -56,7 +56,22 @@ public sealed class Toolbox : ILocalTools
     /// <param name="queries">The local worksheet query reader.</param>
     public Toolbox(TranscriptionClient transcription, IReportWriter? reports, IWebDocumentReader? documents,
         IWebPageReader? pages, IOcrReader? ocr, IArchiveMemberReader? archives, IWorksheetQueryReader? queries)
+        : this(transcription, reports, documents, pages, ocr, archives, queries, null) { }
+
+    /// <summary>Creates a toolbox with all configured local and public data readers.</summary>
+    /// <param name="transcription">The audio transport.</param>
+    /// <param name="reports">The authorized report writer.</param>
+    /// <param name="documents">The public document reader.</param>
+    /// <param name="pages">The public page reader.</param>
+    /// <param name="ocr">The scan reader.</param>
+    /// <param name="archives">The archive decoder.</param>
+    /// <param name="queries">The local worksheet query reader.</param>
+    /// <param name="entities">The Wikidata reader for web-enabled tasks.</param>
+    public Toolbox(TranscriptionClient transcription, IReportWriter? reports, IWebDocumentReader? documents,
+        IWebPageReader? pages, IOcrReader? ocr, IArchiveMemberReader? archives, IWorksheetQueryReader? queries,
+        IEntityReader? entities)
     {
+        _entities = entities;
         _queries = queries;
         ArgumentNullException.ThrowIfNull(transcription);
         _transcription = transcription;
@@ -94,6 +109,7 @@ public sealed class Toolbox : ILocalTools
                 "shared text or IDs, read_file or pdf_read_page for a single document, json_list for JSON, " +
                 "or table tools for CSV and XLSX.",
                 new { path = new { type = "string" } }, ["path"]),
+            ToolNames.ENTITY_LOOKUP => EntityLookupFunction.Definition(),
             ToolNames.INTERACT_WEB_PAGE => InteractiveFunctions.Definition(),
             ToolNames.READ_ARCHIVED_PAGE => Function(name,
                 "Read historical HTML for an original public HTTPS URL within an inclusive UTC date window. " +
@@ -296,6 +312,11 @@ public sealed class Toolbox : ILocalTools
             return await InteractiveFunctions.ExecuteAsync(call, allowance.WebDocumentsEnabled ? session : null, token);
         }
 
+        if (call.Name == ToolNames.ENTITY_LOOKUP)
+        {
+            return await EntityLookupFunction.ExecuteAsync(call, _entities, allowance, token);
+        }
+
         if (call.Name is ToolNames.OPEN_DOCUMENT or ToolNames.READ_WEB_PAGE or ToolNames.READ_ARCHIVED_PAGE)
         {
             return await ReadWebAsync(call, allowance, token);
@@ -451,6 +472,7 @@ public sealed class Toolbox : ILocalTools
     private static readonly object _unitSymbol = new { type = "string", @enum = UnitConversion.Symbols.ToArray() };
     private static readonly object _textField = new { type = "string" };
     private const string EXPECTED_TEXT = "expected_text";
+    private readonly IEntityReader? _entities;
     private readonly IOcrReader? _ocr;
     private readonly IWorksheetQueryReader? _queries;
     private readonly IArchiveMemberReader? _archives;
