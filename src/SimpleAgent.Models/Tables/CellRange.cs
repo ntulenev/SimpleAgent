@@ -48,7 +48,7 @@ public sealed class CellRange
 
     private static (int Row, int Column) ParseCell(string address)
     {
-        var match = Cell.Match(address);
+        var match = _cell.Match(address);
         if (!match.Success || !int.TryParse(match.Groups["row"].Value, out int row))
         {
             throw new FormatException("Invalid cell address.");
@@ -102,5 +102,5 @@ public sealed class CellRange
     private const int ALPHABET_SIZE = 26;
     private const char FIRST_COLUMN = 'A';
     private const char RANGE_SEPARATOR = ':';
-    private static readonly Regex Cell = new(@"\A(?<column>[a-zA-Z]{1,3})(?<row>[1-9][0-9]*)\z");
+    private static readonly Regex _cell = new(@"\A(?<column>[a-zA-Z]{1,3})(?<row>[1-9][0-9]*)\z");
 }

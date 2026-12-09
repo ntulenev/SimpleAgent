@@ -94,13 +94,13 @@ public sealed class AgentTask
         var turn = (AgentTask)MemberwiseClone();
         turn.Documents = documents;
         var tools = Tools.ToBuilder();
-        if (!tools.Contains(ToolNames.PDF_SEARCH) && documents.Handles(ToolNames.PDF_SEARCH, null).Length > 0)
+        if (!tools.Contains(ToolNames.PDF_SEARCH) && documents.HandlesFor(ToolNames.PDF_SEARCH, null).Length > 0)
         {
             tools.Add(ToolNames.PDF_SEARCH);
             tools.Add(ToolNames.PDF_READ_PAGE);
         }
 
-        if (!tools.Contains(ToolNames.TABLE_LIST) && documents.Handles(ToolNames.TABLE_LIST, null).Length > 0)
+        if (!tools.Contains(ToolNames.TABLE_LIST) && documents.HandlesFor(ToolNames.TABLE_LIST, null).Length > 0)
         {
             tools.Add(ToolNames.TABLE_LIST);
             tools.Add(ToolNames.TABLE_READ);

@@ -61,15 +61,17 @@ public sealed class AgentRunnerTests
         Assert.DoesNotContain("start b", scenario.Events);
     }
 
-    private sealed class Scenario(params ModelTurn[] responses) : IModelClient, ILocalTools, IRunObserver
+    private sealed class Scenario : IModelClient, ILocalTools, IRunObserver
     {
+        internal Scenario(params ModelTurn[] responses) => _responses = responses;
+
         internal AgentRunner CreateRunner(int limit) => new(this, this, this,
             Options.Create(new RunOptions { MaxTurns = limit }), new RecordingLogger<AgentRunner>());
 
         public Task<ModelTurn> SendAsync(AgentTask task, ToolContinuation? continuation, CancellationToken token)
         {
             Turns.Add(continuation);
-            return Task.FromResult(responses[Turns.Count - 1]);
+            return Task.FromResult(_responses[Turns.Count - 1]);
         }
 
         public ToolExecution Execute(FunctionCall call, Attachment? attachment) =>
@@ -88,5 +90,6 @@ public sealed class AgentRunnerTests
         internal List<ToolContinuation?> Turns { get; } = [];
         internal List<string> Events { get; } = [];
         internal Action? AfterTool { get; set; }
+        private readonly ModelTurn[] _responses;
     }
 }

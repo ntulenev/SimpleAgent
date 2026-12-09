@@ -43,10 +43,10 @@ public sealed class Toolbox : ILocalTools
         name switch
         {
             ToolNames.TABLE_LIST or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY => TableFunctions.Definition(name,
-                task.Documents?.Handles(name, task.Attachment)),
+                task.Documents?.HandlesFor(name, task.Attachment)),
             ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE => PdfFunctions.Definition(name,
                 task.Documents is null ? task.Attachment!.Pdf!.PageCount : null,
-                task.Documents?.Handles(name, task.Attachment)),
+                task.Documents?.HandlesFor(name, task.Attachment)),
             ToolNames.INTERACT_WEB_PAGE => InteractiveFunctions.Definition(),
             ToolNames.READ_WEB_PAGE => Function(name,
                 "Read one excerpt from a public HTTPS HTML page. Use a short literal phrase: for a table, the row " +
@@ -75,7 +75,7 @@ public sealed class Toolbox : ILocalTools
             ToolNames.WEB => new { type = ToolNames.WEB },
             ToolNames.CALCULATOR => Function(name, "Perform one exact decimal arithmetic operation.", new
             {
-                operation = new { type = "string", @enum = Operations.Keys },
+                operation = new { type = "string", @enum = _operations.Keys },
                 left = new { type = "number" },
                 right = new { type = "number" }
             }, ["operation", "left", "right"]),
@@ -100,13 +100,9 @@ public sealed class Toolbox : ILocalTools
             }
 
             if (call.Name is ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE or ToolNames.TABLE_LIST
-                or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY && args.TryGetProperty("document", out var selected))
+                or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY)
             {
-                string handle = selected.GetString() ?? throw new FormatException("Expected a document handle.");
-                if (handle != DocumentCatalog.LOCAL_HANDLE)
-                {
-                    attachment = catalog?.Get(handle).File ?? throw new FormatException("Unknown web document handle.");
-                }
+                attachment = SelectDocument(args, attachment, catalog);
             }
 
             return call.Name switch
@@ -131,6 +127,21 @@ public sealed class Toolbox : ILocalTools
         {
             return ToolExecution.Failed(call, ex.Message);
         }
+    }
+
+    private static Attachment? SelectDocument(JsonElement args, Attachment? local, DocumentCatalog? catalog)
+    {
+        if (!args.TryGetProperty("document", out var selected))
+        {
+            return catalog is { Count: > 0 }
+                ? throw new FormatException("Choose a document handle from the available tools.")
+                : local;
+        }
+
+        string name = selected.GetString() ?? throw new FormatException("Expected a document handle.");
+        var handle = DocumentHandle.Parse(name);
+        return handle == DocumentHandle.Local ? local :
+            catalog?.Resolve(handle).File ?? throw new FormatException("Unknown web document handle.");
     }
 
     /// <inheritdoc/>
@@ -164,7 +175,7 @@ public sealed class Toolbox : ILocalTools
 
         if (call.Name != ToolNames.TRANSCRIBE_AUDIO)
         {
-            return Execute(call, attachment, allowance.Documents);
+            return Execute(call, attachment, allowance.AvailableDocuments);
         }
 
         if (attachment?.Audio is not { } audio || _transcription is null)
@@ -228,7 +239,7 @@ public sealed class Toolbox : ILocalTools
             }
 
             var catalog = allowance.Documents;
-            string? handle = catalog.Find(url);
+            var handle = catalog.FindHandle(url);
             if (handle is null)
             {
                 if (catalog.Count >= DocumentCatalog.MAX_DOCUMENTS)
@@ -236,10 +247,10 @@ public sealed class Toolbox : ILocalTools
                     throw new InvalidDataException("The task's web document limit has been reached.");
                 }
 
-                handle = catalog.Add(url, await _documents.ReadAsync(url, token));
+                handle = catalog.Register(url, await _documents.ReadAsync(url, token));
             }
 
-            return ToolExecution.FromDocument(call, handle, catalog.Get(handle));
+            return ToolExecution.FromWebDocument(call, handle, catalog.Resolve(handle));
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or HttpRequestException or TimeoutException
             or FormatException or JsonException or ArgumentException or InvalidOperationException or NotSupportedException
@@ -254,7 +265,7 @@ public sealed class Toolbox : ILocalTools
         decimal left = args.GetProperty("left").GetDecimal();
         decimal right = args.GetProperty("right").GetDecimal();
         string? operation = args.GetProperty("operation").GetString();
-        if (operation is null || !Operations.TryGetValue(operation, out var value))
+        if (operation is null || !_operations.TryGetValue(operation, out var value))
         {
             throw new FormatException("Use add, subtract, multiply or divide.");
         }
@@ -263,13 +274,13 @@ public sealed class Toolbox : ILocalTools
     }
 
     internal static object Function(string name, string description, object properties, string[] required,
-        string[]? handles = null)
+        DocumentHandle[]? handles = null)
     {
         if (handles is not null)
         {
             var fields = JsonSerializer.SerializeToElement(properties).EnumerateObject()
                 .ToDictionary(property => property.Name, property => (object)property.Value);
-            fields["document"] = new { type = "string", @enum = handles };
+            fields["document"] = new { type = "string", @enum = handles.Select(handle => handle.Value) };
             properties = fields;
             required = [.. required, "document"];
         }
@@ -289,6 +300,6 @@ public sealed class Toolbox : ILocalTools
     private readonly IWebDocumentReader? _documents;
     private readonly TranscriptionClient? _transcription;
     private readonly IReportWriter? _reports;
-    private static readonly Dictionary<string, ArithmeticOperation> Operations =
+    private static readonly Dictionary<string, ArithmeticOperation> _operations =
         Enum.GetValues<ArithmeticOperation>().ToDictionary(operation => operation.ToString().ToLowerInvariant());
 }

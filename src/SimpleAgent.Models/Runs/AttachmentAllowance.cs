@@ -17,6 +17,18 @@ public sealed class AttachmentAllowance
     /// <summary>Gets the catalog shared by all turns in this run.</summary>
     public DocumentCatalog Documents { get; } = new();
 
+    /// <summary>Gets the catalog advertised for the current model turn.</summary>
+    public DocumentCatalog AvailableDocuments => _turnDocuments ?? Documents;
+
+    /// <summary>Prepares the tools and remembers the selection contract advertised for this turn.</summary>
+    /// <param name="task">The original task and its tool permissions.</param>
+    public AgentTask PrepareTurn(AgentTask task)
+    {
+        ArgumentNullException.ThrowIfNull(task);
+        _turnDocuments = Documents.Snapshot();
+        return task.WithDocuments(_turnDocuments);
+    }
+
     /// <summary>Reserves a local OCR attempt before rendering or recognizing a page.</summary>
     public bool TryReadOcr() => Interlocked.Increment(ref _ocrReads) <= MAX_OCR_READS;
 
@@ -68,9 +80,10 @@ public sealed class AttachmentAllowance
     public const int MAX_PDF_CHARACTERS = 4096;
     private const int MAX_WORD_CHARACTERS = 4096;
     private const int MAX_PAGE_READS = 3;
-    private int _remainingWordCharacters = MAX_WORD_CHARACTERS;
     private const int MAX_OCR_READS = 2;
+    private int _remainingWordCharacters = MAX_WORD_CHARACTERS;
     private int _ocrReads;
+    private DocumentCatalog? _turnDocuments;
     private int _pageReads;
     private int _remainingPdfCharacters = MAX_PDF_CHARACTERS;
     private bool _imageUsed;

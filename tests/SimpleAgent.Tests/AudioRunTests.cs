@@ -173,9 +173,14 @@ public sealed partial class RunTests
         writer.Write(new byte[frames * channels * sizeof(short)]);
     }
 
-    private sealed class AudioHandler(HttpMessageHandler responses, HttpStatusCode status, string body)
-        : DelegatingHandler(responses)
+    private sealed class AudioHandler : DelegatingHandler
     {
+        internal AudioHandler(HttpMessageHandler responses, HttpStatusCode status, string body) : base(responses)
+        {
+            _status = status;
+            _body = body;
+        }
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
             if (request.RequestUri!.AbsolutePath == "/v1/responses")
@@ -198,9 +203,14 @@ public sealed partial class RunTests
             Assert.Equal(1, wave.WaveFormat.Channels);
             Assert.InRange(wave.TotalTime.TotalSeconds, 6, 8);
             Uploads++;
-            return new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+            return new HttpResponseMessage(_status)
+            {
+                Content = new StringContent(_body, Encoding.UTF8, "application/json")
+            };
         }
 
         internal int Uploads { get; private set; }
+        private readonly HttpStatusCode _status;
+        private readonly string _body;
     }
 }

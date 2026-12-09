@@ -25,7 +25,7 @@ public sealed class Attachment
             throw new InvalidDataException("The attachment exceeds 32 KiB.");
         }
 
-        string content = Utf8.GetString(bytes).TrimStart(BYTE_ORDER_MARK);
+        string content = _utf8.GetString(bytes).TrimStart(BYTE_ORDER_MARK);
         if (content.Contains(NULL_CHARACTER))
         {
             throw new InvalidDataException("The attachment must contain UTF-8 text.");
@@ -43,8 +43,9 @@ public sealed class Attachment
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(sheets);
         var snapshot = sheets.ToImmutableArray();
-        if (snapshot.IsEmpty || snapshot.DistinctBy(sheet => sheet.Name, StringComparer.OrdinalIgnoreCase).Count()
-            != snapshot.Length || (text is not null && text.Name != name))
+        if (snapshot.IsEmpty || snapshot.Contains(null!) ||
+            snapshot.DistinctBy(sheet => sheet.Name, StringComparer.OrdinalIgnoreCase).Count() != snapshot.Length ||
+            (text is not null && (!text.HasText || text.Name != name)))
         {
             throw new ArgumentException("Expected uniquely named sheets belonging to one attachment.");
         }
@@ -145,5 +146,5 @@ public sealed class Attachment
     private const char NULL_CHARACTER = '\0';
     private const char BYTE_ORDER_MARK = '\uFEFF';
     private readonly string? _content;
-    private static readonly UTF8Encoding Utf8 = new(false, true);
+    private static readonly UTF8Encoding _utf8 = new(false, true);
 }

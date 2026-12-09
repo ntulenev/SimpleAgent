@@ -13,7 +13,11 @@ public sealed class TableSheet
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(rows);
         Name = name;
-        _rows = [.. rows.Select(row => row.ToImmutableArray())];
+        _rows = [.. rows.Select(row =>
+        {
+            ArgumentNullException.ThrowIfNull(row);
+            return row.Select(value => value ?? string.Empty).ToImmutableArray();
+        })];
         Columns = _rows.IsEmpty ? 0 : _rows.Max(row => row.Length);
     }
 

@@ -17,6 +17,9 @@ internal sealed class ConsoleSession
     /// <param name="options">The live model configuration.</param>
     public ConsoleSession(AgentRunner runner, RunTrace trace, IOptions<OpenAiOptions> options)
     {
+        ArgumentNullException.ThrowIfNull(runner);
+        ArgumentNullException.ThrowIfNull(trace);
+        ArgumentNullException.ThrowIfNull(options);
         _runner = runner;
         _trace = trace;
         _model = options.Value.Model;

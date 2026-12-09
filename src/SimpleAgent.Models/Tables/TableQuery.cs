@@ -12,10 +12,25 @@ public static class TableQuery
     /// <param name="groupBy">The optional grouping column.</param>
     public static (int Matched, IReadOnlyDictionary<string, decimal?> Values) Execute(TableSheet sheet,
         CellRange range, IReadOnlyList<TableFilter> filters, string operation, string? valueColumn, string? groupBy)
+        => Execute(sheet, range, filters, ParseOperation(operation), valueColumn, groupBy);
+
+    /// <summary>Computes an aggregate per group and counts the rows that passed every filter.</summary>
+    /// <param name="sheet">The selected sheet.</param>
+    /// <param name="range">The rectangle whose first row supplies column names.</param>
+    /// <param name="filters">The predicates combined with AND.</param>
+    /// <param name="operation">The count, sum, min, max or average aggregate.</param>
+    /// <param name="valueColumn">The numeric column for aggregates other than count.</param>
+    /// <param name="groupBy">The optional grouping column.</param>
+    public static (int Matched, IReadOnlyDictionary<string, decimal?> Values) Execute(TableSheet sheet,
+        CellRange range, IReadOnlyList<TableFilter> filters, TableAggregate operation, string? valueColumn,
+        string? groupBy)
     {
-        if (operation is not ("count" or "sum" or "min" or "max" or "average"))
+        ArgumentNullException.ThrowIfNull(sheet);
+        ArgumentNullException.ThrowIfNull(range);
+        ArgumentNullException.ThrowIfNull(filters);
+        if (!Enum.IsDefined(operation))
         {
-            throw new FormatException("Unknown table aggregate.");
+            throw new ArgumentOutOfRangeException(nameof(operation));
         }
 
         int Column(string? name)
@@ -27,8 +42,12 @@ public static class TableQuery
                 throw new FormatException($"Expected one header named '{name}' in {range}.");
         }
 
-        var predicates = filters.Select(filter => (Index: Column(filter.Column), Filter: filter)).ToArray();
-        int numberColumn = operation == "count" ? 0 : Column(valueColumn);
+        var predicates = filters.Select(filter =>
+        {
+            ArgumentNullException.ThrowIfNull(filter);
+            return (Index: Column(filter.Column), Filter: filter);
+        }).ToArray();
+        int numberColumn = operation == TableAggregate.Count ? 0 : Column(valueColumn);
         int groupColumn = groupBy is null ? 0 : Column(groupBy);
         var groups = new Dictionary<string, List<decimal>>(StringComparer.Ordinal);
         if (groupBy is null)
@@ -71,13 +90,26 @@ public static class TableQuery
         return (matched, results);
     }
 
-    private static decimal? Aggregate(string operation, List<decimal> numbers) => operation switch
+    private static decimal? Aggregate(TableAggregate operation, List<decimal> numbers) => operation switch
     {
-        "count" => numbers.Count,
-        "sum" => numbers.Sum(),
+        TableAggregate.Count => numbers.Count,
+        TableAggregate.Sum => numbers.Sum(),
         _ when numbers.Count == 0 => null,
-        "min" => numbers.Min(),
-        "max" => numbers.Max(),
-        _ => numbers.Average()
+        TableAggregate.Min => numbers.Min(),
+        TableAggregate.Max => numbers.Max(),
+        TableAggregate.Average => numbers.Average(),
+        _ => throw new ArgumentOutOfRangeException(nameof(operation))
     };
+
+    /// <summary>Parses an aggregate name using the same vocabulary advertised to the model.</summary>
+    /// <param name="name">The case-sensitive operation name.</param>
+    public static TableAggregate ParseOperation(string name) =>
+        name is not null && _operations.TryGetValue(name, out var operation) ? operation :
+            throw new FormatException("Unknown table aggregate.");
+
+    /// <summary>Gets the aggregate names accepted by the table query.</summary>
+    public static IEnumerable<string> OperationNames => _operations.Keys;
+
+    private static readonly Dictionary<string, TableAggregate> _operations = Enum.GetValues<TableAggregate>()
+        .ToDictionary(operation => operation.ToString().ToLowerInvariant(), StringComparer.Ordinal);
 }

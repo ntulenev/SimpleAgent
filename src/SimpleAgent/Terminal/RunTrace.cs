@@ -17,6 +17,7 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
     /// <param name="console">The terminal used for timeline and answer rendering.</param>
     public RunTrace(IAnsiConsole console)
     {
+        ArgumentNullException.ThrowIfNull(console);
         _console = console;
         _display = new TraceDisplay(console);
     }

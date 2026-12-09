@@ -24,10 +24,10 @@ public sealed partial class RunTests
             """;
         var http = new DocumentHandler(_ => Body(Encoding.UTF8.GetBytes(html), "text/html"));
         using var reader = new WebDocumentReader(http);
-        var page = await reader.ReadPageAsync(PageUrl, "the duo", default);
+        var page = await reader.ReadPageAsync(_pageUrl, "the duo", default);
         Assert.Equal("Spring concerts\nDate = 24 March | Act = The Duo | Venue = West Wing", page.Text);
         Assert.Equal("Concert programme", page.Source.Title);
-        Assert.Equal(PageUrl.AbsoluteUri, page.Source.Url);
+        Assert.Equal(_pageUrl.AbsoluteUri, page.Source.Url);
         Assert.Single(http.Urls);
     }
 
@@ -53,7 +53,7 @@ public sealed partial class RunTests
             Complete("c", Call("cell", ToolNames.TABLE_READ, """{"document":"web1","sheet":"Orders","range":"D2"}""")),
             Complete("d", Message("9")));
         using var session = new Session(responses, documents: reader, pages: reader);
-        var result = await session.ConsoleSession.RunAsync(Command.Parse(["ask", "Open " + PageUrl]), default);
+        var result = await session.ConsoleSession.RunAsync(Command.Parse(["ask", "Open " + _pageUrl]), default);
         Assert.Equal(3, http.Urls.Count);
         Assert.Equal(2, result.Sources.Length);
         Assert.Contains("Downloads\norder workbook\nLink: " + download, result.Executions[0].Output);
@@ -68,7 +68,7 @@ public sealed partial class RunTests
         string suffix = new('b', 2500);
         string html = $"<p>{prefix} target {suffix}<a href='https://example.org/{prefix}'>long link</a></p>";
         using var reader = new WebDocumentReader(new DocumentHandler(_ => Body(Encoding.UTF8.GetBytes(html), "text/html")));
-        var page = await reader.ReadPageAsync(PageUrl, "target", default);
+        var page = await reader.ReadPageAsync(_pageUrl, "target", default);
         Assert.Contains("target", page.Text);
         Assert.InRange(page.Text.Length, 1, WebPageExcerpt.MAX_CHARACTERS);
         Assert.DoesNotContain("https:", page.Text);
@@ -91,7 +91,7 @@ public sealed partial class RunTests
             response.Content.Headers.ContentType!.CharSet = "iso-8859-1";
             return response;
         }));
-        Assert.Contains(expected, (await reader.ReadPageAsync(PageUrl, find, default)).Text);
+        Assert.Contains(expected, (await reader.ReadPageAsync(_pageUrl, find, default)).Text);
     }
 
     [Theory]
@@ -101,7 +101,7 @@ public sealed partial class RunTests
     public async Task RejectsMissingStaticEvidenceAndBinaryInputsAsync(string mime, string body, string query)
     {
         using var reader = new WebDocumentReader(new DocumentHandler(_ => Body(Encoding.UTF8.GetBytes(body), mime)));
-        await Assert.ThrowsAsync<InvalidDataException>(() => reader.ReadPageAsync(PageUrl, query, default));
+        await Assert.ThrowsAsync<InvalidDataException>(() => reader.ReadPageAsync(_pageUrl, query, default));
     }
 
     [Fact]
@@ -109,10 +109,10 @@ public sealed partial class RunTests
     {
         var http = new DocumentHandler(_ => Redirect("https://127.0.0.1/private"));
         using var reader = new WebDocumentReader(http);
-        await Assert.ThrowsAsync<FormatException>(() => reader.ReadPageAsync(PageUrl, "   ", default));
-        await Assert.ThrowsAsync<FormatException>(() => reader.ReadPageAsync(PageUrl, new string('a', 121), default));
+        await Assert.ThrowsAsync<FormatException>(() => reader.ReadPageAsync(_pageUrl, "   ", default));
+        await Assert.ThrowsAsync<FormatException>(() => reader.ReadPageAsync(_pageUrl, new string('a', 121), default));
         Assert.Empty(http.Urls);
-        await Assert.ThrowsAsync<InvalidDataException>(() => reader.ReadPageAsync(PageUrl, "label", default));
+        await Assert.ThrowsAsync<InvalidDataException>(() => reader.ReadPageAsync(_pageUrl, "label", default));
         Assert.Single(http.Urls);
         var body = new MemoryStream(new byte[512 * 1024 + 1]);
         using var chunked = new WebDocumentReader(new DocumentHandler(_ =>
@@ -121,7 +121,7 @@ public sealed partial class RunTests
             content.Headers.ContentType = new MediaTypeHeaderValue("text/html");
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
         }));
-        await Assert.ThrowsAsync<InvalidDataException>(() => chunked.ReadPageAsync(PageUrl, "label", default));
+        await Assert.ThrowsAsync<InvalidDataException>(() => chunked.ReadPageAsync(_pageUrl, "label", default));
         Assert.False(body.CanRead);
     }
 
@@ -146,7 +146,7 @@ public sealed partial class RunTests
     }
 
     private static object PageCall(string id, string find) =>
-        Call(id, ToolNames.READ_WEB_PAGE, JsonSerializer.Serialize(new { url = PageUrl.AbsoluteUri, find }));
+        Call(id, ToolNames.READ_WEB_PAGE, JsonSerializer.Serialize(new { url = _pageUrl.AbsoluteUri, find }));
 
-    private static readonly Uri PageUrl = new("https://example.org/start");
+    private static readonly Uri _pageUrl = new("https://example.org/start");
 }

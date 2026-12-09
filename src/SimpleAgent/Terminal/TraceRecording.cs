@@ -9,13 +9,14 @@ internal sealed class TraceRecording
 {
     internal TraceRecording(OutputFile destination)
     {
+        ArgumentNullException.ThrowIfNull(destination);
         _destination = destination;
-        AppendLine(JsonSerializer.SerializeToUtf8Bytes(Current, Json));
+        AppendLine(JsonSerializer.SerializeToUtf8Bytes(_current, _json));
     }
 
     internal void Append(TraceEntry entry)
     {
-        AppendLine(JsonSerializer.SerializeToUtf8Bytes(entry, Json));
+        AppendLine(JsonSerializer.SerializeToUtf8Bytes(entry, _json));
         if (entry.Kind == TraceKind.Completed)
         {
             _destination.Write(stream => _buffer.WriteTo(stream));
@@ -43,8 +44,8 @@ internal sealed class TraceRecording
 
         byte[] bytes = new byte[(int)file.Length];
         file.ReadExactly(bytes);
-        using var reader = new StringReader(Utf8.GetString(bytes));
-        if (JsonSerializer.Deserialize<Header>(reader.ReadLine()!, Json) != Current)
+        using var reader = new StringReader(_utf8.GetString(bytes));
+        if (JsonSerializer.Deserialize<Header>(reader.ReadLine()!, _json) != _current)
         {
             throw new InvalidDataException("Unsupported trace format or version.");
         }
@@ -53,7 +54,7 @@ internal sealed class TraceRecording
         bool answered = false;
         while (reader.ReadLine() is { } line)
         {
-            var entry = JsonSerializer.Deserialize<TraceEntry>(line, Json)
+            var entry = JsonSerializer.Deserialize<TraceEntry>(line, _json)
                 ?? throw new InvalidDataException("Empty trace event.");
             bool allowed = entry.Kind switch
             {
@@ -87,9 +88,9 @@ internal sealed class TraceRecording
 
     private const byte LINE_FEED = (byte)'\n';
     private const int MAX_BYTES = 4 * 1024 * 1024;
-    private static readonly Header Current = new("simpleagent.trace", 1);
-    private static readonly UTF8Encoding Utf8 = new(false, true);
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    private static readonly Header _current = new("simpleagent.trace", 1);
+    private static readonly UTF8Encoding _utf8 = new(false, true);
+    private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web)
     {
         RespectNullableAnnotations = true,
         RespectRequiredConstructorParameters = true

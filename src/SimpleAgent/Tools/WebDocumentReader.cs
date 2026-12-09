@@ -43,7 +43,7 @@ internal sealed class WebDocumentReader : IWebDocumentReader, IWebPageReader, ID
         CancellationToken token, Uri? origin = null)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-        deadline.CancelAfter(DownloadTimeout);
+        deadline.CancelAfter(_downloadTimeout);
         try
         {
             return await FollowRedirectsAsync(url, read, deadline.Token, origin);
@@ -149,6 +149,6 @@ internal sealed class WebDocumentReader : IWebDocumentReader, IWebPageReader, ID
     private const string PDF = ".pdf";
     private const string CSV = ".csv";
     private const string XLSX = ".xlsx";
-    private static readonly TimeSpan DownloadTimeout = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan _downloadTimeout = TimeSpan.FromSeconds(20);
     private readonly HttpClient _http;
 }

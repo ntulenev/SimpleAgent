@@ -22,11 +22,25 @@ public sealed class ToolExecution
     /// <param name="handle">The task-local handle for subsequent reads.</param>
     /// <param name="document">The opened document and final address.</param>
     public static ToolExecution FromDocument(FunctionCall call, string handle, WebDocument document)
+        => FromWebDocument(call, DocumentHandle.Parse(handle), document);
+
+    /// <summary>Records the identifier and source of a validated web download.</summary>
+    /// <param name="call">The originating open_document call.</param>
+    /// <param name="handle">The registered web document identifier.</param>
+    /// <param name="document">The opened document.</param>
+    public static ToolExecution FromWebDocument(FunctionCall call, DocumentHandle handle, WebDocument document)
     {
         RequireTool(call, ToolNames.OPEN_DOCUMENT);
+        ArgumentNullException.ThrowIfNull(handle);
+        ArgumentNullException.ThrowIfNull(document);
+        if (handle == DocumentHandle.Local)
+        {
+            throw new ArgumentException("Expected a web document handle.", nameof(handle));
+        }
+
         var file = document.File;
         string details = file.Pdf is { } pdf ? $"{pdf.PageCount} PDF page(s)" : $"{file.Sheets.Length} sheet(s)";
-        string receipt = $"{handle} · {file.Name} · {details} · {document.Source.AbsoluteUri}";
+        string receipt = $"{handle.Value} · {file.Name} · {details} · {document.Source.AbsoluteUri}";
         return new ToolExecution(call, receipt, null, null)
         {
             DocumentSource = new SourceCitation(file.Name, document.Source.AbsoluteUri)

@@ -181,12 +181,12 @@ internal static class HtmlPageReader
             (start + MAX_PASSAGE < text.Length ? "…" : "");
     }
 
-    private static string Normalize(string value) => Whitespace.Replace(value, " ").Trim();
+    private static string Normalize(string value) => _whitespace.Replace(value, " ").Trim();
     private static string Clip(string value, int limit) => value.Length > limit ? value[..limit] : value;
 
     internal const int MAX_BYTES = 512 * 1024;
     private const int MAX_QUERY = 120;
     private const int MAX_HEADING = 128;
     private const int MAX_PASSAGE = 800;
-    private static readonly Regex Whitespace = new(@"\s+", RegexOptions.NonBacktracking);
+    private static readonly Regex _whitespace = new(@"\s+", RegexOptions.NonBacktracking);
 }

@@ -106,6 +106,12 @@ public sealed class TableTests
         var range = CellRange.Resolve(null, sheet.Rows, sheet.Columns);
         Assert.Throws<FormatException>(() => TableQuery.Execute(sheet, range, [], "sum", "Units", null));
         Assert.Throws<FormatException>(() => TableQuery.Execute(sheet, range, [], "total", "Units", null));
+        Assert.Throws<FormatException>(() => TableQuery.ParseOperation("1"));
+        Assert.Throws<FormatException>(() => TableQuery.ParseOperation("SUM"));
+        Assert.Throws<ArgumentNullException>(() => TableQuery.Execute(sheet, range, [null!],
+            TableAggregate.Count, null, null));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TableQuery.Execute(sheet, range, [],
+            (TableAggregate)99, "Units", null));
         Assert.Throws<FormatException>(() => new TableFilter("Units", "invalid", "0"));
         var numeric = new TableSheet("Data", [["Units"], ["unknown"]]);
         Assert.Throws<FormatException>(() => TableQuery.Execute(numeric, CellRange.Resolve("A1:A2", 2, 1),

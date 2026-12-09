@@ -115,7 +115,7 @@ internal sealed class InteractivePage : IAsyncDisposable
     }
 
     private Task<string[]> SnapshotAsync(string find, CancellationToken token) =>
-        _page.EvaluateAsync<string[]>(EvidenceScript.Value, find).WaitAsync(token);
+        _page.EvaluateAsync<string[]>(_evidenceScript.Value, find).WaitAsync(token);
 
     private async Task WaitForUpdatesAsync(CancellationToken token)
     {
@@ -181,8 +181,14 @@ internal sealed class InteractivePage : IAsyncDisposable
         catch (Exception ex) when (ex is IOException or InvalidDataException or HttpRequestException or TimeoutException
             or PlaywrightException or OperationCanceledException)
         {
-            try { await route.AbortAsync(); }
-            catch (PlaywrightException) { /* The page closed during the request. */ }
+            try
+            {
+                await route.AbortAsync();
+            }
+            catch (PlaywrightException)
+            {
+                // The page closed while the request was in flight.
+            }
         }
         finally
         {
@@ -203,8 +209,14 @@ internal sealed class InteractivePage : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await _lifetime.CancelAsync();
-        try { await _context.CloseAsync(); }
-        finally { _lifetime.Dispose(); }
+        try
+        {
+            await _context.CloseAsync();
+        }
+        finally
+        {
+            _lifetime.Dispose();
+        }
     }
 
     private const float NAVIGATION_TIMEOUT_MS = 12_000;
@@ -218,7 +230,7 @@ internal sealed class InteractivePage : IAsyncDisposable
     private const string POLICY = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
         "connect-src 'self'; base-uri 'self'; form-action 'none'; frame-src 'none'; worker-src 'none'; " +
         "sandbox allow-scripts allow-same-origin";
-    private static readonly Lazy<string> EvidenceScript = new(LoadEvidenceScript);
+    private static readonly Lazy<string> _evidenceScript = new(LoadEvidenceScript);
     private readonly IBrowserContext _context;
     private readonly IPage _page;
     private readonly WebDocumentReader _transport;

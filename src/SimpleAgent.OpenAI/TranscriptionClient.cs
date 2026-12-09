@@ -28,7 +28,7 @@ public sealed class TranscriptionClient
     internal async Task<ToolExecution> TranscribeAsync(FunctionCall call, VoiceNote audio, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint);
+        using var request = new HttpRequestMessage(HttpMethod.Post, _endpoint);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.ApiKey);
         using var form = new MultipartFormDataContent();
         request.Content = form;
@@ -76,7 +76,7 @@ public sealed class TranscriptionClient
     private const int MONO = 1;
     private const int PCM_BITS = sizeof(short) * 8;
     private const int MAX_RESPONSE_BYTES = 64 * 1024;
-    private static readonly Uri Endpoint = new("https://api.openai.com/v1/audio/transcriptions");
+    private static readonly Uri _endpoint = new("https://api.openai.com/v1/audio/transcriptions");
     private readonly HttpClient _http;
     private readonly OpenAiOptions _options;
     private readonly IResponseProgress _trace;

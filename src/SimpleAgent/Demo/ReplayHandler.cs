@@ -59,7 +59,7 @@ internal sealed class ReplayHandler : HttpMessageHandler
                 if (line.Length == 0)
                 {
                     await writer.FlushAsync(token);
-                    await Task.Delay(EventInterval, token);
+                    await Task.Delay(_eventInterval, token);
                 }
             }
         }
@@ -73,6 +73,6 @@ internal sealed class ReplayHandler : HttpMessageHandler
         }
     }
 
-    private static readonly TimeSpan EventInterval = TimeSpan.FromMilliseconds(350);
+    private static readonly TimeSpan _eventInterval = TimeSpan.FromMilliseconds(350);
     private readonly bool _paceEvents;
 }
