@@ -14,6 +14,11 @@ internal static class AttachmentReader
             return await ImageReader.LoadAsync(stream, Path.GetFileName(path), token);
         }
 
+        if (extension == ".docx")
+        {
+            return DocxReader.Load(stream, Path.GetFileName(path), token);
+        }
+
         if (extension == ".pdf")
         {
             return await PdfReader.LoadAsync(stream, Path.GetFileName(path), token);

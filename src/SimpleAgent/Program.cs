@@ -112,7 +112,7 @@ internal static class Program
                          [--out file.md]            Export a Markdown report to a new file
                          [--plain]                  Disable color and animation
 
-        Set OPENAI_API_KEY for live tasks. Attach text (32 KiB), CSV/XLSX (4 MiB), PNG/JPEG or PDF (2 MiB).
+        Set OPENAI_API_KEY for live tasks. Attach text (32 KiB), CSV/XLSX (4 MiB), PNG/JPEG, DOCX or PDF (2 MiB).
         Include a public HTTPS link to read an HTML page, PDF, CSV or XLSX. --no-web disables web access.
         WAV/MP3 voice notes: up to 30 seconds, one OpenAI transcription attempt per task.
         Press Ctrl+C to cancel. Use --help to show this guide.

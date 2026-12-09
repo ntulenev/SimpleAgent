@@ -120,6 +120,31 @@ The chart and dispatch note also have an original two-task GAIA-format manifest.
 dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/media/metadata.jsonl --output media-answers.jsonl --limit 2 --max-requests 6 --no-web
 ```
 
+### Find a paragraph or a labeled row in a Word document
+
+The dispatch brief contains a collection cutoff under **Evening handover** and a crate manifest under **Packing list**. Ask about either section using the local attachment. [Sample Word document](examples/docx/dispatch-brief.docx)
+
+```sh
+dotnet run --project src/SimpleAgent -- ask --file examples/docx/dispatch-brief.docx --no-web "In the Packing list table of the attached dispatch brief, how many sealed crates are assigned to Elm Quay? Return only the number."
+```
+
+In the recorded run, `docx_find` first returned the packing instructions. A second lookup for `Elm Quay` returned **Table 1, row 3** under **Packing list**, including `Destination = Elm Quay | Sealed crates = 17 | Loading bay = C4`. The answer was **17**.
+
+![Console showing the two Word lookups, the labeled Elm Quay row and the final answer of 17.](docs/docx-reader.png)
+
+After the GAIA setup below, run the two labeled examples as one batch. Use a fresh predictions filename for each run. [Task manifest](examples/docx/metadata.jsonl)
+
+```sh
+dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/docx/metadata.jsonl --output docx-answers.jsonl --limit 2 --max-requests 8 --no-web
+```
+
+| Task | v0.11.0 | v0.12.0 with `gpt-5.4-mini` | Model requests | Reported tokens |
+| --- | --- | --- | ---: | ---: |
+| Find the collection cutoff | Attachment rejected before the first request | Paragraph 4 under **Evening handover** gave **18:35**. | 2 | 983 |
+| Find Elm Quay's crate count | Attachment rejected before the first request | The labeled row gave **17**. | 3 | 1,570 |
+
+Both versions received the same 37,339-byte file and the same two questions. v0.11.0 applied its 32 KiB text limit and produced two empty predictions. The official scorer scored the original portfolio examples **0/2** on v0.11.0 and **2/2** on v0.12.0. The official Level 1 validation split was unavailable for this comparison.
+
 ### Read an HTML table row or follow a workbook link
 
 Give the agent the page URL and describe the row or link you want. These two examples start with the publication page as the only input.
@@ -259,7 +284,7 @@ Playback reads only the recording and renders the events in order. It works offl
 | `--out file.md` | Enables `write_report` for this live task and selects the output filename. |
 | `--record run.jsonl` | Saves the visible trace of a completed live task. |
 | `replay run.jsonl [--plain]` | Plays a saved trace offline without a key. |
-| `--file path` | Selects one attachment. Text, Markdown and JSON support 32 KiB. CSV and XLSX support 4 MiB. PNG, JPEG and PDF support 2 MiB. WAV and MP3 voice notes support 12 MiB and up to 30 seconds. |
+| `--file path` | Selects one attachment. Text, Markdown and JSON support 32 KiB. CSV and XLSX support 4 MiB. DOCX, PNG, JPEG and PDF support 2 MiB. WAV and MP3 voice notes support 12 MiB and up to 30 seconds. |
 | `--no-web` | Disables hosted web search, HTML page reads and document downloads for the task. |
 | `--plain` | Disables color, animation and replay pacing. Redirecting standard output or setting `NO_COLOR` also enables plain mode. |
 | `--help` | Prints usage and exits. Running without arguments also shows help. |
@@ -278,6 +303,10 @@ Downloads use a separate HTTP client with no API credentials, cookies or proxy. 
 **Calculator** takes an operation (`add`, `subtract`, `multiply`, `divide`) and two .NET decimal operands. Invalid input, overflow and division by zero return a tool error that the model can correct on a subsequent turn.
 
 **File reader** snapshots the user-selected file before the first turn and advertises its basename. The function takes no path argument. Calling it sends the full validated text back to the model. The trace shows up to 180 characters of each argument or result preview. Small UTF-8 CSV files also retain this raw text view.
+
+**Word reader** parses the main body of a local `.docx` before the first model request. `docx_find(query, occurrence)` searches paragraphs, table rows and their nearest preceding heading. It matches literal text without case or whitespace differences. Occurrences start at 1. Each result includes the match count and a paragraph number or table and row numbers. In a regular table the first row supplies column labels if they are nonempty and unique. Merged or irregular rows return their cell values in order. The reader uses saved text and field results. Headers, footers, footnotes, embedded images and legacy `.doc` files are outside its scope. [Open XML SDK](https://github.com/dotnet/Open-XML-SDK)
+
+The package limits are 2 MiB on disk, 16 MiB expanded, 512 ZIP entries and 4,194,304 XML characters per parsed part. The local index allows up to 4,096 passages and 200,000 characters including headings and locations. A query supports up to 120 characters. The API receives at most 1,200 characters per lookup and 4,096 characters of DOCX results across the task.
 
 **PDF tools** extract selectable text locally with PdfPig. Inputs are limited to 2 MiB, 32 physical pages and 200,000 extracted characters. The local parser rejects encrypted documents and scans without selectable text. Search is case-insensitive and treats consecutive whitespace as one space. It returns up to three matching pages, with at most 180 characters of context each. Page reads return up to 1,200 characters and a continuation offset for longer pages. Page numbers start at 1 and offsets start at 0. Across a task the combined PDF results, including headers, can contain up to 4,096 characters. The API receives the requested excerpts. The PDF bytes and embedded images stay on the machine. [PdfPig text extraction](https://github.com/UglyToad/PdfPig#reading-text-from-a-pdf)
 
@@ -354,6 +383,7 @@ dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --
 | v0.9.0 | 128 | 1,380 / 1,485 (92.9%) | 996 / 1,131 (88.1%) |
 | v0.10.0 | 166 | 1,584 / 1,706 (92.8%) | 1,198 / 1,353 (88.5%) |
 | v0.11.0 | 183 | 1,727 / 1,851 (93.3%) | 1,399 / 1,591 (87.9%) |
+| v0.12.0 | 194 | 1,872 / 2,001 (93.6%) | 1,590 / 1,817 (87.5%) |
 
 | v0.4.0 layer | Lines | Branches |
 | --- | ---: | ---: |
@@ -379,7 +409,7 @@ Two live smoke tasks were verified for v0.1.0 using `gpt-5.4-mini`.
 | `SimpleAgent.Abstractions` | Model client, local tool dispatcher and run lifecycle observer contracts. | Models |
 | `SimpleAgent.Logic` | The turn budget, tool dispatch, cancellation, usage accumulation and final run result. | Models, Abstractions |
 | `SimpleAgent.OpenAI` | HTTP and SSE, OpenAI tool schemas, JSON argument decoding and response mapping. | Models, Abstractions |
-| `SimpleAgent` | CLI, GAIA evaluation, dependency injection, spreadsheet, image, audio and PDF decoding, attachment I/O, terminal renderer and offline transport. | Models, Abstractions, Logic, OpenAI |
+| `SimpleAgent` | CLI, GAIA evaluation, dependency injection, spreadsheet, image, audio, Word and PDF decoding, attachment I/O, terminal renderer and offline transport. | Models, Abstractions, Logic, OpenAI |
 
 The original run loop also constructed OpenAI request data, opened files and wrote terminal rows. The loop now accepts an `AgentTask` and returns a `RunResult`. The console subscribes to observed model and tool events. The OpenAI adapter translates those calls into the wire format and reports hosted search progress. The offline demo supplies an HTTP handler to this same adapter.
 
@@ -398,6 +428,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.12.0** adds local DOCX lookup with heading and table-row evidence, a Word fixture, and a two-task comparison with v0.11.0. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.12.0)
 
 **v0.11.0** adds bounded static HTML reading, labeled table rows, resolved download links and a live comparison with v0.10.0. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.11.0)
 

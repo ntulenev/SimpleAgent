@@ -98,6 +98,15 @@ public sealed class ToolExecution
     /// <summary>Gets the table operation shown in the terminal trace.</summary>
     public string? TableSummary { get; private init; }
 
+    /// <summary>Records the section and matching passage returned from a Word document.</summary>
+    /// <param name="call">The originating DOCX lookup.</param>
+    /// <param name="excerpt">The bounded result.</param>
+    public static ToolExecution FromWord(FunctionCall call, string excerpt)
+    {
+        RequireTool(call, ToolNames.DOCX_FIND);
+        return new ToolExecution(call, excerpt, null, null);
+    }
+
     /// <summary>Records a labeled text excerpt produced by a PDF function.</summary>
     /// <param name="call">The PDF function that produced the excerpt.</param>
     /// <param name="excerpt">The bounded page or search result.</param>

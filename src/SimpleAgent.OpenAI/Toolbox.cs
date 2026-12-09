@@ -53,6 +53,10 @@ public sealed class Toolbox : ILocalTools
                 "Open a direct public HTTPS PDF, CSV or XLSX link. Returns a document handle. " +
                 "Use the PDF or table functions on the next turn to inspect its contents.",
                 new { url = new { type = "string" } }, ["url"]),
+            ToolNames.DOCX_FIND => Function(name,
+                "Find a literal phrase in the attached Word document. Search for a heading, phrase or unique row " +
+                "label. Start with occurrence 1. Returns one paragraph or row, its section and match count.",
+                new { query = new { type = "string" }, occurrence = new { type = "integer" } }, ["query", "occurrence"]),
             ToolNames.TRANSCRIBE_AUDIO => Function(name,
                 "Transcribe the attached voice note once with OpenAI. Use the transcript for spoken facts.",
                 new Dictionary<string, object>(), []),
@@ -104,6 +108,8 @@ public sealed class Toolbox : ILocalTools
             {
                 ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE when attachment?.Pdf is { } pdf =>
                     PdfFunctions.Execute(call, args, pdf),
+                ToolNames.DOCX_FIND when attachment?.Word is { } word => ToolExecution.FromWord(call,
+                    word.Find(args.Required("query"), args.GetProperty("occurrence").GetInt32())),
                 ToolNames.INSPECT_IMAGE when attachment?.Image is { } preview => ToolExecution.FromImage(call, preview),
                 ToolNames.WRITE_REPORT when _reports is not null => ToolExecution.FromReport(call,
                     _reports.Write(args.Required("markdown"))),

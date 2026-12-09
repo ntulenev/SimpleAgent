@@ -34,6 +34,11 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
             Detail("Attachment", $"{task.Attachment.Name} · {audio.Duration.TotalSeconds:0.###} s · voice note");
         }
 
+        if (task.Attachment?.Word is { } word)
+        {
+            Detail("Attachment", $"{task.Attachment.Name} · DOCX · {word.PassageCount} searchable passages");
+        }
+
         if (task.Attachment?.Pdf is { } pdf)
         {
             Detail("Attachment", $"{task.Attachment.Name} · {pdf.PageCount} PDF page(s) · local text extraction");

@@ -8,4 +8,5 @@ TestResults/
 .env.*
 gaia-answers.jsonl
 table-answers.jsonl
+docx-answers.jsonl
 .venv/

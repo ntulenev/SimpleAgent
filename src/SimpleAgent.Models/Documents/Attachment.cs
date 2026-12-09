@@ -65,6 +65,19 @@ public sealed class Attachment
     /// <summary>Gets the decoded voice note for an audio attachment.</summary>
     public VoiceNote? Audio { get; private init; }
 
+    /// <summary>Attaches the locally indexed Word document body.</summary>
+    /// <param name="name">The source basename.</param>
+    /// <param name="document">The searchable body paragraphs and rows.</param>
+    public static Attachment FromWord(string name, WordTextDocument document)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(document);
+        return new Attachment(name, null, []) { Word = document };
+    }
+
+    /// <summary>Gets the Word passage index for a DOCX attachment.</summary>
+    public WordTextDocument? Word { get; private init; }
+
     /// <summary>Attaches a locally extracted PDF text snapshot.</summary>
     /// <param name="name">The source basename.</param>
     /// <param name="pdf">The physical pages in reading order.</param>
