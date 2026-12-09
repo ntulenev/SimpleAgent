@@ -189,6 +189,34 @@ public sealed class TableTests
         Assert.NotNull(Call(wideFile, ToolNames.TABLE_READ, new { sheet = "Wide", range = "A1:GS1" }).Error);
     }
 
+    [Theory]
+    [InlineData(12, true)]
+    [InlineData(16000, false)]
+    public void ComparesTwoRectanglesInOneSheetWithinTheOutputLimit(int keyLength, bool succeeds)
+    {
+        string key = new('X', keyLength);
+        var sheet = new TableSheet("Data", [["Plan", "Count", "Actual", "Total"], [key, "32", key, "48"]]);
+        var file = Attachment.FromSheets("both.xlsx", [sheet]);
+        var result = Call(file, ToolNames.TABLE_COMPARE, new
+        {
+            left = new { document = "local", sheet = "Data", range = "A1:B2", key_column = "Plan",
+                value_column = "Count" },
+            right = new { document = "local", sheet = "Data", range = "C1:D2", key_column = "Actual",
+                value_column = "Total" },
+            percentage = true, descending = true, limit = 1
+        });
+        if (succeeds)
+        {
+            Assert.Null(result.Error);
+            Assert.Equal(new RankedChange(key, 32, 48, 50, "B2", "D2"), Assert.Single(result.Comparison!.Rows));
+        }
+        else
+        {
+            Assert.Contains("too large", result.Error);
+            Assert.Null(result.Comparison);
+        }
+    }
+
     private static Task<Attachment> LoadAsync(string name) =>
         AttachmentReader.LoadAsync(Path.Combine(AppContext.BaseDirectory, "tables", name), default);
 

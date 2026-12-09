@@ -89,7 +89,8 @@ public sealed class DocumentCatalog
     public DocumentHandle[] HandlesFor(string name, Attachment? local)
     {
         bool pdf = name is ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE;
-        bool table = name is ToolNames.TABLE_LIST or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY;
+        bool table = name is ToolNames.TABLE_LIST or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY
+            or ToolNames.TABLE_COMPARE;
         bool Matches(Attachment? file) => pdf && file?.Pdf is not null || table && file is { Sheets.IsEmpty: false };
         var web = _files.Where(pair => Matches(pair.Value.File)).Select(pair => pair.Key);
         return Matches(local) ? [DocumentHandle.Local, .. web] : [.. web];

@@ -36,9 +36,7 @@ internal static class TableFunctions
             return Result(call, sheets, $"{file.Name} · {file.Sheets.Length} sheet(s)");
         }
 
-        string name = args.Required("sheet");
-        var sheet = file.Sheets.FirstOrDefault(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
-            ?? throw new FormatException($"Unknown worksheet '{name}'. Use table_list.");
+        var sheet = FindSheet(file, args.Required("sheet"));
         var reference = args.GetProperty("range").GetString();
         var range = CellRange.Resolve(reference, sheet.Rows, sheet.Columns);
         if (call.Name == ToolNames.TABLE_READ)
@@ -84,6 +82,13 @@ internal static class TableFunctions
     }
 
     private static ToolExecution Result(FunctionCall call, object value, string summary)
+        => ToolExecution.FromTable(call, SerializeResult(value), summary);
+
+    internal static TableSheet FindSheet(Attachment file, string name) =>
+        file.Sheets.FirstOrDefault(sheet => sheet.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+        ?? throw new FormatException($"Unknown worksheet '{name}'. Use table_list.");
+
+    internal static string SerializeResult(object value)
     {
         string json = JsonSerializer.Serialize(value);
         if (json.Length > MAX_RESULT_CHARACTERS)
@@ -91,7 +96,7 @@ internal static class TableFunctions
             throw new FormatException("Table output is too large. Narrow the range or grouping.");
         }
 
-        return ToolExecution.FromTable(call, json, summary);
+        return json;
     }
 
     private const int MAX_READ_CELLS = 200;

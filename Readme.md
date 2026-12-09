@@ -98,6 +98,35 @@ The following excerpt renders the recorded console output for the Excel task.
 
 The second query grouped shipped orders by region and returned East 20, West 22 and North 12. The two predictions were `23` and `West`. These fixtures exercised the official scorer with nine model requests, 5,115 reported tokens and web search disabled. The score applies only to the two bundled tasks.
 
+### Compare two annual tables by region
+
+The [sample workbook](examples/data-analysis/regional-units.xlsx) contains shipment counts for FY2023 and FY2024. The rows are in different orders, and each year includes one region absent from the other. From the repository root, ask a question that requires matching the records.
+
+```sh
+dotnet run --project src/SimpleAgent -- ask --file examples/data-analysis/regional-units.xlsx --no-web "Which region present in both annual reports had the steepest percentage decline in units shipped from FY2023 to FY2024?"
+```
+
+In the recorded run, `table_compare` matched seven regions. Vale shipped 74 units in FY2023 (B7) and 48 in FY2024 (B3). Its 35.1% decline was the steepest, even though Forest lost more units. The trace shows each pair of source cells and the change calculated locally.
+
+![Console showing table_compare joining FY2023 and FY2024 by region and ranking Vale first for a decline from 74 to 48 units.](docs/data-analysis.png)
+
+#### Comparison with v0.14.2
+
+Both versions ran the [same two original GAIA Level 2-style tasks](examples/data-analysis/metadata.jsonl) once, with the same workbook, `gpt-5.4-mini`, web access disabled, six model turns per task and a twelve-request batch cap. The scores below apply to these portfolio examples. Official GAIA validation data was unavailable for this comparison.
+
+| Question | Expected | v0.14.2 answer | v0.15.0 answer | Model requests, old → new | Local calls, old → new | Reported tokens, old → new |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| Largest increase in units | Ridge | Delta | Ridge | 4 → 6 | 4 → 5 | 3,554 → 7,001 |
+| Steepest percentage decline | Vale, −35.1% | `Vale,-35.1` | `Vale,-35.1` | 4 → 4 | 24 → 4 | 4,852 → 4,681 |
+
+The official scorer awarded **0/2 on v0.14.2** and **1/2 on v0.15.0**. For the first task, v0.15.0 initially guessed a column name, recovered by reading the headers and found Ridge's increase of 119 units. For the second, both predictions contained the right region and rounded value. The expected list element includes a literal percent sign, which both final answers omitted.
+
+After the [GAIA evaluator setup](#evaluate-a-gaia-split), run both tasks and choose a fresh output filename for each version.
+
+```sh
+dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/data-analysis/metadata.jsonl --output comparison-answers.jsonl --limit 2 --max-requests 12 --no-web
+```
+
 ### Read a chart and verify the arithmetic
 
 ```sh
@@ -400,6 +429,8 @@ NuGet restore supplies the English language data and native OCR packages. The re
 
 A CSV has one sheet named `CSV`. XLSX uses its saved cell values, including cached formula results, and date cells are exposed in ISO format. Workbook limits are 64 sheets, 500,000 cells and 32 MiB of expanded XLSX data. Each table output is capped at 16,000 characters. A smaller range or more selective filter can reduce it.
 
+**Comparing tables** uses `table_compare` with two inputs. Each selects a document handle (`local` or an opened web spreadsheet), a sheet, a header-based A1 range or the whole sheet, a key column and a numeric value column. The tool matches trimmed, case-sensitive keys and returns the first 1–10 rows sorted by signed change, with ordinal key order for ties. Choose absolute units (`right - left`) or percentage change (`100 × (right - left) / left`) and ascending or descending order. The result reports unmatched keys as counts, skips zero baselines in percentage rankings and includes the original cell addresses. Duplicate keys, missing keys in populated rows and nonnumeric matched values produce recoverable tool errors. The same 16,000-character table result limit applies.
+
 ## Reading the timeline
 
 `Available tools` lists the tools enabled at the start of the task. After a successful download, the model receives the PDF or table functions for the parsed format. For a supplied page or supported document link, the initial turn offers the local readers. Hosted search is also omitted from the turn immediately after a successful page read or document open. Below `Model answer`, each `Calculator` row shows an operation the local calculator actually executed, such as `4 × 2 = 8`, or a failed attempt. `Calculator  Not called` means the model returned its answer without invoking the local calculator, even if its answer contains an equation.
@@ -469,6 +500,7 @@ dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --
 | v0.13.0 | 199 | 2,032 / 2,173 (93.5%) | 1,705 / 1,954 (87.3%) |
 | v0.14.0 | 205 | 2,267 / 2,435 (93.1%) | 1,837 / 2,113 (86.9%) |
 | v0.14.2 | 214 | 2,357 / 2,527 (93.3%) | 1,827 / 2,095 (87.2%) |
+| v0.15.0 | 219 | 2,487 / 2,661 (93.5%) | 1,883 / 2,159 (87.2%) |
 
 | v0.4.0 layer | Lines | Branches |
 | --- | ---: | ---: |
@@ -514,6 +546,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.15.0** adds local comparisons across spreadsheet ranges, worksheets and opened documents. The inspector shows the join counts, ranked changes and source cells. [Example and measured results](#compare-two-annual-tables-by-region)
 
 **v0.14.2** validates document handles against the tools offered for each model turn. When a local spreadsheet and a downloaded workbook are both available, the model must identify which one to read. The OpenAI tool definitions and table queries share the same aggregate and filter names. The build also checks field naming and logger forwarding. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.14.2)
 

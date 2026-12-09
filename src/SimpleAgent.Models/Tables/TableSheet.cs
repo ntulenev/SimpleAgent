@@ -34,6 +34,20 @@ public sealed class TableSheet
         return column <= cells.Length ? cells[column - 1] : string.Empty;
     }
 
+    internal int FindColumn(CellRange range, string? name)
+    {
+        if (range.Bottom > Rows || range.Right > Columns)
+        {
+            throw new FormatException($"Range {range} is outside worksheet '{Name}'.");
+        }
+
+        var matches = Enumerable.Range(range.Left, range.Right - range.Left + 1)
+            .Where(column => name is not null && string.Equals(At(range.Top, column).Trim(), name.Trim(),
+                StringComparison.OrdinalIgnoreCase)).ToArray();
+        return matches.Length == 1 ? matches[0] :
+            throw new FormatException($"Expected one header named '{name}' in {range}.");
+    }
+
     /// <summary>Gets the worksheet name.</summary>
     public string Name { get; }
     /// <summary>Gets the number of physical rows.</summary>

@@ -47,6 +47,8 @@ public sealed class Toolbox : ILocalTools
             ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE => PdfFunctions.Definition(name,
                 task.Documents is null ? task.Attachment!.Pdf!.PageCount : null,
                 task.Documents?.HandlesFor(name, task.Attachment)),
+            ToolNames.TABLE_COMPARE => TableComparisonFunction.Definition(
+                task.Documents?.HandlesFor(name, task.Attachment) ?? [DocumentHandle.Local]),
             ToolNames.INTERACT_WEB_PAGE => InteractiveFunctions.Definition(),
             ToolNames.READ_WEB_PAGE => Function(name,
                 "Read one excerpt from a public HTTPS HTML page. Use a short literal phrase: for a table, the row " +
@@ -107,6 +109,7 @@ public sealed class Toolbox : ILocalTools
 
             return call.Name switch
             {
+                ToolNames.TABLE_COMPARE => TableComparisonFunction.Execute(call, args, attachment, catalog),
                 ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE when attachment?.Pdf is { } pdf =>
                     PdfFunctions.Execute(call, args, pdf),
                 ToolNames.DOCX_FIND when attachment?.Word is { } word => ToolExecution.FromWord(call,
