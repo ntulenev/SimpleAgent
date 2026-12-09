@@ -16,7 +16,7 @@ internal static class SpreadsheetReader
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
     }
 
-    internal static async Task<Attachment> LoadAsync(FileStream file, string name, bool csv, CancellationToken token)
+    internal static async Task<Attachment> LoadAsync(Stream file, string name, bool csv, CancellationToken token)
     {
         if (file.Length > MAX_BYTES)
         {
@@ -93,7 +93,7 @@ internal static class SpreadsheetReader
         _ => Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty
     };
 
-    private const int MAX_BYTES = 4 * 1024 * 1024;
+    internal const int MAX_BYTES = 4 * 1024 * 1024;
     private const int MAX_EXPANDED_BYTES = 32 * 1024 * 1024;
     private const int MAX_CELLS = 500_000;
     private const int MAX_SHEETS = 64;

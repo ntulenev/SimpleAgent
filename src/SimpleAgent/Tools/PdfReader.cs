@@ -9,7 +9,7 @@ namespace SimpleAgent.Tools;
 /// <summary>Extracts bounded selectable PDF text locally before a model request can begin.</summary>
 internal static class PdfReader
 {
-    internal static async Task<Attachment> LoadAsync(FileStream file, string name, CancellationToken token)
+    internal static async Task<Attachment> LoadAsync(Stream file, string name, CancellationToken token)
     {
         if (file.Length is 0 or > MAX_BYTES)
         {
@@ -53,5 +53,5 @@ internal static class PdfReader
         }
     }
 
-    private const int MAX_BYTES = 2 * 1024 * 1024;
+    internal const int MAX_BYTES = 2 * 1024 * 1024;
 }

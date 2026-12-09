@@ -5,6 +5,18 @@ namespace SimpleAgent.Models.Runs;
 /// <summary>Limits the attachment content submitted across all tool calls in a single task.</summary>
 public sealed class AttachmentAllowance
 {
+    /// <summary>Creates a fresh allowance for one agent run.</summary>
+    /// <param name="webDocumentsEnabled">Whether the run can fetch external documents.</param>
+    public AttachmentAllowance(bool webDocumentsEnabled = false)
+    {
+        WebDocumentsEnabled = webDocumentsEnabled;
+    }
+
+    /// <summary>Gets whether external document downloads are authorized.</summary>
+    public bool WebDocumentsEnabled { get; }
+    /// <summary>Gets the catalog shared by all turns in this run.</summary>
+    public DocumentCatalog Documents { get; } = new();
+
     /// <summary>Reserves the only transcription attempt for this task before a request can be sent.</summary>
     public bool TryStartTranscription() => Interlocked.Exchange(ref _transcriptionStarted, 1) == 0;
 

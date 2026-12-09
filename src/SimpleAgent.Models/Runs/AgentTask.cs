@@ -13,8 +13,9 @@ public sealed class AgentTask
     /// <param name="attachment">The optional document snapshot.</param>
     /// <param name="answerOnly">Whether the answer is used for exact-match evaluation.</param>
     /// <param name="exportReport">Whether the user supplied a report destination.</param>
+    /// <param name="allowWebDocuments">Whether a web-enabled session can download public documents.</param>
     public AgentTask(string question, bool web, Attachment? attachment, bool answerOnly = false,
-        bool exportReport = false)
+        bool exportReport = false, bool allowWebDocuments = true)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(question);
         Question = question;
@@ -60,8 +61,46 @@ public sealed class AgentTask
             tools.Add(ToolNames.WRITE_REPORT);
         }
 
+        if (web && allowWebDocuments)
+        {
+            tools.Add(ToolNames.OPEN_DOCUMENT);
+        }
+
         Tools = tools.ToImmutable();
     }
+
+    /// <summary>Builds the next model turn with the readers for all opened documents.</summary>
+    /// <param name="documents">The current task's document handles.</param>
+    public AgentTask WithDocuments(DocumentCatalog documents)
+    {
+        ArgumentNullException.ThrowIfNull(documents);
+        if (documents.Count == 0 || !Tools.Contains(ToolNames.OPEN_DOCUMENT))
+        {
+            return this;
+        }
+
+        var turn = (AgentTask)MemberwiseClone();
+        turn.Documents = documents;
+        var tools = Tools.ToBuilder();
+        if (!tools.Contains(ToolNames.PDF_SEARCH) && documents.Handles(ToolNames.PDF_SEARCH, null).Length > 0)
+        {
+            tools.Add(ToolNames.PDF_SEARCH);
+            tools.Add(ToolNames.PDF_READ_PAGE);
+        }
+
+        if (!tools.Contains(ToolNames.TABLE_LIST) && documents.Handles(ToolNames.TABLE_LIST, null).Length > 0)
+        {
+            tools.Add(ToolNames.TABLE_LIST);
+            tools.Add(ToolNames.TABLE_READ);
+            tools.Add(ToolNames.TABLE_QUERY);
+        }
+
+        turn.Tools = tools.ToImmutable();
+        return turn;
+    }
+
+    /// <summary>Gets the catalog available to the current model turn.</summary>
+    public DocumentCatalog? Documents { get; private set; }
 
     /// <summary>Gets whether the provider must return just the requested answer.</summary>
     public bool AnswerOnly { get; }
@@ -71,5 +110,5 @@ public sealed class AgentTask
     /// <summary>Gets the one document the user supplied.</summary>
     public Attachment? Attachment { get; }
     /// <summary>Gets the tool names used by both the provider and the trace.</summary>
-    public ImmutableArray<string> Tools { get; }
+    public ImmutableArray<string> Tools { get; private set; }
 }

@@ -23,7 +23,7 @@ public sealed class DomainInvariantTests
         var document = Attachment.FromUtf8("file.txt", []);
         Assert.Equal<string>([ToolNames.CALCULATOR], new AgentTask("Hello", false, null).Tools);
         var task = new AgentTask("Read this.", true, document);
-        Assert.Equal<string>([ToolNames.WEB, ToolNames.CALCULATOR, ToolNames.READ_FILE], task.Tools);
+        Assert.Equal<string>([ToolNames.WEB, ToolNames.CALCULATOR, ToolNames.READ_FILE, ToolNames.OPEN_DOCUMENT], task.Tools);
         Assert.Same(document, task.Attachment);
         Assert.Throws<ArgumentException>(() => new AgentTask(" ", false, null));
     }

@@ -120,6 +120,42 @@ The chart and dispatch note also have an original two-task GAIA-format manifest.
 dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/media/metadata.jsonl --output media-answers.jsonl --limit 2 --max-requests 6 --no-web
 ```
 
+### Read a public PDF or Excel workbook by URL
+
+Paste a direct HTTPS document link into the question. For example, read one physical cell in the pandas test workbook.
+
+```sh
+dotnet run --project src/SimpleAgent -- ask "In the workbook at https://raw.githubusercontent.com/pandas-dev/pandas/v2.2.3/pandas/tests/io/data/excel/test1.xlsx what is the value of Sheet1!E3 rounded to four decimal places? Use the workbook as evidence. If you cannot verify it, say so."
+```
+
+The trace shows `open_document` returning handle `web1` for the four-sheet workbook. On the next turn, `table_read` requests `E3` on `Sheet1` and returns `{"E3":"0.212549316967"}`. The final answer is **0.2125**. [Workbook used in the run](https://raw.githubusercontent.com/pandas-dev/pandas/v2.2.3/pandas/tests/io/data/excel/test1.xlsx)
+
+![Live console showing the HTTPS workbook download, the read of Sheet1!E3, the exact cell value and the rounded answer.](docs/web-document-reader.png)
+
+The PDF example asks for a table entry and its physical page.
+
+```sh
+dotnet run --project src/SimpleAgent -- ask "In the PDF at https://www.w3.org/WAI/WCAG21/working-examples/pdf-table/table.pdf how many ballots were completed in the Mobility row, and on which physical page? Use the document as evidence. If you cannot verify it, say so."
+```
+
+#### Comparison with v0.9.0
+
+Both builds received the questions above with web access enabled, no local attachment, the same `gpt-5.4-mini` model and a five-turn ceiling. The PDF is 66,887 bytes and the workbook is 12,074 bytes. The expected answers were checked against the W3C table and the workbook's saved E3 value. [W3C source PDF](https://www.w3.org/WAI/WCAG21/working-examples/pdf-table/table.pdf)
+
+| Task | Version | Observed tools and answer | Model turns | Reported tokens |
+| --- | --- | --- | ---: | ---: |
+| PDF, Mobility row | v0.9.0 | Hosted web search found **3 completed ballots, page 1**. | 1 | 5,175 |
+| PDF, Mobility row | v0.10.0 | `open_document` → `pdf_search` → `pdf_read_page`. The reader rejected page 0, then returned page 1. Answer **3 completed ballots, page 1**. | 5 | 16,401 |
+| XLSX, Sheet1!E3 | v0.9.0 | Hosted web search attempted to open the workbook. The model reported that it could not verify the cell. | 1 | 4,914 |
+| XLSX, Sheet1!E3 | v0.10.0 | `open_document` → `table_read`. Answer **0.2125**. | 3 | 6,254 |
+
+Replay the two recorded v0.10.0 runs offline without an API key or another download.
+
+```sh
+dotnet run --project src/SimpleAgent -- replay examples/web-documents/pdf.jsonl
+dotnet run --project src/SimpleAgent -- replay examples/web-documents/xlsx.jsonl
+```
+
 ### Calculate an order total from a voice note
 
 The bundled MP3 contains a short, locally synthesized English order. The question leaves both the quantity and the price in the recording. [Listen to the voice note](examples/audio/order-note.mp3)
@@ -193,18 +229,22 @@ Playback reads only the recording and renders the events in order. It works offl
 | `--record run.jsonl` | Saves the visible trace of a completed live task. |
 | `replay run.jsonl [--plain]` | Plays a saved trace offline without a key. |
 | `--file path` | Selects one attachment. Text, Markdown and JSON support 32 KiB. CSV and XLSX support 4 MiB. PNG, JPEG and PDF support 2 MiB. WAV and MP3 voice notes support 12 MiB and up to 30 seconds. |
-| `--no-web` | Removes hosted web search from the live toolbox. |
+| `--no-web` | Disables hosted web search and public document downloads for the task. |
 | `--plain` | Disables color, animation and replay pacing. Redirecting standard output or setting `NO_COLOR` also enables plain mode. |
 | `--help` | Prints usage and exits. Running without arguments also shows help. |
 | `Ctrl+C` | Cancels the active run and its in-flight request. |
 
 **Web search** runs on OpenAI. The timeline shows the provider's start, search and completion events, followed by the search action when supplied. The answer preserves inline citations and lists the source titles and URLs returned by the API. [OpenAI web search](https://developers.openai.com/api/docs/guides/tools-web-search)
 
+**Web document reader** fetches public HTTPS PDFs, UTF-8 CSVs and XLSX workbooks in the console process. A direct link ending in `.pdf`, `.csv` or `.xlsx` selects `open_document` on the first turn. The model can also open a document link it finds during research. A download endpoint can identify its format through its media type or suggested filename. The tool returns the final URL, a handle such as `web1` and the page or sheet count. Subsequent PDF and table calls select a handle. The original `--file` attachment is available as `local` when both sources are present.
+
+Downloads use a separate HTTP client with no API credentials, cookies or proxy. The client checks every redirect, resolves the host to public addresses and connects to one of the checked addresses. Each download has a 20-second deadline and a four-redirect limit. A task keeps up to three distinct parsed documents in memory. Reopening a cached URL reuses its snapshot. The PDF limit is 2 MiB and the CSV/XLSX limit is 4 MiB, including for streamed responses of unknown length. All PDF excerpts share the task's 4,096-character allowance. Workbook expansion, cell, range and result limits apply to downloaded sheets. The API receives excerpts and tool results. The GAIA request counter counts calls to OpenAI, including subsequent model turns.
+
 **Calculator** takes an operation (`add`, `subtract`, `multiply`, `divide`) and two .NET decimal operands. Invalid input, overflow and division by zero return a tool error that the model can correct on a subsequent turn.
 
 **File reader** snapshots the user-selected file before the first turn and advertises its basename. The function takes no path argument. Calling it sends the full validated text back to the model. The trace shows up to 180 characters of each argument or result preview. Small UTF-8 CSV files also retain this raw text view.
 
-**PDF tools** extract selectable text locally with PdfPig. Inputs are limited to 2 MiB, 32 physical pages and 200,000 extracted characters. Encrypted documents and scans without selectable text are rejected before the first API request. Search is case-insensitive and treats consecutive whitespace as one space. It returns up to three matching pages, with at most 180 characters of context each. Page reads return up to 1,200 characters and a continuation offset for longer pages. Page numbers start at 1 and offsets start at 0. Across a task the combined PDF results, including headers, can contain up to 4,096 characters. The API receives the requested excerpts. The PDF bytes and embedded images stay on the machine. [PdfPig text extraction](https://github.com/UglyToad/PdfPig#reading-text-from-a-pdf)
+**PDF tools** extract selectable text locally with PdfPig. Inputs are limited to 2 MiB, 32 physical pages and 200,000 extracted characters. The local parser rejects encrypted documents and scans without selectable text. Search is case-insensitive and treats consecutive whitespace as one space. It returns up to three matching pages, with at most 180 characters of context each. Page reads return up to 1,200 characters and a continuation offset for longer pages. Page numbers start at 1 and offsets start at 0. Across a task the combined PDF results, including headers, can contain up to 4,096 characters. The API receives the requested excerpts. The PDF bytes and embedded images stay on the machine. [PdfPig text extraction](https://github.com/UglyToad/PdfPig#reading-text-from-a-pdf)
 
 **Voice notes** support MP3 and integer PCM WAV, mono or stereo, sampled at 8–48 kHz. The reader decodes locally, measures the sample frames and rejects audio over 30 seconds before contacting OpenAI. Exactly 30 seconds is accepted. When the model calls `transcribe_audio`, the tool uploads only the decoded audio as a mono WAV to `/v1/audio/transcriptions`. Only the transcript is returned to the reasoning model. Once an upload is attempted, every later transcription call in that task returns a tool error, including after a timeout or provider failure. A new task has its own allowance. Trace recordings include the displayed transcript preview. [OpenAI file transcription](https://developers.openai.com/api/docs/guides/speech-to-text)
 
@@ -216,7 +256,7 @@ A CSV has one sheet named `CSV`. XLSX uses its saved cell values, including cach
 
 ## Reading the timeline
 
-`Available tools` lists the tools offered to the model. Below `Model answer`, each `Calculator` row shows an operation the local calculator actually executed, such as `4 × 2 = 8`, or a failed attempt. `Calculator  Not called` means the model returned its answer without invoking the local calculator, even if its answer contains an equation.
+`Available tools` lists the tools enabled at the start of the task. After a successful download, the model receives the PDF or table functions for the parsed format. Hosted search is left out of the direct-link opening turn and the turn immediately after a successful open. Below `Model answer`, each `Calculator` row shows an operation the local calculator actually executed, such as `4 × 2 = 8`, or a failed attempt. `Calculator  Not called` means the model returned its answer without invoking the local calculator, even if its answer contains an equation.
 
 The left column measures seconds from the start of the trace. A diamond opens a model turn or local function. Indented rows show the observed events, arguments and results. Model rows carry response IDs and request durations. Function rows carry call IDs so a result can be matched to the request that produced it. The terminal keeps completed rows visible while a spinner marks the active request.
 
@@ -277,6 +317,7 @@ dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --
 | v0.6.0 | 101 | 1,079 / 1,165 (92.6%) | 787 / 892 (88.2%) |
 | v0.8.0 | 115 | 1,241 / 1,334 (93.0%) | 906 / 1,024 (88.5%) |
 | v0.9.0 | 128 | 1,380 / 1,485 (92.9%) | 996 / 1,131 (88.1%) |
+| v0.10.0 | 166 | 1,584 / 1,706 (92.8%) | 1,198 / 1,353 (88.5%) |
 
 | v0.4.0 layer | Lines | Branches |
 | --- | ---: | ---: |
@@ -321,6 +362,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.10.0** adds public HTTPS document reading for PDF, CSV and XLSX, with a comparison against v0.9.0 and two replayable live runs. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.10.0)
 
 **v0.9.0** adds WAV and MP3 voice notes, a 30-second limit and one transcription attempt per task. Includes a spoken order, its live calculator trace and an offline replay. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.9.0)
 

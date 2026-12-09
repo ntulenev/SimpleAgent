@@ -26,7 +26,7 @@ internal sealed class ConsoleSession
     {
         var attachment = command.File is null ? null : await AttachmentReader.LoadAsync(command.File, token);
         var task = new AgentTask(command.Question, command.Web, attachment, command.Evaluation is not null,
-            command.Report is not null);
+            command.Report is not null, allowWebDocuments: !command.Demo);
         _trace.Begin(command, task, _model);
         var result = await _trace.WaitAsync(() => _runner.RunAsync(task, token));
         if (command.Report is not null &&

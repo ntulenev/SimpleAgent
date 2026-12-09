@@ -42,13 +42,13 @@ public sealed class AgentRunner
     public async Task<RunResult> RunAsync(AgentTask task, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(task);
-        var allowance = new AttachmentAllowance();
+        var allowance = new AttachmentAllowance(task.Tools.Contains(ToolNames.OPEN_DOCUMENT));
         List<ToolContinuation> history = [];
         for (int turn = 1; turn <= _maxTurns; turn++)
         {
             token.ThrowIfCancellationRequested();
             _observer.ModelStarted(turn);
-            var response = await _client.SendAsync(task, history.LastOrDefault(), token);
+            var response = await _client.SendAsync(task.WithDocuments(allowance.Documents), history.LastOrDefault(), token);
             _observer.ModelFinished(response);
             if (response.Calls.IsEmpty)
             {
