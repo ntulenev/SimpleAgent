@@ -1,0 +1,2 @@
+{"task_id":"sample-docx-paragraph","Question":"In the attached dispatch brief, what is the collection cutoff under Evening handover? Return the time in HH:MM format.","Level":"1","Final answer":"18:35","file_name":"dispatch-brief.docx"}
+{"task_id":"sample-docx-table","Question":"In the Packing list table of the attached dispatch brief, how many sealed crates are assigned to Elm Quay? Return only the number.","Level":"1","Final answer":"17","file_name":"dispatch-brief.docx"}

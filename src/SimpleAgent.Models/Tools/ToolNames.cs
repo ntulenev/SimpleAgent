@@ -15,6 +15,8 @@ public static class ToolNames
     public const string TRANSCRIBE_AUDIO = "transcribe_audio";
     /// <summary>Supplies a reduced image for visual inspection.</summary>
     public const string INSPECT_IMAGE = "inspect_image";
+    /// <summary>Finds a paragraph or table row in a Word attachment.</summary>
+    public const string DOCX_FIND = "docx_find";
     /// <summary>Searches the selected PDF for a phrase.</summary>
     public const string PDF_SEARCH = "pdf_search";
     /// <summary>Reads a bounded excerpt from a numbered PDF page.</summary>

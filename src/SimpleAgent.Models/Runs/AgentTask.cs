@@ -38,6 +38,11 @@ public sealed class AgentTask
             tools.Add(ToolNames.TRANSCRIBE_AUDIO);
         }
 
+        if (attachment?.Word is not null)
+        {
+            tools.Add(ToolNames.DOCX_FIND);
+        }
+
         if (attachment?.Pdf is not null)
         {
             tools.Add(ToolNames.PDF_SEARCH);
