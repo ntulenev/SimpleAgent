@@ -63,6 +63,16 @@ public sealed class CellRange
         return (row, column);
     }
 
+    /// <summary>Formats a physical row and column as an A1 address.</summary>
+    /// <param name="row">The one-based physical row.</param>
+    /// <param name="column">The one-based physical column.</param>
+    public static string Address(int row, int column)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(row);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(column);
+        return string.Create(CultureInfo.InvariantCulture, $"{ColumnLabel(column)}{row}");
+    }
+
     private static string ColumnLabel(int column)
     {
         string label = string.Empty;
@@ -78,7 +88,7 @@ public sealed class CellRange
 
     /// <inheritdoc/>
     public override string ToString() =>
-        string.Create(CultureInfo.InvariantCulture, $"{ColumnLabel(Left)}{Top}:{ColumnLabel(Right)}{Bottom}");
+        string.Create(CultureInfo.InvariantCulture, $"{Address(Top, Left)}:{Address(Bottom, Right)}");
 
     /// <summary>Gets the first row.</summary>
     public int Top { get; }

@@ -24,19 +24,28 @@ public sealed class Toolbox : ILocalTools
     /// <summary>Creates a toolbox with a transcription client and an optional authorized report writer.</summary>
     /// <param name="transcription">The audio transcription transport.</param>
     /// <param name="reports">The report writer when export is enabled.</param>
-    public Toolbox(TranscriptionClient transcription, IReportWriter? reports)
+    /// <param name="documents">The public document reader when web access is enabled.</param>
+    public Toolbox(TranscriptionClient transcription, IReportWriter? reports, IWebDocumentReader? documents = null)
     {
         ArgumentNullException.ThrowIfNull(transcription);
         _transcription = transcription;
+        _documents = documents;
         _reports = reports;
     }
 
-    internal static IEnumerable<object> Definitions(AgentTask task) => task.Tools.Select<string, object>(name =>
+    internal static IEnumerable<object> Definitions(AgentTask task, bool includeSearch = true) =>
+        task.Tools.Where(name => includeSearch || name != ToolNames.WEB).Select<string, object>(name =>
         name switch
         {
-            ToolNames.TABLE_LIST or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY => TableFunctions.Definition(name),
+            ToolNames.TABLE_LIST or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY => TableFunctions.Definition(name,
+                task.Documents?.Handles(name, task.Attachment)),
             ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE => PdfFunctions.Definition(name,
-                task.Attachment!.Pdf!.PageCount),
+                task.Documents is null ? task.Attachment!.Pdf!.PageCount : null,
+                task.Documents?.Handles(name, task.Attachment)),
+            ToolNames.OPEN_DOCUMENT => Function(name,
+                "Open a direct public HTTPS PDF, CSV or XLSX link. Returns a document handle. " +
+                "Use the PDF or table functions on the next turn to inspect its contents.",
+                new { url = new { type = "string" } }, ["url"]),
             ToolNames.TRANSCRIBE_AUDIO => Function(name,
                 "Transcribe the attached voice note once with OpenAI. Use the transcript for spoken facts.",
                 new Dictionary<string, object>(), []),
@@ -60,7 +69,9 @@ public sealed class Toolbox : ILocalTools
         });
 
     /// <inheritdoc/>
-    public ToolExecution Execute(FunctionCall call, Attachment? attachment)
+    public ToolExecution Execute(FunctionCall call, Attachment? attachment) => Execute(call, attachment, null);
+
+    private ToolExecution Execute(FunctionCall call, Attachment? attachment, DocumentCatalog? catalog)
     {
         ArgumentNullException.ThrowIfNull(call);
         try
@@ -70,6 +81,16 @@ public sealed class Toolbox : ILocalTools
             if (args.ValueKind != JsonValueKind.Object)
             {
                 throw new FormatException("Expected a JSON object.");
+            }
+
+            if (call.Name is ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE or ToolNames.TABLE_LIST
+                or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY && args.TryGetProperty("document", out var selected))
+            {
+                string handle = selected.GetString() ?? throw new FormatException("Expected a document handle.");
+                if (handle != DocumentCatalog.LOCAL_HANDLE)
+                {
+                    attachment = catalog?.Get(handle).File ?? throw new FormatException("Unknown web document handle.");
+                }
             }
 
             return call.Name switch
@@ -101,9 +122,14 @@ public sealed class Toolbox : ILocalTools
         ArgumentNullException.ThrowIfNull(call);
         ArgumentNullException.ThrowIfNull(allowance);
         token.ThrowIfCancellationRequested();
+        if (call.Name == ToolNames.OPEN_DOCUMENT)
+        {
+            return await OpenDocumentAsync(call, allowance, token);
+        }
+
         if (call.Name != ToolNames.TRANSCRIBE_AUDIO)
         {
-            return Execute(call, attachment);
+            return Execute(call, attachment, allowance.Documents);
         }
 
         if (attachment?.Audio is not { } audio || _transcription is null)
@@ -132,6 +158,46 @@ public sealed class Toolbox : ILocalTools
         return await _transcription.TranscribeAsync(call, audio, token);
     }
 
+    private async Task<ToolExecution> OpenDocumentAsync(FunctionCall call, AttachmentAllowance allowance,
+        CancellationToken token)
+    {
+        if (!allowance.WebDocumentsEnabled || _documents is null)
+        {
+            return ToolExecution.Failed(call, "Web document access is disabled.");
+        }
+
+        try
+        {
+            using var args = JsonDocument.Parse(call.Arguments);
+            if (!Uri.TryCreate(args.RootElement.Required("url"), UriKind.Absolute, out var address) ||
+                address.Scheme != Uri.UriSchemeHttps)
+            {
+                throw new FormatException("Expected an absolute public HTTPS document URL.");
+            }
+
+            var url = new UriBuilder(address) { Fragment = string.Empty }.Uri;
+            var catalog = allowance.Documents;
+            string? handle = catalog.Find(url);
+            if (handle is null)
+            {
+                if (catalog.Count >= DocumentCatalog.MAX_DOCUMENTS)
+                {
+                    throw new InvalidDataException("The task's web document limit has been reached.");
+                }
+
+                handle = catalog.Add(url, await _documents.ReadAsync(url, token));
+            }
+
+            return ToolExecution.FromDocument(call, handle, catalog.Get(handle));
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or HttpRequestException or TimeoutException
+            or FormatException or JsonException or ArgumentException or InvalidOperationException or NotSupportedException
+            or KeyNotFoundException)
+        {
+            return ToolExecution.Failed(call, ex.Message);
+        }
+    }
+
     private static Calculation Calculate(JsonElement args)
     {
         decimal left = args.GetProperty("left").GetDecimal();
@@ -145,8 +211,19 @@ public sealed class Toolbox : ILocalTools
         return Calculation.Evaluate(value, left, right);
     }
 
-    internal static object Function(string name, string description, object properties, string[] required) =>
-        new
+    internal static object Function(string name, string description, object properties, string[] required,
+        string[]? handles = null)
+    {
+        if (handles is not null)
+        {
+            var fields = JsonSerializer.SerializeToElement(properties).EnumerateObject()
+                .ToDictionary(property => property.Name, property => (object)property.Value);
+            fields["document"] = new { type = "string", @enum = handles };
+            properties = fields;
+            required = [.. required, "document"];
+        }
+
+        return new
         {
             type = "function",
             name,
@@ -154,7 +231,9 @@ public sealed class Toolbox : ILocalTools
             strict = true,
             parameters = new { type = "object", properties, required, additionalProperties = false }
         };
+    }
 
+    private readonly IWebDocumentReader? _documents;
     private readonly TranscriptionClient? _transcription;
     private readonly IReportWriter? _reports;
     private static readonly Dictionary<string, ArithmeticOperation> Operations =

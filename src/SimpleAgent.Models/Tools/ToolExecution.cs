@@ -17,6 +17,25 @@ public sealed class ToolExecution
         Error = error;
     }
 
+    /// <summary>Records the handle and origin of a locally parsed download.</summary>
+    /// <param name="call">The originating open_document call.</param>
+    /// <param name="handle">The task-local handle for subsequent reads.</param>
+    /// <param name="document">The opened document and final address.</param>
+    public static ToolExecution FromDocument(FunctionCall call, string handle, WebDocument document)
+    {
+        RequireTool(call, ToolNames.OPEN_DOCUMENT);
+        var file = document.File;
+        string details = file.Pdf is { } pdf ? $"{pdf.PageCount} PDF page(s)" : $"{file.Sheets.Length} sheet(s)";
+        string receipt = $"{handle} · {file.Name} · {details} · {document.Source.AbsoluteUri}";
+        return new ToolExecution(call, receipt, null, null)
+        {
+            DocumentSource = new SourceCitation(file.Name, document.Source.AbsoluteUri)
+        };
+    }
+
+    /// <summary>Gets the verified source address of a document opened in this run.</summary>
+    public SourceCitation? DocumentSource { get; private init; }
+
     /// <summary>Records the receipt from publishing a Markdown report.</summary>
     /// <param name="call">The originating export call.</param>
     /// <param name="receipt">The writer's confirmation.</param>

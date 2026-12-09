@@ -9,12 +9,12 @@ namespace SimpleAgent.OpenAI;
 /// <summary>Maps the three table tool contracts to bounded workbook operations.</summary>
 internal static class TableFunctions
 {
-    internal static object Definition(string name) => name switch
+    internal static object Definition(string name, string[]? handles = null) => name switch
     {
         ToolNames.TABLE_LIST => Toolbox.Function(name,
-            "List worksheet names and dimensions. CSV files have a single sheet named CSV.", new { }, []),
+            "List worksheet names and dimensions. CSV files have a single sheet named CSV.", new { }, [], handles),
         ToolNames.TABLE_READ => Toolbox.Function(name, "Read an A1 rectangle of up to 200 cells, including headers.",
-            new { sheet = Text, range = Text }, ["sheet", "range"]),
+            new { sheet = Text, range = Text }, ["sheet", "range"], handles),
         ToolNames.TABLE_QUERY => Toolbox.Function(name,
             "Aggregate a header-based rectangle. Null range selects the whole sheet. Use exact column headers. " +
             "Filters combine with AND. Use null group_by for one total and null value_column for count.",
@@ -24,7 +24,7 @@ internal static class TableFunctions
                 filters = new { type = "array", items = FilterSchema },
                 operation = new { type = "string", @enum = new[] { "count", "sum", "min", "max", "average" } },
                 value_column = OptionalText, group_by = OptionalText
-            }, ["sheet", "range", "filters", "operation", "value_column", "group_by"]),
+            }, ["sheet", "range", "filters", "operation", "value_column", "group_by"], handles),
         _ => throw new InvalidOperationException("Unknown table function.")
     };
 
@@ -48,6 +48,20 @@ internal static class TableFunctions
             if ((long)rows * columns > MAX_READ_CELLS)
             {
                 throw new FormatException("Select a smaller range of at most 200 cells.");
+            }
+
+            if (args.TryGetProperty("document", out _))
+            {
+                var cells = new Dictionary<string, string>();
+                for (int row = range.Top; row <= range.Bottom; row++)
+                {
+                    for (int column = range.Left; column <= range.Right; column++)
+                    {
+                        cells[CellRange.Address(row, column)] = sheet.At(row, column);
+                    }
+                }
+
+                return Result(call, cells, $"{sheet.Name} · {range} · {cells.Count} cell(s)");
             }
 
             var values = Enumerable.Range(range.Top, rows).Select(row =>
