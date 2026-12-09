@@ -1,0 +1,2 @@
+{"task_id":"sample-ocr-order","Question":"What is the order number on page 2 of the attached dispatch scan? Return only the order number.","Level":"1","Final answer":"NT-48271","file_name":"dispatch-scan.pdf"}
+{"task_id":"sample-ocr-departures","Question":"According to the attached departures screen, what time is the last train to York? Return the 24-hour time.","Level":"1","Final answer":"21:47","file_name":"departures.png"}

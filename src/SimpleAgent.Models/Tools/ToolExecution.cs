@@ -70,6 +70,16 @@ public sealed class ToolExecution
         return new(call, text, null, null);
     }
 
+    /// <summary>Records the labeled excerpt from a local OCR call.</summary>
+    /// <param name="call">The originating function call.</param>
+    /// <param name="excerpt">The recognized lines and source geometry.</param>
+    public static ToolExecution FromOcr(FunctionCall call, string excerpt)
+    {
+        RequireTool(call, ToolNames.OCR_READ);
+        ArgumentException.ThrowIfNullOrWhiteSpace(excerpt);
+        return new(call, excerpt, null, null);
+    }
+
     /// <summary>Records the full text returned by the document reader.</summary>
     /// <param name="call">The originating function call.</param>
     /// <param name="text">The tool's full text result, including empty documents.</param>

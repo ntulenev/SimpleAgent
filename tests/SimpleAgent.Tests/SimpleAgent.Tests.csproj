@@ -10,6 +10,7 @@
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <None Include="../../examples/audio/order-note.mp3" Link="audio/order-note.mp3" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../examples/docx/*.docx" Link="docx/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../examples/ocr/*" Link="ocr/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../examples/media/*" Link="media/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../examples/gaia-tables/*" Link="tables/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/SimpleAgent/SimpleAgent.csproj" />

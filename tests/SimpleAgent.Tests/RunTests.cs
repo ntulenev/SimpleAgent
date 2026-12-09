@@ -291,7 +291,7 @@ public sealed partial class RunTests
 
         var first = handler.Requests[0];
         Assert.Equal("Compare orders.", first.GetProperty("input").GetString());
-        Assert.Equal(["calculator", "inspect_image"], first.GetProperty("tools").EnumerateArray()
+        Assert.Equal(["calculator", "inspect_image", "ocr_read"], first.GetProperty("tools").EnumerateArray()
             .Select(tool => tool.GetProperty("name").GetString()));
         var results = handler.Requests[1].GetProperty("input");
         Assert.Equal("a", results[0].GetProperty("call_id").GetString());
@@ -403,7 +403,7 @@ public sealed partial class RunTests
     [InlineData(2097153, 0)]
     [InlineData(0, 1)]
     [InlineData(0, 33)]
-    public async Task InvalidOrImageOnlyPdfsMakeNoApiRequestsAsync(int junkBytes, int blankPages)
+    public async Task InvalidOrBlankPdfsMakeNoApiRequestsAsync(int junkBytes, int blankPages)
     {
         string path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.PDF");
         try
@@ -546,7 +546,8 @@ public sealed partial class RunTests
     private sealed class Session : IDisposable
     {
         public Session(HttpMessageHandler handler, int maxTurns = 6, int timeoutSeconds = 120, bool interactive = false,
-            IReportWriter? reports = null, IWebDocumentReader? documents = null, IWebPageReader? pages = null)
+            IReportWriter? reports = null, IWebDocumentReader? documents = null, IWebPageReader? pages = null,
+            IOcrReader? ocr = null)
         {
             var console = AnsiConsole.Create(new AnsiConsoleSettings
             {
@@ -560,7 +561,7 @@ public sealed partial class RunTests
             var runOptions = Options.Create(new RunOptions { MaxTurns = maxTurns });
             var trace = new RunTrace(console);
             var runner = new AgentRunner(new ResponsesClient(_client, options, trace),
-                new Toolbox(new TranscriptionClient(_client, options, trace), reports, documents, pages), trace,
+                new Toolbox(new TranscriptionClient(_client, options, trace), reports, documents, pages, ocr), trace,
                 runOptions, Logger);
             ConsoleSession = new ConsoleSession(runner, trace, options);
         }

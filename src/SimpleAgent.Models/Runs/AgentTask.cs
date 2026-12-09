@@ -54,6 +54,11 @@ public sealed class AgentTask
             tools.Add(ToolNames.INSPECT_IMAGE);
         }
 
+        if (attachment?.Ocr is not null)
+        {
+            tools.Add(ToolNames.OCR_READ);
+        }
+
         if (attachment is { Sheets.IsEmpty: false })
         {
             tools.Add(ToolNames.TABLE_LIST);

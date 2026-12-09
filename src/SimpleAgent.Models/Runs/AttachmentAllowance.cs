@@ -17,6 +17,9 @@ public sealed class AttachmentAllowance
     /// <summary>Gets the catalog shared by all turns in this run.</summary>
     public DocumentCatalog Documents { get; } = new();
 
+    /// <summary>Reserves a local OCR attempt before rendering or recognizing a page.</summary>
+    public bool TryReadOcr() => Interlocked.Increment(ref _ocrReads) <= MAX_OCR_READS;
+
     /// <summary>Reserves one HTML fetch before sending the request.</summary>
     public bool TryReadPage() => WebDocumentsEnabled && Interlocked.Increment(ref _pageReads) <= MAX_PAGE_READS;
 
@@ -66,6 +69,8 @@ public sealed class AttachmentAllowance
     private const int MAX_WORD_CHARACTERS = 4096;
     private const int MAX_PAGE_READS = 3;
     private int _remainingWordCharacters = MAX_WORD_CHARACTERS;
+    private const int MAX_OCR_READS = 2;
+    private int _ocrReads;
     private int _pageReads;
     private int _remainingPdfCharacters = MAX_PDF_CHARACTERS;
     private bool _imageUsed;

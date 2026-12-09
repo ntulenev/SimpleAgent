@@ -34,14 +34,23 @@ internal static class ImageReader
             throw new InvalidDataException("Unable to decode the attached PNG or JPEG.");
         }
 
-        var origin = codec.EncodedOrigin;
+        using var preview = RenderUpright(bitmap, codec.EncodedOrigin, ImagePreview.MAX_EDGE);
+        using var image = SKImage.FromBitmap(preview);
+        using var encoded = image.Encode(SKEncodedImageFormat.Jpeg, JPEG_QUALITY);
+        return Attachment.FromImage(name, new ImagePreview(preview.Width, preview.Height, encoded.AsSpan()),
+            OcrSource.FromImage(source));
+    }
+
+    internal static SKBitmap RenderUpright(SKBitmap bitmap, SKEncodedOrigin origin, int maxEdge)
+    {
+        int width = bitmap.Width, height = bitmap.Height;
         bool swap = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop
             or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
         int orientedWidth = swap ? height : width, orientedHeight = swap ? width : height;
-        double scale = Math.Min(1d, ImagePreview.MAX_EDGE / (double)Math.Max(width, height));
+        double scale = Math.Min(1d, maxEdge / (double)Math.Max(width, height));
         int previewWidth = Math.Max(1, (int)Math.Round(orientedWidth * scale));
         int previewHeight = Math.Max(1, (int)Math.Round(orientedHeight * scale));
-        using var preview = new SKBitmap(previewWidth, previewHeight, SKColorType.Bgra8888, SKAlphaType.Opaque);
+        var preview = new SKBitmap(previewWidth, previewHeight, SKColorType.Bgra8888, SKAlphaType.Opaque);
         using var canvas = new SKCanvas(preview);
         canvas.Clear(SKColors.White);
         canvas.Scale(previewWidth / (float)orientedWidth, previewHeight / (float)orientedHeight);
@@ -49,9 +58,7 @@ internal static class ImageReader
         canvas.Concat(in orientation);
         using var original = SKImage.FromBitmap(bitmap);
         canvas.DrawImage(original, 0, 0, new SKSamplingOptions(SKFilterMode.Linear));
-        using var image = SKImage.FromBitmap(preview);
-        using var encoded = image.Encode(SKEncodedImageFormat.Jpeg, JPEG_QUALITY);
-        return Attachment.FromImage(name, new ImagePreview(previewWidth, previewHeight, encoded.AsSpan()));
+        return preview;
     }
 
     private static SKMatrix Orientation(SKEncodedOrigin origin, int width, int height) => origin switch

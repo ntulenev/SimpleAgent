@@ -73,11 +73,15 @@ internal static class Composition
         builder.Services.AddSingleton<IModelClient, ResponsesClient>();
         builder.Services.AddSingleton<TranscriptionClient>();
         builder.Services.AddSingleton(_ => new WebDocumentReader());
+        builder.Services.AddSingleton<IOcrReader>(sp => new OcrReader(() => new TesseractOCR.Engine(
+            Path.Combine(AppContext.BaseDirectory, "tessdata"), TesseractOCR.Enums.Language.English,
+            TesseractOCR.Enums.EngineMode.LstmOnly, logger: sp.GetRequiredService<ILogger<OcrReader>>())));
         builder.Services.AddSingleton<ILocalTools>(sp =>
         {
             var reader = command.Web && !command.Demo ? sp.GetRequiredService<WebDocumentReader>() : null;
             return new Toolbox(sp.GetRequiredService<TranscriptionClient>(),
-                command.Report is { } report ? new MarkdownReportWriter(report) : null, reader, reader);
+                command.Report is { } report ? new MarkdownReportWriter(report) : null, reader, reader,
+                sp.GetRequiredService<IOcrReader>());
         });
         builder.Services.AddSingleton<ConsoleSession>();
         builder.Services.AddSingleton<AgentRunner>();
