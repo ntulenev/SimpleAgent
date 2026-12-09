@@ -37,11 +37,11 @@ public sealed class ToolboxTests
         try
         {
             await File.WriteAllBytesAsync(path, [0xff, 0xff]);
-            await Assert.ThrowsAsync<DecoderFallbackException>(() => Attachment.LoadAsync(path, default));
+            await Assert.ThrowsAsync<DecoderFallbackException>(() => AttachmentReader.LoadAsync(path, default));
             await File.WriteAllTextAsync(path, new string('x', 32 * 1024));
-            Assert.Equal(32 * 1024, (await Attachment.LoadAsync(path, default)).Content.Length);
+            Assert.Equal(32 * 1024, (await AttachmentReader.LoadAsync(path, default)).Content.Length);
             await File.AppendAllTextAsync(path, "x");
-            await Assert.ThrowsAsync<InvalidDataException>(() => Attachment.LoadAsync(path, default));
+            await Assert.ThrowsAsync<InvalidDataException>(() => AttachmentReader.LoadAsync(path, default));
         }
         finally
         {

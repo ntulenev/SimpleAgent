@@ -3,6 +3,7 @@
     <Project Path="build/AgentRules/AgentRules.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/SimpleAgent.Models/SimpleAgent.Models.csproj" />
     <Project Path="src/SimpleAgent/SimpleAgent.csproj" />
   </Folder>
   <Folder Name="/tests/">

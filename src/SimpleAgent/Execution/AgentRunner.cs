@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SimpleAgent.Hosting;
 using SimpleAgent.OpenAI;
+using SimpleAgent.Models.Turns;
 using SimpleAgent.Terminal;
 using SimpleAgent.Tools;
 
@@ -29,14 +30,14 @@ internal sealed class AgentRunner
 
     internal async Task RunAsync(Command command, CancellationToken token)
     {
-        var attachment = command.File is null ? null : await Attachment.LoadAsync(command.File, token);
+        var attachment = command.File is null ? null : await AttachmentReader.LoadAsync(command.File, token);
         var toolbox = new Toolbox(attachment, command.Web);
         _trace.Begin(command, command.Demo ? "bundled model events" : _options.Model);
         string toolNames = command.Web ? "web_search · calculator" : "calculator";
         _trace.Detail("Available tools",
             attachment is null ? toolNames : $"{toolNames} · read_file ({attachment.Name})");
         object input = command.Question;
-        string? previous = null;
+        ResponseId? previous = null;
         int localCalls = 0;
         List<string> calculations = [];
         int? tokens = 0;
@@ -48,16 +49,11 @@ internal sealed class AgentRunner
             long started = Stopwatch.GetTimestamp();
             var response = await _trace.WaitAsync(command.Demo ? "Reading replay…" : "Waiting for OpenAI…",
                 () => _client.SendAsync(input, previous, toolbox.Definitions, token));
-            _trace.Detail("Received", $"{response.Id} · {Stopwatch.GetElapsedTime(started).TotalMilliseconds:N0} ms");
+            _trace.Detail("Received", $"{response.Id.Value} · {Stopwatch.GetElapsedTime(started).TotalMilliseconds:N0} ms");
             tokens += response.Tokens;
             sources.UnionWith(response.Sources);
-            if (response.Calls.Count == 0)
+            if (response.Calls.IsEmpty)
             {
-                if (string.IsNullOrWhiteSpace(response.Answer))
-                {
-                    throw new InvalidDataException("The response contained no answer or local tool call.");
-                }
-
                 _trace.Finish(response.Answer, calculations, sources, turn, localCalls, tokens);
                 _logger.LogDebug("Run completed after {TurnCount} model turns", turn);
                 return;
@@ -85,7 +81,7 @@ internal sealed class AgentRunner
 
     private object Execute(Toolbox toolbox, FunctionCall call, List<string> calculations)
     {
-        _trace.Stage(call.Name, $"local tool · {call.Id}");
+        _trace.Stage(call.Name, $"local tool · {call.Id.Value}");
         _trace.Detail("Arguments", call.Arguments);
         string output;
         long started = Stopwatch.GetTimestamp();
@@ -112,7 +108,7 @@ internal sealed class AgentRunner
         }
 
         _trace.Detail("Returned", $"{Stopwatch.GetElapsedTime(started).TotalMilliseconds:0.###} ms");
-        return new { type = "function_call_output", call_id = call.Id, output };
+        return new { type = "function_call_output", call_id = call.Id.Value, output };
     }
 
     private readonly ILogger<AgentRunner> _logger;

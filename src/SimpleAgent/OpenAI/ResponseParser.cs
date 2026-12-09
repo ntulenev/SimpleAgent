@@ -1,23 +1,24 @@
 using System.Text.Json;
+using SimpleAgent.Models.Turns;
 
 namespace SimpleAgent.OpenAI;
 
-/// <summary>Identifies one local function requested by a completed response.</summary>
-/// <param name="Id">The correlation ID required when sending the result.</param>
-/// <param name="Name">The registered tool name.</param>
-/// <param name="Arguments">The model's JSON argument object.</param>
-internal sealed record FunctionCall(string Id, string Name, string Arguments);
-
-/// <summary>Collects the visible output and pending work of one model turn.</summary>
-/// <param name="Id">The response ID used to continue the run.</param>
-/// <param name="Calls">Local functions to execute before continuing.</param>
-/// <param name="Answer">Visible assistant text, including inline links.</param>
-/// <param name="Sources">Source titles and URLs annotated by the API.</param>
-/// <param name="Tokens">Total billable-context token count reported for this turn.</param>
-internal sealed record ResponseTurn(string Id, List<FunctionCall> Calls, string Answer,
-    List<string> Sources, int? Tokens)
+/// <summary>Maps completed Responses API messages into validated model turns.</summary>
+internal static class ResponseParser
 {
-    internal static ResponseTurn Parse(JsonElement response)
+    internal static ModelTurn Parse(JsonElement response)
+    {
+        try
+        {
+            return ReadTurn(response);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new InvalidDataException(ex.Message, ex);
+        }
+    }
+
+    private static ModelTurn ReadTurn(JsonElement response)
     {
         List<FunctionCall> calls = [];
         List<string> parts = [];
@@ -27,7 +28,7 @@ internal sealed record ResponseTurn(string Id, List<FunctionCall> Calls, string 
             switch (item.GetProperty("type").GetString())
             {
                 case "function_call":
-                    calls.Add(new(item.Required("call_id"), item.Required("name"), item.Required("arguments")));
+                    calls.Add(new(new ToolCallId(item.Required("call_id")), item.Required("name"), item.Required("arguments")));
                     break;
                 case "message":
                     ReadMessage(item, parts, sources);
@@ -37,7 +38,7 @@ internal sealed record ResponseTurn(string Id, List<FunctionCall> Calls, string 
 
         int? tokens = response.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object
             ? usage.GetProperty("total_tokens").GetInt32() : null;
-        return new(response.Required("id"), calls, string.Join("\n", parts), sources, tokens);
+        return new(new ResponseId(response.Required("id")), calls, string.Join("\n", parts), sources, tokens);
     }
 
     private static void ReadMessage(JsonElement item, List<string> parts, List<string> sources)

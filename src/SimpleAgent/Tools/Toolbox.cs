@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using SimpleAgent.Models.Documents;
 
 namespace SimpleAgent.Tools;
 
