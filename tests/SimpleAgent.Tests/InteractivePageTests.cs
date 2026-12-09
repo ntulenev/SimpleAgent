@@ -69,9 +69,9 @@ public sealed partial class RunTests
         var http = new DocumentHandler(_ => Body(Encoding.UTF8.GetBytes(html), "text/html"));
         using var reader = new WebDocumentReader(http);
         await using var session = reader.StartSession();
-        var first = await session.ReadAsync(PageUrl, [], "Garden", default);
+        var first = await session.ReadAsync(_pageUrl, [], "Garden", default);
         Assert.DoesNotContain("Garden platform", first.Text);
-        var after = await session.ReadAsync(PageUrl, [new PageAction("click", "Details", "")], "Garden", default);
+        var after = await session.ReadAsync(_pageUrl, [new PageAction("click", "Details", "")], "Garden", default);
         Assert.Contains("Clicked · Details", after.Text);
         Assert.Contains("Garden platform", after.Text);
         Assert.Single(http.Urls);
@@ -94,10 +94,10 @@ public sealed partial class RunTests
         });
         using var reader = new WebDocumentReader(http);
         await using var session = reader.StartSession();
-        var result = await session.ReadAsync(PageUrl, [], "Visible", default);
+        var result = await session.ReadAsync(_pageUrl, [], "Visible", default);
         Assert.Contains("Evidence · Visible", result.Text);
         Assert.Contains(http.Urls, url => url.AbsolutePath == "/local.js");
-        Assert.All(http.Urls, url => Assert.Equal(PageUrl.Host, url.Host));
+        Assert.All(http.Urls, url => Assert.Equal(_pageUrl.Host, url.Host));
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public sealed partial class RunTests
         using var reader = new WebDocumentReader(http);
         await using var session = reader.StartSession();
         await Assert.ThrowsAsync<InvalidDataException>(() => session.ReadAsync(new Uri("http://127.0.0.1"), [], "", default));
-        await Assert.ThrowsAsync<FormatException>(() => session.ReadAsync(PageUrl,
+        await Assert.ThrowsAsync<FormatException>(() => session.ReadAsync(_pageUrl,
             Enumerable.Repeat(new PageAction("click", "Open", ""), 4).ToArray(), "", default));
         Assert.Throws<FormatException>(() => new PageAction("select", "Day", ""));
         Assert.Throws<FormatException>(() => new PageAction("click", "Submit", "data"));

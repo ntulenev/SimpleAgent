@@ -92,7 +92,7 @@ internal static class GaiaEvaluation
             return null;
         }
 
-        if (name is "." or ".." || name.IndexOfAny(InvalidNameCharacters) >= 0 || Path.IsPathRooted(name))
+        if (name is "." or ".." || name.IndexOfAny(_invalidNameCharacters) >= 0 || Path.IsPathRooted(name))
         {
             throw new InvalidDataException("A GAIA file_name must be a basename beside the manifest.");
         }
@@ -112,5 +112,5 @@ internal static class GaiaEvaluation
     /// <param name="Expected">The validation answer.</param>
     internal sealed record ScoredAnswer(string Answer, string Expected);
 
-    private static readonly char[] InvalidNameCharacters = ['/', '\\', ':'];
+    private static readonly char[] _invalidNameCharacters = ['/', '\\', ':'];
 }

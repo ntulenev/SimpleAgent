@@ -1,5 +1,6 @@
 using SimpleAgent.Models.Documents;
 using SimpleAgent.Models.Runs;
+using SimpleAgent.Models.Tables;
 using SimpleAgent.Models.Tools;
 using SimpleAgent.Models.Turns;
 using Xunit;
@@ -15,6 +16,48 @@ public sealed class DomainInvariantTests
         Assert.Equal("", Attachment.FromUtf8("empty.txt", []).Content);
         Assert.Throws<InvalidDataException>(() => Attachment.FromUtf8("binary.txt", "a\0b"u8));
         Assert.Throws<ArgumentException>(() => Attachment.FromUtf8(" ", []));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Local")]
+    [InlineData("web")]
+    [InlineData("web0")]
+    [InlineData("web01")]
+    [InlineData("web+1")]
+    [InlineData("web2147483648")]
+    public void DocumentHandlesRejectNoncanonicalNames(string handle) =>
+        Assert.Throws<FormatException>(() => DocumentHandle.Parse(handle));
+
+    [Fact]
+    public void CatalogKeepsOneHandleForBothRedirectAddresses()
+    {
+        var requested = new Uri("https://example.org/download");
+        var final = new Uri("https://example.org/orders.csv");
+        var file = Attachment.FromSheets("orders.csv", [new TableSheet("CSV", [["Orders"]])]);
+        var document = new WebDocument(final, file);
+        var catalog = new DocumentCatalog();
+        string wireName = catalog.Add(requested, document);
+        Assert.Equal(DocumentHandle.ForWebDocument(1), DocumentHandle.Parse(wireName));
+        Assert.Equal(wireName, catalog.Find(final));
+        Assert.Equal(wireName, catalog.Add(final, document));
+        Assert.Same(document, catalog.Get(wireName));
+        Assert.Equal<string>(["local", "web1"], catalog.Handles(ToolNames.TABLE_READ, file));
+        Assert.Empty(catalog.Handles(ToolNames.CALCULATOR, file));
+        Assert.Throws<FormatException>(() => catalog.Resolve(DocumentHandle.Local));
+        Assert.Throws<ArgumentOutOfRangeException>(() => DocumentHandle.ForWebDocument(0));
+    }
+
+    [Fact]
+    public void SheetAttachmentsRejectMissingRowsAndInvalidTextSources()
+    {
+        var sheet = new TableSheet("Orders", [["Units", "Note"], ["2", null!], ["3"]]);
+        Assert.Equal(string.Empty, sheet.At(2, 2));
+        Assert.Equal(string.Empty, sheet.At(3, 2));
+        Assert.Throws<ArgumentNullException>(() => new TableSheet("Orders", [null!]));
+        Assert.Throws<ArgumentException>(() => Attachment.FromSheets("orders.csv", [null!]));
+        var workbook = Attachment.FromSheets("orders.csv", [sheet]);
+        Assert.Throws<ArgumentException>(() => Attachment.FromSheets("orders.csv", [sheet], workbook));
     }
 
     [Fact]

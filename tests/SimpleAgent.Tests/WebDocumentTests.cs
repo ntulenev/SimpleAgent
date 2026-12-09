@@ -97,21 +97,25 @@ public sealed partial class RunTests
             ? Redirect("/data") : Body("name,units\nNorth,17"u8.ToArray(), "text/csv"));
         using var reader = new WebDocumentReader(http);
         var responses = new ScriptedHandler(Complete("a", Call("open", "open_document", open),
-            Call("initial-local", "table_read", """{"sheet":"Orders","range":"D2"}""")),
+            Call("initial-local", "table_read", """{"sheet":"Orders","range":"D2"}"""),
+            Call("guessed", "table_read", remote)),
             Complete("b", Call("again", "open_document", """{"url":"https://example.org/data"}"""),
-                Call("remote", "table_read", remote), Call("local", "table_read", local)),
+                Call("remote", "table_read", remote), Call("local", "table_read", local),
+                Call("ambiguous", "table_read", """{"sheet":"Orders","range":"D2"}""")),
             Complete("end", Message("17 and 9.")));
         using var session = new Session(responses, documents: reader);
         var file = Path.Combine(AppContext.BaseDirectory, "tables", "orders.xlsx");
         var result = await session.ConsoleSession.RunAsync(Command.Parse(["ask", address, "--file", file]), default);
         Assert.Equal(2, http.Urls.Count);
         Assert.Equal("https://example.org/data", Assert.Single(result.Sources).Url);
-        Assert.Equal(5, result.Executions.Length);
+        Assert.Equal(7, result.Executions.Length);
         Assert.Contains("web1", result.Executions[0].Output);
         Assert.Equal("""[["9"]]""", result.Executions[1].Output);
-        Assert.Equal(result.Executions[0].Output, result.Executions[2].Output);
-        Assert.Equal("""{"B2":"17"}""", result.Executions[3].Output);
-        Assert.Equal("""{"D2":"9"}""", result.Executions[4].Output);
+        Assert.Contains("Unknown web document handle", result.Executions[2].Error);
+        Assert.Equal(result.Executions[0].Output, result.Executions[3].Output);
+        Assert.Equal("""{"B2":"17"}""", result.Executions[4].Output);
+        Assert.Equal("""{"D2":"9"}""", result.Executions[5].Output);
+        Assert.Contains("Choose a document handle", result.Executions[6].Error);
         Assert.Equal("open_document", responses.Requests[0].GetProperty("tool_choice").GetProperty("name").GetString());
         var schema = responses.Requests[1].GetProperty("tools").EnumerateArray()
             .Single(t => t.GetProperty("name").GetString() == ToolNames.TABLE_READ);
@@ -218,30 +222,39 @@ public sealed partial class RunTests
         Headers = { Location = new Uri(target, UriKind.RelativeOrAbsolute) }
     };
 
-    private sealed class DocumentHandler(Func<Uri, HttpResponseMessage> respond) : HttpMessageHandler
+    private sealed class DocumentHandler : HttpMessageHandler
     {
+        internal DocumentHandler(Func<Uri, HttpResponseMessage> respond) => _respond = respond;
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
             Assert.Equal(HttpMethod.Get, request.Method);
             Assert.Null(request.Headers.Authorization);
             Assert.False(request.Headers.Contains("Cookie"));
             Urls.Add(request.RequestUri!);
-            return Task.FromResult(respond(request.RequestUri!));
+            return Task.FromResult(_respond(request.RequestUri!));
         }
 
         internal List<Uri> Urls { get; } = [];
+        private readonly Func<Uri, HttpResponseMessage> _respond;
     }
 
-    private sealed class NonSeekable(Stream source) : Stream
+    private sealed class NonSeekable : Stream
     {
-        public override int Read(byte[] buffer, int offset, int count) => source.Read(buffer, offset, count);
+        internal NonSeekable(Stream source) => _source = source;
+
+        public override int Read(byte[] buffer, int offset, int count) => _source.Read(buffer, offset, count);
         public override void Flush() => throw new NotSupportedException();
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
         public override void SetLength(long value) => throw new NotSupportedException();
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
         protected override void Dispose(bool disposing)
         {
-            if (disposing) source.Dispose();
+            if (disposing)
+            {
+                _source.Dispose();
+            }
+
             base.Dispose(disposing);
         }
 
@@ -249,6 +262,12 @@ public sealed partial class RunTests
         public override bool CanSeek => false;
         public override bool CanWrite => false;
         public override long Length => throw new NotSupportedException();
-        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        private readonly Stream _source;
     }
 }

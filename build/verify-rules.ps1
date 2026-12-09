@@ -19,7 +19,7 @@ function Invoke-Probe([bool]$testProject, [string[]]$expected) {
     $log = $output -join [Environment]::NewLine
     if ($expected.Length -eq 0) {
         if ($code -ne 0) { throw "Expected a successful build.$([Environment]::NewLine)$log" }
-        Write-Output 'PASS  Test project accepts undocumented types and public methods.'
+        Write-Output 'PASS  Probe compiled without errors.'
         return
     }
 
@@ -73,6 +73,36 @@ internal sealed class Probe
 }
 '@
     Invoke-Probe $false @('SAG002', 'SAG003', 'SAG004', 'SAG005', 'SAG006', 'SAG007')
+
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Exercises field naming.</summary>
+internal sealed class FieldNames
+{
+    internal int Value => WrongName + OK_CONSTANT;
+    private static readonly int WrongName = 1;
+    private const int OK_CONSTANT = 1;
+}
+'@
+    Invoke-Probe $false @('IDE1006')
+    $names = Get-Content -LiteralPath $source -Raw
+    Set-Content -LiteralPath $source -Value ($names.Replace('WrongName', '_value').Replace('OK_CONSTANT', 'WrongConstant'))
+    Invoke-Probe $false @('IDE1006')
+
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.Logging;
+
+/// <summary>Checks forwarding a logger to another constructor.</summary>
+internal sealed class Worker
+{
+    internal Worker(ILogger logger) : this(logger, true) { }
+    private Worker(ILogger dependency, bool enabled) => ArgumentNullException.ThrowIfNull(dependency);
+}
+'@
+    $guarded = Get-Content -LiteralPath $source -Raw
+    Invoke-Probe $false @()
+    Set-Content -LiteralPath $source -Value ($guarded.Replace('ILogger dependency', 'object dependency').Replace(
+        '=> ArgumentNullException.ThrowIfNull(dependency);', '{ }'))
+    Invoke-Probe $false @('SAG005')
 }
 finally {
     $resolved = (Resolve-Path -LiteralPath $probe).Path

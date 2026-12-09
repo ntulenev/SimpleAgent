@@ -49,7 +49,7 @@ public sealed class AgentRunner
         {
             token.ThrowIfCancellationRequested();
             _observer.ModelStarted(turn);
-            var response = await _client.SendAsync(task.WithDocuments(allowance.Documents), history.LastOrDefault(), token);
+            var response = await _client.SendAsync(allowance.PrepareTurn(task), history.LastOrDefault(), token);
             _observer.ModelFinished(response);
             if (response.Calls.IsEmpty)
             {

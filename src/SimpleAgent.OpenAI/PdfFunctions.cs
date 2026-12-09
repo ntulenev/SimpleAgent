@@ -8,7 +8,7 @@ namespace SimpleAgent.OpenAI;
 /// <summary>Exposes bounded PDF search and page excerpts as strict Responses functions.</summary>
 internal static class PdfFunctions
 {
-    internal static object Definition(string name, int? pageCount, string[]? handles = null) => name switch
+    internal static object Definition(string name, int? pageCount, DocumentHandle[]? handles = null) => name switch
     {
         ToolNames.PDF_SEARCH => Toolbox.Function(name,
             "Search the PDF for a literal phrase and return short matches with page numbers.",

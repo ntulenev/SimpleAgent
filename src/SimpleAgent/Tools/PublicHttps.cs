@@ -31,9 +31,9 @@ internal static class PublicHttps
         }
 
         return address.AddressFamily == AddressFamily.InterNetwork
-            ? !ExcludedIpv4.Any(network => network.Contains(address))
+            ? !_excludedIpv4.Any(network => network.Contains(address))
             : address.AddressFamily == AddressFamily.InterNetworkV6 && address.ScopeId == 0 &&
-              GlobalIpv6.Contains(address) && !ExcludedIpv6.Any(network => network.Contains(address));
+              _globalIpv6.Contains(address) && !_excludedIpv6.Any(network => network.Contains(address));
     }
 
     internal static async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken token)
@@ -60,12 +60,12 @@ internal static class PublicHttps
     }
 
     private const char DNS_LABEL_SEPARATOR = '.';
-    private static readonly IPNetwork GlobalIpv6 = IPNetwork.Parse("2000::/3");
-    private static readonly IPNetwork[] ExcludedIpv6 = Array.ConvertAll(new[]
+    private static readonly IPNetwork _globalIpv6 = IPNetwork.Parse("2000::/3");
+    private static readonly IPNetwork[] _excludedIpv6 = Array.ConvertAll(new[]
     {
         "2001::/23", "2001:db8::/32", "2002::/16", "3fff::/20"
     }, IPNetwork.Parse);
-    private static readonly IPNetwork[] ExcludedIpv4 = Array.ConvertAll(new[]
+    private static readonly IPNetwork[] _excludedIpv4 = Array.ConvertAll(new[]
     {
         "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12",
         "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "192.168.0.0/16", "198.18.0.0/15",

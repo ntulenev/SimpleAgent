@@ -523,8 +523,10 @@ public sealed partial class RunTests
         return $"data: {JsonSerializer.Serialize(frame)}\n\n";
     }
 
-    private sealed class ScriptedHandler(params string[] streams) : HttpMessageHandler
+    private sealed class ScriptedHandler : HttpMessageHandler
     {
+        internal ScriptedHandler(params string[] streams) => _streams = streams;
+
         public List<JsonElement> Requests { get; } = [];
         public HttpStatusCode Status { get; init; } = HttpStatusCode.OK;
 
@@ -538,9 +540,11 @@ public sealed partial class RunTests
             Requests.Add(json.RootElement.Clone());
             return new HttpResponseMessage(Status)
             {
-                Content = new StringContent(streams[Requests.Count - 1], Encoding.UTF8, "text/event-stream")
+                Content = new StringContent(_streams[Requests.Count - 1], Encoding.UTF8, "text/event-stream")
             };
         }
+
+        private readonly string[] _streams;
     }
 
     private sealed class Session : IDisposable

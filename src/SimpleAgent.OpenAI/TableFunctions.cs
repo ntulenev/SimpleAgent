@@ -9,21 +9,21 @@ namespace SimpleAgent.OpenAI;
 /// <summary>Maps the three table tool contracts to bounded workbook operations.</summary>
 internal static class TableFunctions
 {
-    internal static object Definition(string name, string[]? handles = null) => name switch
+    internal static object Definition(string name, DocumentHandle[]? handles = null) => name switch
     {
         ToolNames.TABLE_LIST => Toolbox.Function(name,
             "List worksheet names and dimensions. CSV files have a single sheet named CSV.", new { }, [], handles),
         ToolNames.TABLE_READ => Toolbox.Function(name, "Read an A1 rectangle of up to 200 cells, including headers.",
-            new { sheet = Text, range = Text }, ["sheet", "range"], handles),
+            new { sheet = _text, range = _text }, ["sheet", "range"], handles),
         ToolNames.TABLE_QUERY => Toolbox.Function(name,
             "Aggregate a header-based rectangle. Null range selects the whole sheet. Use exact column headers. " +
             "Filters combine with AND. Use null group_by for one total and null value_column for count.",
             new
             {
-                sheet = Text, range = OptionalText,
-                filters = new { type = "array", items = FilterSchema },
-                operation = new { type = "string", @enum = new[] { "count", "sum", "min", "max", "average" } },
-                value_column = OptionalText, group_by = OptionalText
+                sheet = _text, range = _optionalText,
+                filters = new { type = "array", items = _filterSchema },
+                operation = new { type = "string", @enum = TableQuery.OperationNames },
+                value_column = _optionalText, group_by = _optionalText
             }, ["sheet", "range", "filters", "operation", "value_column", "group_by"], handles),
         _ => throw new InvalidOperationException("Unknown table function.")
     };
@@ -71,7 +71,8 @@ internal static class TableFunctions
 
         var filters = args.GetProperty("filters").EnumerateArray().Select(f =>
             new TableFilter(f.Required("column"), f.Required("op"), f.Required("value"))).ToArray();
-        string operation = args.Required("operation");
+        string operationName = args.Required("operation");
+        var operation = TableQuery.ParseOperation(operationName);
         string? value = args.GetProperty("value_column").GetString();
         string? group = args.GetProperty("group_by").GetString();
         var (matched, valuesByGroup) = TableQuery.Execute(sheet, range, filters, operation, value, group);
@@ -79,7 +80,7 @@ internal static class TableFunctions
         object? data = group is null ? valuesByGroup[string.Empty] :
             valuesByGroup.Select(g => new { group = g.Key, value = g.Value });
         return Result(call, new { matched, scanned, result = data },
-            $"{sheet.Name} · {range} · {matched}/{scanned} rows matched · {operation} {value}".TrimEnd());
+            $"{sheet.Name} · {range} · {matched}/{scanned} rows matched · {operationName} {value}".TrimEnd());
     }
 
     private static ToolExecution Result(FunctionCall call, object value, string summary)
@@ -95,16 +96,16 @@ internal static class TableFunctions
 
     private const int MAX_READ_CELLS = 200;
     private const int MAX_RESULT_CHARACTERS = 16_000;
-    private static readonly object Text = new { type = "string" };
-    private static readonly object OptionalText = new { type = new[] { "string", "null" } };
-    private static readonly object FilterSchema = new
+    private static readonly object _text = new { type = "string" };
+    private static readonly object _optionalText = new { type = new[] { "string", "null" } };
+    private static readonly object _filterSchema = new
     {
         type = "object",
         properties = new
         {
-            column = Text,
-            op = new { type = "string", @enum = new[] { "eq", "ne", "lt", "le", "gt", "ge", "contains" } },
-            value = Text
+            column = _text,
+            op = new { type = "string", @enum = TableFilter.OperatorNames },
+            value = _text
         },
         required = new[] { "column", "op", "value" }, additionalProperties = false
     };

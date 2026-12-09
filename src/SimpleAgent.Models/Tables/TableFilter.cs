@@ -11,21 +11,23 @@ public sealed class TableFilter
     /// <param name="value">The expected text or invariant decimal.</param>
     public TableFilter(string column, string operation, string value)
     {
-        if (string.IsNullOrWhiteSpace(column) || operation is not ("eq" or "ne" or "lt" or "le" or "gt" or "ge"
-            or "contains"))
+        if (string.IsNullOrWhiteSpace(column) || operation is null ||
+            !_operators.TryGetValue(operation, out var comparison))
         {
             throw new FormatException("Expected a column name and a valid table filter operator.");
         }
 
         ArgumentNullException.ThrowIfNull(value);
         Column = column;
-        Operator = operation;
+        Operator = comparison;
         Value = value;
     }
 
     /// <summary>Gets the column to inspect.</summary>
     public string Column { get; }
-    private string Operator { get; }
+    /// <summary>Gets the operator names accepted by this filter.</summary>
+    public static IEnumerable<string> OperatorNames => _operators.Keys;
+    private Comparison Operator { get; }
     private string Value { get; }
 
     internal bool Matches(string cell)
@@ -34,17 +36,40 @@ public sealed class TableFilter
             ? left.CompareTo(right) : string.Compare(cell, Value, StringComparison.OrdinalIgnoreCase);
         return Operator switch
         {
-            "eq" => comparison == 0,
-            "ne" => comparison != 0,
-            "lt" => comparison < 0,
-            "le" => comparison <= 0,
-            "gt" => comparison > 0,
-            "ge" => comparison >= 0,
-            "contains" => cell.Contains(Value, StringComparison.OrdinalIgnoreCase),
+            Comparison.Equal => comparison == 0,
+            Comparison.NotEqual => comparison != 0,
+            Comparison.LessThan => comparison < 0,
+            Comparison.LessThanOrEqual => comparison <= 0,
+            Comparison.GreaterThan => comparison > 0,
+            Comparison.GreaterThanOrEqual => comparison >= 0,
+            Comparison.Contains => cell.Contains(Value, StringComparison.OrdinalIgnoreCase),
             _ => throw new FormatException("Unknown table filter operator.")
         };
     }
 
     internal static bool TryNumber(string input, out decimal value) =>
         decimal.TryParse(input, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+
+    /// <summary>Identifies a validated cell comparison independent of its wire spelling.</summary>
+    private enum Comparison
+    {
+        Equal,
+        NotEqual,
+        LessThan,
+        LessThanOrEqual,
+        GreaterThan,
+        GreaterThanOrEqual,
+        Contains
+    }
+
+    private static readonly Dictionary<string, Comparison> _operators = new(StringComparer.Ordinal)
+    {
+        ["eq"] = Comparison.Equal,
+        ["ne"] = Comparison.NotEqual,
+        ["lt"] = Comparison.LessThan,
+        ["le"] = Comparison.LessThanOrEqual,
+        ["gt"] = Comparison.GreaterThan,
+        ["ge"] = Comparison.GreaterThanOrEqual,
+        ["contains"] = Comparison.Contains
+    };
 }

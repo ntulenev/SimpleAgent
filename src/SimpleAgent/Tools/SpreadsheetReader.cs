@@ -29,7 +29,7 @@ internal static class SpreadsheetReader
         Attachment? text = null;
         if (csv)
         {
-            Utf8.GetCharCount(bytes);
+            _utf8.GetCharCount(bytes);
             if (bytes.Contains((byte)0))
             {
                 throw new InvalidDataException("CSV attachments must contain UTF-8 text.");
@@ -47,7 +47,7 @@ internal static class SpreadsheetReader
         }
 
         stream.Position = 0;
-        var settings = new ExcelReaderConfiguration { FallbackEncoding = Utf8 };
+        var settings = new ExcelReaderConfiguration { FallbackEncoding = _utf8 };
         try
         {
             using var reader = csv ? ExcelReaderFactory.CreateCsvReader(stream, settings) :
@@ -97,5 +97,5 @@ internal static class SpreadsheetReader
     private const int MAX_EXPANDED_BYTES = 32 * 1024 * 1024;
     private const int MAX_CELLS = 500_000;
     private const int MAX_SHEETS = 64;
-    private static readonly UTF8Encoding Utf8 = new(false, true);
+    private static readonly UTF8Encoding _utf8 = new(false, true);
 }

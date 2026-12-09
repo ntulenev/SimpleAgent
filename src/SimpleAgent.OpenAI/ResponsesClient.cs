@@ -33,7 +33,7 @@ public sealed class ResponsesClient : IModelClient
     {
         ArgumentNullException.ThrowIfNull(task);
         bool directDocument = continuation is null && task.Tools.Contains(ToolNames.OPEN_DOCUMENT) &&
-            DocumentLink.IsMatch(task.Question);
+            _documentLink.IsMatch(task.Question);
         bool linkedPage = continuation is null && task.Tools.Contains(ToolNames.READ_WEB_PAGE) &&
             MentionsWebPage(task.Question);
         bool readingDocument = continuation?.Outputs.Any(result => result.DocumentSource is not null) == true;
@@ -59,7 +59,7 @@ public sealed class ResponsesClient : IModelClient
             payload["previous_response_id"] = continuation.Origin.Id.Value;
         }
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint);
+        using var request = new HttpRequestMessage(HttpMethod.Post, _endpoint);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.ApiKey);
         request.Content = JsonContent.Create(payload);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -157,15 +157,15 @@ public sealed class ResponsesClient : IModelClient
         }
     }
 
-    private static bool MentionsWebPage(string question) => WebLink.Matches(question).Any(match =>
-        Uri.TryCreate(match.Value.TrimEnd(SentencePunctuation), UriKind.Absolute, out var link) &&
+    private static bool MentionsWebPage(string question) => _webLink.Matches(question).Any(match =>
+        Uri.TryCreate(match.Value.TrimEnd(_sentencePunctuation), UriKind.Absolute, out var link) &&
         Path.GetExtension(link.AbsolutePath).ToLowerInvariant() is "" or ".html" or ".htm"
             or ".php" or ".asp" or ".aspx");
 
-    private static readonly char[] SentencePunctuation = ['.', ',', ';', '!', ')', ']'];
-    private static readonly Regex WebLink = new("""https://[^\s<>"']+""",
+    private static readonly char[] _sentencePunctuation = ['.', ',', ';', '!', ')', ']'];
+    private static readonly Regex _webLink = new("""https://[^\s<>"']+""",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
-    private static readonly Regex DocumentLink = new(
+    private static readonly Regex _documentLink = new(
         """https://[^/\s<>"']+/[^\s<>"'?#]*\.(?:pdf|csv|xlsx)(?=[?#\s)\]>"',;!]|\.(?:\s|$)|$)""",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private const string INSTRUCTIONS = """
@@ -196,7 +196,7 @@ public sealed class ResponsesClient : IModelClient
         "Omit explanatory prose, citations, labels and units unless the question explicitly requests them.";
     private const int MAX_OUTPUT_TOKENS = 1024;
     private const int MAX_HOSTED_CALLS_PER_TURN = 1;
-    private static readonly Uri Endpoint = new("https://api.openai.com/v1/responses");
+    private static readonly Uri _endpoint = new("https://api.openai.com/v1/responses");
     private readonly HttpClient _http;
     private readonly OpenAiOptions _options;
     private readonly IResponseProgress _trace;

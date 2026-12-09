@@ -79,7 +79,7 @@ internal static class DependencyRules
             var globals = context.Options.AnalyzerConfigOptionsProvider.GlobalOptions;
             if (!globals.TryGetValue("build_property.MSBuildProjectDirectory", out string? root)
                 || !string.Equals(Path.GetFullPath(name.SyntaxTree.FilePath),
-                    Path.Combine(root, "Hosting", "Composition.cs"), PathComparison))
+                    Path.Combine(root, "Hosting", "Composition.cs"), _pathComparison))
             {
                 context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.Configuration, name.GetLocation()));
             }
@@ -110,6 +110,7 @@ internal static class DependencyRules
         SyntaxNode? owner = parameter.Parent?.Parent;
         if (owner is ConstructorDeclarationSyntax { Initializer: { } initializer }
             && initializer.ArgumentList.Arguments.Any(a =>
+                model.GetOperation(a) is IArgumentOperation { Parameter: { } target } && IsLogger(target.Type) &&
                 SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(a.Expression).Symbol, arg)))
         {
             return true;
@@ -121,6 +122,11 @@ internal static class DependencyRules
             return true;
         }
 
+        if (owner is BaseMethodDeclarationSyntax { ExpressionBody.Expression: InvocationExpressionSyntax expression })
+        {
+            return IsNullGuard(expression, model) && GuardsParameter(expression, arg, model);
+        }
+
         var body = owner?.ChildNodes().OfType<BlockSyntax>().FirstOrDefault();
         if (body is null)
         {
@@ -130,14 +136,12 @@ internal static class DependencyRules
         foreach (StatementSyntax statement in body.Statements)
         {
             if (statement is not ExpressionStatementSyntax { Expression: InvocationExpressionSyntax invocation }
-                || model.GetSymbolInfo(invocation).Symbol is not IMethodSymbol guard || guard.Name != "ThrowIfNull"
-                || guard.ContainingType.ToDisplayString() != "System.ArgumentNullException")
+                || !IsNullGuard(invocation, model))
             {
                 break;
             }
 
-            var target = invocation.ArgumentList.Arguments.FirstOrDefault()?.Expression;
-            if (target is not null && SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(target).Symbol, arg))
+            if (GuardsParameter(invocation, arg, model))
             {
                 return true;
             }
@@ -146,6 +150,16 @@ internal static class DependencyRules
         return false;
     }
 
-    private static readonly StringComparison PathComparison = Path.DirectorySeparatorChar == '\\'
+    private static bool IsNullGuard(InvocationExpressionSyntax invocation, SemanticModel model) =>
+        model.GetSymbolInfo(invocation).Symbol is IMethodSymbol { Name: "ThrowIfNull" } method
+        && method.ContainingType.ToDisplayString() == "System.ArgumentNullException";
+
+    private static bool GuardsParameter(InvocationExpressionSyntax invocation, IParameterSymbol arg,
+        SemanticModel model) => model.GetOperation(invocation) is IInvocationOperation operation &&
+        operation.Arguments.Any(argument => argument.Parameter?.Ordinal == 0 &&
+            argument.Value is IConversionOperation { Operand: IParameterReferenceOperation reference } &&
+            SymbolEqualityComparer.Default.Equals(reference.Parameter, arg));
+
+    private static readonly StringComparison _pathComparison = Path.DirectorySeparatorChar == '\\'
         ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 }

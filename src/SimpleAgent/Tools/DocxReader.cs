@@ -158,9 +158,10 @@ internal static class DocxReader
     }
 
     /// <summary>Keeps the column labels and current row number of a single Word table.</summary>
-    /// <param name="number">The one-based table number in document order.</param>
-    private sealed class TableIndex(int number)
+    private sealed class TableIndex
     {
+        internal TableIndex(int number) => _number = number;
+
         internal WordPassage? ReadRow(TableRow row, string heading)
         {
             _rowNumber++;
@@ -183,9 +184,10 @@ internal static class DocxReader
 
             var entries = _rowNumber > 1 && regular && _labels.Length == values.Length
                 ? values.Select((value, i) => $"{_labels[i]} = {value}") : values;
-            return new WordPassage(heading, $"Table {number}, row {_rowNumber}", string.Join(" | ", entries));
+            return new WordPassage(heading, $"Table {_number}, row {_rowNumber}", string.Join(" | ", entries));
         }
 
+        private readonly int _number;
         private int _rowNumber;
         private string[] _labels = [];
     }

@@ -7,12 +7,19 @@ namespace SimpleAgent.Tools;
 /// <summary>Retains isolated Chromium pages and their action allowances until the task ends.</summary>
 internal sealed class InteractiveWebSession : IInteractiveWebSession
 {
-    internal InteractiveWebSession(WebDocumentReader transport) => _transport = transport;
+    internal InteractiveWebSession(WebDocumentReader transport)
+    {
+        ArgumentNullException.ThrowIfNull(transport);
+        _transport = transport;
+    }
 
     /// <inheritdoc/>
     public async Task<WebPageExcerpt> ReadAsync(Uri url, IReadOnlyList<PageAction> actions, string find,
         CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(url);
+        ArgumentNullException.ThrowIfNull(actions);
+        ArgumentNullException.ThrowIfNull(find);
         await _access.WaitAsync(token);
         try
         {
@@ -39,7 +46,7 @@ internal sealed class InteractiveWebSession : IInteractiveWebSession
         }
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-        deadline.CancelAfter(ReadTimeout);
+        deadline.CancelAfter(_readTimeout);
         try
         {
             Uri requested = new UriBuilder(url) { Fragment = string.Empty }.Uri;
@@ -145,7 +152,7 @@ internal sealed class InteractiveWebSession : IInteractiveWebSession
     private const char MEDIA_PARAMETER_SEPARATOR = ';';
     private const int MAX_PAGES = 3;
     private const int BROWSER_TIMEOUT_MS = 15_000;
-    private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(25);
+    private static readonly TimeSpan _readTimeout = TimeSpan.FromSeconds(25);
     private readonly SemaphoreSlim _access = new(1, 1);
     private readonly WebDocumentReader _transport;
     private readonly Dictionary<Uri, InteractivePage> _pages = [];
