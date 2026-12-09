@@ -72,10 +72,13 @@ internal static class Composition
         builder.Services.AddSingleton<IResponseProgress>(sp => sp.GetRequiredService<RunTrace>());
         builder.Services.AddSingleton<IModelClient, ResponsesClient>();
         builder.Services.AddSingleton<TranscriptionClient>();
-        builder.Services.AddSingleton<IWebDocumentReader>(_ => new WebDocumentReader());
-        builder.Services.AddSingleton<ILocalTools>(sp => new Toolbox(sp.GetRequiredService<TranscriptionClient>(),
-            command.Report is { } report ? new MarkdownReportWriter(report) : null,
-            command.Web && !command.Demo ? sp.GetRequiredService<IWebDocumentReader>() : null));
+        builder.Services.AddSingleton(_ => new WebDocumentReader());
+        builder.Services.AddSingleton<ILocalTools>(sp =>
+        {
+            var reader = command.Web && !command.Demo ? sp.GetRequiredService<WebDocumentReader>() : null;
+            return new Toolbox(sp.GetRequiredService<TranscriptionClient>(),
+                command.Report is { } report ? new MarkdownReportWriter(report) : null, reader, reader);
+        });
         builder.Services.AddSingleton<ConsoleSession>();
         builder.Services.AddSingleton<AgentRunner>();
         return builder.Build();

@@ -1,0 +1,17 @@
+{"format":"simpleagent.trace","version":1}
+{"kind":"Start","milliseconds":194,"label":"gpt-5.4-mini","text":"On https://www.w3.org/WAI/tutorials/tables/one-header/ read the concert table row for The Obelisks. What date and venue are listed? Return the date and venue."}
+{"kind":"Detail","milliseconds":723,"label":"Available tools","text":"web_search \u00B7 calculator \u00B7 open_document \u00B7 read_web_page"}
+{"kind":"Stage","milliseconds":820,"label":"Model turn 1","text":"submit task"}
+{"kind":"Detail","milliseconds":2377,"label":"Model","text":"Response opened"}
+{"kind":"Detail","milliseconds":3121,"label":"Received","text":"resp_068bac21254da2d2006b1958d4f10c87d28234b612e48a8dcc \u00B7 2,286 ms"}
+{"kind":"Stage","milliseconds":3123,"label":"read_web_page","text":"local tool \u00B7 call_d2b3820810c84123b1821a4dcd2ed575"}
+{"kind":"Detail","milliseconds":3124,"label":"Arguments","text":"{\u0022url\u0022:\u0022https://www.w3.org/WAI/tutorials/tables/one-header/\u0022,\u0022find\u0022:\u0022The Obelisks\u0022}"}
+{"kind":"Detail","milliseconds":3797,"label":"Result","text":"Table with header cells in the top row only Date = 24 March | Event = The Obelisks | Venue = West Wing"}
+{"kind":"Detail","milliseconds":3798,"label":"Returned","text":"673.228 ms"}
+{"kind":"Stage","milliseconds":3800,"label":"Model turn 2","text":"return tool outputs"}
+{"kind":"Detail","milliseconds":4268,"label":"Model","text":"Response opened"}
+{"kind":"Detail","milliseconds":5122,"label":"Received","text":"resp_068bac21254da2d2006b1958d7339887d29b01eb0925bf1b9c \u00B7 1,321 ms"}
+{"kind":"Answer","milliseconds":5144,"label":"","text":"24 March, West Wing"}
+{"kind":"Summary","milliseconds":5147,"label":"Calculator","text":"Not called"}
+{"kind":"Summary","milliseconds":5148,"label":"Source","text":"Tables with One Header | Web Accessibility Initiative (WAI) | W3C  https://www.w3.org/WAI/tutorials/tables/one-header/"}
+{"kind":"Completed","milliseconds":5149,"label":"","text":"2 model turns  \u00B7  1 local call  \u00B7  1,050 tokens  \u00B7  5.15s"}

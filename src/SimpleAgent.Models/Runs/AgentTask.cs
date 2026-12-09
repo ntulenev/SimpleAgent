@@ -64,6 +64,7 @@ public sealed class AgentTask
         if (web && allowWebDocuments)
         {
             tools.Add(ToolNames.OPEN_DOCUMENT);
+            tools.Add(ToolNames.READ_WEB_PAGE);
         }
 
         Tools = tools.ToImmutable();

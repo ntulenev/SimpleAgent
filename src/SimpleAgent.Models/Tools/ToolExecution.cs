@@ -33,6 +33,16 @@ public sealed class ToolExecution
         };
     }
 
+    /// <summary>Records the page excerpt and its observed source.</summary>
+    /// <param name="call">The originating page read.</param>
+    /// <param name="page">The section or row returned to the model.</param>
+    public static ToolExecution FromPage(FunctionCall call, WebPageExcerpt page)
+    {
+        RequireTool(call, ToolNames.READ_WEB_PAGE);
+        ArgumentNullException.ThrowIfNull(page);
+        return new ToolExecution(call, page.Text, null, null) { DocumentSource = page.Source };
+    }
+
     /// <summary>Gets the verified source address of a document opened in this run.</summary>
     public SourceCitation? DocumentSource { get; private init; }
 

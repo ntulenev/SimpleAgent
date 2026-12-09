@@ -120,6 +120,37 @@ The chart and dispatch note also have an original two-task GAIA-format manifest.
 dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/media/metadata.jsonl --output media-answers.jsonl --limit 2 --max-requests 6 --no-web
 ```
 
+### Read an HTML table row or follow a workbook link
+
+Give the agent the page URL and describe the row or link you want. These two examples start with the publication page as the only input.
+
+```sh
+dotnet run --project src/SimpleAgent -- ask "On https://www.w3.org/WAI/tutorials/tables/one-header/ read the concert table row for The Obelisks. What date and venue are listed? Return the date and venue."
+dotnet run --project src/SimpleAgent -- ask "On https://learn.microsoft.com/en-us/power-bi/create-reports/sample-financial-download find the Financial Sample Excel workbook download link, then open the workbook and read Sheet1!E12. Return the cell value."
+```
+
+In the first run, `read_web_page` returned `Date = 24 March | Event = The Obelisks | Venue = West Wing`. In the second, it found the workbook link under “Download it directly”. The trace shows that same URL going into `open_document`, followed by `table_read` on handle `web1`, sheet `Sheet1`, range `E12`. The cell returned `2470`. [W3C concert table](https://www.w3.org/WAI/tutorials/tables/one-header/) · [Microsoft workbook download page](https://learn.microsoft.com/en-us/power-bi/create-reports/sample-financial-download)
+
+![Live console showing the workbook link found in HTML, the document opened after a redirect, and Sheet1!E12 returning 2470.](docs/web-page-reader.png)
+
+#### Comparison with v0.10.0
+
+Each build received each question once, using `gpt-5.4-mini`, web access and a five-turn ceiling. The expected answers were checked against the published HTML row and the saved value in the XLSX file.
+
+| Task | Version | Observed tools and answer | Model turns | Reported tokens |
+| --- | --- | --- | ---: | ---: |
+| Concert row | v0.10.0 | Hosted web search returned **24 March, West Wing**. | 1 | 7,813 |
+| Concert row | v0.11.0 | `read_web_page` returned the labeled row. Answer **24 March, West Wing**. | 2 | 1,050 |
+| Workbook cell | v0.10.0 | Hosted web search found a download URL. The model ended the run without opening the workbook or verifying E12. | 1 | 9,085 |
+| Workbook cell | v0.11.0 | `read_web_page` → `open_document` → `table_read`. Answer **2470**. | 4 | 7,288 |
+
+Replay either v0.11.0 run offline, including its original tool arguments and results.
+
+```sh
+dotnet run --project src/SimpleAgent -- replay examples/web-pages/row.jsonl
+dotnet run --project src/SimpleAgent -- replay examples/web-pages/xlsx.jsonl
+```
+
 ### Read a public PDF or Excel workbook by URL
 
 Paste a direct HTTPS document link into the question. For example, read one physical cell in the pandas test workbook.
@@ -229,12 +260,16 @@ Playback reads only the recording and renders the events in order. It works offl
 | `--record run.jsonl` | Saves the visible trace of a completed live task. |
 | `replay run.jsonl [--plain]` | Plays a saved trace offline without a key. |
 | `--file path` | Selects one attachment. Text, Markdown and JSON support 32 KiB. CSV and XLSX support 4 MiB. PNG, JPEG and PDF support 2 MiB. WAV and MP3 voice notes support 12 MiB and up to 30 seconds. |
-| `--no-web` | Disables hosted web search and public document downloads for the task. |
+| `--no-web` | Disables hosted web search, HTML page reads and document downloads for the task. |
 | `--plain` | Disables color, animation and replay pacing. Redirecting standard output or setting `NO_COLOR` also enables plain mode. |
 | `--help` | Prints usage and exits. Running without arguments also shows help. |
 | `Ctrl+C` | Cancels the active run and its in-flight request. |
 
 **Web search** runs on OpenAI. The timeline shows the provider's start, search and completion events, followed by the search action when supplied. The answer preserves inline citations and lists the source titles and URLs returned by the API. [OpenAI web search](https://developers.openai.com/api/docs/guides/tools-web-search)
+
+**HTML page reader** uses `read_web_page(url, find)` to locate a phrase of up to 120 characters. It parses static HTML locally with AngleSharp. The excerpt includes the section heading and the matching passage, row or link. Simple tables with one top header row retain column labels. Tables with merged cells return the row's cell texts in order. Relative links resolve against the final page URL and any HTML base address. JavaScript and external page resources are not loaded.
+
+The reader shares the public HTTPS address checks, redirect policy and deadline of `open_document`. Each task allows three page-read attempts. An uncompressed HTML response can contain up to 512 KiB, and each read returns up to 2,048 characters of evidence. A workbook linked from the excerpt uses the existing document and spreadsheet limits.
 
 **Web document reader** fetches public HTTPS PDFs, UTF-8 CSVs and XLSX workbooks in the console process. A direct link ending in `.pdf`, `.csv` or `.xlsx` selects `open_document` on the first turn. The model can also open a document link it finds during research. A download endpoint can identify its format through its media type or suggested filename. The tool returns the final URL, a handle such as `web1` and the page or sheet count. Subsequent PDF and table calls select a handle. The original `--file` attachment is available as `local` when both sources are present.
 
@@ -256,7 +291,7 @@ A CSV has one sheet named `CSV`. XLSX uses its saved cell values, including cach
 
 ## Reading the timeline
 
-`Available tools` lists the tools enabled at the start of the task. After a successful download, the model receives the PDF or table functions for the parsed format. Hosted search is left out of the direct-link opening turn and the turn immediately after a successful open. Below `Model answer`, each `Calculator` row shows an operation the local calculator actually executed, such as `4 × 2 = 8`, or a failed attempt. `Calculator  Not called` means the model returned its answer without invoking the local calculator, even if its answer contains an equation.
+`Available tools` lists the tools enabled at the start of the task. After a successful download, the model receives the PDF or table functions for the parsed format. For a supplied page or supported document link, the initial turn offers the local readers. Hosted search is also omitted from the turn immediately after a successful page read or document open. Below `Model answer`, each `Calculator` row shows an operation the local calculator actually executed, such as `4 × 2 = 8`, or a failed attempt. `Calculator  Not called` means the model returned its answer without invoking the local calculator, even if its answer contains an equation.
 
 The left column measures seconds from the start of the trace. A diamond opens a model turn or local function. Indented rows show the observed events, arguments and results. Model rows carry response IDs and request durations. Function rows carry call IDs so a result can be matched to the request that produced it. The terminal keeps completed rows visible while a spinner marks the active request.
 
@@ -318,6 +353,7 @@ dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --
 | v0.8.0 | 115 | 1,241 / 1,334 (93.0%) | 906 / 1,024 (88.5%) |
 | v0.9.0 | 128 | 1,380 / 1,485 (92.9%) | 996 / 1,131 (88.1%) |
 | v0.10.0 | 166 | 1,584 / 1,706 (92.8%) | 1,198 / 1,353 (88.5%) |
+| v0.11.0 | 183 | 1,727 / 1,851 (93.3%) | 1,399 / 1,591 (87.9%) |
 
 | v0.4.0 layer | Lines | Branches |
 | --- | ---: | ---: |
@@ -362,6 +398,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.11.0** adds bounded static HTML reading, labeled table rows, resolved download links and a live comparison with v0.10.0. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.11.0)
 
 **v0.10.0** adds public HTTPS document reading for PDF, CSV and XLSX, with a comparison against v0.9.0 and two replayable live runs. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.10.0)
 

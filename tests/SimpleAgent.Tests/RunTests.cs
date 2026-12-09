@@ -546,7 +546,7 @@ public sealed partial class RunTests
     private sealed class Session : IDisposable
     {
         public Session(HttpMessageHandler handler, int maxTurns = 6, int timeoutSeconds = 120, bool interactive = false,
-            IReportWriter? reports = null, IWebDocumentReader? documents = null)
+            IReportWriter? reports = null, IWebDocumentReader? documents = null, IWebPageReader? pages = null)
         {
             var console = AnsiConsole.Create(new AnsiConsoleSettings
             {
@@ -560,7 +560,7 @@ public sealed partial class RunTests
             var runOptions = Options.Create(new RunOptions { MaxTurns = maxTurns });
             var trace = new RunTrace(console);
             var runner = new AgentRunner(new ResponsesClient(_client, options, trace),
-                new Toolbox(new TranscriptionClient(_client, options, trace), reports, documents), trace,
+                new Toolbox(new TranscriptionClient(_client, options, trace), reports, documents, pages), trace,
                 runOptions, Logger);
             ConsoleSession = new ConsoleSession(runner, trace, options);
         }

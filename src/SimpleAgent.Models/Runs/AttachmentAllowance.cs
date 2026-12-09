@@ -17,6 +17,9 @@ public sealed class AttachmentAllowance
     /// <summary>Gets the catalog shared by all turns in this run.</summary>
     public DocumentCatalog Documents { get; } = new();
 
+    /// <summary>Reserves one HTML fetch before sending the request.</summary>
+    public bool TryReadPage() => WebDocumentsEnabled && Interlocked.Increment(ref _pageReads) <= MAX_PAGE_READS;
+
     /// <summary>Reserves the only transcription attempt for this task before a request can be sent.</summary>
     public bool TryStartTranscription() => Interlocked.Exchange(ref _transcriptionStarted, 1) == 0;
 
@@ -50,6 +53,8 @@ public sealed class AttachmentAllowance
 
     /// <summary>Maximum PDF result characters supplied across an entire task, including excerpt headers.</summary>
     public const int MAX_PDF_CHARACTERS = 4096;
+    private const int MAX_PAGE_READS = 3;
+    private int _pageReads;
     private int _remainingPdfCharacters = MAX_PDF_CHARACTERS;
     private bool _imageUsed;
     private int _transcriptionStarted;

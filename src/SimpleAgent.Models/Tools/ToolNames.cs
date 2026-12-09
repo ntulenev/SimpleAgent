@@ -5,6 +5,8 @@ public static class ToolNames
 {
     /// <summary>The provider's hosted search tool.</summary>
     public const string WEB = "web_search";
+    /// <summary>Finds text and links on a public HTML page.</summary>
+    public const string READ_WEB_PAGE = "read_web_page";
     /// <summary>Opens a public PDF or spreadsheet by HTTPS URL.</summary>
     public const string OPEN_DOCUMENT = "open_document";
     /// <summary>The local decimal calculator.</summary>

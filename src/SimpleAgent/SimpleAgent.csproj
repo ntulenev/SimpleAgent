@@ -8,6 +8,7 @@
     <ProjectReference Include="../SimpleAgent.Logic/SimpleAgent.Logic.csproj" />
     <ProjectReference Include="../SimpleAgent.OpenAI/SimpleAgent.OpenAI.csproj" />
     <ProjectReference Include="../SimpleAgent.Models/SimpleAgent.Models.csproj" />
+    <PackageReference Include="AngleSharp" />
     <PackageReference Include="ExcelDataReader" />
     <PackageReference Include="NAudio.Core" />
     <PackageReference Include="NLayer" />
