@@ -30,6 +30,12 @@ public sealed class AgentTask
             tools.Add(ToolNames.READ_FILE);
         }
 
+        if (attachment?.Pdf is not null)
+        {
+            tools.Add(ToolNames.PDF_SEARCH);
+            tools.Add(ToolNames.PDF_READ_PAGE);
+        }
+
         if (attachment?.Image is not null)
         {
             tools.Add(ToolNames.INSPECT_IMAGE);

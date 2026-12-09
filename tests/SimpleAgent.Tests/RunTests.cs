@@ -366,6 +366,71 @@ public sealed class RunTests
         }
     }
 
+    [Fact]
+    public async Task PdfEvidenceIsFetchedByPageAndNeverIncludedInTheFirstRequestAsync()
+    {
+        var handler = new ScriptedHandler(
+            Complete("search", Call("a", "pdf_search", """{"query":"Delivery Window"}""")),
+            Complete("read", Call("b", "pdf_read_page", """{"page":2,"offset":0}"""),
+                Call("c", "pdf_read_page", """{"page":5,"offset":0}""")),
+            Complete("answer", Message("14:30 (page 2)")));
+        string file = Path.Combine(AppContext.BaseDirectory, "media", "dispatch-note.pdf");
+        using var session = new Session(handler);
+        await session.ConsoleSession.RunAsync(Command.Parse(["ask", "Confirm the start time.", "--file", file,
+            "--no-web"]), default);
+
+        var first = handler.Requests[0];
+        Assert.Equal(["calculator", "pdf_search", "pdf_read_page"], first.GetProperty("tools").EnumerateArray()
+            .Select(tool => tool.GetProperty("name").GetString()));
+        Assert.Equal("Confirm the start time.", first.GetProperty("input").GetString());
+        string search = handler.Requests[1].GetProperty("input")[0].GetProperty("output").GetString()!;
+        Assert.Contains("Matched 1 of 2 pages", search);
+        Assert.Contains("Page 2", search);
+        Assert.DoesNotContain("14:30", search);
+        var read = handler.Requests[2].GetProperty("input");
+        Assert.Contains("14:30", read[0].GetProperty("output").GetString());
+        Assert.DoesNotContain("Shipment overview", read[0].GetProperty("output").GetString());
+        Assert.StartsWith("Tool error:", read[1].GetProperty("output").GetString());
+        Assert.All(handler.Requests, request => Assert.DoesNotContain("base64", request.ToString()));
+        Assert.Contains("local text extraction", session.Output.ToString());
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(41, 0)]
+    [InlineData(2097153, 0)]
+    [InlineData(0, 1)]
+    [InlineData(0, 33)]
+    public async Task InvalidOrImageOnlyPdfsMakeNoApiRequestsAsync(int junkBytes, int blankPages)
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.PDF");
+        try
+        {
+            byte[] data = new byte[junkBytes];
+            if (blankPages > 0)
+            {
+                var document = new UglyToad.PdfPig.Writer.PdfDocumentBuilder();
+                for (int page = 0; page < blankPages; page++)
+                {
+                    document.AddPage(UglyToad.PdfPig.Content.PageSize.A4);
+                }
+
+                data = document.Build();
+            }
+
+            await File.WriteAllBytesAsync(path, data);
+            var handler = new ScriptedHandler();
+            using var session = new Session(handler);
+            await Assert.ThrowsAsync<InvalidDataException>(() => session.ConsoleSession.RunAsync(
+                Command.Parse(["ask", "Find the time.", "--file", path]), default));
+            Assert.Empty(handler.Requests);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     private static object Call(string id, string name, string arguments) =>
         new { type = "function_call", call_id = id, name, arguments };
 

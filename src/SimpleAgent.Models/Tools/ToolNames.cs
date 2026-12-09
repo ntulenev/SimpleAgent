@@ -9,6 +9,10 @@ public static class ToolNames
     public const string CALCULATOR = "calculator";
     /// <summary>Supplies a reduced image for visual inspection.</summary>
     public const string INSPECT_IMAGE = "inspect_image";
+    /// <summary>Searches the selected PDF for a phrase.</summary>
+    public const string PDF_SEARCH = "pdf_search";
+    /// <summary>Reads a bounded excerpt from a numbered PDF page.</summary>
+    public const string PDF_READ_PAGE = "pdf_read_page";
     /// <summary>Lists worksheet names and dimensions.</summary>
     public const string TABLE_LIST = "table_list";
     /// <summary>Reads a bounded A1 range.</summary>

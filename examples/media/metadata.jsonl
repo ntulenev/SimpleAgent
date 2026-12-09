@@ -1,0 +1,2 @@
+{"task_id":"sample-image-orders","Question":"How many more online orders shipped in March than in January? Use the calculator for the difference and return only the number.","Level":"1","Final answer":"7","file_name":"orders.png"}
+{"task_id":"sample-pdf-receiving","Question":"Find the delivery window in the dispatch note and confirm the start time on the matching page. Return only the time in HH:MM format.","Level":"1","Final answer":"14:30","file_name":"dispatch-note.pdf"}

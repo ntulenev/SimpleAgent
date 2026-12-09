@@ -45,6 +45,20 @@ public sealed class ToolExecution
     /// <summary>Gets the table operation shown in the terminal trace.</summary>
     public string? TableSummary { get; private init; }
 
+    /// <summary>Records a labeled text excerpt produced by a PDF function.</summary>
+    /// <param name="call">The PDF function that produced the excerpt.</param>
+    /// <param name="excerpt">The bounded page or search result.</param>
+    public static ToolExecution FromPdf(FunctionCall call, string excerpt)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        if (call.Name is not (ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE))
+        {
+            throw new ArgumentException("Expected a PDF function call.", nameof(call));
+        }
+
+        return new ToolExecution(call, excerpt, null, null);
+    }
+
     /// <summary>Supplies pixels and a display-safe description of a successful image inspection.</summary>
     /// <param name="call">The originating image inspection.</param>
     /// <param name="image">The bounded JPEG sent to the model.</param>
