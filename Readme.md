@@ -40,6 +40,32 @@ export OPENAI_API_KEY
 
 Run these examples from the repository root after setting your API key. The screenshots show excerpts from live runs. The web search and CSV calculator examples were recorded with v0.1.0. Response and call IDs are shortened for readability.
 
+### Compare routes in miles and kilometres
+
+```powershell
+dotnet run --project src/SimpleAgent -- ask "The Ridge route is 3.2 miles and the Canal route is 5 km. Which route is shorter?" --no-web
+```
+
+The agent can call `unit_convert(value=3.2, from="mi", to="km")`. The two reference factors and the result appear in the inspector. Ridge is 5.1499008 km, so the 5 km Canal route is shorter. This example was verified through the console session with scripted model responses and the production tool. Run the same check offline with `dotnet test --filter FullyQualifiedName~ComparesRoutesUsingTheDeclaredUnitTool`. [NIST length conversion factors](https://www.nist.gov/pml/us-surveyfoot/revised-unit-conversion-factors)
+
+```text
+Unit rule  1 mi = 1609.344 m
+Unit rule  1 km = 1000 m
+Converted  3.2 mi → 5.1499008 km
+```
+
+| Quantity | Accepted symbols |
+| --- | --- |
+| Length | `mm`, `cm`, `m`, `km`, `in`, `ft`, `yd`, `mi` |
+| Mass | `mg`, `g`, `kg`, `oz`, `lb` |
+| Volume | `mL`, `L`, `US gal`, `imp gal` |
+| Fixed duration | `s`, `min`, `h`, `d` |
+| Area | `ft2`, `m2`, `ha`, `km2` |
+| Speed | `m/s`, `km/h`, `mph` |
+| Absolute temperature | `K`, `degC`, `degF` |
+
+Symbols are case-sensitive. `US gal` denotes a US liquid gallon, `oz` an avoirdupois ounce of mass, and `d` a fixed 24-hour duration. Calendar intervals with time-zone changes use `date_math`. Temperature conversion applies both the scale and the zero point. For example, 32 °F is 0 °C. Incompatible dimensions, temperatures below absolute zero, unknown units and results outside the .NET decimal range return recoverable tool errors. The converter keeps exact intermediate factors and rounds once to a representable decimal, with midpoint ties going to even. [NIST temperature units](https://www.nist.gov/pml/owm/si-units-temperature)
+
 ### Measure a night shift across a clock change
 
 ```powershell
@@ -797,6 +823,7 @@ dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --
 | v0.24.0 | 284 | 3,335 / 3,550 (93.9%) | 2,455 / 2,798 (87.7%) |
 | v0.25.0 | 299 | 3,462 / 3,678 (94.1%) | 2,574 / 2,926 (88.0%) |
 | v0.26.0 | 313 | 3,551 / 3,771 (94.2%) | 2,620 / 2,974 (88.1%) |
+| v0.27.0 | 334 | 3,638 / 3,859 (94.3%) | 2,662 / 3,020 (88.1%) |
 
 | v0.4.0 layer | Lines | Branches |
 | --- | ---: | ---: |
@@ -842,6 +869,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.27.0** adds local unit conversions in seven dimensions, with reference factors and the converted quantity in the trace. [Route example and unit catalog](#compare-routes-in-miles-and-kilometres)
 
 **v0.26.0** adds named-zone conversions and elapsed-time calculations with local and UTC evidence. [Night shift example and live comparison](#measure-a-night-shift-across-a-clock-change)
 

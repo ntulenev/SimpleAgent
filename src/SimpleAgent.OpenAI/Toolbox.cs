@@ -1,5 +1,6 @@
 using System.Text.Json;
 using SimpleAgent.Abstractions;
+using SimpleAgent.Models.Measurements;
 using SimpleAgent.Models.Documents;
 using SimpleAgent.Models.Runs;
 using SimpleAgent.Models.Tools;
@@ -124,6 +125,10 @@ public sealed class Toolbox : ILocalTools
                 "when relevant. Call this before answering. The user has already selected the destination.",
                 new { markdown = new { type = "string" } }, ["markdown"]),
             ToolNames.WEB => new { type = ToolNames.WEB },
+            ToolNames.UNIT_CONVERT => Function(name,
+                "Convert a measurement between compatible units before comparing quantities. Temperatures are " +
+                "absolute, oz is mass, US gal is liquid, and d is a fixed 24 hours. Supply canonical symbols.",
+                new { value = new { type = "number" }, from = _unitSymbol, to = _unitSymbol }, ["value", "from", "to"]),
             ToolNames.DATE_MATH => DateMathFunction.Definition(),
             ToolNames.CALCULATOR => Function(name, "Perform one exact decimal arithmetic operation.", new
             {
@@ -181,6 +186,8 @@ public sealed class Toolbox : ILocalTools
                 ToolNames.INSPECT_IMAGE when attachment?.Image is { } preview => ToolExecution.FromImage(call, preview),
                 ToolNames.WRITE_REPORT when _reports is not null => ToolExecution.FromReport(call,
                     _reports.Write(args.Required("markdown"))),
+                ToolNames.UNIT_CONVERT => ToolExecution.FromConversion(call, UnitConversion.Convert(
+                    args.GetProperty("value").GetDecimal(), args.Required("from"), args.Required("to"))),
                 ToolNames.DATE_MATH => DateMathFunction.Execute(call, args),
                 ToolNames.CALCULATOR => ToolExecution.FromCalculation(call, Calculate(args)),
                 ToolNames.READ_FILE when attachment is { HasText: true } &&
@@ -433,6 +440,7 @@ public sealed class Toolbox : ILocalTools
         };
     }
 
+    private static readonly object _unitSymbol = new { type = "string", @enum = UnitConversion.Symbols.ToArray() };
     private static readonly object _textField = new { type = "string" };
     private const string EXPECTED_TEXT = "expected_text";
     private readonly IOcrReader? _ocr;

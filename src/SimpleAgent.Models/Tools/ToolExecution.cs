@@ -2,6 +2,7 @@ using System.Globalization;
 using SimpleAgent.Models.Documents;
 using SimpleAgent.Models.Tables;
 using SimpleAgent.Models.Time;
+using SimpleAgent.Models.Measurements;
 using SimpleAgent.Models.Runs;
 using SimpleAgent.Models.Turns;
 
@@ -267,6 +268,20 @@ public sealed class ToolExecution
 
     /// <summary>Gets the image content to return to the vision model.</summary>
     public ImagePreview? Image { get; private init; }
+
+    /// <summary>Records the reference units and the quantity produced by a local unit conversion.</summary>
+    /// <param name="call">The originating unit_convert call.</param>
+    /// <param name="result">The observed conversion.</param>
+    public static ToolExecution FromConversion(FunctionCall call, UnitConversion result)
+    {
+        RequireTool(call, ToolNames.UNIT_CONVERT);
+        ArgumentNullException.ThrowIfNull(result);
+        string output = string.Join("\n", result.Rules.Append(result.Equation));
+        return new ToolExecution(call, output, null, null) { Conversion = result };
+    }
+
+    /// <summary>Gets the observed unit conversion.</summary>
+    public UnitConversion? Conversion { get; private init; }
 
     /// <summary>Records the local and UTC evidence from the date tool.</summary>
     /// <param name="call">The originating date_math call.</param>
