@@ -43,6 +43,7 @@ public sealed class AgentRunner
     {
         ArgumentNullException.ThrowIfNull(task);
         var allowance = new AttachmentAllowance(task.Tools.Contains(ToolNames.OPEN_DOCUMENT));
+        await using var webSession = allowance.WebDocumentsEnabled ? _tools.StartWebSession() : null;
         List<ToolContinuation> history = [];
         for (int turn = 1; turn <= _maxTurns; turn++)
         {
@@ -66,7 +67,7 @@ public sealed class AgentRunner
             {
                 token.ThrowIfCancellationRequested();
                 _observer.ToolStarted(call);
-                var execution = await _tools.ExecuteAsync(call, task.Attachment, allowance, token);
+                var execution = await _tools.ExecuteAsync(call, task.Attachment, allowance, token, webSession);
                 var result = allowance.Admit(execution);
                 _observer.ToolFinished(result);
                 outputs.Add(result);

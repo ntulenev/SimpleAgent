@@ -1,0 +1,21 @@
+{"format":"simpleagent.trace","version":1}
+{"kind":"Start","milliseconds":10,"label":"gpt-5.4-mini","text":"On https://north-quay.example.org/departures.html select Sunday. What time is the last train to York? Use only this board. Return HH:MM, or unavailable if the evidence cannot be read."}
+{"kind":"Detail","milliseconds":116,"label":"Available tools","text":"web_search \u00B7 calculator \u00B7 open_document \u00B7 read_web_page \u00B7 interact_web_page"}
+{"kind":"Stage","milliseconds":151,"label":"Model turn 1","text":"submit task"}
+{"kind":"Detail","milliseconds":1112,"label":"Model","text":"Response opened"}
+{"kind":"Detail","milliseconds":1859,"label":"Received","text":"resp_08b3aeaf8cf084c3006b1969efad9887d2b6ea081415091ad4 \u00B7 1,702 ms"}
+{"kind":"Stage","milliseconds":1985,"label":"interact_web_page","text":"local tool \u00B7 call_3a0c752346364b9f9983598144bd6d29"}
+{"kind":"Detail","milliseconds":2058,"label":"Arguments","text":"{\u0022url\u0022:\u0022https://north-quay.example.org/departures.html\u0022,\u0022actions\u0022:[{\u0022kind\u0022:\u0022select\u0022,\u0022label\u0022:\u0022Day\u0022,\u0022value\u0022:\u0022Sunday\u0022}],\u0022find\u0022:\u0022York\u0022}"}
+{"kind":"Detail","milliseconds":4424,"label":"Page actions","text":"1/3 used"}
+{"kind":"Detail","milliseconds":4425,"label":"Selected","text":"Day = Sunday"}
+{"kind":"Detail","milliseconds":4425,"label":"Control","text":"Select Day [Choose a day, Saturday, Sunday]"}
+{"kind":"Detail","milliseconds":4426,"label":"Evidence","text":"18:42 | York | 1"}
+{"kind":"Detail","milliseconds":4426,"label":"Evidence","text":"22:36 | York | 4"}
+{"kind":"Detail","milliseconds":4426,"label":"Returned","text":"2319.475 ms"}
+{"kind":"Stage","milliseconds":4428,"label":"Model turn 2","text":"return tool outputs"}
+{"kind":"Detail","milliseconds":5503,"label":"Model","text":"Response opened"}
+{"kind":"Detail","milliseconds":6517,"label":"Received","text":"resp_08b3aeaf8cf084c3006b1969f360ac87d2b50b4aeaa2e0ee25 \u00B7 2,088 ms"}
+{"kind":"Answer","milliseconds":6783,"label":"","text":"22:36"}
+{"kind":"Summary","milliseconds":6786,"label":"Calculator","text":"Not called"}
+{"kind":"Summary","milliseconds":6787,"label":"Source","text":"North Quay departures  https://north-quay.example.org/departures.html"}
+{"kind":"Completed","milliseconds":6788,"label":"","text":"2 model turns  \u00B7  1 local call  \u00B7  1,659 tokens  \u00B7  6.79s"}

@@ -16,24 +16,37 @@ internal sealed class WebDocumentReader : IWebDocumentReader, IWebPageReader, ID
     internal WebDocumentReader(HttpMessageHandler transport) => _http = new HttpClient(transport);
 
     /// <inheritdoc/>
+    public IInteractiveWebSession StartSession() => new InteractiveWebSession(this);
+
+    internal Task<BrowserResource> FetchResourceAsync(Uri url, CancellationToken token, Uri? origin = null) =>
+        DownloadAsync(url, async (final, response, ct) =>
+        {
+            var content = response.Content;
+            using var body = await ReadBodyAsync(content, HtmlPageReader.MAX_BYTES, ct);
+            return new BrowserResource(final, content.Headers.ContentType?.ToString() ?? "application/octet-stream",
+                body.ToArray(), response.Headers.TryGetValues("Content-Security-Policy", out var policies)
+                    ? string.Join(", ", policies) : string.Empty);
+        }, token, origin);
+
+    /// <inheritdoc/>
     public Task<WebDocument> ReadAsync(Uri url, CancellationToken token) =>
-        DownloadAsync(url, (final, content, ct) => ParseDocumentAsync(url, final, content, ct), token);
+        DownloadAsync(url, (final, response, ct) => ParseDocumentAsync(url, final, response.Content, ct), token);
 
     /// <inheritdoc/>
     public Task<WebPageExcerpt> ReadPageAsync(Uri url, string find, CancellationToken token)
     {
         HtmlPageReader.ValidateFind(find);
-        return DownloadAsync(url, (final, content, ct) => HtmlPageReader.ReadAsync(final, content, find, ct), token);
+        return DownloadAsync(url, (final, response, ct) => HtmlPageReader.ReadAsync(final, response.Content, find, ct), token);
     }
 
-    private async Task<T> DownloadAsync<T>(Uri url, Func<Uri, HttpContent, CancellationToken, Task<T>> read,
-        CancellationToken token)
+    private async Task<T> DownloadAsync<T>(Uri url, Func<Uri, HttpResponseMessage, CancellationToken, Task<T>> read,
+        CancellationToken token, Uri? origin = null)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(DownloadTimeout);
         try
         {
-            return await FollowRedirectsAsync(url, read, deadline.Token);
+            return await FollowRedirectsAsync(url, read, deadline.Token, origin);
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
@@ -42,12 +55,17 @@ internal sealed class WebDocumentReader : IWebDocumentReader, IWebPageReader, ID
     }
 
     private async Task<T> FollowRedirectsAsync<T>(Uri requested,
-        Func<Uri, HttpContent, CancellationToken, Task<T>> read, CancellationToken token)
+        Func<Uri, HttpResponseMessage, CancellationToken, Task<T>> read, CancellationToken token, Uri? origin)
     {
         Uri url = requested;
         for (int redirects = 0; redirects <= MAX_REDIRECTS; redirects++)
         {
             PublicHttps.Validate(url);
+            if (origin is not null && origin.Authority != url.Authority)
+            {
+                throw new InvalidDataException("Page resources must stay on the original HTTPS origin.");
+            }
+
             using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token);
             if (response.StatusCode is HttpStatusCode.MovedPermanently or HttpStatusCode.Found or HttpStatusCode.SeeOther
                 or HttpStatusCode.TemporaryRedirect or HttpStatusCode.PermanentRedirect)
@@ -58,7 +76,7 @@ internal sealed class WebDocumentReader : IWebDocumentReader, IWebPageReader, ID
             }
 
             response.EnsureSuccessStatusCode();
-            return await read(url, response.Content, token);
+            return await read(url, response, token);
         }
 
         throw new InvalidDataException("Too many document redirects.");

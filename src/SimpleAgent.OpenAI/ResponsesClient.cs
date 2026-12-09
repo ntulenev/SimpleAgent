@@ -172,7 +172,10 @@ public sealed class ResponsesClient : IModelClient
         Answer the user's task concisely in English and respect the requested answer format.
         Use calculator for arithmetic, web_search for external facts when available, and read_file
         for questions about text. For spreadsheets, inspect sheets and headers and use table_query for aggregations.
-        To look up a row, passage or download on a supplied HTML page, first call read_web_page with the URL
+        For interactive timetables, tabs, year filters or dynamically revealed downloads, start with interact_web_page
+        on the given URL. Inspect available controls or select by visible label. Read all matching rows for the
+        selected filter. Open the returned workbook URL with open_document, then inspect its values.
+        To look up a static row, passage or download on a supplied HTML page, first call read_web_page with the URL
         and a short literal label from the question. For a linked spreadsheet, pass the returned link to
         open_document even if the URL has no extension. Read the requested cell using its document handle.
         For a direct public PDF, CSV or XLSX URL, call open_document first when available, then use its

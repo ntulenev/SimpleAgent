@@ -38,7 +38,12 @@ public sealed class ToolExecution
     /// <param name="page">The section or row returned to the model.</param>
     public static ToolExecution FromPage(FunctionCall call, WebPageExcerpt page)
     {
-        RequireTool(call, ToolNames.READ_WEB_PAGE);
+        ArgumentNullException.ThrowIfNull(call);
+        if (call.Name is not (ToolNames.READ_WEB_PAGE or ToolNames.INTERACT_WEB_PAGE))
+        {
+            throw new ArgumentException("Expected a web page reader call.", nameof(call));
+        }
+
         ArgumentNullException.ThrowIfNull(page);
         return new ToolExecution(call, page.Text, null, null) { DocumentSource = page.Source };
     }
