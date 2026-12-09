@@ -1,0 +1,20 @@
+event: response.created
+data: {"type":"response.created"}
+
+event: response.web_search_call.in_progress
+data: {"type":"response.web_search_call.in_progress","item_id":"ws_mars"}
+
+event: response.web_search_call.searching
+data: {"type":"response.web_search_call.searching","item_id":"ws_mars"}
+
+event: response.web_search_call.completed
+data: {"type":"response.web_search_call.completed","item_id":"ws_mars"}
+
+event: response.output_item.done
+data: {"type":"response.output_item.done","item":{"id":"ws_mars","type":"web_search_call","status":"completed","action":{"type":"search","query":"site:science.nasa.gov Mars moons"}}}
+
+event: response.completed
+data: {"type":"response.completed","response":{"id":"demo_search","output":[{"id":"ws_mars","type":"web_search_call","status":"completed","action":{"type":"search","query":"site:science.nasa.gov Mars moons"}},{"type":"function_call","call_id":"prints","name":"calculator","arguments":"{\"operation\":\"multiply\",\"left\":2,\"right\":12}"}]}}
+
+data: [DONE]
+

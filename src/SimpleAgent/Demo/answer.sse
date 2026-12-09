@@ -1,0 +1,8 @@
+event: response.created
+data: {"type":"response.created"}
+
+event: response.completed
+data: {"type":"response.completed","response":{"id":"demo_answer","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Mars has two moons, Phobos and Deimos (https://science.nasa.gov/mars/moons/). At 12 prints per moon, you need 24 prints.","annotations":[{"type":"url_citation","title":"Mars Moons · NASA Science","url":"https://science.nasa.gov/mars/moons/","start_index":39,"end_index":75}]}]}]}}
+
+data: [DONE]
+
