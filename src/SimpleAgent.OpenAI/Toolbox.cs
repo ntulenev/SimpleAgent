@@ -21,12 +21,25 @@ public sealed class Toolbox : ILocalTools
         _reports = reports;
     }
 
+    /// <summary>Creates a toolbox with a transcription client and an optional authorized report writer.</summary>
+    /// <param name="transcription">The audio transcription transport.</param>
+    /// <param name="reports">The report writer when export is enabled.</param>
+    public Toolbox(TranscriptionClient transcription, IReportWriter? reports)
+    {
+        ArgumentNullException.ThrowIfNull(transcription);
+        _transcription = transcription;
+        _reports = reports;
+    }
+
     internal static IEnumerable<object> Definitions(AgentTask task) => task.Tools.Select<string, object>(name =>
         name switch
         {
             ToolNames.TABLE_LIST or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY => TableFunctions.Definition(name),
             ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE => PdfFunctions.Definition(name,
                 task.Attachment!.Pdf!.PageCount),
+            ToolNames.TRANSCRIBE_AUDIO => Function(name,
+                "Transcribe the attached voice note once with OpenAI. Use the transcript for spoken facts.",
+                new Dictionary<string, object>(), []),
             ToolNames.INSPECT_IMAGE => Function(name,
                 "Inspect the attached picture. Returns its pixels once as a low-detail preview.",
                 new Dictionary<string, object>(), []),
@@ -81,6 +94,44 @@ public sealed class Toolbox : ILocalTools
         }
     }
 
+    /// <inheritdoc/>
+    public async Task<ToolExecution> ExecuteAsync(FunctionCall call, Attachment? attachment, AttachmentAllowance allowance,
+        CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        ArgumentNullException.ThrowIfNull(allowance);
+        token.ThrowIfCancellationRequested();
+        if (call.Name != ToolNames.TRANSCRIBE_AUDIO)
+        {
+            return Execute(call, attachment);
+        }
+
+        if (attachment?.Audio is not { } audio || _transcription is null)
+        {
+            return ToolExecution.Failed(call, "Audio transcription requires a voice note.");
+        }
+
+        try
+        {
+            using var args = JsonDocument.Parse(call.Arguments);
+            if (args.RootElement.ValueKind != JsonValueKind.Object || args.RootElement.EnumerateObject().Any())
+            {
+                return ToolExecution.Failed(call, "Audio transcription takes an empty arguments object.");
+            }
+        }
+        catch (JsonException)
+        {
+            return ToolExecution.Failed(call, "Invalid JSON transcription arguments.");
+        }
+
+        if (!allowance.TryStartTranscription())
+        {
+            return ToolExecution.Failed(call, "The single transcription attempt for this task has already been used.");
+        }
+
+        return await _transcription.TranscribeAsync(call, audio, token);
+    }
+
     private static Calculation Calculate(JsonElement args)
     {
         decimal left = args.GetProperty("left").GetDecimal();
@@ -104,6 +155,7 @@ public sealed class Toolbox : ILocalTools
             parameters = new { type = "object", properties, required, additionalProperties = false }
         };
 
+    private readonly TranscriptionClient? _transcription;
     private readonly IReportWriter? _reports;
     private static readonly Dictionary<string, ArithmeticOperation> Operations =
         Enum.GetValues<ArithmeticOperation>().ToDictionary(operation => operation.ToString().ToLowerInvariant());

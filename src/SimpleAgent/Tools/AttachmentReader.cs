@@ -8,19 +8,24 @@ internal static class AttachmentReader
     internal static async Task<Attachment> LoadAsync(string path, CancellationToken token)
     {
         using FileStream stream = File.OpenRead(path);
-        string extension = Path.GetExtension(path);
-        if (extension.ToLowerInvariant() is ".png" or ".jpg" or ".jpeg")
+        string extension = Path.GetExtension(path).ToLowerInvariant();
+        if (extension is ".png" or ".jpg" or ".jpeg")
         {
             return await ImageReader.LoadAsync(stream, Path.GetFileName(path), token);
         }
 
-        if (extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
+        if (extension == ".pdf")
         {
             return await PdfReader.LoadAsync(stream, Path.GetFileName(path), token);
         }
 
-        bool csv = extension.Equals(".csv", StringComparison.OrdinalIgnoreCase);
-        if (csv || extension.Equals(".xlsx", StringComparison.OrdinalIgnoreCase))
+        if (extension is ".wav" or ".mp3")
+        {
+            return AudioReader.Load(stream, Path.GetFileName(path), extension == ".mp3", token);
+        }
+
+        bool csv = extension == ".csv";
+        if (csv || extension == ".xlsx")
         {
             return await SpreadsheetReader.LoadAsync(stream, Path.GetFileName(path), csv, token);
         }

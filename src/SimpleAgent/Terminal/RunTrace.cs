@@ -29,6 +29,11 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
         _mode = command.Demo ? TraceMode.Demo : TraceMode.Live;
         _recording = command.Recording is { } output ? new TraceRecording(output) : null;
         Emit(TraceKind.Start, modelLabel, command.Question);
+        if (task.Attachment?.Audio is { } audio)
+        {
+            Detail("Attachment", $"{task.Attachment.Name} · {audio.Duration.TotalSeconds:0.###} s · voice note");
+        }
+
         if (task.Attachment?.Pdf is { } pdf)
         {
             Detail("Attachment", $"{task.Attachment.Name} · {pdf.PageCount} PDF page(s) · local text extraction");
@@ -85,7 +90,8 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
     /// <inheritdoc/>
     public void ToolStarted(FunctionCall call)
     {
-        Stage(call.Name, $"local tool · {call.Id.Value}");
+        string kind = call.Name == ToolNames.TRANSCRIBE_AUDIO ? "audio tool" : "local tool";
+        Stage(call.Name, $"{kind} · {call.Id.Value}");
         Detail("Arguments", call.Arguments);
         _status?.Status(Escape(call.Name));
         _stage.Restart();
@@ -126,10 +132,12 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
         int turns = result.Turns;
         int functions = result.Executions.Length;
         string usage = result.Tokens?.ToString("N0", CultureInfo.InvariantCulture) ?? "unreported";
+        string tokenLabel = result.Executions.Any(item => item.Call.Name == ToolNames.TRANSCRIBE_AUDIO)
+            ? "Responses tokens" : "tokens";
         string turnLabel = turns == 1 ? "model turn" : "model turns";
         string callLabel = functions == 1 ? "local call" : "local calls";
         Emit(TraceKind.Completed, string.Empty, $"{turns} {turnLabel}  ·  {functions} {callLabel}" +
-            $"  ·  {usage} tokens  ·  {_clock.Elapsed.TotalSeconds:0.00}s");
+            $"  ·  {usage} {tokenLabel}  ·  {_clock.Elapsed.TotalSeconds:0.00}s");
     }
 
     private void Emit(TraceKind kind, string label, string text)

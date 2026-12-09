@@ -5,6 +5,9 @@ namespace SimpleAgent.Models.Runs;
 /// <summary>Limits the attachment content submitted across all tool calls in a single task.</summary>
 public sealed class AttachmentAllowance
 {
+    /// <summary>Reserves the only transcription attempt for this task before a request can be sent.</summary>
+    public bool TryStartTranscription() => Interlocked.Exchange(ref _transcriptionStarted, 1) == 0;
+
     /// <summary>Checks an observed result against the remaining allowance before returning it to the model.</summary>
     /// <param name="result">The local function result.</param>
     public ToolExecution Admit(ToolExecution result)
@@ -37,4 +40,5 @@ public sealed class AttachmentAllowance
     public const int MAX_PDF_CHARACTERS = 4096;
     private int _remainingPdfCharacters = MAX_PDF_CHARACTERS;
     private bool _imageUsed;
+    private int _transcriptionStarted;
 }

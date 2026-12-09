@@ -66,7 +66,8 @@ public sealed class AgentRunner
             {
                 token.ThrowIfCancellationRequested();
                 _observer.ToolStarted(call);
-                var result = allowance.Admit(_tools.Execute(call, task.Attachment));
+                var execution = await _tools.ExecuteAsync(call, task.Attachment, allowance, token);
+                var result = allowance.Admit(execution);
                 _observer.ToolFinished(result);
                 outputs.Add(result);
             }

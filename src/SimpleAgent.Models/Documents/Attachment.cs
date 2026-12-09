@@ -52,6 +52,19 @@ public sealed class Attachment
         return new Attachment(name, text?._content, snapshot);
     }
 
+    /// <summary>Attaches decoded audio for a single voice note.</summary>
+    /// <param name="name">The source basename.</param>
+    /// <param name="audio">The duration-limited recording.</param>
+    public static Attachment FromAudio(string name, VoiceNote audio)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(audio);
+        return new Attachment(name, null, []) { Audio = audio };
+    }
+
+    /// <summary>Gets the decoded voice note for an audio attachment.</summary>
+    public VoiceNote? Audio { get; private init; }
+
     /// <summary>Attaches a locally extracted PDF text snapshot.</summary>
     /// <param name="name">The source basename.</param>
     /// <param name="pdf">The physical pages in reading order.</param>

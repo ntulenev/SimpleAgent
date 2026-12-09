@@ -15,7 +15,7 @@ using Xunit;
 
 namespace SimpleAgent.Tests;
 
-public sealed class RunTests
+public sealed partial class RunTests
 {
     [Fact]
     public async Task OfflineReplayCompletesUsingTheCalculatorAsync()
@@ -560,7 +560,7 @@ public sealed class RunTests
             var runOptions = Options.Create(new RunOptions { MaxTurns = maxTurns });
             var trace = new RunTrace(console);
             var runner = new AgentRunner(new ResponsesClient(_client, options, trace),
-                reports is null ? new Toolbox() : new Toolbox(reports), trace,
+                new Toolbox(new TranscriptionClient(_client, options, trace), reports), trace,
                 runOptions, Logger);
             ConsoleSession = new ConsoleSession(runner, trace, options);
         }
