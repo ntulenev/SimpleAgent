@@ -17,6 +17,16 @@ public sealed class ToolExecution
         Error = error;
     }
 
+    /// <summary>Records the receipt from publishing a Markdown report.</summary>
+    /// <param name="call">The originating export call.</param>
+    /// <param name="receipt">The writer's confirmation.</param>
+    public static ToolExecution FromReport(FunctionCall call, string receipt)
+    {
+        RequireTool(call, ToolNames.WRITE_REPORT);
+        ArgumentException.ThrowIfNullOrWhiteSpace(receipt);
+        return new(call, receipt, null, null);
+    }
+
     /// <summary>Records the full text returned by the document reader.</summary>
     /// <param name="call">The originating function call.</param>
     /// <param name="text">The tool's full text result, including empty documents.</param>

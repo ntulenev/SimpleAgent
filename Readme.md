@@ -143,6 +143,14 @@ Each task starts a fresh model conversation. The default limits are two tasks an
 
 The trace stays in the console. Each completed prediction is flushed to a **new** UTF-8 JSONL file with fields `task_id` and `model_answer`. Choose a fresh output path for each run. Labeled answers are scored locally after the batch. Hidden test answers produce submission rows only. Reference answers and annotator metadata are kept out of model requests. An unreadable supported attachment or a per-task turn limit produces an empty prediction for that task. Cancellation or an exhausted batch request budget preserves previously written rows.
 
+## Export a Markdown report
+
+Give `ask` a new Markdown filename with `--out`. This makes the local `write_report` function available to the model. The trace shows the call and a receipt with the filename and UTF-8 byte count. The model supplies the content. The command line selects the destination. Reports are limited to 32 KiB and published atomically in an existing directory. Choose a fresh filename for each run.
+
+```sh
+dotnet run --project src/SimpleAgent -- ask --out trip-budget.md "Convert 375 EUR to JPY using the latest ECB reference rate. Use the calculator and export a short report with the rate date and ECB source URL."
+```
+
 ## Commands and tools
 
 | Command or flag | Behavior |
@@ -273,6 +281,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.7.0** adds local Markdown report export with `ask --out file.md`. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.7.0)
 
 **v0.6.0** adds local PDF phrase search and page reads with a shared per-task text budget. Includes a two-page sample, its live trace and a two-task media manifest. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.6.0)
 

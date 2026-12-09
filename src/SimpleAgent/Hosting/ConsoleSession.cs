@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using SimpleAgent.Logic;
 using SimpleAgent.Models.Runs;
+using SimpleAgent.Models.Tools;
 using SimpleAgent.OpenAI;
 using SimpleAgent.Terminal;
 using SimpleAgent.Tools;
@@ -24,9 +25,16 @@ internal sealed class ConsoleSession
     internal async Task<RunResult> RunAsync(Command command, CancellationToken token)
     {
         var attachment = command.File is null ? null : await AttachmentReader.LoadAsync(command.File, token);
-        var task = new AgentTask(command.Question, command.Web, attachment, command.Evaluation is not null);
+        var task = new AgentTask(command.Question, command.Web, attachment, command.Evaluation is not null,
+            command.Report is not null);
         _trace.Begin(command, task, _model);
         var result = await _trace.WaitAsync(() => _runner.RunAsync(task, token));
+        if (command.Report is not null &&
+            !result.Executions.Any(execution => execution.Call.Name == ToolNames.WRITE_REPORT && execution.Error is null))
+        {
+            throw new InvalidOperationException("The run ended without exporting the requested report.");
+        }
+
         _trace.Finish(result);
         return result;
     }

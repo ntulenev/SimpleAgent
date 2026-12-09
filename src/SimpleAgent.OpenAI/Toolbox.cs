@@ -10,6 +10,17 @@ namespace SimpleAgent.OpenAI;
 /// <summary>Maps OpenAI function schemas and JSON arguments to local tool executions.</summary>
 public sealed class Toolbox : ILocalTools
 {
+    /// <summary>Creates a toolbox without permission to write reports.</summary>
+    public Toolbox() { }
+
+    /// <summary>Creates a toolbox with a writer bound to the selected destination.</summary>
+    /// <param name="reports">The authorized report writer.</param>
+    public Toolbox(IReportWriter reports)
+    {
+        ArgumentNullException.ThrowIfNull(reports);
+        _reports = reports;
+    }
+
     internal static IEnumerable<object> Definitions(AgentTask task) => task.Tools.Select<string, object>(name =>
         name switch
         {
@@ -19,6 +30,10 @@ public sealed class Toolbox : ILocalTools
             ToolNames.INSPECT_IMAGE => Function(name,
                 "Inspect the attached picture. Returns its pixels once as a low-detail preview.",
                 new Dictionary<string, object>(), []),
+            ToolNames.WRITE_REPORT => Function(name,
+                "Save the final Markdown report after gathering evidence. Include the calculation, date and source " +
+                "when relevant. Call this before answering. The user has already selected the destination.",
+                new { markdown = new { type = "string" } }, ["markdown"]),
             ToolNames.WEB => new { type = ToolNames.WEB },
             ToolNames.CALCULATOR => Function(name, "Perform one exact decimal arithmetic operation.", new
             {
@@ -49,6 +64,8 @@ public sealed class Toolbox : ILocalTools
                 ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE when attachment?.Pdf is { } pdf =>
                     PdfFunctions.Execute(call, args, pdf),
                 ToolNames.INSPECT_IMAGE when attachment?.Image is { } preview => ToolExecution.FromImage(call, preview),
+                ToolNames.WRITE_REPORT when _reports is not null => ToolExecution.FromReport(call,
+                    _reports.Write(args.Required("markdown"))),
                 ToolNames.CALCULATOR => ToolExecution.FromCalculation(call, Calculate(args)),
                 ToolNames.READ_FILE when attachment is { HasText: true } =>
                     ToolExecution.FromText(call, attachment.Content),
@@ -87,6 +104,7 @@ public sealed class Toolbox : ILocalTools
             parameters = new { type = "object", properties, required, additionalProperties = false }
         };
 
+    private readonly IReportWriter? _reports;
     private static readonly Dictionary<string, ArithmeticOperation> Operations =
         Enum.GetValues<ArithmeticOperation>().ToDictionary(operation => operation.ToString().ToLowerInvariant());
 }
