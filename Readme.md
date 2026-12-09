@@ -339,6 +339,31 @@ Both versions received identical questions and files. A fixture HTTP handler ser
 
 The GAIA scorer marked **0/2** correct on v0.13.0 and **2/2** on v0.14.0 for these two original fixtures. Each successful run used **one of three** available page actions.
 
+### Compare historical ticket prices
+
+How much did a standard adult ticket to the Whitney increase between June 19, 2021 and December 4, 2025? The agent read the **Adults** entry in two archived copies of the museum's visitor page. The first listed **$25** and the second **$30**. The local calculator subtracted the two prices and returned **$5**. [June 2021 capture](https://arquivo.pt/noFrame/replay/20210619072739id_/https://whitney.org/visit) · [December 2025 capture](https://arquivo.pt/noFrame/replay/20251204160400id_/https://whitney.org/visit)
+
+![Selected lines from the live Whitney run showing both UTC capture times, adult ticket prices and the local calculator subtracting 25 from 30.](docs/historical-web-reader.png)
+
+Run both [portfolio tasks](examples/historical-web/metadata.jsonl) from the repository root with fresh output filenames.
+
+```powershell
+$env:SimpleAgent__Model = 'gpt-5.4-mini'
+$env:SimpleAgent__MaxTurns = '5'
+dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/historical-web/metadata.jsonl --limit 2 --max-requests 10 --output archive-web-answers.jsonl --report archive-web-metrics.jsonl
+```
+
+#### Comparison with v0.22.0
+
+Each release ran both questions once with identical prompts, web access, model and limits. The official scorer accepted **0/2 on v0.22.0** and **2/2 on v0.23.0** for these two locally authored tasks.
+
+| Task | v0.22.0 prediction | v0.23.0 prediction | Model turns, old → new | Responses tokens, old → new |
+| --- | --- | --- | ---: | ---: |
+| Who held the Andrew W. Mellon Director role in the Smithsonian museum's June 2021 leadership snapshot? | unavailable | Kevin Young | 2 → 2 | 6,884 → 2,514 |
+| How many dollars did Whitney adult admission increase between the two snapshots? | Empty prediction | 5 | 2 → 3 | 6,664 → 8,524 |
+
+On the leadership task the baseline tried a page read and hosted search. The new reader returned the name and title together from the June 3 capture. On the ticket task the baseline read the current visitor page twice and ended with unresolved year checks. The new run completed two archive reads and one calculator call. All three live captures came from Arquivo.pt. The offline suite also exercises Internet Archive fallback and rejection of a mismatched replay date. [Smithsonian leadership capture](https://arquivo.pt/noFrame/replay/20210603023041id_/https://nmaahc.si.edu/about/leadership)
+
 ### Read an HTML table row or follow a workbook link
 
 Give the agent the page URL and describe the row or link you want. These two examples start with the publication page as the only input.
@@ -524,7 +549,7 @@ Playback reads only the recording and renders the events in order. It works offl
 | `--record run.jsonl` | Saves the visible trace of a completed live task. |
 | `replay run.jsonl [--plain]` | Plays a saved trace offline without a key. |
 | `--file path` | Selects one attachment. Text, Markdown and JSON support 32 KiB. CSV, XLSX and ZIP support 4 MiB. DOCX, PNG, JPEG and PDF support 2 MiB. WAV and MP3 voice notes support 12 MiB and up to 30 seconds. |
-| `--no-web` | Disables hosted web search, HTML page reads and document downloads for the task. |
+| `--no-web` | Disables hosted web search, live and archived page reads, and document downloads for the task. |
 | `--plain` | Disables color, animation and replay pacing. Redirecting standard output or setting `NO_COLOR` also enables plain mode. |
 | `--help` | Prints usage and exits. Running without arguments also shows help. |
 | `Ctrl+C` | Cancels the active run and its in-flight request. |
@@ -534,6 +559,10 @@ Playback reads only the recording and renders the events in order. It works offl
 **Interactive page reader** opens public HTTPS pages in a fresh browser session for each task. A call can inspect the page or supply an ordered batch of clicks and selections. A successful or failed attempt consumes one of three actions for that page. Reading evidence costs zero actions. Batches that exceed the remaining allowance fail before the first action. Fragment changes and redirect aliases share page state. Query variants of the same final path share its action allowance. The reader retains at most three pages per task and returns up to 2,048 characters of controls, visible passages, matching table rows and link destinations per call.
 
 Chromium runs in an isolated context. The existing public HTTPS client supplies the document and same-origin scripts, stylesheets and read-only fetches. Resource requests are limited to GET, 512 KiB per response, 24 requests and 2 MiB delivered per page. Navigation to other documents, third-party resources, service workers, WebSockets and form submission are blocked. A revealed download goes through the existing document reader with its own limits. The live comparison ran on Windows x64. The browser starts on the first interactive read.
+
+**Historical page reader** accepts `read_archived_page(url, from, to, find)`. Both dates use `YYYY-MM-DD` and include the whole UTC day. Use the same date twice for a single day. Supply the original public HTTPS URL and a visible label. The tool queries the Arquivo.pt CDX index first and tries the Internet Archive Wayback index when the first service cannot supply the evidence. It inspects up to eight index rows per service and requires an exact original URL, an in-period timestamp and a successful HTML capture. The raw replay must return HTTP 200 and a matching `Memento-Datetime`. Unavailable evidence returns a tool error. [Arquivo.pt API](https://arquivo.pt/api) · [Wayback CDX API](https://github.com/internetarchive/wayback/blob/master/wayback-cdx-server/README.md)
+
+Historical and static HTML reads share three attempts per task. Each archive lookup has a 20-second deadline across providers, with up to 15 seconds per service. The index is limited to 32 KiB and the HTML body to 512 KiB. Only the matching excerpt (up to 2,048 characters), original address, capture timestamp and replay citation go back to the model. The console records the UTC capture time and evidence as separate lines.
 
 **HTML page reader** uses `read_web_page(url, find)` to locate a phrase of up to 120 characters. It parses static HTML locally with AngleSharp. The excerpt includes the section heading and the matching passage, row or link. Simple tables with one top header row retain column labels. Tables with merged cells return the row's cell texts in order. Relative links resolve against the final page URL and any HTML base address. JavaScript and external page resources are not loaded.
 
@@ -657,6 +686,7 @@ dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --
 | v0.20.0 | 240 | 2,795 / 2,992 (93.4%) | 2,112 / 2,429 (86.9%) |
 | v0.21.0 | 246 | 2,906 / 3,103 (93.7%) | 2,176 / 2,495 (87.2%) |
 | v0.22.0 | 254 | 3,021 / 3,222 (93.8%) | 2,264 / 2,585 (87.6%) |
+| v0.23.0 | 264 | 3,158 / 3,371 (93.7%) | 2,349 / 2,686 (87.5%) |
 
 | v0.4.0 layer | Lines | Branches |
 | --- | ---: | ---: |
@@ -702,6 +732,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.23.0** adds date-bounded historical HTML reads with verified capture times and replay citations. [Live ticket comparison and console screenshot](#compare-historical-ticket-prices)
 
 **v0.22.0** verifies physical spreadsheet reads, grouped maxima and required text while a task is running. The inspector records sources, observed values and recoverable mismatches. [Checkpoint example and comparison](#inspect-a-task-checkpoint)
 

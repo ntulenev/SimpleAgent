@@ -11,6 +11,8 @@ public static class ToolNames
     public const string WEB = "web_search";
     /// <summary>Reads evidence after changing visible controls on a web page.</summary>
     public const string INTERACT_WEB_PAGE = "interact_web_page";
+    /// <summary>Reads an HTML passage from a verified historical capture.</summary>
+    public const string READ_ARCHIVED_PAGE = "read_archived_page";
     /// <summary>Finds text and links on a public HTML page.</summary>
     public const string READ_WEB_PAGE = "read_web_page";
     /// <summary>Opens a public PDF or spreadsheet by HTTPS URL.</summary>

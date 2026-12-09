@@ -130,6 +130,14 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
                 Detail($"Rank {++rank}", evidence);
             }
         }
+        else if (result.Capture is { } capture)
+        {
+            Detail("Snapshot", capture.Captured.ToString("u", CultureInfo.InvariantCulture));
+            foreach (string line in capture.Page.Text.Split(LINE_FEED, StringSplitOptions.RemoveEmptyEntries))
+            {
+                Detail("Evidence", line);
+            }
+        }
         else if (result.OpenedMember is not null)
         {
             Detail("Opened", result.Output);

@@ -19,7 +19,7 @@ internal static class HtmlPageReader
     }
 
     internal static async Task<WebPageExcerpt> ReadAsync(Uri url, HttpContent content, string find,
-        CancellationToken token)
+        CancellationToken token, bool includeLinks = true)
     {
         var type = content.Headers.ContentType;
         if (type?.MediaType?.ToLowerInvariant() is not ("text/html" or "application/xhtml+xml"))
@@ -38,10 +38,15 @@ internal static class HtmlPageReader
             hidden.Remove();
         }
 
+        foreach (var lineBreak in root.QuerySelectorAll("br"))
+        {
+            lineBreak.Replace(document.CreateTextNode("\n"));
+        }
+
         string title = Clip(Normalize(document.Title ?? string.Empty), MAX_HEADING);
         Uri baseUrl = Uri.TryCreate(url, document.QuerySelector("base[href]")?.GetAttribute("href"), out var resolved)
             ? resolved : url;
-        return Find(root, Normalize(find), url, baseUrl, title, token);
+        return Find(root, Normalize(find), url, baseUrl, title, token, includeLinks);
     }
 
     private static async Task<string> DecodeAsync(Stream body, string charset, CancellationToken token)
@@ -53,7 +58,7 @@ internal static class HtmlPageReader
     }
 
     private static WebPageExcerpt Find(IElement root, string query, Uri source, Uri baseUrl, string title,
-        CancellationToken token)
+        CancellationToken token, bool includeLinks)
     {
         string heading = title;
         string selectedHeading = title;
@@ -89,7 +94,9 @@ internal static class HtmlPageReader
             }
 
             bool exact = text.Equals(query, StringComparison.OrdinalIgnoreCase) ||
-                cellText.Contains(query, StringComparer.OrdinalIgnoreCase);
+                cellText.Contains(query, StringComparer.OrdinalIgnoreCase) ||
+                (passage && element.TextContent.Split('\n', StringSplitOptions.TrimEntries)
+                    .Contains(query, StringComparer.OrdinalIgnoreCase));
             int score = Score(text, query, heading, exact, row || link, link ? element.GetAttribute("href") : null);
             if (score > best)
             {
@@ -114,6 +121,12 @@ internal static class HtmlPageReader
             _ => VisibleLabel(selected)
         };
         string excerpt = $"{selectedHeading}\n{Passage(evidence, query)}".TrimStart();
+        var citation = new SourceCitation(title.Length > 0 ? title : source.Host, source.AbsoluteUri);
+        if (!includeLinks)
+        {
+            return new WebPageExcerpt(citation, excerpt);
+        }
+
         foreach (var anchor in selected.QuerySelectorAll("a[href]").Prepend(selected).Where(e => e.LocalName == "a"))
         {
             if (Uri.TryCreate(baseUrl, anchor.GetAttribute("href"), out var target) &&
@@ -127,7 +140,6 @@ internal static class HtmlPageReader
             }
         }
 
-        var citation = new SourceCitation(title.Length > 0 ? title : source.Host, source.AbsoluteUri);
         return new WebPageExcerpt(citation, excerpt);
     }
 

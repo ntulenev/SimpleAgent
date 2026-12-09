@@ -84,6 +84,7 @@ public sealed class AgentTask
             tools.Add(ToolNames.OPEN_DOCUMENT);
             tools.Add(ToolNames.READ_WEB_PAGE);
             tools.Add(ToolNames.INTERACT_WEB_PAGE);
+            tools.Add(ToolNames.READ_ARCHIVED_PAGE);
         }
 
         Tools = tools.ToImmutable();

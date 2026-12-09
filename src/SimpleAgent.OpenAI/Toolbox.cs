@@ -72,6 +72,12 @@ public sealed class Toolbox : ILocalTools
                 "pdf_read_page for policy text, or the table tools for CSV and XLSX. Independent opens may be batched.",
                 new { path = new { type = "string" } }, ["path"]),
             ToolNames.INTERACT_WEB_PAGE => InteractiveFunctions.Definition(),
+            ToolNames.READ_ARCHIVED_PAGE => Function(name,
+                "Read historical HTML for an original public HTTPS URL within an inclusive UTC date window. " +
+                "Use YYYY-MM-DD for from and to (same date for one day). Find a short literal such as Adults. " +
+                "Returns the actual capture date, archived URL and matching passage.",
+                new { url = _textField, from = _textField, to = _textField, find = _textField },
+                ["url", "from", "to", "find"]),
             ToolNames.READ_WEB_PAGE => Function(name,
                 "Read one excerpt from a public HTTPS HTML page. Use a short literal phrase: for a table, the row " +
                 "label; for a download, the visible link label. Returns its section, row or passage and matching URLs.",
@@ -242,7 +248,7 @@ public sealed class Toolbox : ILocalTools
             return await InteractiveFunctions.ExecuteAsync(call, allowance.WebDocumentsEnabled ? session : null, token);
         }
 
-        if (call.Name is ToolNames.OPEN_DOCUMENT or ToolNames.READ_WEB_PAGE)
+        if (call.Name is ToolNames.OPEN_DOCUMENT or ToolNames.READ_WEB_PAGE or ToolNames.READ_ARCHIVED_PAGE)
         {
             return await ReadWebAsync(call, allowance, token);
         }
@@ -301,12 +307,19 @@ public sealed class Toolbox : ILocalTools
             }
 
             var url = new UriBuilder(address) { Fragment = string.Empty }.Uri;
-            if (call.Name == ToolNames.READ_WEB_PAGE)
+            if (call.Name is ToolNames.READ_WEB_PAGE or ToolNames.READ_ARCHIVED_PAGE)
             {
                 string find = args.RootElement.Required("find");
                 if (_pages is null || !allowance.TryReadPage())
                 {
                     return ToolExecution.Failed(call, "The page reader is unavailable or its three reads have been used.");
+                }
+
+                if (call.Name == ToolNames.READ_ARCHIVED_PAGE)
+                {
+                    var period = ArchivePeriod.Parse(args.RootElement.Required("from"), args.RootElement.Required("to"));
+                    var archived = await _pages.ReadArchivedPageAsync(url, period, find, token);
+                    return ToolExecution.FromArchivedPage(call, archived);
                 }
 
                 var page = await _pages.ReadPageAsync(url, find, token);
@@ -387,6 +400,7 @@ public sealed class Toolbox : ILocalTools
         };
     }
 
+    private static readonly object _textField = new { type = "string" };
     private const string EXPECTED_TEXT = "expected_text";
     private readonly IOcrReader? _ocr;
     private readonly IArchiveMemberReader? _archives;
