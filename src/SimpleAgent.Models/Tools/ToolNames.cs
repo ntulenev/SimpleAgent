@@ -7,6 +7,8 @@ public static class ToolNames
     public const string WEB = "web_search";
     /// <summary>The local decimal calculator.</summary>
     public const string CALCULATOR = "calculator";
+    /// <summary>Supplies a reduced image for visual inspection.</summary>
+    public const string INSPECT_IMAGE = "inspect_image";
     /// <summary>Lists worksheet names and dimensions.</summary>
     public const string TABLE_LIST = "table_list";
     /// <summary>Reads a bounded A1 range.</summary>

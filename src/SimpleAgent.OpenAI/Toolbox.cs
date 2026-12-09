@@ -14,6 +14,9 @@ public sealed class Toolbox : ILocalTools
         name switch
         {
             ToolNames.TABLE_LIST or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY => TableFunctions.Definition(name),
+            ToolNames.INSPECT_IMAGE => Function(name,
+                "Inspect the attached picture. Returns its pixels once as a low-detail preview.",
+                new Dictionary<string, object>(), []),
             ToolNames.WEB => new { type = ToolNames.WEB },
             ToolNames.CALCULATOR => Function(name, "Perform one exact decimal arithmetic operation.", new
             {
@@ -41,6 +44,7 @@ public sealed class Toolbox : ILocalTools
 
             return call.Name switch
             {
+                ToolNames.INSPECT_IMAGE when attachment?.Image is { } preview => ToolExecution.FromImage(call, preview),
                 ToolNames.CALCULATOR => ToolExecution.FromCalculation(call, Calculate(args)),
                 ToolNames.READ_FILE when attachment is { HasText: true } =>
                     ToolExecution.FromText(call, attachment.Content),

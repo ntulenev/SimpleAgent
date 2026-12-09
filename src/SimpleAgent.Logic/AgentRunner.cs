@@ -42,6 +42,7 @@ public sealed class AgentRunner
     public async Task<RunResult> RunAsync(AgentTask task, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(task);
+        var allowance = new AttachmentAllowance();
         List<ToolContinuation> history = [];
         for (int turn = 1; turn <= _maxTurns; turn++)
         {
@@ -65,7 +66,7 @@ public sealed class AgentRunner
             {
                 token.ThrowIfCancellationRequested();
                 _observer.ToolStarted(call);
-                var result = _tools.Execute(call, task.Attachment);
+                var result = allowance.Admit(_tools.Execute(call, task.Attachment));
                 _observer.ToolFinished(result);
                 outputs.Add(result);
             }

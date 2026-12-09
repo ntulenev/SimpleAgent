@@ -9,6 +9,11 @@ internal static class AttachmentReader
     {
         using FileStream stream = File.OpenRead(path);
         string extension = Path.GetExtension(path);
+        if (extension.ToLowerInvariant() is ".png" or ".jpg" or ".jpeg")
+        {
+            return await ImageReader.LoadAsync(stream, Path.GetFileName(path), token);
+        }
+
         bool csv = extension.Equals(".csv", StringComparison.OrdinalIgnoreCase);
         if (csv || extension.Equals(".xlsx", StringComparison.OrdinalIgnoreCase))
         {
