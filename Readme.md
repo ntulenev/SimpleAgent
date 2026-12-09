@@ -141,6 +141,24 @@ The inspector showed `orders.csv` opening as `zip1` and `shipments.xlsx` as `zip
 
 The tool applied `left.DeliveredOn > 2024-06-01` to the joined rows and counted orders by `right.Carrier`. Kestrel had three late deliveries and Larch had one. The scorer accepted **Kestrel, 3** on this original Level 2-style task. The run used eight model requests, ten local calls and 12,796 reported tokens with `gpt-5.4-mini`. Two earlier `table_read` calls requested out-of-range cells. The model corrected the ranges and completed the join.
 
+### Read the last cell of a wide table
+
+The rack audit has 12 rows and 27 columns. Its `table_list` entry includes `"range":"A1:AA12"`. The last cell can be read directly with `table_read` and `"range":"AA12"`. When a request extends beyond a sheet, the error includes both addresses, for example `Requested A1:B10. Available range: A1:B9.` The limit of 200 cells per read still applies.
+
+```powershell
+$env:SimpleAgent__MaxTurns = '8'
+dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/table-range-hints/metadata.jsonl --limit 1 --max-requests 8 --no-web --output rack-answers.jsonl
+```
+
+We compared two portfolio tasks with `gpt-5.4-mini`, web search disabled and eight model turns per task. The range error count includes out-of-bounds requests and reads over 200 cells.
+
+| Task | v0.19.0 answer | With range hints | Range errors, old → new | Model turns, old → new |
+| --- | --- | --- | ---: | ---: |
+| Join orders to carriers and count late deliveries | Kestrel, 3 | Kestrel, 3 | 2 → 0 | 8 → 7 |
+| Read the bottom-right tag in the rack audit | Empty after reaching the turn limit | T182011 | 4 → 1 | 8 → 4 |
+
+The official scorer awarded **1/2 and 2/2** on these examples. The carrier baseline uses the previously recorded v0.19.0 run on the identical package. An intermediate build listed the bounds, but answered the rack question from row 7. We then added the bottom-right address to oversized-read errors and repeated the rack task. The carrier run had no oversized reads. Each table entry represents one observation per version.
+
 ### Compare two annual tables by region
 
 The [sample workbook](examples/data-analysis/regional-units.xlsx) contains shipment counts for FY2023 and FY2024. The rows are in different orders, and each year includes one region absent from the other. From the repository root, ask a question that requires matching the records.
@@ -489,13 +507,13 @@ NuGet restore supplies the English language data and native OCR packages. The re
 
 **Image inspection** validates PNG and JPEG locally before the first API call. The input limits are 2 MiB, 4 million pixels and 4,096 pixels per side. The reader applies image orientation, fits the first frame within 512 by 512 pixels and exports a metadata-free JPEG of at most 96 KiB. Only an actual `inspect_image` call submits those pixels, once per task, with `detail: low`. The console logs the preview dimensions and encoded size. Later model turns can still incur context charges. [OpenAI image inputs](https://developers.openai.com/api/docs/guides/images-vision)
 
-**Spreadsheet tools** run locally on a snapshot of the selected file. `table_list` reports sheet names, dimensions and a `headers` array with the values from physical row 1 in column order. The bundled dispatch CSV produces this listing. [Sample CSV](examples/gaia-tables/dispatch.csv)
+**Spreadsheet tools** run locally on a snapshot of the selected file. `table_list` reports sheet names, dimensions, the physical A1 range and a `headers` array with the values from physical row 1 in column order. The bundled dispatch CSV produces this listing. [Sample CSV](examples/gaia-tables/dispatch.csv)
 
 ```json
-[{"sheet":"CSV","rows":7,"columns":4,"headers":["Region","Status","Units","Note"]}]
+[{"sheet":"CSV","rows":7,"columns":4,"range":"A1:D7","headers":["Region","Status","Units","Note"]}]
 ```
 
-Blank and repeated values keep their positions. Each sheet can return up to 200 headers within the shared 16,000-character result limit. If the array is shorter than `columns`, use `table_read` for the remaining cells. When sheet metadata alone fills the budget, the listing can omit `headers`. For a sheet with a title in row 1, use `table_read` to locate the header row before choosing a query range.
+Blank and repeated values keep their positions. Each sheet can return up to 200 headers within the shared 16,000-character result limit. If the array is shorter than `columns`, use `table_read` for the remaining cells. When sheet metadata alone fills the budget, the listing can omit `headers` and, if necessary, the range to keep the sheet names and dimensions visible. Empty sheets have a null range. For a sheet with a title in row 1, use `table_read` to locate the header row before choosing a query range.
 
 `table_read` returns an A1 rectangle of up to 200 cells. `table_query` uses the first row of a selected rectangle as headers, combines column filters with AND and optionally groups an aggregate by one column. Supported operations are count, sum, min, max and average. Headers are matched case-insensitively. Numeric aggregates ignore empty cells and report nonnumeric values. Results include the scanned and matched row counts.
 
@@ -580,6 +598,7 @@ dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --
 | v0.16.0 | 229 | 2,646 / 2,843 (93.1%) | 2,056 / 2,371 (86.7%) |
 | v0.17.0 | 232 | 2,665 / 2,862 (93.1%) | 2,067 / 2,381 (86.8%) |
 | v0.19.0 | 239 | 2,783 / 2,980 (93.4%) | 2,105 / 2,421 (86.9%) |
+| v0.20.0 | 240 | 2,795 / 2,992 (93.4%) | 2,112 / 2,429 (86.9%) |
 
 | v0.4.0 layer | Lines | Branches |
 | --- | ---: | ---: |
@@ -625,6 +644,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.20.0** adds worksheet bounds to listings and range errors. [Two-task comparison](#read-the-last-cell-of-a-wide-table)
 
 **v0.19.0** adds local joins across worksheets and documents, including grouped counts over the joined rows. [Delivery example and console trace](#join-orders-to-carriers-and-count-late-deliveries)
 

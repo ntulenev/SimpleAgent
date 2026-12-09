@@ -1,0 +1,1 @@
+{"task_id":"rack-last-slot","Question":"In the attached rack audit, what tag appears in the last column of the last data row? Return only the tag.","file_name":"rack-audit.csv","Final answer":"T182011"}
