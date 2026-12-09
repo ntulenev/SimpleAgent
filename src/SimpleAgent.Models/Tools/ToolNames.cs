@@ -7,6 +7,8 @@ public static class ToolNames
     public const string ARCHIVE_LIST = "archive_list";
     /// <summary>Opens one selected archive member and returns a reader handle.</summary>
     public const string ARCHIVE_OPEN = "archive_open";
+    /// <summary>Searches Wikidata items and follows one relation from a selected item.</summary>
+    public const string ENTITY_LOOKUP = "entity_lookup";
     /// <summary>The provider's hosted search tool.</summary>
     public const string WEB = "web_search";
     /// <summary>Reads evidence after changing visible controls on a web page.</summary>

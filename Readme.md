@@ -40,6 +40,41 @@ export OPENAI_API_KEY
 
 Run these examples from the repository root after setting your API key. The screenshots show excerpts from live runs. The web search and CSV calculator examples were recorded with v0.1.0. Response and call IDs are shortened for readability.
 
+### Follow an entity through Wikidata
+
+Which city was the director of the 1984 film *Dune* born in? A search for the title and year finds both the film and its soundtrack. The inspector labels search results `Candidate`. A `Selected` row identifies the item the agent actually queried, and each `Relation` row shows the Wikidata property and the target it returned.
+
+```powershell
+dotnet run --project src/SimpleAgent -- ask "In which city was the director of the 1984 film Dune born? Return only the city name."
+```
+
+![Excerpts from two live runs showing the Dune film and soundtrack candidates, David Lynch’s place of birth, both Curie chemistry award years and the calculator result.](docs/entity-lookup.png)
+
+In the first run, Wikidata's film description named David Lynch. The agent selected his filmmaker item (`Q2071`) and followed *place of birth* (`P19`) to **Missoula**. It did not issue a separate *director* (`P57`) lookup. In the second run it selected Marie Curie and Irène Joliot-Curie independently and read *award received* (`P166`) on each. The same chemistry prize (`Q44585`) carried different years on their statements. The calculator returned **1935 − 1911 = 24**. The family relationship was not independently checked in that run. Ellipses mark omitted console rows. [Film and filmmaker reference](https://www.oscars.org/governors-awards/2019/david-lynch) · [Curie family prize dates](https://www.nobelprize.org/uploads/sites/2/2025/05/Curie-Curie-1903-Radioaktiv-stralning.pdf#page=1)
+
+Separate direct Wikidata checks confirmed that *director* on the film points to Lynch and *child* on Marie Curie includes Irène. Those checks are outside the model runs and the screenshot. [Film director statement](https://www.wikidata.org/wiki/Q114819#P57) · [Marie Curie’s children](https://www.wikidata.org/wiki/Q7186#P40)
+
+**Tool contract.** Use `entity_lookup(entity="Dune 1984 film", property="search")` for up to six candidates. To follow a relation, supply its name and the chosen Q-ID, for example `entity_lookup(entity="Q114819", property="director")`. The available properties are `director`, `place_of_birth`, `child`, `mother`, `father`, `spouse`, `award_received`, `author`, `country`, `occupation` and `instance_of`. Each property read cites the item and property and returns up to twelve non-deprecated item-valued statements. For a dated statement it includes point-in-time years (`P585`) when recorded at year precision or better.
+
+The tool uses the public Wikidata Action API with a separate credential-free client. Each task allows eight lookup attempts, each with a 15-second deadline. A name search accepts up to 100 characters. An unknown item, an invalid property or a service error produces a recoverable tool error. `--no-web` disables the tool. [Wikidata data access](https://www.wikidata.org/wiki/Wikidata:Data_access)
+
+#### Comparison with v0.28.0
+
+Both versions ran the same two locally authored GAIA-style questions with web access enabled, `gpt-5.4-mini`, up to eight model turns per task and sixteen OpenAI requests per batch. The questions name no tools. The official scorer accepted **2/2 answers on each version**. [Two-task dataset](examples/entity-lookup/metadata.jsonl)
+
+| Task | Answer on both versions | v0.28.0 calls | v0.29.0 calls | Model turns, old → new | Responses tokens, old → new |
+| --- | --- | --- | --- | ---: | ---: |
+| Birthplace of the director of *Dune* (1984) | Missoula | web_search ×1 | entity_lookup ×5 | 1 → 5 | 10,419 → 28,835 |
+| Years between the Curie chemistry prizes | 24 | web_search ×2 | entity_lookup ×6, calculator ×1 | 1 → 5 | 10,557 → 30,942 |
+
+In each v0.29.0 run the model tried one property lookup with a name, received a request for a Q-ID and recovered. The new runs expose the selected IDs, properties and dates at the cost of more model turns and reported tokens. To reproduce the comparison, activate the [scoring environment](#evaluate-a-gaia-split) and choose unused output paths. The two-task file from v0.29.0 can also be passed by absolute path to the v0.28.0 checkout.
+
+```powershell
+$env:SimpleAgent__Model = "gpt-5.4-mini"
+$env:SimpleAgent__MaxTurns = "8"
+dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/entity-lookup/metadata.jsonl --limit 2 --max-requests 16 --output entity-answers.jsonl --report entity-report.jsonl
+```
+
 ### Find evidence across opened documents
 
 How much did parcel PKG-214 exceed its carrier's weight limit? The dispatcher recorded the weight in pounds in a text file. The carrier published its limit in grams in a PDF. Both files also mention another parcel. [Download the sample ZIP](examples/evidence-search/parcel.zip)
@@ -705,7 +740,7 @@ Playback reads only the recording and renders the events in order. It works offl
 | `--record run.jsonl` | Saves the visible trace of a completed live task. |
 | `replay run.jsonl [--plain]` | Plays a saved trace offline without a key. |
 | `--file path` | Selects one attachment. Text, Markdown and JSON support 32 KiB. CSV, XLSX and ZIP support 4 MiB. DOCX, PNG, JPEG and PDF support 2 MiB. WAV and MP3 voice notes support 12 MiB and up to 30 seconds. |
-| `--no-web` | Disables hosted web search, live and archived page reads, and document downloads for the task. |
+| `--no-web` | Disables Wikidata lookups, hosted web search, live and archived page reads, and document downloads for the task. |
 | `--plain` | Disables color, animation and replay pacing. Redirecting standard output or setting `NO_COLOR` also enables plain mode. |
 | `--help` | Prints usage and exits. Running without arguments also shows help. |
 | `Ctrl+C` | Cancels the active run and its in-flight request. |
@@ -858,6 +893,7 @@ dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --
 | v0.26.0 | 313 | 3,551 / 3,771 (94.2%) | 2,620 / 2,974 (88.1%) |
 | v0.27.0 | 334 | 3,638 / 3,859 (94.3%) | 2,662 / 3,020 (88.1%) |
 | v0.28.0 | 343 | 3,728 / 3,945 (94.5%) | 2,726 / 3,080 (88.5%) |
+| v0.29.0 | 354 | 3,923 / 4,145 (94.6%) | 2,830 / 3,193 (88.6%) |
 
 | v0.4.0 layer | Lines | Branches |
 | --- | ---: | ---: |
@@ -903,6 +939,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.29.0** adds Wikidata entity search and relation traversal, with item IDs, dated statements and property citations in the live inspector. [Entity lookup example and two-task comparison](#follow-an-entity-through-wikidata)
 
 **v0.28.0** adds local literal search across opened TXT, Markdown and PDF documents. The inspector shows each matching quote with its filename and line or page. [Parcel example and two-task comparison](#find-evidence-across-opened-documents)
 

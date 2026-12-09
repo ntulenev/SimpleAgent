@@ -562,7 +562,7 @@ public sealed partial class RunTests
     {
         public Session(HttpMessageHandler handler, int maxTurns = 6, int timeoutSeconds = 120, bool interactive = false,
             IReportWriter? reports = null, IWebDocumentReader? documents = null, IWebPageReader? pages = null,
-            IOcrReader? ocr = null, bool observeEvaluation = false)
+            IOcrReader? ocr = null, bool observeEvaluation = false, IEntityReader? entities = null)
         {
             var console = AnsiConsole.Create(new AnsiConsoleSettings
             {
@@ -578,7 +578,8 @@ public sealed partial class RunTests
             Observer = new EvaluationObserver(trace);
             var runner = new AgentRunner(new ResponsesClient(_client, options, trace),
                 new Toolbox(new TranscriptionClient(_client, options, trace), reports, documents, pages, ocr,
-                    new ArchiveReader(), new SqliteWorksheetReader()), observeEvaluation ? Observer : trace, runOptions, Logger);
+                    new ArchiveReader(), new SqliteWorksheetReader(), entities),
+                observeEvaluation ? Observer : trace, runOptions, Logger);
             ConsoleSession = new ConsoleSession(runner, trace, options);
         }
 

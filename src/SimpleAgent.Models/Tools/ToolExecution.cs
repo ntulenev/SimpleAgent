@@ -1,5 +1,6 @@
 using System.Globalization;
 using SimpleAgent.Models.Documents;
+using SimpleAgent.Models.Entities;
 using SimpleAgent.Models.Tables;
 using SimpleAgent.Models.Time;
 using SimpleAgent.Models.Measurements;
@@ -273,6 +274,19 @@ public sealed class ToolExecution
 
     /// <summary>Gets the image content to return to the vision model.</summary>
     public ImagePreview? Image { get; private init; }
+
+    /// <summary>Records the items or relations actually observed during a Wikidata lookup.</summary>
+    /// <param name="call">The originating function call.</param>
+    /// <param name="lookup">The bounded Wikidata evidence.</param>
+    public static ToolExecution FromEntity(FunctionCall call, EntityLookupResult lookup)
+    {
+        RequireTool(call, ToolNames.ENTITY_LOOKUP);
+        ArgumentNullException.ThrowIfNull(lookup);
+        return new ToolExecution(call, lookup.Output, null, null) { Entity = lookup, DocumentSource = lookup.Source };
+    }
+
+    /// <summary>Gets the evidence returned by a successful Wikidata lookup.</summary>
+    public EntityLookupResult? Entity { get; private init; }
 
     /// <summary>Records the excerpts returned by the cross-document search.</summary>
     /// <param name="call">The originating evidence_find call.</param>

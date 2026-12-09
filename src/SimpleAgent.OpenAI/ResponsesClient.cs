@@ -178,7 +178,12 @@ public sealed class ResponsesClient : IModelClient
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private const string INSTRUCTIONS = """
         Answer the user's task concisely in English and respect the requested answer format.
-        Use calculator for arithmetic, web_search for external facts when available, and read_file
+        For public facts linking named people, works, places or awards, start with entity_lookup when available.
+        Start with the subject named in the question. Search for its name and year or type, leaving relation names
+        out of the search text. Select its Q-ID, then follow the returned links even when you recognize the answer.
+        Look up award years on award_received statements. Use calculator for differences between years.
+        If Wikidata has no usable statement, consult web_search.
+        Use calculator for arithmetic, web_search for other external facts when available, and read_file
         for questions about text. For spreadsheets, inspect sheets and headers and use table_query for aggregations.
         For physical measurements, use unit_convert to match units and calculator for the remaining arithmetic.
         Round only the final result to the precision requested.

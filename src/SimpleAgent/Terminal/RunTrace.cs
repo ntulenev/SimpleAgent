@@ -105,7 +105,12 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
     /// <inheritdoc/>
     public void ToolStarted(FunctionCall call)
     {
-        string kind = call.Name == ToolNames.TRANSCRIBE_AUDIO ? "audio tool" : "local tool";
+        string kind = call.Name switch
+        {
+            ToolNames.TRANSCRIBE_AUDIO => "audio tool",
+            ToolNames.ENTITY_LOOKUP => "Wikidata API",
+            _ => "local tool"
+        };
         Stage(call.Name, $"{kind} · {call.Id.Value}");
         Detail("Arguments", call.Arguments);
         _status?.Status(Escape(call.Name));
@@ -135,6 +140,13 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
             }
 
             Detail("Rows", $"{rows.Rows.Length} returned" + (rows.Truncated ? " · more rows available" : string.Empty));
+        }
+        else if (result.Entity is { } entity)
+        {
+            foreach (var (label, value) in entity.Rows)
+            {
+                Emit(TraceKind.Detail, label, value);
+            }
         }
         else if (result.Search is { } search)
         {
