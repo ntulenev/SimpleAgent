@@ -37,6 +37,8 @@ public static class ToolNames
     public const string TABLE_QUERY = "table_query";
     /// <summary>Matches keys across two table ranges and ranks changes in a numeric column.</summary>
     public const string TABLE_COMPARE = "table_compare";
+    /// <summary>Joins rows by key for inspection and grouped aggregation.</summary>
+    public const string TABLE_JOIN = "table_join";
     /// <summary>Publishes the requested Markdown report.</summary>
     public const string WRITE_REPORT = "write_report";
     /// <summary>The local attachment reader.</summary>

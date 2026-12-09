@@ -151,7 +151,7 @@ public sealed class ToolExecution
     {
         ArgumentNullException.ThrowIfNull(call);
         ArgumentException.ThrowIfNullOrWhiteSpace(summary);
-        if (call.Name is not (ToolNames.TABLE_LIST or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY))
+        if (call.Name is not (ToolNames.TABLE_LIST or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY or ToolNames.TABLE_JOIN))
         {
             throw new ArgumentException("Table results must belong to a table tool.", nameof(call));
         }

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using SimpleAgent.Models.Documents;
+using SimpleAgent.Models.Runs;
 using SimpleAgent.Models.Tables;
 using SimpleAgent.Models.Tools;
 using SimpleAgent.Models.Turns;
@@ -67,6 +68,15 @@ internal static class TableFunctions
             return Result(call, values, $"{sheet.Name} · {range} · {rows} rows × {columns} columns");
         }
 
+        var (matched, data, aggregate) = Aggregate(args, sheet, range);
+        int scanned = range.Bottom - range.Top;
+        return Result(call, new { matched, scanned, result = data },
+            $"{sheet.Name} · {range} · {matched}/{scanned} rows matched · {aggregate}");
+    }
+
+    internal static (int Matched, object? Data, string Aggregate) Aggregate(JsonElement args, TableSheet sheet,
+        CellRange range)
+    {
         var filters = args.GetProperty("filters").EnumerateArray().Select(f =>
             new TableFilter(f.Required("column"), f.Required("op"), f.Required("value"))).ToArray();
         string operationName = args.Required("operation");
@@ -74,11 +84,9 @@ internal static class TableFunctions
         string? value = args.GetProperty("value_column").GetString();
         string? group = args.GetProperty("group_by").GetString();
         var (matched, valuesByGroup) = TableQuery.Execute(sheet, range, filters, operation, value, group);
-        int scanned = range.Bottom - range.Top;
         object? data = group is null ? valuesByGroup[string.Empty] :
             valuesByGroup.Select(g => new { group = g.Key, value = g.Value });
-        return Result(call, new { matched, scanned, result = data },
-            $"{sheet.Name} · {range} · {matched}/{scanned} rows matched · {operationName} {value}".TrimEnd());
+        return (matched, data, $"{operationName} {value}".TrimEnd());
     }
 
     private static ToolExecution ListSheets(FunctionCall call, Attachment file)
@@ -128,6 +136,21 @@ internal static class TableFunctions
     private static ToolExecution Result(FunctionCall call, object value, string summary)
         => ToolExecution.FromTable(call, SerializeResult(value), summary);
 
+    internal static (TableSheet Sheet, CellRange Range, string Source) ReadSource(JsonElement input,
+        Attachment? local, DocumentCatalog? catalog)
+    {
+        var handle = DocumentHandle.Parse(input.Required("document"));
+        var file = handle == DocumentHandle.Local ? local : catalog?.ResolveFile(handle);
+        if (file is null || file.Sheets.IsEmpty)
+        {
+            throw new FormatException($"No spreadsheet is available for '{handle.Value}' in this turn.");
+        }
+
+        var sheet = FindSheet(file, input.Required("sheet"));
+        var range = CellRange.Resolve(input.GetProperty("range").GetString(), sheet.Rows, sheet.Columns);
+        return (sheet, range, $"{handle.Value}/{sheet.Name}!{range}");
+    }
+
     internal static TableSheet FindSheet(Attachment file, string name) =>
         file.Sheets.FirstOrDefault(sheet => sheet.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
         ?? throw new FormatException($"Unknown worksheet '{name}'. Use table_list.");
@@ -143,8 +166,10 @@ internal static class TableFunctions
         return json;
     }
 
+    internal static object FilterSchema => _filterSchema;
+
     private const int MAX_READ_CELLS = 200;
-    private const int MAX_RESULT_CHARACTERS = 16_000;
+    internal const int MAX_RESULT_CHARACTERS = 16_000;
     private static readonly object _text = new { type = "string" };
     private static readonly object _optionalText = new { type = new[] { "string", "null" } };
     private static readonly object _filterSchema = new

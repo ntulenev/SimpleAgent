@@ -48,6 +48,37 @@ public sealed class TableSheet
             throw new FormatException($"Expected one header named '{name}' in {range}.");
     }
 
+    internal IEnumerable<(string Key, int Row)> KeyedRows(CellRange range, int keyColumn)
+    {
+        for (int row = range.Top + 1; row <= range.Bottom; row++)
+        {
+            string key = At(row, keyColumn).Trim();
+            if (key.Length > 0)
+            {
+                yield return (key, row);
+            }
+            else if (Enumerable.Range(range.Left, range.Right - range.Left + 1)
+                .Any(column => !string.IsNullOrWhiteSpace(At(row, column))))
+            {
+                throw new FormatException($"Missing key at {Name}!{CellRange.Address(row, keyColumn)}.");
+            }
+        }
+    }
+
+    internal Dictionary<string, int> IndexUnique(CellRange range, int keyColumn)
+    {
+        var index = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var (key, row) in KeyedRows(range, keyColumn))
+        {
+            if (!index.TryAdd(key, row))
+            {
+                throw new FormatException($"Duplicate key at {Name}!{CellRange.Address(row, keyColumn)}.");
+            }
+        }
+
+        return index;
+    }
+
     /// <summary>Gets the worksheet name.</summary>
     public string Name { get; }
     /// <summary>Gets the number of physical rows.</summary>
