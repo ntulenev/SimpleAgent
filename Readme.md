@@ -171,6 +171,44 @@ $env:SimpleAgent__MaxTurns = "8"
 dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/data-query/metadata.jsonl --limit 2 --max-requests 16 --no-web --output obj/data-query-answers.jsonl --report obj/data-query-report.jsonl
 ```
 
+### Query JSON records and join them to a CSV
+
+Which city had the most late deliveries? The ZIP contains a JSON dispatch log and a CSV mapping warehouse codes to cities. Ask the question from the repository root with `OPENAI_API_KEY` set.
+
+```powershell
+$env:SimpleAgent__MaxTurns = "8"
+dotnet run --project src/SimpleAgent -- ask "Which city had the most late deliveries? A delivery is late only if it arrived after its promised date. Use the warehouse directory. Return the city and the number of late deliveries, separated by a comma." --file examples/json-reader/deliveries.zip --no-web
+```
+
+In this run, `json_list` found 67 records at `$/log/deliveries`. The agent passed that path and the warehouse sheet to `data_query`. SQLite matched the warehouse codes, compared delivery dates with promised dates and counted late deliveries by city. York had 12. The two excerpts below come from the same live run.
+
+![Live console excerpts showing the JSON array, its four fields, the join to the CSV warehouse directory, the executed SQL and the result York | 12.](docs/json-reader.png)
+
+For a standalone JSON file, try the [orders fixture](examples/json-reader/orders.json).
+
+```powershell
+dotnet run --project src/SimpleAgent -- ask "Which customer spent the most on paid orders in March 2024? Return the customer and their total in whole dollars." --file examples/json-reader/orders.json --no-web
+```
+
+#### Comparison with v0.24.0
+
+Each version ran the two [locally authored tasks](examples/json-reader/metadata.jsonl) once with `gpt-5.4-mini`, web access disabled, eight model turns per task and a batch cap of 16 requests. The official GAIA scorer accepted **0/2 on v0.24.0** and **2/2 with the JSON reader** on these examples.
+
+| Task | v0.24.0 answer | JSON reader answer | Model turns, old → new | Responses tokens, old → new |
+| --- | --- | --- | ---: | ---: |
+| Highest total for paid orders in March | Hazel, 284 | Rowan, 572 | 3 → 5 | 16,624 → 37,239 |
+| Most late deliveries by city | Leeds, 2 | York, 12 | 8 → 6 | 14,136 → 11,109 |
+
+On the orders task, the model requested the complete JSON and guessed the array path. It recovered by calling `json_list`, then calculated the correct total in SQL. The release clarifies the tool descriptions and path error after that run. The figures above are the recorded usage before those wording changes. In the ZIP task, the model used the array listing and SQL directly, and the complete dispatch log stayed local.
+
+To score the two examples, activate the [evaluation environment](#evaluate-a-gaia-split) and choose fresh output paths.
+
+```powershell
+$env:SimpleAgent__Model = "gpt-5.4-mini"
+$env:SimpleAgent__MaxTurns = "8"
+dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/json-reader/metadata.jsonl --limit 2 --max-requests 16 --no-web --output obj/json-answers.jsonl --report obj/json-report.jsonl
+```
+
 ### Read the last cell of a wide table
 
 The rack audit has 12 rows and 27 columns. Its `table_list` entry includes `"range":"A1:AA12"`. The last cell can be read directly with `table_read` and `"range":"AA12"`. When a request extends beyond a sheet, the error includes both addresses, for example `Requested A1:B10. Available range: A1:B9.` The limit of 200 cells per read still applies.
@@ -598,7 +636,7 @@ Historical and static HTML reads share three attempts per task. Each archive loo
 
 The reader shares the public HTTPS address checks, redirect policy and deadline of `open_document`. Each task allows three page-read attempts. An uncompressed HTML response can contain up to 512 KiB, and each read returns up to 2,048 characters of evidence. A workbook linked from the excerpt uses the existing document and spreadsheet limits.
 
-**Archive tools** work with one local ZIP. `archive_list` returns the case-sensitive paths, declared sizes and supported types. `archive_open` opens a selected TXT, Markdown, text PDF, CSV or XLSX in memory. Pass its handle (such as `zip1`) to `read_file`, the PDF tools or the table tools on the next turn. Opening the same member again reuses the handle. The archive can contain up to 32 entries and 8 MiB of expanded data. A task may open six distinct files. Each member also keeps its file type's existing reader limits. Nested archives and encrypted inputs are unsupported.
+**Archive tools** work with one local ZIP. `archive_list` returns the case-sensitive paths, declared sizes and supported types. `archive_open` opens a selected TXT, Markdown, JSON, text PDF, CSV or XLSX in memory. On the next turn, pass its handle (such as `zip1`) to `read_file`, `json_list`, the PDF tools or the table tools. Opening the same member again reuses the handle. The archive can contain up to 32 entries and 8 MiB of expanded data. A task may open six distinct files. Each member also keeps its file type's existing reader limits. Nested archives and encrypted inputs are unsupported.
 
 **Web document reader** fetches public HTTPS PDFs, UTF-8 CSVs and XLSX workbooks in the console process. A direct link ending in `.pdf`, `.csv` or `.xlsx` selects `open_document` on the first turn. The model can also open a document link it finds during research. A download endpoint can identify its format through its media type or suggested filename. The tool returns the final URL, a handle such as `web1` and the page or sheet count. Subsequent PDF and table calls select a handle. The original `--file` attachment is available as `local` when both sources are present.
 
@@ -637,6 +675,12 @@ Blank and repeated values keep their positions. Each sheet can return up to 200 
 A null `query` previews up to ten matching rows and reports whether more exist. A query applies the same filters and aggregates as `table_query` to all matching rows. The intermediate table is limited to 50,000 cells including headers. Results use the existing 16,000-character limit.
 
 A CSV has one sheet named `CSV`. XLSX uses its saved cell values, including cached formula results, and date cells are exposed in ISO format. Workbook limits are 64 sheets, 500,000 cells and 32 MiB of expanded XLSX data. Each table output is capped at 16,000 characters. A smaller range or more selective filter can reduce it.
+
+**JSON record arrays** are available for standalone UTF-8 `.json` files and opened JSON members of a ZIP, up to 32 KiB each. `json_list` reports the exact array path, record count, field count and field names. It includes nonempty arrays of objects with at least one field, located at the root or below object properties. The root is `$`. Paths are case-sensitive and use `/` between keys. A literal `~` in a key becomes `~0` and a literal `/` becomes `~1`. Pass the listed path as `sheet` to `data_query`, use the source's document handle and select `range: null` for the whole array.
+
+Each object contributes one row. The header includes fields from all records in first-seen order. Strings keep their decoded values, numbers and booleans keep their JSON spelling, and nested arrays or objects inside a record remain JSON text in that cell. SQL treats a missing field, JSON null and an empty string as NULL. The index allows 16 arrays, depth 32, paths of up to 128 characters, 64 fields per array and 20,000 cells across all arrays including headers. JSON keys must be unique within an object, and SQL column names must be printable, trimmed and distinct ignoring case. The 16,000-character listing budget can shorten the field list. `field_count` gives its full size.
+
+`read_file` can still return the original text for scalar metadata, an unsupported layout or a parse diagnostic. This sends the full text to the model. The JSON listing and SQL tools return only metadata and query results.
 
 **Worksheet SQL** uses `data_query(sources, sql)` with one to three sheet ranges from local attachments, opened downloads or opened ZIP members. In source order, the ranges become `t1`, `t2` and `t3` in a fresh in-memory SQLite database. A null range selects the whole sheet. The first selected row supplies trimmed, unique column names. Input cells use TEXT to preserve identifiers such as `0001`. Empty cells become SQL NULL. Use `CAST` for numeric ordering or comparisons.
 
@@ -722,6 +766,7 @@ dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --
 | v0.22.0 | 254 | 3,021 / 3,222 (93.8%) | 2,264 / 2,585 (87.6%) |
 | v0.23.0 | 264 | 3,158 / 3,371 (93.7%) | 2,349 / 2,686 (87.5%) |
 | v0.24.0 | 284 | 3,335 / 3,550 (93.9%) | 2,455 / 2,798 (87.7%) |
+| v0.25.0 | 299 | 3,462 / 3,678 (94.1%) | 2,574 / 2,926 (88.0%) |
 
 | v0.4.0 layer | Lines | Branches |
 | --- | ---: | ---: |
@@ -767,6 +812,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.25.0** adds local discovery of JSON record arrays and SQL queries across JSON, CSV and XLSX. [Live JSON and CSV join, console screenshot and comparison](#query-json-records-and-join-them-to-a-csv)
 
 **v0.24.0** adds local read-only SQL over opened CSV and Excel ranges. The console records which tables the agent selected, the SQL it executed and the rows it received. [Example, screenshot and two-task comparison](#query-two-worksheets-with-sql)
 

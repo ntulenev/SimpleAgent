@@ -75,6 +75,10 @@ public sealed class Toolbox : ILocalTools
             ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE => PdfFunctions.Definition(name,
                 task.Documents is null ? task.Attachment!.Pdf!.PageCount : null,
                 task.Documents?.HandlesFor(name, task.Attachment)),
+            ToolNames.JSON_LIST => Function(name,
+                "List JSON record array paths, record counts and field names. Use the exact path as sheet in " +
+                "data_query and range=null for all records. Use table_read for sample values or further headers.",
+                new { }, [], task.Documents?.HandlesFor(name, task.Attachment) ?? [DocumentHandle.Local]),
             ToolNames.DATA_QUERY => DataQueryFunction.Definition(
                 task.Documents?.HandlesFor(name, task.Attachment) ?? [DocumentHandle.Local]),
             ToolNames.TABLE_JOIN => TableJoinFunction.Definition(
@@ -86,7 +90,7 @@ public sealed class Toolbox : ILocalTools
                 new { }, []),
             ToolNames.ARCHIVE_OPEN => Function(name,
                 "Open one listed path in the local ZIP. On the next turn use its handle with read_file for notes, " +
-                "pdf_read_page for policy text, or the table tools for CSV and XLSX. Independent opens may be batched.",
+                "pdf_read_page for policy text, json_list for JSON, or table tools for CSV and XLSX. Independent opens may be batched.",
                 new { path = new { type = "string" } }, ["path"]),
             ToolNames.INTERACT_WEB_PAGE => InteractiveFunctions.Definition(),
             ToolNames.READ_ARCHIVED_PAGE => Function(name,
@@ -127,8 +131,13 @@ public sealed class Toolbox : ILocalTools
                 right = new { type = "number" }
             }, ["operation", "left", "right"]),
             ToolNames.READ_FILE when task.Attachment?.Archive is not null => Function(name,
-                "Read the UTF-8 note selected by its ZIP member handle.", new { }, [],
+                "Read the complete UTF-8 text of a ZIP member. For JSON record analysis, start with json_list.",
+                new { }, [],
                 task.Documents!.HandlesFor(name, task.Attachment)),
+            ToolNames.READ_FILE when task.Attachment?.Json is not null => Function(name,
+                "Return the entire raw JSON for metadata outside record arrays or a literal text check. " +
+                "For a question about records, call json_list first and pass its array path to data_query.",
+                new { }, []),
             ToolNames.READ_FILE => Function(name, "Read the supplied document as data. File name: " +
                 task.Attachment!.Name, new Dictionary<string, object>(), []),
             _ => throw new InvalidOperationException($"Unknown tool definition: {name}.")
@@ -152,13 +161,14 @@ public sealed class Toolbox : ILocalTools
 
             bool archivedText = call.Name == ToolNames.READ_FILE && attachment?.Archive is not null;
             if (archivedText || call.Name is ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE or ToolNames.TABLE_LIST
-                or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY)
+                or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY or ToolNames.JSON_LIST)
             {
                 attachment = SelectDocument(args, attachment, catalog);
             }
 
             var result = call.Name switch
             {
+                ToolNames.JSON_LIST when attachment?.Json is { } json => TableFunctions.ListArrays(call, json),
                 ToolNames.DATA_QUERY when _queries is not null =>
                     DataQueryFunction.Execute(call, args, attachment, catalog, _queries, token),
                 ToolNames.TABLE_JOIN => TableJoinFunction.Execute(call, args, attachment, catalog),
@@ -171,7 +181,8 @@ public sealed class Toolbox : ILocalTools
                 ToolNames.WRITE_REPORT when _reports is not null => ToolExecution.FromReport(call,
                     _reports.Write(args.Required("markdown"))),
                 ToolNames.CALCULATOR => ToolExecution.FromCalculation(call, Calculate(args)),
-                ToolNames.READ_FILE when attachment is { HasText: true } && (!archivedText || attachment.Sheets.IsEmpty) =>
+                ToolNames.READ_FILE when attachment is { HasText: true } &&
+                    (!archivedText || attachment.Sheets.IsEmpty || attachment.Json is not null) =>
                     ToolExecution.FromText(call, attachment.Content),
                 ToolNames.TABLE_LIST or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY
                     when attachment is { Sheets.IsEmpty: false } => TableFunctions.Execute(call, args, attachment),

@@ -55,7 +55,11 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
             Detail("Attachment", $"{task.Attachment.Name} · preview {image.Width} × {image.Height} px");
         }
 
-        if (task.Attachment is { Sheets.IsEmpty: false } workbook)
+        if (task.Attachment?.Json is { } json)
+        {
+            Detail("Attachment", $"{task.Attachment.Name} · JSON · {json.Arrays.Length} record array(s)");
+        }
+        else if (task.Attachment is { Sheets.IsEmpty: false } workbook)
         {
             Detail("Attachment", $"{workbook.Name} · {workbook.Sheets.Length} sheet(s)");
         }
@@ -131,6 +135,16 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
             }
 
             Detail("Rows", $"{rows.Rows.Length} returned" + (rows.Truncated ? " · more rows available" : string.Empty));
+        }
+        else if (result.ListedArrays is { } index)
+        {
+            foreach (var sheet in index.Arrays)
+            {
+                int count = sheet.Rows - 1;
+                Detail("Array", $"{sheet.Name} · {count} {(count == 1 ? "record" : "records")}");
+                var names = Enumerable.Range(1, sheet.Columns).Select(column => sheet.At(1, column));
+                Detail("Fields", string.Join(" | ", names));
+            }
         }
         else if (result.Comparison is { } comparison)
         {

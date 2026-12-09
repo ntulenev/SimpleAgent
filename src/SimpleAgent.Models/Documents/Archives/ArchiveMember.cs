@@ -33,7 +33,7 @@ public sealed class ArchiveMember
     /// <summary>Gets the lowercase extension used to select the local decoder.</summary>
     public string Extension => System.IO.Path.GetExtension(Path).ToLowerInvariant();
     /// <summary>Gets whether the agent can open this file as text, a PDF or a spreadsheet.</summary>
-    public bool CanOpen => Extension is ".txt" or ".md" or ".pdf" or ".csv" or ".xlsx";
+    public bool CanOpen => Extension is ".txt" or ".md" or ".json" or ".pdf" or ".csv" or ".xlsx";
 
     /// <summary>The archive directory separator.</summary>
     public const char SEPARATOR = '/';

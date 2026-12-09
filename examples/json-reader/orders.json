@@ -1,0 +1,445 @@
+{
+  "currency": "USD",
+  "sales": {
+    "orders": [
+      {
+        "customer": "Hazel",
+        "date": "2024-03-17",
+        "status": "paid",
+        "amount": 132
+      },
+      {
+        "customer": "Rowan",
+        "date": "2024-04-17",
+        "status": "paid",
+        "amount": 85
+      },
+      {
+        "customer": "Juniper",
+        "date": "2024-03-23",
+        "status": "paid",
+        "amount": 68
+      },
+      {
+        "customer": "Hazel",
+        "date": "2024-02-04",
+        "status": "paid",
+        "amount": 101
+      },
+      {
+        "customer": "Hazel",
+        "date": "2024-03-01",
+        "status": "paid",
+        "amount": 152
+      },
+      {
+        "customer": "Juniper",
+        "date": "2024-03-12",
+        "status": "pending",
+        "amount": 81
+      },
+      {
+        "customer": "Willow",
+        "date": "2024-02-05",
+        "status": "paid",
+        "amount": 13
+      },
+      {
+        "customer": "Willow",
+        "date": "2024-02-19",
+        "status": "paid",
+        "amount": 87
+      },
+      {
+        "customer": "Rowan",
+        "date": "2024-03-27",
+        "status": "refunded",
+        "amount": 178
+      },
+      {
+        "customer": "Rowan",
+        "date": "2024-03-13",
+        "status": "paid",
+        "amount": 67
+      },
+      {
+        "customer": "Aster",
+        "date": "2024-02-04",
+        "status": "paid",
+        "amount": 16
+      },
+      {
+        "customer": "Hazel",
+        "date": "2024-03-04",
+        "status": "pending",
+        "amount": 63
+      },
+      {
+        "customer": "Rowan",
+        "date": "2024-04-03",
+        "status": "pending",
+        "amount": 105
+      },
+      {
+        "customer": "Juniper",
+        "date": "2024-04-17",
+        "status": "paid",
+        "amount": 67
+      },
+      {
+        "customer": "Hazel",
+        "date": "2024-04-11",
+        "status": "paid",
+        "amount": 141
+      },
+      {
+        "customer": "Hazel",
+        "date": "2024-04-04",
+        "status": "refunded",
+        "amount": 117
+      },
+      {
+        "customer": "Aster",
+        "date": "2024-02-10",
+        "status": "paid",
+        "amount": 149
+      },
+      {
+        "customer": "Birch",
+        "date": "2024-03-04",
+        "status": "pending",
+        "amount": 59
+      },
+      {
+        "customer": "Hazel",
+        "date": "2024-02-23",
+        "status": "paid",
+        "amount": 93
+      },
+      {
+        "customer": "Birch",
+        "date": "2024-04-14",
+        "status": "refunded",
+        "amount": 131
+      },
+      {
+        "customer": "Juniper",
+        "date": "2024-03-19",
+        "status": "pending",
+        "amount": 19
+      },
+      {
+        "customer": "Birch",
+        "date": "2024-04-03",
+        "status": "paid",
+        "amount": 160
+      },
+      {
+        "customer": "Willow",
+        "date": "2024-04-02",
+        "status": "refunded",
+        "amount": 174
+      },
+      {
+        "customer": "Aster",
+        "date": "2024-03-15",
+        "status": "paid",
+        "amount": 42
+      },
+      {
+        "customer": "Hazel",
+        "date": "2024-02-27",
+        "status": "pending",
+        "amount": 34
+      },
+      {
+        "customer": "Willow",
+        "date": "2024-02-17",
+        "status": "pending",
+        "amount": 56
+      },
+      {
+        "customer": "Juniper",
+        "date": "2024-03-06",
+        "status": "refunded",
+        "amount": 28
+      },
+      {
+        "customer": "Aster",
+        "date": "2024-03-11",
+        "status": "refunded",
+        "amount": 44
+      },
+      {
+        "customer": "Rowan",
+        "date": "2024-03-04",
+        "status": "paid",
+        "amount": 173
+      },
+      {
+        "customer": "Hazel",
+        "date": "2024-04-26",
+        "status": "refunded",
+        "amount": 23
+      },
+      {
+        "customer": "Birch",
+        "date": "2024-03-03",
+        "status": "paid",
+        "amount": 60
+      },
+      {
+        "customer": "Rowan",
+        "date": "2024-03-13",
+        "status": "paid",
+        "amount": 112
+      },
+      {
+        "customer": "Rowan",
+        "date": "2024-03-07",
+        "status": "refunded",
+        "amount": 35
+      },
+      {
+        "customer": "Aster",
+        "date": "2024-03-25",
+        "status": "paid",
+        "amount": 45
+      },
+      {
+        "customer": "Willow",
+        "date": "2024-02-13",
+        "status": "pending",
+        "amount": 123
+      },
+      {
+        "customer": "Hazel",
+        "date": "2024-03-06",
+        "status": "refunded",
+        "amount": 106
+      },
+      {
+        "customer": "Willow",
+        "date": "2024-04-26",
+        "status": "refunded",
+        "amount": 142
+      },
+      {
+        "customer": "Hazel",
+        "date": "2024-02-20",
+        "status": "paid",
+        "amount": 103
+      },
+      {
+        "customer": "Juniper",
+        "date": "2024-02-16",
+        "status": "paid",
+        "amount": 25
+      },
+      {
+        "customer": "Rowan",
+        "date": "2024-03-25",
+        "status": "pending",
+        "amount": 53
+      },
+      {
+        "customer": "Hazel",
+        "date": "2024-03-04",
+        "status": "pending",
+        "amount": 109
+      },
+      {
+        "customer": "Willow",
+        "date": "2024-02-02",
+        "status": "paid",
+        "amount": 44
+      },
+      {
+        "customer": "Rowan",
+        "date": "2024-03-23",
+        "status": "paid",
+        "amount": 120
+      },
+      {
+        "customer": "Rowan",
+        "date": "2024-03-10",
+        "status": "paid",
+        "amount": 100
+      },
+      {
+        "customer": "Rowan",
+        "date": "2024-03-02",
+        "status": "pending",
+        "amount": 156
+      },
+      {
+        "customer": "Willow",
+        "date": "2024-03-19",
+        "status": "paid",
+        "amount": 84
+      },
+      {
+        "customer": "Aster",
+        "date": "2024-04-16",
+        "status": "paid",
+        "amount": 161
+      },
+      {
+        "customer": "Birch",
+        "date": "2024-03-14",
+        "status": "refunded",
+        "amount": 38
+      },
+      {
+        "customer": "Birch",
+        "date": "2024-02-11",
+        "status": "paid",
+        "amount": 106
+      },
+      {
+        "customer": "Birch",
+        "date": "2024-02-21",
+        "status": "pending",
+        "amount": 33
+      },
+      {
+        "customer": "Juniper",
+        "date": "2024-03-09",
+        "status": "paid",
+        "amount": 68
+      },
+      {
+        "customer": "Rowan",
+        "date": "2024-02-02",
+        "status": "paid",
+        "amount": 134
+      },
+      {
+        "customer": "Juniper",
+        "date": "2024-03-14",
+        "status": "paid",
+        "amount": 103
+      },
+      {
+        "customer": "Willow",
+        "date": "2024-03-26",
+        "status": "paid",
+        "amount": 120
+      },
+      {
+        "customer": "Hazel",
+        "date": "2024-03-13",
+        "status": "paid",
+        "amount": 33
+      },
+      {
+        "customer": "Juniper",
+        "date": "2024-03-25",
+        "status": "paid",
+        "amount": 93
+      },
+      {
+        "customer": "Rowan",
+        "date": "2024-02-17",
+        "status": "paid",
+        "amount": 23
+      },
+      {
+        "customer": "Birch",
+        "date": "2024-02-11",
+        "status": "pending",
+        "amount": 37
+      },
+      {
+        "customer": "Birch",
+        "date": "2024-03-21",
+        "status": "paid",
+        "amount": 83
+      },
+      {
+        "customer": "Juniper",
+        "date": "2024-04-24",
+        "status": "paid",
+        "amount": 166
+      },
+      {
+        "customer": "Willow",
+        "date": "2024-03-04",
+        "status": "paid",
+        "amount": 67
+      },
+      {
+        "customer": "Willow",
+        "date": "2024-03-27",
+        "status": "refunded",
+        "amount": 135
+      },
+      {
+        "customer": "Hazel",
+        "date": "2024-02-18",
+        "status": "pending",
+        "amount": 101
+      },
+      {
+        "customer": "Willow",
+        "date": "2024-02-27",
+        "status": "paid",
+        "amount": 57
+      },
+      {
+        "customer": "Rowan",
+        "date": "2024-02-14",
+        "status": "refunded",
+        "amount": 119
+      },
+      {
+        "customer": "Hazel",
+        "date": "2024-03-05",
+        "status": "paid",
+        "amount": 66
+      },
+      {
+        "customer": "Juniper",
+        "date": "2024-03-21",
+        "status": "paid",
+        "amount": 40
+      },
+      {
+        "customer": "Aster",
+        "date": "2024-04-08",
+        "status": "refunded",
+        "amount": 40
+      },
+      {
+        "customer": "Rowan",
+        "date": "2024-02-04",
+        "status": "pending",
+        "amount": 154
+      },
+      {
+        "customer": "Hazel",
+        "date": "2024-03-01",
+        "status": "paid",
+        "amount": 65
+      },
+      {
+        "customer": "Aster",
+        "date": "2024-03-08",
+        "status": "paid",
+        "amount": 55
+      },
+      {
+        "customer": "Birch",
+        "date": "2024-03-20",
+        "status": "paid",
+        "amount": 14
+      }
+    ]
+  },
+  "adjustments": [
+    {
+      "reason": "credit",
+      "amount": 140
+    }
+  ]
+}

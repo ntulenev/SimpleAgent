@@ -72,7 +72,8 @@ public sealed class ToolExecution
             throw new ArgumentException("Expected a ZIP member handle.", nameof(handle));
         }
 
-        string reader = !file.Sheets.IsEmpty ? $"sheets: {string.Join(", ", file.Sheets.Select(sheet => sheet.Name))}"
+        string reader = file.Json is { } json ? $"JSON · {json.Arrays.Length} record array(s) · use json_list" :
+            !file.Sheets.IsEmpty ? $"sheets: {string.Join(", ", file.Sheets.Select(sheet => sheet.Name))}"
             : file.Pdf is { } pdf ? $"{pdf.PageCount} PDF page(s)" : "text for read_file";
         return new ToolExecution(call, $"{handle.Value} · {file.Name} · {reader}", null, null)
         {
@@ -189,6 +190,20 @@ public sealed class ToolExecution
         ArgumentNullException.ThrowIfNull(comparison);
         return new ToolExecution(call, output, null, null) { TableSummary = summary, Comparison = comparison };
     }
+
+    /// <summary>Records the array paths and fields discovered in a JSON document.</summary>
+    /// <param name="call">The originating array listing call.</param>
+    /// <param name="output">The bounded listing returned to the model.</param>
+    /// <param name="index">The source of the listed record arrays.</param>
+    public static ToolExecution FromJsonList(FunctionCall call, string output, JsonRecordIndex index)
+    {
+        RequireTool(call, ToolNames.JSON_LIST);
+        ArgumentNullException.ThrowIfNull(index);
+        return new ToolExecution(call, output, null, null) { ListedArrays = index };
+    }
+
+    /// <summary>Gets the JSON arrays discovered by a successful listing.</summary>
+    public JsonRecordIndex? ListedArrays { get; private init; }
 
     /// <summary>Records the executed SQL, its sources and the bounded rows sent back to the model.</summary>
     /// <param name="call">The originating data query.</param>

@@ -97,6 +97,7 @@ public sealed class DocumentCatalog
         bool readable = member.Extension switch
         {
             ".txt" or ".md" => file.HasText && file.Sheets.IsEmpty,
+            ".json" => file.Json is not null,
             ".pdf" => file.Pdf is not null,
             ".csv" or ".xlsx" => !file.Sheets.IsEmpty,
             _ => false
@@ -145,10 +146,12 @@ public sealed class DocumentCatalog
         bool pdf = name is ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE;
         bool table = name is ToolNames.TABLE_LIST or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY
             or ToolNames.TABLE_COMPARE or ToolNames.TABLE_JOIN or ToolNames.DATA_QUERY;
-        bool Matches(Attachment? file) => pdf && file?.Pdf is not null || table && file is { Sheets.IsEmpty: false };
+        bool Matches(Attachment? file) => pdf && file?.Pdf is not null || table && file is { Sheets.IsEmpty: false } ||
+            name == ToolNames.JSON_LIST && file?.Json is not null;
         var web = _files.Where(pair => Matches(pair.Value.File)).Select(pair => pair.Key);
         var members = _members.Where(pair => Matches(pair.Value) ||
-            name == ToolNames.READ_FILE && pair.Value is { HasText: true, Sheets.IsEmpty: true }).Select(p => p.Key);
+            name == ToolNames.READ_FILE && pair.Value is { HasText: true } &&
+            (pair.Value.Sheets.IsEmpty || pair.Value.Json is not null)).Select(p => p.Key);
         return Matches(local) || name == ToolNames.READ_FILE && local?.HasText == true
             ? [DocumentHandle.Local, .. web, .. members] : [.. web, .. members];
     }

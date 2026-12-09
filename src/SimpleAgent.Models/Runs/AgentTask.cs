@@ -44,6 +44,11 @@ public sealed class AgentTask
             tools.Add(ToolNames.TRANSCRIBE_AUDIO);
         }
 
+        if (attachment?.Json is not null)
+        {
+            tools.Add(ToolNames.JSON_LIST);
+        }
+
         if (attachment?.Word is not null)
         {
             tools.Add(ToolNames.DOCX_FIND);
@@ -109,6 +114,11 @@ public sealed class AgentTask
         {
             tools.Add(ToolNames.PDF_SEARCH);
             tools.Add(ToolNames.PDF_READ_PAGE);
+        }
+
+        if (!tools.Contains(ToolNames.JSON_LIST) && documents.HandlesFor(ToolNames.JSON_LIST, null).Length > 0)
+        {
+            tools.Add(ToolNames.JSON_LIST);
         }
 
         if (!tools.Contains(ToolNames.TABLE_LIST) && documents.HandlesFor(ToolNames.TABLE_LIST, null).Length > 0)
