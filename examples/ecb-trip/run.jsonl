@@ -1,0 +1,28 @@
+{"format":"simpleagent.trace","version":1}
+{"kind":"Start","milliseconds":30,"label":"gpt-5.4-mini","text":"I have 375 EUR for a trip to Japan. Look up the latest published EUR/JPY reference rate on the ECB website. Use the local calculator for the conversion, then save a short Markdown report with the rate date, exact amount and ECB source URL. Summarize the result in one sentence."}
+{"kind":"Detail","milliseconds":102,"label":"Available tools","text":"web_search \u00B7 calculator \u00B7 write_report"}
+{"kind":"Stage","milliseconds":106,"label":"Model turn 1","text":"submit task"}
+{"kind":"Detail","milliseconds":2295,"label":"Model","text":"Response opened"}
+{"kind":"Detail","milliseconds":2632,"label":"Web search","text":"Started"}
+{"kind":"Detail","milliseconds":2895,"label":"Web search","text":"Searching the web"}
+{"kind":"Detail","milliseconds":4574,"label":"Web search","text":"Search completed"}
+{"kind":"Detail","milliseconds":4604,"label":"Search action","text":"search \u00B7 ECB EUR JPY reference rate latest site:ecb.europa.eu"}
+{"kind":"Detail","milliseconds":5422,"label":"Received","text":"resp_00142662f3806dd2006b194d0c809887d2b71e164cda57f2ca \u00B7 5,315 ms"}
+{"kind":"Stage","milliseconds":5423,"label":"calculator","text":"local tool \u00B7 call_UM9zAr5DlWKWo9qHrdLaRANN"}
+{"kind":"Detail","milliseconds":5424,"label":"Arguments","text":"{\u0022operation\u0022:\u0022multiply\u0022,\u0022left\u0022:375,\u0022right\u0022:174.25}"}
+{"kind":"Detail","milliseconds":5434,"label":"Result","text":"65343.75"}
+{"kind":"Detail","milliseconds":5434,"label":"Returned","text":"8.757 ms"}
+{"kind":"Stage","milliseconds":5442,"label":"Model turn 2","text":"return tool outputs"}
+{"kind":"Detail","milliseconds":7467,"label":"Model","text":"Response opened"}
+{"kind":"Detail","milliseconds":8731,"label":"Received","text":"resp_00142662f3806dd2006b194d119b9487d29a41a96ba3f21946 \u00B7 3,288 ms"}
+{"kind":"Stage","milliseconds":8732,"label":"write_report","text":"local tool \u00B7 call_iEDaBjA7Wj31TGW8OipDz3dB"}
+{"kind":"Detail","milliseconds":8732,"label":"Arguments","text":"{\u0022markdown\u0022:\u0022# ECB EUR/JPY Conversion Report\\n\\n- **Rate date:** 8 December 2026\\n- **ECB EUR/JPY reference rate:** 174.25 JPY per 1 EUR\\n- **Amount converted:** 375 EUR\\n- **Conve\u2026"}
+{"kind":"Detail","milliseconds":8743,"label":"Result","text":"Saved trip-budget.md \u00B7 320 UTF-8 bytes"}
+{"kind":"Detail","milliseconds":8743,"label":"Returned","text":"10.29 ms"}
+{"kind":"Stage","milliseconds":8744,"label":"Model turn 3","text":"return tool outputs"}
+{"kind":"Detail","milliseconds":9427,"label":"Model","text":"Response opened"}
+{"kind":"Detail","milliseconds":10607,"label":"Received","text":"resp_00142662f3806dd2006b194d13f05487d29757decee3124c75 \u00B7 1,863 ms"}
+{"kind":"Answer","milliseconds":10624,"label":"","text":"Using the ECB\u2019s latest published EUR/JPY reference rate for **8 December 2026** of **174.25 JPY per EUR**, **375 EUR = 65,343.75 JPY**. ([ecb.europa.eu](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html))"}
+{"kind":"Summary","milliseconds":10630,"label":"Calculator","text":"375 \u00D7 174.25 = 65343.75"}
+{"kind":"Summary","milliseconds":10630,"label":"Source","text":"Euro foreign exchange reference rates  https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html"}
+{"kind":"Completed","milliseconds":10631,"label":"","text":"3 model turns  \u00B7  2 local calls  \u00B7  25,964 tokens  \u00B7  10.63s"}
