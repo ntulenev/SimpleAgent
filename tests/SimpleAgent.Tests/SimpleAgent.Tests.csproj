@@ -17,6 +17,8 @@
     <None Include="../../examples/gaia-tables/*" Link="tables/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../examples/data-analysis/regional-units.xlsx" Link="tables/regional-units.xlsx"
           CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../examples/archive-reader/*.zip" Link="archives/%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/SimpleAgent/SimpleAgent.csproj" />
   </ItemGroup>
 </Project>

@@ -113,6 +113,7 @@ internal static class Program
                          [--plain]                  Disable color and animation
 
         Set OPENAI_API_KEY for live tasks. Attach text (32 KiB), CSV/XLSX (4 MiB), PNG/JPEG, DOCX or PDF (2 MiB).
+        Attach a local ZIP (4 MiB) to list files and open selected text, PDF, CSV or XLSX entries.
         Include a public HTTPS link to read an HTML page, PDF, CSV or XLSX. --no-web disables web access.
         WAV/MP3 voice notes: up to 30 seconds, one OpenAI transcription attempt per task.
         Press Ctrl+C to cancel. Use --help to show this guide.

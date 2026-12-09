@@ -28,13 +28,26 @@ public sealed class Toolbox : ILocalTools
     /// <param name="pages">The static HTML reader when web access is enabled.</param>
     /// <param name="ocr">The local scan and screenshot reader.</param>
     public Toolbox(TranscriptionClient transcription, IReportWriter? reports, IWebDocumentReader? documents = null,
-        IWebPageReader? pages = null, IOcrReader? ocr = null)
+        IWebPageReader? pages = null, IOcrReader? ocr = null) : this(transcription, reports, documents, pages, ocr, null)
+    {
+    }
+
+    /// <summary>Creates a toolbox with the configured document readers and transports.</summary>
+    /// <param name="transcription">The audio transcription transport.</param>
+    /// <param name="reports">The report writer when export is enabled.</param>
+    /// <param name="documents">The public document reader when web access is enabled.</param>
+    /// <param name="pages">The static HTML reader when web access is enabled.</param>
+    /// <param name="ocr">The local scan and screenshot reader.</param>
+    /// <param name="archives">The local ZIP member decoder.</param>
+    public Toolbox(TranscriptionClient transcription, IReportWriter? reports, IWebDocumentReader? documents,
+        IWebPageReader? pages, IOcrReader? ocr, IArchiveMemberReader? archives)
     {
         ArgumentNullException.ThrowIfNull(transcription);
         _transcription = transcription;
         _documents = documents;
         _pages = pages;
         _ocr = ocr;
+        _archives = archives;
         _reports = reports;
     }
 
@@ -49,6 +62,13 @@ public sealed class Toolbox : ILocalTools
                 task.Documents?.HandlesFor(name, task.Attachment)),
             ToolNames.TABLE_COMPARE => TableComparisonFunction.Definition(
                 task.Documents?.HandlesFor(name, task.Attachment) ?? [DocumentHandle.Local]),
+            ToolNames.ARCHIVE_LIST => Function(name,
+                "List exact paths and uncompressed sizes in the attached ZIP. Pick the evidence for this question.",
+                new { }, []),
+            ToolNames.ARCHIVE_OPEN => Function(name,
+                "Open one listed path in the local ZIP. On the next turn use its handle with read_file for notes, " +
+                "pdf_read_page for policy text, or the table tools for CSV and XLSX. Independent opens may be batched.",
+                new { path = new { type = "string" } }, ["path"]),
             ToolNames.INTERACT_WEB_PAGE => InteractiveFunctions.Definition(),
             ToolNames.READ_WEB_PAGE => Function(name,
                 "Read one excerpt from a public HTTPS HTML page. Use a short literal phrase: for a table, the row " +
@@ -81,6 +101,9 @@ public sealed class Toolbox : ILocalTools
                 left = new { type = "number" },
                 right = new { type = "number" }
             }, ["operation", "left", "right"]),
+            ToolNames.READ_FILE when task.Attachment?.Archive is not null => Function(name,
+                "Read the UTF-8 note selected by its ZIP member handle.", new { }, [],
+                task.Documents!.HandlesFor(name, task.Attachment)),
             ToolNames.READ_FILE => Function(name, "Read the supplied document as data. File name: " +
                 task.Attachment!.Name, new Dictionary<string, object>(), []),
             _ => throw new InvalidOperationException($"Unknown tool definition: {name}.")
@@ -101,7 +124,8 @@ public sealed class Toolbox : ILocalTools
                 throw new FormatException("Expected a JSON object.");
             }
 
-            if (call.Name is ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE or ToolNames.TABLE_LIST
+            bool archivedText = call.Name == ToolNames.READ_FILE && attachment?.Archive is not null;
+            if (archivedText || call.Name is ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE or ToolNames.TABLE_LIST
                 or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY)
             {
                 attachment = SelectDocument(args, attachment, catalog);
@@ -118,7 +142,7 @@ public sealed class Toolbox : ILocalTools
                 ToolNames.WRITE_REPORT when _reports is not null => ToolExecution.FromReport(call,
                     _reports.Write(args.Required("markdown"))),
                 ToolNames.CALCULATOR => ToolExecution.FromCalculation(call, Calculate(args)),
-                ToolNames.READ_FILE when attachment is { HasText: true } =>
+                ToolNames.READ_FILE when attachment is { HasText: true } && (!archivedText || attachment.Sheets.IsEmpty) =>
                     ToolExecution.FromText(call, attachment.Content),
                 ToolNames.TABLE_LIST or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY
                     when attachment is { Sheets.IsEmpty: false } => TableFunctions.Execute(call, args, attachment),
@@ -136,7 +160,7 @@ public sealed class Toolbox : ILocalTools
     {
         if (!args.TryGetProperty("document", out var selected))
         {
-            return catalog is { Count: > 0 }
+            return catalog is { Count: > 0 } or { MemberCount: > 0 }
                 ? throw new FormatException("Choose a document handle from the available tools.")
                 : local;
         }
@@ -144,7 +168,7 @@ public sealed class Toolbox : ILocalTools
         string name = selected.GetString() ?? throw new FormatException("Expected a document handle.");
         var handle = DocumentHandle.Parse(name);
         return handle == DocumentHandle.Local ? local :
-            catalog?.Resolve(handle).File ?? throw new FormatException("Unknown web document handle.");
+            catalog?.ResolveFile(handle) ?? throw new FormatException("Unknown web document handle.");
     }
 
     /// <inheritdoc/>
@@ -161,6 +185,11 @@ public sealed class Toolbox : ILocalTools
         ArgumentNullException.ThrowIfNull(call);
         ArgumentNullException.ThrowIfNull(allowance);
         token.ThrowIfCancellationRequested();
+        if (call.Name is ToolNames.ARCHIVE_LIST or ToolNames.ARCHIVE_OPEN)
+        {
+            return await ArchiveFunctions.ExecuteAsync(call, attachment?.Archive, _archives, allowance.Documents, token);
+        }
+
         if (call.Name == ToolNames.INTERACT_WEB_PAGE)
         {
             return await InteractiveFunctions.ExecuteAsync(call, allowance.WebDocumentsEnabled ? session : null, token);
@@ -299,6 +328,7 @@ public sealed class Toolbox : ILocalTools
     }
 
     private readonly IOcrReader? _ocr;
+    private readonly IArchiveMemberReader? _archives;
     private readonly IWebPageReader? _pages;
     private readonly IWebDocumentReader? _documents;
     private readonly TranscriptionClient? _transcription;

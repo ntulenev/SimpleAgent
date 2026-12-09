@@ -9,6 +9,11 @@ internal static class AttachmentReader
     {
         using FileStream stream = File.OpenRead(path);
         string extension = Path.GetExtension(path).ToLowerInvariant();
+        if (extension == ".zip")
+        {
+            return await ArchiveReader.LoadAsync(stream, Path.GetFileName(path), token);
+        }
+
         if (extension is ".png" or ".jpg" or ".jpeg")
         {
             return await ImageReader.LoadAsync(stream, Path.GetFileName(path), token);

@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace SimpleAgent.Models.Documents;
 
-/// <summary>Identifies the local attachment or a numbered web document within one task.</summary>
+/// <summary>Identifies a local attachment, ZIP member or web document within a task.</summary>
 public sealed record DocumentHandle
 {
     private DocumentHandle(string value) => Value = value;
@@ -15,8 +15,19 @@ public sealed record DocumentHandle
         return new DocumentHandle(WEB_PREFIX + number.ToString(CultureInfo.InvariantCulture));
     }
 
+    /// <summary>Creates a handle for an opened archive member.</summary>
+    /// <param name="number">The positive entry number in the run's opened-member catalog.</param>
+    public static DocumentHandle ForArchiveMember(int number)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(number);
+        return new DocumentHandle(ZIP_PREFIX + number.ToString(CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>Gets whether this handle identifies a member of the local ZIP.</summary>
+    public bool IsArchiveMember => Value.StartsWith(ZIP_PREFIX, StringComparison.Ordinal);
+
     /// <summary>Reads a canonical document handle supplied by the caller.</summary>
-    /// <param name="value">The local handle or a web handle such as web1.</param>
+    /// <param name="value">The local handle or a numbered handle such as web1 or zip1.</param>
     public static DocumentHandle Parse(string value)
     {
         if (value == LOCAL_NAME)
@@ -24,14 +35,16 @@ public sealed record DocumentHandle
             return Local;
         }
 
-        if (value is null || !value.StartsWith(WEB_PREFIX, StringComparison.Ordinal) ||
-            !int.TryParse(value.AsSpan(WEB_PREFIX.Length), NumberStyles.None, CultureInfo.InvariantCulture,
+        bool archive = value?.StartsWith(ZIP_PREFIX, StringComparison.Ordinal) == true;
+        string prefix = archive ? ZIP_PREFIX : WEB_PREFIX;
+        if (value is null || !value.StartsWith(prefix, StringComparison.Ordinal) ||
+            !int.TryParse(value.AsSpan(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture,
                 out int number) || number < 1)
         {
             throw new FormatException("Unknown web document handle.");
         }
 
-        var handle = ForWebDocument(number);
+        var handle = archive ? ForArchiveMember(number) : ForWebDocument(number);
         return handle.Value == value ? handle : throw new FormatException("Unknown web document handle.");
     }
 
@@ -44,4 +57,5 @@ public sealed record DocumentHandle
     /// <summary>The protocol name for the command-line attachment.</summary>
     public const string LOCAL_NAME = "local";
     private const string WEB_PREFIX = "web";
+    private const string ZIP_PREFIX = "zip";
 }

@@ -64,7 +64,7 @@ internal static class TableComparisonFunction
         DocumentCatalog? catalog)
     {
         var handle = DocumentHandle.Parse(input.Required("document"));
-        var file = handle == DocumentHandle.Local ? local : catalog?.Resolve(handle).File;
+        var file = handle == DocumentHandle.Local ? local : catalog?.ResolveFile(handle);
         if (file is null || file.Sheets.IsEmpty)
         {
             throw new FormatException($"No spreadsheet is available for '{handle.Value}' in this turn.");

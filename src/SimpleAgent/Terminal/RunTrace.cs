@@ -130,6 +130,17 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
                 Detail($"Rank {++rank}", evidence);
             }
         }
+        else if (result.OpenedMember is not null)
+        {
+            Detail("Opened", result.Output);
+        }
+        else if (result.Call.Name == ToolNames.ARCHIVE_LIST && result.Error is null)
+        {
+            foreach (string entry in result.Output.Split(LINE_FEED))
+            {
+                Detail("ZIP entry", entry);
+            }
+        }
         else if (result.Call.Name == ToolNames.INTERACT_WEB_PAGE && result.Error is null)
         {
             foreach (string line in result.Output.Split(LINE_FEED, StringSplitOptions.TrimEntries))

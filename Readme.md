@@ -98,6 +98,34 @@ The following excerpt renders the recorded console output for the Excel task.
 
 The second query grouped shipped orders by region and returned East 20, West 22 and North 12. The two predictions were `23` and `West`. These fixtures exercised the official scorer with nine model requests, 5,115 reported tokens and web search disabled. The score applies only to the two bundled tasks.
 
+### Open selected files from a ZIP
+
+A dispatch team needs to count the shipments that qualify for compensation. The effective date and delay threshold are in a PDF. The shipment records are in a separate CSV inside the same ZIP. Run the example from PowerShell with a live API key:
+
+```powershell
+$env:SimpleAgent__MaxTurns = '8'
+dotnet run --project src/SimpleAgent -- ask --file examples/archive-reader/dispatch-claims.zip --no-web "Using the compensation policy in the attached dispatch package, how many shipments meet both its effective date and its delay threshold? Give only the count."
+```
+
+![Live console trace showing archive_open opening policy/terms.pdf as zip1 and data/dispatch.csv as zip2.](docs/archive-reader.png)
+
+The inspector prints `ZIP entry` when the agent lists a filename and `Opened` when it successfully opens a member. In this run the agent read the PDF and applied both thresholds to the CSV. Shipments S02, S04 and S06 qualified.
+
+#### Comparison with v0.15.0
+
+Both releases received the same two locally authored GAIA Level 2-style tasks, the same ZIP files, the same model (`gpt-5.4-mini`) and an eight-turn limit per task. Hosted web search was disabled. The GAIA scorer checked the final answers against the bundled answer key.
+
+| Task | v0.15.0 | v0.16.0 | Evidence used in v0.16.0 | Model requests | Local calls | Reported tokens |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| Which region gained the most net sales over 2023 using the approved release? | Empty prediction | East | The release note identified `releases/ledger-B.xlsx` as approved. Compared with `archive/2023.csv`, East gained 33,400. | 8 | 10 | 10,878 |
+| How many shipments meet the policy's date and delay thresholds? | Empty prediction | 3 | `policy/terms.pdf` specified June 1, 2024 and 45 minutes, both inclusive. Three rows in `data/dispatch.csv` met both conditions. | 8 | 9 | 10,715 |
+
+The score went from **0/2 to 2/2** on these examples. v0.15.0 tried to load each ZIP as UTF-8 text and failed before its first model request. The archive run used 16 requests and 21,593 reported tokens in total. To repeat the comparison, keep a checkout of v0.16.0 or later for the fixtures. When running v0.15.0, point `--dataset` at the absolute path to that checkout’s `metadata.jsonl`. Keep the eight-turn setting above and choose a fresh output filename for each run.
+
+```powershell
+dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/archive-reader/metadata.jsonl --limit 2 --max-requests 16 --no-web --output archive-answers.jsonl
+```
+
 ### Compare two annual tables by region
 
 The [sample workbook](examples/data-analysis/regional-units.xlsx) contains shipment counts for FY2023 and FY2024. The rows are in different orders, and each year includes one region absent from the other. From the repository root, ask a question that requires matching the records.
@@ -387,7 +415,7 @@ Playback reads only the recording and renders the events in order. It works offl
 | `--out file.md` | Enables `write_report` for this live task and selects the output filename. |
 | `--record run.jsonl` | Saves the visible trace of a completed live task. |
 | `replay run.jsonl [--plain]` | Plays a saved trace offline without a key. |
-| `--file path` | Selects one attachment. Text, Markdown and JSON support 32 KiB. CSV and XLSX support 4 MiB. DOCX, PNG, JPEG and PDF support 2 MiB. WAV and MP3 voice notes support 12 MiB and up to 30 seconds. |
+| `--file path` | Selects one attachment. Text, Markdown and JSON support 32 KiB. CSV, XLSX and ZIP support 4 MiB. DOCX, PNG, JPEG and PDF support 2 MiB. WAV and MP3 voice notes support 12 MiB and up to 30 seconds. |
 | `--no-web` | Disables hosted web search, HTML page reads and document downloads for the task. |
 | `--plain` | Disables color, animation and replay pacing. Redirecting standard output or setting `NO_COLOR` also enables plain mode. |
 | `--help` | Prints usage and exits. Running without arguments also shows help. |
@@ -402,6 +430,8 @@ Chromium runs in an isolated context. The existing public HTTPS client supplies 
 **HTML page reader** uses `read_web_page(url, find)` to locate a phrase of up to 120 characters. It parses static HTML locally with AngleSharp. The excerpt includes the section heading and the matching passage, row or link. Simple tables with one top header row retain column labels. Tables with merged cells return the row's cell texts in order. Relative links resolve against the final page URL and any HTML base address. JavaScript and external page resources are not loaded.
 
 The reader shares the public HTTPS address checks, redirect policy and deadline of `open_document`. Each task allows three page-read attempts. An uncompressed HTML response can contain up to 512 KiB, and each read returns up to 2,048 characters of evidence. A workbook linked from the excerpt uses the existing document and spreadsheet limits.
+
+**Archive tools** work with one local ZIP. `archive_list` returns the case-sensitive paths, declared sizes and supported types. `archive_open` opens a selected TXT, Markdown, text PDF, CSV or XLSX in memory. Pass its handle (such as `zip1`) to `read_file`, the PDF tools or the table tools on the next turn. Opening the same member again reuses the handle. The archive can contain up to 32 entries and 8 MiB of expanded data. A task may open six distinct files. Each member also keeps its file type's existing reader limits. Nested archives and encrypted inputs are unsupported.
 
 **Web document reader** fetches public HTTPS PDFs, UTF-8 CSVs and XLSX workbooks in the console process. A direct link ending in `.pdf`, `.csv` or `.xlsx` selects `open_document` on the first turn. The model can also open a document link it finds during research. A download endpoint can identify its format through its media type or suggested filename. The tool returns the final URL, a handle such as `web1` and the page or sheet count. Subsequent PDF and table calls select a handle. The original `--file` attachment is available as `local` when both sources are present.
 
@@ -501,6 +531,7 @@ dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --
 | v0.14.0 | 205 | 2,267 / 2,435 (93.1%) | 1,837 / 2,113 (86.9%) |
 | v0.14.2 | 214 | 2,357 / 2,527 (93.3%) | 1,827 / 2,095 (87.2%) |
 | v0.15.0 | 219 | 2,487 / 2,661 (93.5%) | 1,883 / 2,159 (87.2%) |
+| v0.16.0 | 229 | 2,646 / 2,843 (93.1%) | 2,056 / 2,371 (86.7%) |
 
 | v0.4.0 layer | Lines | Branches |
 | --- | ---: | ---: |
@@ -546,6 +577,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.16.0** adds ZIP member listing and selective opening. The run inspector identifies the paths used to answer each question. [Example and measured results](#open-selected-files-from-a-zip)
 
 **v0.15.0** adds local comparisons across spreadsheet ranges, worksheets and opened documents. The inspector shows the join counts, ranked changes and source cells. [Example and measured results](#compare-two-annual-tables-by-region)
 

@@ -34,7 +34,7 @@ public sealed class ToolExecution
         RequireTool(call, ToolNames.OPEN_DOCUMENT);
         ArgumentNullException.ThrowIfNull(handle);
         ArgumentNullException.ThrowIfNull(document);
-        if (handle == DocumentHandle.Local)
+        if (handle == DocumentHandle.Local || handle.IsArchiveMember)
         {
             throw new ArgumentException("Expected a web document handle.", nameof(handle));
         }
@@ -47,6 +47,40 @@ public sealed class ToolExecution
             DocumentSource = new SourceCitation(file.Name, document.Source.AbsoluteUri)
         };
     }
+
+    /// <summary>Records the bounded directory listing returned by the ZIP reader.</summary>
+    /// <param name="call">The originating archive list call.</param>
+    /// <param name="listing">The visible entry names, sizes and availability.</param>
+    public static ToolExecution FromArchiveList(FunctionCall call, string listing)
+    {
+        RequireTool(call, ToolNames.ARCHIVE_LIST);
+        return new ToolExecution(call, listing, null, null);
+    }
+
+    /// <summary>Records a successfully opened ZIP member and its reader handle.</summary>
+    /// <param name="call">The originating archive open call.</param>
+    /// <param name="handle">The member identifier available on the following turn.</param>
+    /// <param name="file">The attachment decoded from the member.</param>
+    public static ToolExecution FromArchiveMember(FunctionCall call, DocumentHandle handle, Attachment file)
+    {
+        RequireTool(call, ToolNames.ARCHIVE_OPEN);
+        ArgumentNullException.ThrowIfNull(handle);
+        ArgumentNullException.ThrowIfNull(file);
+        if (!handle.IsArchiveMember)
+        {
+            throw new ArgumentException("Expected a ZIP member handle.", nameof(handle));
+        }
+
+        string reader = !file.Sheets.IsEmpty ? $"sheets: {string.Join(", ", file.Sheets.Select(sheet => sheet.Name))}"
+            : file.Pdf is { } pdf ? $"{pdf.PageCount} PDF page(s)" : "text for read_file";
+        return new ToolExecution(call, $"{handle.Value} · {file.Name} · {reader}", null, null)
+        {
+            OpenedMember = file.Name
+        };
+    }
+
+    /// <summary>Gets the actual archive path opened by a successful call.</summary>
+    public string? OpenedMember { get; private init; }
 
     /// <summary>Records the page excerpt and its observed source.</summary>
     /// <param name="call">The originating page read.</param>
