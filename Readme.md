@@ -126,6 +126,21 @@ The score went from **0/2 to 2/2** on these examples. v0.15.0 tried to load each
 dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/archive-reader/metadata.jsonl --limit 2 --max-requests 16 --no-web --output archive-answers.jsonl
 ```
 
+### Join orders to carriers and count late deliveries
+
+A delivery register records when each order arrived. A separate shipment workbook assigns carriers to order IDs. Which carrier delivered the most orders after the June 1 deadline? The two files are in the [delivery package](examples/table-join/deliveries.zip). The records appear in different orders, and each file contains one ID missing from the other.
+
+```powershell
+$env:SimpleAgent__MaxTurns = '8'
+dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/table-join/metadata.jsonl --limit 1 --max-requests 8 --no-web --output carrier-answers.jsonl
+```
+
+The inspector showed `orders.csv` opening as `zip1` and `shipments.xlsx` as `zip2`. The join line identifies the source ranges and the `OrderId` key. Seven orders matched assignments. One order had no assignment and one assignment had no order.
+
+![Recorded console trace showing the OrderId join, seven matched orders, four late deliveries and the answer Kestrel, 3.](docs/table-join.png)
+
+The tool applied `left.DeliveredOn > 2024-06-01` to the joined rows and counted orders by `right.Carrier`. Kestrel had three late deliveries and Larch had one. The scorer accepted **Kestrel, 3** on this original Level 2-style task. The run used eight model requests, ten local calls and 12,796 reported tokens with `gpt-5.4-mini`. Two earlier `table_read` calls requested out-of-range cells. The model corrected the ranges and completed the join.
+
 ### Compare two annual tables by region
 
 The [sample workbook](examples/data-analysis/regional-units.xlsx) contains shipment counts for FY2023 and FY2024. The rows are in different orders, and each year includes one region absent from the other. From the repository root, ask a question that requires matching the records.
@@ -484,6 +499,10 @@ Blank and repeated values keep their positions. Each sheet can return up to 200 
 
 `table_read` returns an A1 rectangle of up to 200 cells. `table_query` uses the first row of a selected rectangle as headers, combines column filters with AND and optionally groups an aggregate by one column. Supported operations are count, sum, min, max and average. Headers are matched case-insensitively. Numeric aggregates ignore empty cells and report nonnumeric values. Results include the scanned and matched row counts.
 
+**Table joins** use `table_join` for an inner join of two header-based ranges in local, downloaded or archived sheets. Supply the document, sheet, range, key header and up to eight columns to keep on each side. The output includes `key` plus qualified headers such as `left.DeliveredOn` and `right.Carrier`. Keys match as case-sensitive text after trimming. Repeated left keys retain every matching row in file order. A duplicate right key or a nonempty record with a missing key produces a tool error. The trace reports matched rows, unmatched left records and unused right records.
+
+A null `query` previews up to ten matching rows and reports whether more exist. A query applies the same filters and aggregates as `table_query` to all matching rows. The intermediate table is limited to 50,000 cells including headers. Results use the existing 16,000-character limit.
+
 A CSV has one sheet named `CSV`. XLSX uses its saved cell values, including cached formula results, and date cells are exposed in ISO format. Workbook limits are 64 sheets, 500,000 cells and 32 MiB of expanded XLSX data. Each table output is capped at 16,000 characters. A smaller range or more selective filter can reduce it.
 
 **Comparing tables** uses `table_compare` with two inputs. Each selects a document handle (`local` or an opened web spreadsheet), a sheet, a header-based A1 range or the whole sheet, a key column and a numeric value column. The tool matches trimmed, case-sensitive keys and returns the first 1–10 rows sorted by signed change, with ordinal key order for ties. Choose absolute units (`right - left`) or percentage change (`100 × (right - left) / left`) and ascending or descending order. The result reports unmatched keys as counts, skips zero baselines in percentage rankings and includes the original cell addresses. Duplicate keys, missing keys in populated rows and nonnumeric matched values produce recoverable tool errors. The same 16,000-character table result limit applies.
@@ -560,6 +579,7 @@ dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --
 | v0.15.0 | 219 | 2,487 / 2,661 (93.5%) | 1,883 / 2,159 (87.2%) |
 | v0.16.0 | 229 | 2,646 / 2,843 (93.1%) | 2,056 / 2,371 (86.7%) |
 | v0.17.0 | 232 | 2,665 / 2,862 (93.1%) | 2,067 / 2,381 (86.8%) |
+| v0.19.0 | 239 | 2,783 / 2,980 (93.4%) | 2,105 / 2,421 (86.9%) |
 
 | v0.4.0 layer | Lines | Branches |
 | --- | ---: | ---: |
@@ -605,6 +625,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.19.0** adds local joins across worksheets and documents, including grouped counts over the joined rows. [Delivery example and console trace](#join-orders-to-carriers-and-count-late-deliveries)
 
 **v0.18.0** preserves requested units and numeric formatting in GAIA predictions. [Paired evaluation](#preserve-the-requested-answer-format)
 

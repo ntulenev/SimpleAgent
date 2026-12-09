@@ -60,6 +60,8 @@ public sealed class Toolbox : ILocalTools
             ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE => PdfFunctions.Definition(name,
                 task.Documents is null ? task.Attachment!.Pdf!.PageCount : null,
                 task.Documents?.HandlesFor(name, task.Attachment)),
+            ToolNames.TABLE_JOIN => TableJoinFunction.Definition(
+                task.Documents?.HandlesFor(name, task.Attachment) ?? [DocumentHandle.Local]),
             ToolNames.TABLE_COMPARE => TableComparisonFunction.Definition(
                 task.Documents?.HandlesFor(name, task.Attachment) ?? [DocumentHandle.Local]),
             ToolNames.ARCHIVE_LIST => Function(name,
@@ -133,6 +135,7 @@ public sealed class Toolbox : ILocalTools
 
             return call.Name switch
             {
+                ToolNames.TABLE_JOIN => TableJoinFunction.Execute(call, args, attachment, catalog),
                 ToolNames.TABLE_COMPARE => TableComparisonFunction.Execute(call, args, attachment, catalog),
                 ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE when attachment?.Pdf is { } pdf =>
                     PdfFunctions.Execute(call, args, pdf),

@@ -113,7 +113,7 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
     {
         if (result.TableSummary is not null)
         {
-            Detail("Table", result.TableSummary);
+            Detail(result.Call.Name == ToolNames.TABLE_JOIN ? "Join" : "Table", result.TableSummary);
         }
 
         if (result.Comparison is { } comparison)

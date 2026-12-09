@@ -16,25 +16,7 @@ public sealed class ComparisonTable
         Range = range;
         int keyIndex = sheet.FindColumn(range, keyColumn);
         ValueColumn = sheet.FindColumn(range, valueColumn);
-        for (int row = range.Top + 1; row <= range.Bottom; row++)
-        {
-            string key = sheet.At(row, keyIndex).Trim();
-            if (key.Length == 0)
-            {
-                if (Enumerable.Range(range.Left, range.Right - range.Left + 1)
-                    .All(column => string.IsNullOrWhiteSpace(sheet.At(row, column))))
-                {
-                    continue;
-                }
-
-                throw new FormatException($"Missing key at {sheet.Name}!{CellRange.Address(row, keyIndex)}.");
-            }
-
-            if (!_rows.TryAdd(key, row))
-            {
-                throw new FormatException($"Duplicate key at {sheet.Name}!{CellRange.Address(row, keyIndex)}.");
-            }
-        }
+        Rows = sheet.IndexUnique(range, keyIndex);
     }
 
     internal decimal ReadNumber(int row) => TableFilter.TryNumber(Sheet.At(row, ValueColumn), out decimal value)
@@ -45,7 +27,5 @@ public sealed class ComparisonTable
     /// <summary>Gets the selected rectangle.</summary>
     public CellRange Range { get; }
     internal int ValueColumn { get; }
-    internal IReadOnlyDictionary<string, int> Rows => _rows;
-
-    private readonly Dictionary<string, int> _rows = new(StringComparer.Ordinal);
+    internal IReadOnlyDictionary<string, int> Rows { get; }
 }

@@ -63,16 +63,8 @@ internal static class TableComparisonFunction
     private static (ComparisonTable Table, string Source) ReadSource(JsonElement input, Attachment? local,
         DocumentCatalog? catalog)
     {
-        var handle = DocumentHandle.Parse(input.Required("document"));
-        var file = handle == DocumentHandle.Local ? local : catalog?.ResolveFile(handle);
-        if (file is null || file.Sheets.IsEmpty)
-        {
-            throw new FormatException($"No spreadsheet is available for '{handle.Value}' in this turn.");
-        }
-
-        var sheet = TableFunctions.FindSheet(file, input.Required("sheet"));
-        var range = CellRange.Resolve(input.GetProperty("range").GetString(), sheet.Rows, sheet.Columns);
+        var (sheet, range, source) = TableFunctions.ReadSource(input, local, catalog);
         var table = new ComparisonTable(sheet, range, input.Required("key_column"), input.Required("value_column"));
-        return (table, $"{handle.Value}/{sheet.Name}!{range}");
+        return (table, source);
     }
 }

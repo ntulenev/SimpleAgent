@@ -1,0 +1,1 @@
+{"task_id":"late-delivery-carrier","Question":"The orders in this package were due on June 1, 2024. Among orders with an assigned carrier, which carrier delivered the most orders after the due date, and how many? Give the carrier and count, separated by a comma.","file_name":"deliveries.zip","Final answer":"Kestrel, 3"}

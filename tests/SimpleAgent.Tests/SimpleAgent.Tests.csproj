@@ -19,6 +19,8 @@
           CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../examples/archive-reader/*.zip" Link="archives/%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../examples/table-join/deliveries.zip" Link="archives/deliveries.zip"
+          CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/SimpleAgent/SimpleAgent.csproj" />
   </ItemGroup>
 </Project>
