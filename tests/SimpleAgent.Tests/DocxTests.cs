@@ -25,7 +25,7 @@ public sealed partial class RunTests
         var first = responses.Requests[0];
         Assert.Equal("How many sealed crates?", first.GetProperty("input").GetString());
         var tools = first.GetProperty("tools").EnumerateArray().ToArray();
-        Assert.Equal(["calculator", "docx_find"], tools.Select(t => t.GetProperty("name").GetString()));
+        Assert.Equal(["calculator", "docx_find", "date_math"], tools.Select(t => t.GetProperty("name").GetString()));
         Assert.True(tools[1].GetProperty("strict").GetBoolean());
         var output = responses.Requests[1].GetProperty("input")[0].GetProperty("output").GetString();
         Assert.Contains("Table 1, row 3 · Packing list", output);

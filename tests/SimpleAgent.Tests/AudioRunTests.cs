@@ -32,7 +32,7 @@ public sealed partial class RunTests
             await session.ConsoleSession.RunAsync(command, default);
             Assert.Equal(task + 1, audio.Uploads);
             var initial = responses.Requests[task * 3];
-            Assert.Equal(["calculator", "transcribe_audio"], initial.GetProperty("tools").EnumerateArray()
+            Assert.Equal(["calculator", "transcribe_audio", "date_math"], initial.GetProperty("tools").EnumerateArray()
                 .Select(tool => tool.GetProperty("name").GetString()));
             Assert.Equal(command.Question, initial.GetProperty("input").GetString());
             var results = responses.Requests[task * 3 + 1].GetProperty("input");

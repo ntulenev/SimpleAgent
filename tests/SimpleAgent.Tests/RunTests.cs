@@ -65,7 +65,7 @@ public sealed partial class RunTests
             Assert.Equal("Use the file.", first.GetProperty("input").GetString());
             Assert.False(first.TryGetProperty("previous_response_id", out _));
             var tools = first.GetProperty("tools").EnumerateArray().ToArray();
-            Assert.Equal(["calculator", "read_file"], tools.Select(t => t.GetProperty("name").GetString()));
+            Assert.Equal(["calculator", "read_file", "date_math"], tools.Select(t => t.GetProperty("name").GetString()));
             Assert.True(first.GetProperty("stream").GetBoolean());
             Assert.Equal("first", transport.Requests[1].GetProperty("previous_response_id").GetString());
             var outputs = transport.Requests[1].GetProperty("input");
@@ -224,7 +224,7 @@ public sealed partial class RunTests
             default);
 
         var schemas = transport.Requests[0].GetProperty("tools").EnumerateArray().ToArray();
-        Assert.Equal(["calculator", "table_list", "table_read", "table_query", "table_compare", "table_join", "data_query"],
+        Assert.Equal(["calculator", "table_list", "table_read", "table_query", "table_compare", "table_join", "data_query", "date_math"],
             schemas.Select(schema => schema.GetProperty("name").GetString()));
         Assert.All(schemas, schema => Assert.True(schema.GetProperty("strict").GetBoolean()));
         var outputs = transport.Requests[1].GetProperty("input").EnumerateArray().ToArray();
@@ -302,7 +302,7 @@ public sealed partial class RunTests
 
         var first = handler.Requests[0];
         Assert.Equal("Compare orders.", first.GetProperty("input").GetString());
-        Assert.Equal(["calculator", "inspect_image", "ocr_read"], first.GetProperty("tools").EnumerateArray()
+        Assert.Equal(["calculator", "inspect_image", "ocr_read", "date_math"], first.GetProperty("tools").EnumerateArray()
             .Select(tool => tool.GetProperty("name").GetString()));
         var results = handler.Requests[1].GetProperty("input");
         Assert.Equal("a", results[0].GetProperty("call_id").GetString());
@@ -393,7 +393,7 @@ public sealed partial class RunTests
             "--no-web"]), default);
 
         var first = handler.Requests[0];
-        Assert.Equal(["calculator", "pdf_search", "pdf_read_page"], first.GetProperty("tools").EnumerateArray()
+        Assert.Equal(["calculator", "pdf_search", "pdf_read_page", "date_math"], first.GetProperty("tools").EnumerateArray()
             .Select(tool => tool.GetProperty("name").GetString()));
         Assert.Equal("Confirm the start time.", first.GetProperty("input").GetString());
         string search = handler.Requests[1].GetProperty("input")[0].GetProperty("output").GetString()!;
