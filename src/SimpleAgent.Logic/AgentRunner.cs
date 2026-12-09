@@ -45,6 +45,7 @@ public sealed class AgentRunner
         var allowance = new AttachmentAllowance(task.Tools.Contains(ToolNames.OPEN_DOCUMENT));
         await using var webSession = allowance.WebDocumentsEnabled ? _tools.StartWebSession() : null;
         List<ToolContinuation> history = [];
+        HashSet<string> unresolved = new(StringComparer.OrdinalIgnoreCase);
         for (int turn = 1; turn <= _maxTurns; turn++)
         {
             token.ThrowIfCancellationRequested();
@@ -53,6 +54,11 @@ public sealed class AgentRunner
             _observer.ModelFinished(response);
             if (response.Calls.IsEmpty)
             {
+                if (unresolved.Count != 0)
+                {
+                    throw new InvalidDataException("Unresolved task checkpoints: " + string.Join(", ", unresolved));
+                }
+
                 _logger.LogDebug("Run completed after {TurnCount} model turns", turn);
                 return new RunResult(response, history);
             }
@@ -70,6 +76,20 @@ public sealed class AgentRunner
                 var execution = await _tools.ExecuteAsync(call, task.Attachment, allowance, token, webSession);
                 var result = allowance.Admit(execution);
                 _observer.ToolFinished(result);
+                if (result.Checkpoint is { } check)
+                {
+                    if (check.Verified)
+                    {
+                        unresolved.Remove(check.Requirement);
+                    }
+                    else
+                    {
+                        unresolved.Add(check.Requirement);
+                    }
+
+                    _observer.CheckpointObserved(check, _maxTurns - turn);
+                }
+
                 outputs.Add(result);
             }
 

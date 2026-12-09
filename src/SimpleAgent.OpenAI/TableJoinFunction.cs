@@ -54,6 +54,7 @@ internal static class TableJoinFunction
         int matched = sheet.Rows - 1;
         string summary = $"{leftLabel} × {rightLabel} · {matched} matched · {join.LeftOnly} left only · " +
             $"{join.RightOnly} right only";
+        TaskCheckpoint? checkpoint = null;
         object result;
         var query = args.GetProperty("query");
         if (query.ValueKind == JsonValueKind.Null)
@@ -63,14 +64,17 @@ internal static class TableJoinFunction
         else
         {
             var range = CellRange.Resolve(null, sheet.Rows, sheet.Columns);
-            var (filtered, data, aggregate) = TableFunctions.Aggregate(query, sheet, range);
+            var (filtered, data, aggregate, check) = TableFunctions.Aggregate(query, sheet, range,
+                $"{leftLabel} × {rightLabel}");
+            checkpoint = check;
             result = new { filtered, aggregate, values = data };
             summary += $" · {filtered} after filters";
         }
 
         string output = TableFunctions.SerializeResult(new { result, matched, left_only = join.LeftOnly,
             right_only = join.RightOnly, left = leftLabel, right = rightLabel });
-        return ToolExecution.FromTable(call, output, summary);
+        var execution = ToolExecution.FromTable(call, output, summary);
+        return checkpoint is null ? execution : execution.WithCheckpoint(checkpoint);
     }
 
     private static object Preview(TableSheet sheet)

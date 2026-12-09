@@ -16,8 +16,11 @@ internal static class TableFunctions
             "List worksheet bounds as an A1 range, dimensions and first-row headers. CSV has one sheet named CSV. " +
             "Use the listed endpoints when choosing cells. A table_read can return up to 200 cells. " +
             "If fewer headers than columns are shown, use table_read for the remaining cells.", new { }, [], handles),
-        ToolNames.TABLE_READ => Toolbox.Function(name, "Read an A1 rectangle of up to 200 cells, including headers.",
-            new { sheet = _text, range = _text }, ["sheet", "range"], handles),
+        ToolNames.TABLE_READ => Toolbox.Function(name,
+            "Read an A1 rectangle of up to 200 cells. Set bottom_right=true when the task asks for the last " +
+            "cell of the last row. The reader checks the actual sheet bounds and reports the value.",
+            new { sheet = _text, range = _text, bottom_right = new { type = "boolean" } },
+            ["sheet", "range", "bottom_right"], handles),
         ToolNames.TABLE_QUERY => Toolbox.Function(name,
             "Aggregate a header-based rectangle. Null range selects the whole sheet. Use exact column headers. " +
             "Filters combine with AND. Use null group_by for one total and null value_column for count.",
@@ -40,46 +43,66 @@ internal static class TableFunctions
 
         var sheet = FindSheet(file, args.Required("sheet"));
         var reference = args.GetProperty("range").GetString();
-        var range = CellRange.Resolve(reference, sheet.Rows, sheet.Columns);
+        string? document = args.TryGetProperty("document", out var handle) ? handle.GetString() : null;
+        string source = $"{(document is null or "local" ? file.Name : document)}/{sheet.Name}";
         if (call.Name == ToolNames.TABLE_READ)
         {
-            int rows = range.Bottom - range.Top + 1;
-            int columns = range.Right - range.Left + 1;
-            if ((long)rows * columns > MAX_READ_CELLS)
+            bool verifyCorner = args.TryGetProperty("bottom_right", out var target) && target.GetBoolean();
+            try
             {
-                string lastCell = CellRange.Address(sheet.Rows, sheet.Columns);
-                throw new FormatException($"Requested {range} ({(long)rows * columns} cells). Read at most " +
-                    $"{MAX_READ_CELLS} cells. Sheet bounds: A1:{lastCell}. For a corner value, read just its " +
-                    $"address (bottom-right: {lastCell}).");
+                var cells = CellRange.Resolve(reference, sheet.Rows, sheet.Columns);
+                return ReadCells(call, sheet, cells, source, document is not null, verifyCorner);
             }
-
-            if (args.TryGetProperty("document", out _))
+            catch (FormatException ex) when (verifyCorner && sheet.Rows > 0 && sheet.Columns > 0)
             {
-                var cells = new Dictionary<string, string>();
-                for (int row = range.Top; row <= range.Bottom; row++)
-                {
-                    for (int column = range.Left; column <= range.Right; column++)
-                    {
-                        cells[CellRange.Address(row, column)] = sheet.At(row, column);
-                    }
-                }
-
-                return Result(call, cells, $"{sheet.Name} · {range} · {cells.Count} cell(s)");
+                return ToolExecution.Failed(call, ex.Message).WithCheckpoint(TaskCheckpoint.ForLastCell(source,
+                    sheet, null));
             }
-
-            var values = Enumerable.Range(range.Top, rows).Select(row =>
-                Enumerable.Range(range.Left, columns).Select(column => sheet.At(row, column)));
-            return Result(call, values, $"{sheet.Name} · {range} · {rows} rows × {columns} columns");
         }
 
-        var (matched, data, aggregate) = Aggregate(args, sheet, range);
+        var range = CellRange.Resolve(reference, sheet.Rows, sheet.Columns);
+        var (matched, data, aggregate, checkpoint) = Aggregate(args, sheet, range, $"{source}!{range}");
         int scanned = range.Bottom - range.Top;
         return Result(call, new { matched, scanned, result = data },
-            $"{sheet.Name} · {range} · {matched}/{scanned} rows matched · {aggregate}");
+            $"{sheet.Name} · {range} · {matched}/{scanned} rows matched · {aggregate}", checkpoint);
     }
 
-    internal static (int Matched, object? Data, string Aggregate) Aggregate(JsonElement args, TableSheet sheet,
-        CellRange range)
+    private static ToolExecution ReadCells(FunctionCall call, TableSheet sheet, CellRange range, string source,
+        bool addressCells, bool verifyCorner)
+    {
+        int rows = range.Bottom - range.Top + 1;
+        int columns = range.Right - range.Left + 1;
+        if ((long)rows * columns > MAX_READ_CELLS)
+        {
+            string lastCell = CellRange.Address(sheet.Rows, sheet.Columns);
+            throw new FormatException($"Requested {range} ({(long)rows * columns} cells). Read at most " +
+                $"{MAX_READ_CELLS} cells. Sheet bounds: A1:{lastCell}. For a corner value, read just its " +
+                $"address (bottom-right: {lastCell}).");
+        }
+
+        var corner = verifyCorner || (rows == 1 && columns == 1 && range.Bottom == sheet.Rows
+            && range.Right == sheet.Columns) ? TaskCheckpoint.ForLastCell(source, sheet, range) : null;
+        if (addressCells)
+        {
+            var cells = new Dictionary<string, string>();
+            for (int row = range.Top; row <= range.Bottom; row++)
+            {
+                for (int column = range.Left; column <= range.Right; column++)
+                {
+                    cells[CellRange.Address(row, column)] = sheet.At(row, column);
+                }
+            }
+
+            return Result(call, cells, $"{sheet.Name} · {range} · {cells.Count} cell(s)", corner);
+        }
+
+        var values = Enumerable.Range(range.Top, rows).Select(row =>
+            Enumerable.Range(range.Left, columns).Select(column => sheet.At(row, column)));
+        return Result(call, values, $"{sheet.Name} · {range} · {rows} rows × {columns} columns", corner);
+    }
+
+    internal static (int Matched, object? Data, string Aggregate, TaskCheckpoint? Checkpoint) Aggregate(
+        JsonElement args, TableSheet sheet, CellRange range, string source)
     {
         var filters = args.GetProperty("filters").EnumerateArray().Select(f =>
             new TableFilter(f.Required("column"), f.Required("op"), f.Required("value"))).ToArray();
@@ -90,7 +113,12 @@ internal static class TableFunctions
         var (matched, valuesByGroup) = TableQuery.Execute(sheet, range, filters, operation, value, group);
         object? data = group is null ? valuesByGroup[string.Empty] :
             valuesByGroup.Select(g => new { group = g.Key, value = g.Value });
-        return (matched, data, $"{operationName} {value}".TrimEnd());
+        string aggregate = $"{operationName} {value}".TrimEnd();
+        var checkpoint = group is null ? null : TaskCheckpoint.ForGroups(source,
+            $"Highest {aggregate} by {group}" + string.Concat(args.GetProperty("filters").EnumerateArray().Select(f =>
+                $" · {f.Required("column")} {f.Required("op")} {f.Required("value")}")),
+            valuesByGroup);
+        return (matched, data, aggregate, checkpoint);
     }
 
     private static ToolExecution ListSheets(FunctionCall call, Attachment file)
@@ -140,8 +168,11 @@ internal static class TableFunctions
         return used;
     }
 
-    private static ToolExecution Result(FunctionCall call, object value, string summary)
-        => ToolExecution.FromTable(call, SerializeResult(value), summary);
+    private static ToolExecution Result(FunctionCall call, object value, string summary, TaskCheckpoint? check = null)
+    {
+        var result = ToolExecution.FromTable(call, SerializeResult(value), summary);
+        return check is null ? result : result.WithCheckpoint(check);
+    }
 
     internal static (TableSheet Sheet, CellRange Range, string Source) ReadSource(JsonElement input,
         Attachment? local, DocumentCatalog? catalog)

@@ -1,6 +1,7 @@
 using System.Globalization;
 using SimpleAgent.Models.Documents;
 using SimpleAgent.Models.Tables;
+using SimpleAgent.Models.Runs;
 using SimpleAgent.Models.Turns;
 
 namespace SimpleAgent.Models.Tools;
@@ -234,6 +235,26 @@ public sealed class ToolExecution
         ArgumentException.ThrowIfNullOrWhiteSpace(error);
         return new(call, $"Tool error: {error}", null, error);
     }
+
+    /// <summary>Records a local checkpoint and returns a recoverable error on mismatch.</summary>
+    /// <param name="checkpoint">The check performed against this result.</param>
+    public ToolExecution WithCheckpoint(TaskCheckpoint checkpoint)
+    {
+        ArgumentNullException.ThrowIfNull(checkpoint);
+        if (Error is not null && checkpoint.Verified)
+        {
+            throw new InvalidOperationException("A failed read cannot establish checkpoint evidence.");
+        }
+
+        var result = checkpoint.Verified ? (ToolExecution)MemberwiseClone()
+            : Failed(Call, string.Join(" · ", new[] { Error, checkpoint.Requirement, checkpoint.Source,
+                checkpoint.Evidence }.OfType<string>()));
+        result.Checkpoint = checkpoint;
+        return result;
+    }
+
+    /// <summary>Gets the local observation attached to this result.</summary>
+    public TaskCheckpoint? Checkpoint { get; private set; }
 
     private static void RequireTool(FunctionCall call, string name)
     {

@@ -1,4 +1,5 @@
 using SimpleAgent.Models.Tools;
+using SimpleAgent.Models.Runs;
 using SimpleAgent.Models.Turns;
 
 namespace SimpleAgent.Abstractions;
@@ -21,4 +22,9 @@ public interface IRunObserver
     /// <summary>Reports a completed local function.</summary>
     /// <param name="result">The local outcome.</param>
     void ToolFinished(ToolExecution result);
+
+    /// <summary>Reports a local evidence check and the available follow-up requests.</summary>
+    /// <param name="checkpoint">The observed evidence or retry condition.</param>
+    /// <param name="remainingTurns">The model requests still available after this tool batch.</param>
+    void CheckpointObserved(TaskCheckpoint checkpoint, int remainingTurns) { }
 }

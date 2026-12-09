@@ -166,6 +166,16 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
         Detail("Returned", $"{_stage.Elapsed.TotalMilliseconds:0.###} ms");
     }
 
+    /// <inheritdoc/>
+    public void CheckpointObserved(TaskCheckpoint checkpoint, int remainingTurns)
+    {
+        string turns = remainingTurns == 1 ? "model turn" : "model turns";
+        Stage("Checkpoint", $"{(checkpoint.Verified ? "Verified" : "Retry")} · {remainingTurns} {turns} left");
+        Detail("Requirement", checkpoint.Requirement);
+        Detail("Source", checkpoint.Source);
+        Detail("Evidence", checkpoint.Evidence);
+    }
+
     private void Stage(string name, string detail) => Emit(TraceKind.Stage, name, detail);
 
     /// <inheritdoc/>
