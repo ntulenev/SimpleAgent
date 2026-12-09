@@ -1,6 +1,10 @@
 # SimpleAgent
 
-A .NET 10 console agent for short research, document lookup, spreadsheet analysis and arithmetic. Give it a question and watch the execution trace grow as OpenAI opens a response, searches the web, calls a local tool and uses the result. Each run ends with the answer, cited sources, elapsed time and reported token usage.
+SimpleAgent is an educational .NET 10 console application that shows how an AI agent uses the OpenAI API and tools to answer questions. It can solve tasks modeled on GAIA Level 1, such as finding the last Sunday train to York in an interactive timetable or identifying the region with the highest sales in an Excel workbook.
+
+The live console trace shows each model request, which tool the agent calls and what evidence the tool returns. Each run ends with the answer, cited sources, elapsed time and reported token usage.
+
+The project is under active development. Future work will focus on more reliable tool selection and testing the agent on a wider range of GAIA tasks.
 
 ![Animated terminal recording of the offline demo, from a Mars moons search through a calculator call to the answer of 24 prints.](docs/run-inspector.gif)
 
