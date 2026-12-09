@@ -52,14 +52,22 @@ internal static class Program
             var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
             try
             {
-                var session = host.Services.GetRequiredService<ConsoleSession>();
-                if (command.Evaluation is not null)
+                if (command.ReplayPath is { } path)
                 {
-                    await GaiaEvaluation.RunAsync(command, session, lifetime.ApplicationStopping);
+                    var display = host.Services.GetRequiredService<TraceDisplay>();
+                    await display.ReplayAsync(path, lifetime.ApplicationStopping);
                 }
                 else
                 {
-                    await session.RunAsync(command, lifetime.ApplicationStopping);
+                    var session = host.Services.GetRequiredService<ConsoleSession>();
+                    if (command.Evaluation is not null)
+                    {
+                        await GaiaEvaluation.RunAsync(command, session, lifetime.ApplicationStopping);
+                    }
+                    else
+                    {
+                        await session.RunAsync(command, lifetime.ApplicationStopping);
+                    }
                 }
             }
             finally
@@ -98,7 +106,9 @@ internal static class Program
                     [--limit N] [--id ID]           Default 2 tasks; repeat --id to select tasks
                     [--max-requests N] [--no-web]   Default 8 model requests across the batch
           demo [--plain]                            Replay a research task offline
+          replay recording.jsonl [--plain]          Play a recorded run offline
           ask "question" [--file path] [--no-web]   Run a task with OpenAI
+                         [--record run.jsonl]       Record visible events for offline replay
                          [--out file.md]            Export a Markdown report to a new file
                          [--plain]                  Disable color and animation
 

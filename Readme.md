@@ -143,13 +143,27 @@ Each task starts a fresh model conversation. The default limits are two tasks an
 
 The trace stays in the console. Each completed prediction is flushed to a **new** UTF-8 JSONL file with fields `task_id` and `model_answer`. Choose a fresh output path for each run. Labeled answers are scored locally after the batch. Hidden test answers produce submission rows only. Reference answers and annotator metadata are kept out of model requests. An unreadable supported attachment or a per-task turn limit produces an empty prediction for that task. Cancellation or an exhausted batch request budget preserves previously written rows.
 
-## Export a Markdown report
+## Export and replay an ECB trip budget
 
 Give `ask` a new Markdown filename with `--out`. This makes the local `write_report` function available to the model. The trace shows the call and a receipt with the filename and UTF-8 byte count. The model supplies the content. The command line selects the destination. Reports are limited to 32 KiB and published atomically in an existing directory. Choose a fresh filename for each run.
 
 ```sh
-dotnet run --project src/SimpleAgent -- ask --out trip-budget.md "Convert 375 EUR to JPY using the latest ECB reference rate. Use the calculator and export a short report with the rate date and ECB source URL."
+dotnet run --project src/SimpleAgent -- ask --out trip-budget.md --record run.jsonl "I have 375 EUR for a trip to Japan. Look up the latest published EUR/JPY reference rate on the ECB website. Use the local calculator for the conversion, then save a short Markdown report with the rate date, exact amount and ECB source URL. Summarize the result in one sentence."
 ```
+
+Replay the bundled recording from the repository root, even on a machine without an API key. To replay your own run, replace the example path with `run.jsonl`.
+
+```sh
+dotnet run --project src/SimpleAgent -- replay examples/ecb-trip/run.jsonl
+```
+
+In the recorded run, hosted web search found the ECB reference rate for **8 December 2026**. The local calculator multiplied 375 by 174.25 and returned **65,343.75 JPY**. Then `write_report` saved the 320-byte Markdown report with the dated rate and source. The live run used one hosted search, two local calls and 25,964 reported tokens across three model requests. [Exported report](examples/ecb-trip/trip-budget.md) · [ECB yen rate history](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/eurofxref-graph-jpy.en.html)
+
+![Offline console replay of the ECB lookup, calculator arguments and result, Markdown export receipt and recorded token total.](docs/ecb-trip-replay.png)
+
+`--record` saves a completed run to a fresh UTF-8 JSONL file, up to 4 MiB. It records the question, model name, timestamps, displayed tool arguments and result previews, final answer, source links and original usage. Tool previews are capped at 180 characters plus the truncation marker. Share the file only if you intend to share that visible content. The recording format omits HTTP headers and image payloads. [Example recording](examples/ecb-trip/run.jsonl)
+
+Playback reads only the recording and renders the events in order. It works offline after the initial restore or publish. Interactive playback shortens long pauses and keeps the original timestamps on screen. Use `--plain` for immediate text output. The footer shows the original run’s totals. Playback makes zero API requests and leaves the exported report untouched.
 
 ## Commands and tools
 
@@ -157,6 +171,9 @@ dotnet run --project src/SimpleAgent -- ask --out trip-budget.md "Convert 375 EU
 | --- | --- |
 | `demo` | Runs the fixed offline example through the same HTTP response parser, tool dispatcher and terminal renderer as a live task. |
 | `ask "question"` | Starts a fresh live session. OpenAI chooses among the tools advertised for this run. |
+| `--out file.md` | Enables `write_report` for this live task and selects the output filename. |
+| `--record run.jsonl` | Saves the visible trace of a completed live task. |
+| `replay run.jsonl [--plain]` | Plays a saved trace offline without a key. |
 | `--file path` | Selects one attachment. Text, Markdown and JSON support 32 KiB. CSV and XLSX support 4 MiB. PNG, JPEG and PDF support 2 MiB. |
 | `--no-web` | Removes hosted web search from the live toolbox. |
 | `--plain` | Disables color, animation and replay pacing. Redirecting standard output or setting `NO_COLOR` also enables plain mode. |
@@ -237,6 +254,7 @@ dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --
 | v0.2.0 | 56 | 564 / 578 (97.6%) | 285 / 303 (94.1%) |
 | v0.4.0 | 85 | 902 / 976 (92.4%) | 592 / 666 (88.9%) |
 | v0.6.0 | 101 | 1,079 / 1,165 (92.6%) | 787 / 892 (88.2%) |
+| v0.8.0 | 115 | 1,241 / 1,334 (93.0%) | 906 / 1,024 (88.5%) |
 
 | v0.4.0 layer | Lines | Branches |
 | --- | ---: | ---: |
@@ -281,6 +299,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.8.0** adds JSONL trace recording and offline playback. Includes a recorded ECB conversion, the exported Markdown and a console screenshot. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.8.0)
 
 **v0.7.0** adds local Markdown report export with `ask --out file.md`. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.7.0)
 

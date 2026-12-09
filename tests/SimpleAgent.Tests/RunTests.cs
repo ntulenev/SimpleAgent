@@ -473,6 +473,43 @@ public sealed class RunTests
         Assert.DoesNotContain("Completed", session.Output.ToString());
     }
 
+    [Fact]
+    public async Task RecordingReplaysTheExactTraceWithoutExecutingTheExportAgainAsync()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            string log = Path.Combine(directory.FullName, "run.jsonl");
+            string report = Path.Combine(directory.FullName, "trip.md");
+            var command = Command.Parse(["ask", "Save the total.", "--out", report, "--record", log, "--no-web"]);
+            var handler = new ScriptedHandler(Complete("math",
+                Call("a", "calculator", """{"operation":"multiply","left":3,"right":4}""")),
+                Complete("export", Call("b", "write_report", """{"markdown":"# Total: 12"}""")),
+                Complete("answer", Message("The total is 12.")));
+            using var session = new Session(handler, reports: new MarkdownReportWriter(command.Report!));
+            await session.ConsoleSession.RunAsync(command, default);
+            File.Delete(report);
+
+            using var output = new StringWriter();
+            var console = AnsiConsole.Create(new AnsiConsoleSettings
+            {
+                Out = new AnsiConsoleOutput(output), Ansi = AnsiSupport.No, Interactive = InteractionSupport.No
+            });
+            console.Profile.Width = 180;
+            await new TraceDisplay(console).ReplayAsync(log, default);
+            string expected = session.Output.ToString().Replace("LIVE  ·", "OFFLINE REPLAY  ·")
+                .Replace("✓ Completed", "✓ Replayed (recorded totals)");
+            Assert.Equal(expected, output.ToString());
+            Assert.False(File.Exists(report));
+            Assert.DoesNotContain("fixture", await File.ReadAllTextAsync(log));
+            Assert.DoesNotContain("Authorization", await File.ReadAllTextAsync(log));
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
     private static object Call(string id, string name, string arguments) =>
         new { type = "function_call", call_id = id, name, arguments };
 

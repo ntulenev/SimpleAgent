@@ -11,11 +11,30 @@ namespace SimpleAgent.Hosting;
 /// <param name="Plain">Whether to disable terminal animation and color.</param>
 internal sealed record Command(string Question, bool Demo, string? File, bool Web, bool Plain)
 {
+    internal string? ReplayPath { get; init; }
+    internal OutputFile? Recording { get; init; }
     internal OutputFile? Report { get; init; }
     internal GaiaOptions? Evaluation { get; init; }
 
     internal static Command Parse(string[] args)
     {
+        if (args is ["replay", .. var replayArgs])
+        {
+            string path = replayArgs switch
+            {
+                [var name] => name,
+                [var name, "--plain"] => name,
+                ["--plain", var name] => name,
+                _ => throw new ArgumentException("Use replay recording.jsonl [--plain].")
+            };
+            if (string.IsNullOrWhiteSpace(path) || path.StartsWith("--", StringComparison.Ordinal))
+            {
+                throw new ArgumentException("Supply the recording filename for replay.");
+            }
+
+            return new Command(string.Empty, false, null, false, replayArgs.Length > 1) { ReplayPath = path };
+        }
+
         if (args is ["eval", "gaia", .. var arguments])
         {
             var evaluation = GaiaOptions.Parse(arguments);
@@ -24,7 +43,7 @@ internal sealed record Command(string Question, bool Demo, string? File, bool We
 
         if (args.Length == 0 || args[0] is not ("demo" or "ask"))
         {
-            throw new ArgumentException("Choose 'demo', 'ask' or 'eval gaia'. See --help for examples.");
+            throw new ArgumentException("Choose 'demo', 'ask', 'replay' or 'eval gaia'. See --help for examples.");
         }
 
         bool demo = args[0] == "demo";
@@ -32,6 +51,7 @@ internal sealed record Command(string Question, bool Demo, string? File, bool We
         bool plain = false;
         string? file = null;
         OutputFile? report = null;
+        OutputFile? recording = null;
         List<string> words = [];
         for (int i = 1; i < args.Length; i++)
         {
@@ -42,6 +62,10 @@ internal sealed record Command(string Question, bool Demo, string? File, bool We
                     break;
                 case "--no-web" when !demo:
                     web = false;
+                    break;
+                case "--record" when !demo && recording is null && i + 1 < args.Length
+                    && !args[i + 1].StartsWith("--", StringComparison.Ordinal):
+                    recording = new OutputFile(args[++i], ".jsonl");
                     break;
                 case "--out" when !demo && report is null && i + 1 < args.Length
                     && !args[i + 1].StartsWith("--", StringComparison.Ordinal):
@@ -69,7 +93,7 @@ internal sealed record Command(string Question, bool Demo, string? File, bool We
             throw new ArgumentException("Supply a question after 'ask'.");
         }
 
-        return new(question, demo, file, web, plain) { Report = report };
+        return new(question, demo, file, web, plain) { Report = report, Recording = recording };
     }
 
     private const string DEMO_QUESTION =

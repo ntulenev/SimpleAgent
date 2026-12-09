@@ -18,6 +18,7 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
     public RunTrace(IAnsiConsole console)
     {
         _console = console;
+        _display = new TraceDisplay(console);
     }
 
     internal void Begin(Command command, AgentTask task, string model)
@@ -25,13 +26,9 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
         _clock.Restart();
         _waiting = command.Demo ? "Reading replay…" : "Waiting for OpenAI…";
         string modelLabel = command.Demo ? "bundled model events" : model;
-        string mode = command.Demo ? "OFFLINE REPLAY" : "LIVE";
-        _console.Write(new Rule("[bold aqua]SIMPLE AGENT[/] [grey] /  RUN INSPECTOR[/]")
-            .RuleStyle("grey").LeftJustified());
-        _console.MarkupLine($"[bold]{mode}[/]  [grey]·[/]  {Escape(modelLabel)}");
-        _console.Write(new Panel(new Text(Clean(command.Question)))
-            .Header(" Task ").RoundedBorder().BorderColor(Color.Teal).Expand());
-        _console.MarkupLine("[grey]ELAPSED     EXECUTION TRACE[/]");
+        _mode = command.Demo ? TraceMode.Demo : TraceMode.Live;
+        _recording = command.Recording is { } output ? new TraceRecording(output) : null;
+        Emit(TraceKind.Start, modelLabel, command.Question);
         if (task.Attachment?.Pdf is { } pdf)
         {
             Detail("Attachment", $"{task.Attachment.Name} · {pdf.PageCount} PDF page(s) · local text extraction");
@@ -106,34 +103,24 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
         Detail("Returned", $"{_stage.Elapsed.TotalMilliseconds:0.###} ms");
     }
 
-    private void Stage(string name, string detail)
-    {
-        _console.MarkupLine($"[grey]{_clock.Elapsed.TotalSeconds,7:0.000}s[/]  [aqua]◆[/] " +
-            $"[bold]{Escape(name)}[/]  [grey]{Escape(detail)}[/]");
-    }
+    private void Stage(string name, string detail) => Emit(TraceKind.Stage, name, detail);
 
     /// <inheritdoc/>
-    public void Detail(string name, string detail)
-    {
-        _console.MarkupLine($"[grey]{_clock.Elapsed.TotalSeconds,7:0.000}s  │[/]   " +
-            $"[teal]{Escape(name)}[/]  {Escape(Preview(detail))}");
-    }
+    public void Detail(string name, string detail) => Emit(TraceKind.Detail, name, Preview(detail));
 
     internal void Finish(RunResult result)
     {
-        _console.WriteLine();
-        _console.Write(new Panel(new Text(Clean(result.Answer)))
-            .Header("[bold green] Model answer [/]").RoundedBorder().BorderColor(Color.Green).Expand());
+        Emit(TraceKind.Answer, string.Empty, result.Answer);
         var calculations = result.Executions.Where(item => item.Call.Name == ToolNames.CALCULATOR)
             .Select(item => item.Calculation?.Equation ?? $"Failed · {item.Error}");
         foreach (string calculation in calculations.DefaultIfEmpty("Not called"))
         {
-            _console.MarkupLine($"[teal]Calculator[/]  {Escape(calculation)}");
+            Emit(TraceKind.Summary, "Calculator", calculation);
         }
 
         foreach (var source in result.Sources)
         {
-            _console.MarkupLine($"[teal]Source[/]  {Escape(source.Title)}  {Escape(source.Url)}");
+            Emit(TraceKind.Summary, "Source", $"{source.Title}  {source.Url}");
         }
 
         int turns = result.Turns;
@@ -141,8 +128,15 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
         string usage = result.Tokens?.ToString("N0", CultureInfo.InvariantCulture) ?? "unreported";
         string turnLabel = turns == 1 ? "model turn" : "model turns";
         string callLabel = functions == 1 ? "local call" : "local calls";
-        _console.MarkupLine($"[green]✓ Completed[/]  ·  {turns} {turnLabel}  ·  {functions} {callLabel}" +
+        Emit(TraceKind.Completed, string.Empty, $"{turns} {turnLabel}  ·  {functions} {callLabel}" +
             $"  ·  {usage} tokens  ·  {_clock.Elapsed.TotalSeconds:0.00}s");
+    }
+
+    private void Emit(TraceKind kind, string label, string text)
+    {
+        var entry = new TraceEntry(kind, _clock.ElapsedMilliseconds, Clean(label), Clean(text));
+        _recording?.Append(entry);
+        _display.Render(entry, _mode);
     }
 
     internal static string Clean(string value) =>
@@ -160,6 +154,9 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
     private const int PREVIEW_WIDTH = 180;
     private const char LINE_FEED = '\n';
     private readonly IAnsiConsole _console;
+    private readonly TraceDisplay _display;
+    private TraceMode _mode;
+    private TraceRecording? _recording;
     private string _waiting = string.Empty;
     private StatusContext? _status;
     private readonly Stopwatch _stage = new();

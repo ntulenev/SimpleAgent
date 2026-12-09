@@ -23,6 +23,20 @@ internal static class Composition
     {
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
         builder.Configuration.Sources.Add(settings);
+        bool plain = command.Plain || Console.IsOutputRedirected
+            || builder.Configuration[NO_COLOR_VARIABLE] is not null;
+        builder.Services.AddSingleton(AnsiConsole.Create(new AnsiConsoleSettings
+        {
+            Ansi = plain ? AnsiSupport.No : AnsiSupport.Detect,
+            Interactive = plain ? InteractionSupport.No : InteractionSupport.Detect,
+            ColorSystem = plain ? ColorSystemSupport.NoColors : ColorSystemSupport.Detect
+        }));
+        if (command.ReplayPath is not null)
+        {
+            builder.Services.AddSingleton<TraceDisplay>();
+            return builder.Build();
+        }
+
         var section = builder.Configuration.GetSection(SECTION);
         var apiKey = builder.Configuration[API_KEY_VARIABLE];
         builder.Services.AddOptions<OpenAiOptions>()
@@ -39,14 +53,6 @@ internal static class Composition
             .Validate(o => o.IsValid, $"SimpleAgent__MaxTurns must be between 1 and {RunOptions.MAX_TURNS}.")
             .ValidateOnStart();
 
-        bool plain = command.Plain || Console.IsOutputRedirected
-            || builder.Configuration[NO_COLOR_VARIABLE] is not null;
-        builder.Services.AddSingleton(AnsiConsole.Create(new AnsiConsoleSettings
-        {
-            Ansi = plain ? AnsiSupport.No : AnsiSupport.Detect,
-            Interactive = plain ? InteractionSupport.No : InteractionSupport.Detect,
-            ColorSystem = plain ? ColorSystemSupport.NoColors : ColorSystemSupport.Detect
-        }));
         builder.Logging.AddDebug();
         builder.Services.AddSingleton(_ =>
         {
