@@ -47,6 +47,7 @@ public sealed class Toolbox : ILocalTools
             ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE => PdfFunctions.Definition(name,
                 task.Documents is null ? task.Attachment!.Pdf!.PageCount : null,
                 task.Documents?.Handles(name, task.Attachment)),
+            ToolNames.INTERACT_WEB_PAGE => InteractiveFunctions.Definition(),
             ToolNames.READ_WEB_PAGE => Function(name,
                 "Read one excerpt from a public HTTPS HTML page. Use a short literal phrase: for a table, the row " +
                 "label; for a download, the visible link label. Returns its section, row or passage and matching URLs.",
@@ -133,12 +134,24 @@ public sealed class Toolbox : ILocalTools
     }
 
     /// <inheritdoc/>
+    public IInteractiveWebSession? StartWebSession() => _pages?.StartSession();
+
+    /// <inheritdoc/>
+    public Task<ToolExecution> ExecuteAsync(FunctionCall call, Attachment? attachment, AttachmentAllowance allowance,
+        CancellationToken token) => ExecuteAsync(call, attachment, allowance, token, null);
+
+    /// <inheritdoc/>
     public async Task<ToolExecution> ExecuteAsync(FunctionCall call, Attachment? attachment, AttachmentAllowance allowance,
-        CancellationToken token)
+        CancellationToken token, IInteractiveWebSession? session)
     {
         ArgumentNullException.ThrowIfNull(call);
         ArgumentNullException.ThrowIfNull(allowance);
         token.ThrowIfCancellationRequested();
+        if (call.Name == ToolNames.INTERACT_WEB_PAGE)
+        {
+            return await InteractiveFunctions.ExecuteAsync(call, allowance.WebDocumentsEnabled ? session : null, token);
+        }
+
         if (call.Name is ToolNames.OPEN_DOCUMENT or ToolNames.READ_WEB_PAGE)
         {
             return await ReadWebAsync(call, allowance, token);

@@ -184,7 +184,7 @@ internal static class HtmlPageReader
     private static string Normalize(string value) => Whitespace.Replace(value, " ").Trim();
     private static string Clip(string value, int limit) => value.Length > limit ? value[..limit] : value;
 
-    private const int MAX_BYTES = 512 * 1024;
+    internal const int MAX_BYTES = 512 * 1024;
     private const int MAX_QUERY = 120;
     private const int MAX_HEADING = 128;
     private const int MAX_PASSAGE = 800;

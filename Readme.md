@@ -175,6 +175,46 @@ dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/docx/metada
 
 Both versions received the same 37,339-byte file and the same two questions. v0.11.0 applied its 32 KiB text limit and produced two empty predictions. The official scorer scored the original portfolio examples **0/2** on v0.11.0 and **2/2** on v0.12.0. The official Level 1 validation split was unavailable for this comparison.
 
+### Select a Sunday timetable or open a yearly sales workbook
+
+`interact_web_page` operates a visible select, button or tab and reads the resulting page. On the departures board it selected **Sunday**, found two York services and returned the later one at **22:36**, platform **4**. On the sales page it selected **2024**, opened the revealed workbook and read `Annual sales!A1:B5`. **Central** led with **478,250** in net sales, ahead of West at 462,150.
+
+![Live console showing one of three page actions used to select 2024, the resulting XLSX link, the sheet and range read, and the final answer Central.](docs/interactive-web-reader.png)
+
+Replay either recorded run from the repository root. Playback works offline without an API key or browser installation.
+
+```sh
+dotnet run --project src/SimpleAgent -- replay examples/interactive-web/sunday-york.jsonl
+dotnet run --project src/SimpleAgent -- replay examples/interactive-web/annual-sales.jsonl
+```
+
+For live browsing, install the matching Playwright Chromium headless shell once after building. These PowerShell commands also prepare the browser-backed tests. On Linux, add `--with-deps` to install the browser's system dependencies. [Playwright browser installation](https://playwright.dev/dotnet/docs/browsers#install-browsers)
+
+```powershell
+dotnet build src/SimpleAgent -c Release
+pwsh src/SimpleAgent/bin/Release/net10.0/playwright.ps1 install chromium --only-shell
+dotnet test SimpleAgent.slnx -c Release --filter FullyQualifiedName~Interactive
+```
+
+To try the same questions with your API key, serve the contents of the sample site from a public HTTPS directory and enter its base URL below. The HTML, scripts, JSON and workbook must share that directory. [Sample site files](examples/interactive-web/site)
+
+```powershell
+$site = (Read-Host "Public HTTPS URL of the sample directory").TrimEnd('/')
+dotnet run --project src/SimpleAgent -- ask "On $site/departures.html select Sunday. What time is the last train to York?"
+dotnet run --project src/SimpleAgent -- ask "On $site/reports.html select 2024 and open that year's workbook. Which region had the highest annual sales?"
+```
+
+#### Comparison with v0.13.0
+
+Both versions received identical questions and files. A fixture HTTP handler served the sample pages under the reserved `north-quay.example.org` address shown in the recording. The OpenAI requests were live on `gpt-5.4-mini`. Chromium executed the page scripts, and the spreadsheet reader opened the XLSX bytes. [Questions and reference answers](examples/interactive-web/metadata.jsonl)
+
+| Task | v0.13.0 | v0.14.0 | Model requests, old → new | Reported tokens, old → new |
+| --- | --- | --- | ---: | ---: |
+| Last Sunday train to York | Static reader returned no Sunday departures. Answer `unavailable` | `Selected Day = Sunday` → `22:36 \| York \| 4` | 2 → 2 | 1,214 → 1,659 |
+| Leading region in the 2024 workbook | Static reader found the year selector. Answer `unavailable` | `Selected Year = 2024` → `open_document` → `table_list` → `table_read` → `Central` | 3 → 5 | 1,926 → 14,289 |
+
+The GAIA scorer marked **0/2** correct on v0.13.0 and **2/2** on v0.14.0 for these two original fixtures. Each successful run used **one of three** available page actions.
+
 ### Read an HTML table row or follow a workbook link
 
 Give the agent the page URL and describe the row or link you want. These two examples start with the publication page as the only input.
@@ -322,6 +362,10 @@ Playback reads only the recording and renders the events in order. It works offl
 
 **Web search** runs on OpenAI. The timeline shows the provider's start, search and completion events, followed by the search action when supplied. The answer preserves inline citations and lists the source titles and URLs returned by the API. [OpenAI web search](https://developers.openai.com/api/docs/guides/tools-web-search)
 
+**Interactive page reader** opens public HTTPS pages in a fresh browser session for each task. A call can inspect the page or supply an ordered batch of clicks and selections. A successful or failed attempt consumes one of three actions for that page. Reading evidence costs zero actions. Batches that exceed the remaining allowance fail before the first action. Fragment changes and redirect aliases share page state. Query variants of the same final path share its action allowance. The reader retains at most three pages per task and returns up to 2,048 characters of controls, visible passages, matching table rows and link destinations per call.
+
+Chromium runs in an isolated context. The existing public HTTPS client supplies the document and same-origin scripts, stylesheets and read-only fetches. Resource requests are limited to GET, 512 KiB per response, 24 requests and 2 MiB delivered per page. Navigation to other documents, third-party resources, service workers, WebSockets and form submission are blocked. A revealed download goes through the existing document reader with its own limits. The live comparison ran on Windows x64. The browser starts on the first interactive read.
+
 **HTML page reader** uses `read_web_page(url, find)` to locate a phrase of up to 120 characters. It parses static HTML locally with AngleSharp. The excerpt includes the section heading and the matching passage, row or link. Simple tables with one top header row retain column labels. Tables with merged cells return the row's cell texts in order. Relative links resolve against the final page URL and any HTML base address. JavaScript and external page resources are not loaded.
 
 The reader shares the public HTTPS address checks, redirect policy and deadline of `open_document`. Each task allows three page-read attempts. An uncompressed HTML response can contain up to 512 KiB, and each read returns up to 2,048 characters of evidence. A workbook linked from the excerpt uses the existing document and spreadsheet limits.
@@ -401,7 +445,7 @@ The published application is framework-dependent and runs with the .NET 10 runti
 
 ### Test coverage
 
-Run the offline suite with the same Coverlet settings used for the release. The test runner prints the path to its Cobertura XML report.
+Install the Chromium headless shell as shown in the interactive page example, then run the offline suite with the same Coverlet settings used for the release. The test runner prints the path to its Cobertura XML report.
 
 ```sh
 dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --results-directory ./obj/coverage
@@ -419,6 +463,7 @@ dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --
 | v0.11.0 | 183 | 1,727 / 1,851 (93.3%) | 1,399 / 1,591 (87.9%) |
 | v0.12.0 | 194 | 1,872 / 2,001 (93.6%) | 1,590 / 1,817 (87.5%) |
 | v0.13.0 | 199 | 2,032 / 2,173 (93.5%) | 1,705 / 1,954 (87.3%) |
+| v0.14.0 | 205 | 2,267 / 2,435 (93.1%) | 1,837 / 2,113 (86.9%) |
 
 | v0.4.0 layer | Lines | Branches |
 | --- | ---: | ---: |
@@ -463,6 +508,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.14.0** adds a stateful interactive web reader with a three-action page allowance, visible evidence and workbook handoff. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.14.0)
 
 **v0.13.0** adds local English OCR for scanned PDF pages and image regions, with line-by-line evidence in the inspector. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.13.0)
 

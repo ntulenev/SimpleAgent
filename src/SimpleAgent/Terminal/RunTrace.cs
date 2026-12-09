@@ -115,7 +115,15 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
             Detail("Table", result.TableSummary);
         }
 
-        if (result.Call.Name == ToolNames.OCR_READ && result.Error is null)
+        if (result.Call.Name == ToolNames.INTERACT_WEB_PAGE && result.Error is null)
+        {
+            foreach (string line in result.Output.Split(LINE_FEED, StringSplitOptions.TrimEntries))
+            {
+                string[] parts = line.Split(" · ", LABEL_AND_VALUE, StringSplitOptions.None);
+                Detail(parts.Length > 1 ? parts[0] : "Page", parts[^1]);
+            }
+        }
+        else if (result.Call.Name == ToolNames.OCR_READ && result.Error is null)
         {
             string[] lines = result.Output.Split(LINE_FEED);
             Detail("OCR", lines[0]);
@@ -182,6 +190,7 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
         return line.Length <= PREVIEW_WIDTH ? line : line[..PREVIEW_WIDTH] + "…";
     }
 
+    private const int LABEL_AND_VALUE = 2;
     private const int PREVIEW_WIDTH = 180;
     private const char LINE_FEED = '\n';
     private readonly IAnsiConsole _console;
