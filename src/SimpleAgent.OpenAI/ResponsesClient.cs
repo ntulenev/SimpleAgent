@@ -44,7 +44,7 @@ public sealed class ResponsesClient : IModelClient
         };
         if (continuation is not null)
         {
-            payload["previous_response_id"] = continuation.PreviousResponse.Value;
+            payload["previous_response_id"] = continuation.Origin.Id.Value;
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint);

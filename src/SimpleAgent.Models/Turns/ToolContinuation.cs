@@ -21,11 +21,11 @@ public sealed class ToolContinuation
             throw new ArgumentException("Supply exactly one result per pending tool call.", nameof(outputs));
         }
 
-        PreviousResponse = turn.Id;
+        Origin = turn;
     }
 
-    /// <summary>Gets the model response to resume.</summary>
-    public ResponseId PreviousResponse { get; }
+    /// <summary>Gets the tool-requesting turn that produced these calls.</summary>
+    public ModelTurn Origin { get; }
     /// <summary>Gets the correlated tool outputs.</summary>
     public ImmutableArray<ToolExecution> Outputs { get; }
 }

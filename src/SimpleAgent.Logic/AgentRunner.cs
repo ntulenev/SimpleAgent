@@ -42,22 +42,17 @@ public sealed class AgentRunner
     public async Task<RunResult> RunAsync(AgentTask task, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(task);
-        ToolContinuation? continuation = null;
-        List<ToolExecution> executions = [];
-        var sources = new HashSet<SourceCitation>();
-        long? tokens = 0;
+        List<ToolContinuation> history = [];
         for (int turn = 1; turn <= _maxTurns; turn++)
         {
             token.ThrowIfCancellationRequested();
             _observer.ModelStarted(turn);
-            var response = await _client.SendAsync(task, continuation, token);
+            var response = await _client.SendAsync(task, history.LastOrDefault(), token);
             _observer.ModelFinished(response);
-            tokens += response.Tokens;
-            sources.UnionWith(response.Sources);
             if (response.Calls.IsEmpty)
             {
                 _logger.LogDebug("Run completed after {TurnCount} model turns", turn);
-                return new RunResult(response, turn, executions, sources, tokens);
+                return new RunResult(response, history);
             }
 
             if (turn == _maxTurns)
@@ -75,8 +70,7 @@ public sealed class AgentRunner
                 outputs.Add(result);
             }
 
-            continuation = new ToolContinuation(response, outputs);
-            executions.AddRange(outputs);
+            history.Add(new ToolContinuation(response, outputs));
         }
 
         throw new InvalidOperationException($"Model turn limit reached ({_maxTurns}) before a final answer.");
