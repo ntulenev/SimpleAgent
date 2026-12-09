@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SimpleAgent.Demo;
 using SimpleAgent.Logic;
@@ -56,7 +55,8 @@ public sealed class RunTests
                 Complete("second", Call("c", "calculator", """{"operation":"multiply","left":18,"right":2}""")),
                 Complete("third", Message("36")));
             using var session = new Session(transport);
-            await session.ConsoleSession.RunAsync(Command.Parse(["ask", "Use the file.", "--no-web", "--file", path]), default);
+            var command = Command.Parse(["ask", "Use the file.", "--no-web", "--file", path]);
+            await session.ConsoleSession.RunAsync(command, default);
 
             var first = transport.Requests[0];
             Assert.Equal("Use the file.", first.GetProperty("input").GetString());
@@ -119,14 +119,18 @@ public sealed class RunTests
             () => session.ConsoleSession.RunAsync(Command.Parse(["ask", "task"]), default));
     }
 
-    [Fact]
-    public async Task UnauthorizedResponseHidesUpstreamBodyAsync()
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, "Check OPENAI_API_KEY")]
+    [InlineData(HttpStatusCode.TooManyRequests, "Check quota and rate limits")]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "Check model access")]
+    public async Task HttpFailureShowsActionableHintWithoutUpstreamBodyAsync(HttpStatusCode status, string hint)
     {
-        var handler = new ScriptedHandler("private upstream text") { Status = HttpStatusCode.Unauthorized };
+        var handler = new ScriptedHandler("private upstream text") { Status = status };
         using var session = new Session(handler);
         var error = await Assert.ThrowsAsync<HttpRequestException>(
             () => session.ConsoleSession.RunAsync(Command.Parse(["ask", "hello"]), default));
-        Assert.Contains("401", error.Message);
+        Assert.Contains(((int)status).ToString(), error.Message);
+        Assert.Contains(hint, error.Message);
         Assert.DoesNotContain("private upstream text", error.Message);
     }
 
@@ -138,6 +142,67 @@ public sealed class RunTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => session.ConsoleSession.RunAsync(Command.Parse(["ask", "hello"]), new CancellationToken(true)));
         Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
+    public async Task PacedInteractiveReplayDisplaysTheFinalToolResultAsync()
+    {
+        using var session = new Session(new ReplayHandler(true), interactive: true);
+        await session.ConsoleSession.RunAsync(Command.Parse(["demo"]), default);
+        Assert.Contains("2 × 12 = 24", session.Output.ToString());
+        Assert.Contains("Completed", session.Output.ToString());
+    }
+
+    [Fact]
+    public async Task SearchQueriesActionsAndRefusalSurviveTheStreamAsync()
+    {
+        static string Search(object action)
+        {
+            var item = new { type = "web_search_call", action };
+            return "data: " + JsonSerializer.Serialize(new { type = "response.output_item.done", item }) + "\n\n";
+        }
+
+        var refusal = new { type = "refusal", refusal = "Declined." };
+        string stream = Search(new { type = "search", queries = new[] { "orbital period" } })
+            + Search(new { type = "open_page", url = "https://example.org/" })
+            + Complete("final", new { type = "message", content = new[] { refusal } });
+        using var session = new Session(new ScriptedHandler(stream));
+        await session.ConsoleSession.RunAsync(Command.Parse(["ask", "Research"]), default);
+        string trace = session.Output.ToString();
+        Assert.Contains("orbital period", trace);
+        Assert.Contains("open_page", trace);
+        Assert.Contains("Declined.", trace);
+        Assert.Contains("Calculator  Not called", trace);
+    }
+
+    [Fact]
+    public async Task PerTurnDeadlineIsDistinctFromCallerCancellationAsync()
+    {
+        using var deadlineSession = new Session(new WaitingHandler(), timeoutSeconds: 1);
+        await Assert.ThrowsAsync<TimeoutException>(() =>
+            deadlineSession.ConsoleSession.RunAsync(Command.Parse(["ask", "hello"]), default));
+
+        using var cancel = new CancellationTokenSource();
+        var handler = new WaitingHandler();
+        using var cancelledSession = new Session(handler);
+        Task running = cancelledSession.ConsoleSession.RunAsync(Command.Parse(["ask", "hello"]), cancel.Token);
+        await handler.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        cancel.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
+        Assert.DoesNotContain("Completed", cancelledSession.Output.ToString());
+    }
+
+    private sealed class WaitingHandler : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken token)
+        {
+            Started.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            throw new InvalidOperationException("The delay should end through cancellation.");
+        }
+
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     private static object Call(string id, string name, string arguments) =>
@@ -175,15 +240,17 @@ public sealed class RunTests
 
     private sealed class Session : IDisposable
     {
-        public Session(HttpMessageHandler handler, int maxTurns = 6)
+        public Session(HttpMessageHandler handler, int maxTurns = 6, int timeoutSeconds = 120, bool interactive = false)
         {
             var console = AnsiConsole.Create(new AnsiConsoleSettings
             {
-                Out = new AnsiConsoleOutput(Output), Ansi = AnsiSupport.No, Interactive = InteractionSupport.No
+                Out = new AnsiConsoleOutput(Output),
+                Ansi = interactive ? AnsiSupport.Yes : AnsiSupport.No,
+                Interactive = interactive ? InteractionSupport.Yes : InteractionSupport.No
             });
             console.Profile.Width = 180;
             _client = new HttpClient(handler);
-            var options = Options.Create(new OpenAiOptions { ApiKey = "fixture" });
+            var options = Options.Create(new OpenAiOptions { ApiKey = "fixture", TimeoutSeconds = timeoutSeconds });
             var runOptions = Options.Create(new RunOptions { MaxTurns = maxTurns });
             var trace = new RunTrace(console);
             var runner = new AgentRunner(new ResponsesClient(_client, options, trace), new Toolbox(), trace,
@@ -199,17 +266,7 @@ public sealed class RunTests
 
         public StringWriter Output { get; } = new();
         public ConsoleSession ConsoleSession { get; }
-        public RecordingLogger Logger { get; } = new();
+        public RecordingLogger<AgentRunner> Logger { get; } = new();
         private readonly HttpClient _client;
-    }
-
-    private sealed class RecordingLogger : ILogger<AgentRunner>
-    {
-        public IDisposable? BeginScope<T>(T state) where T : notnull => null;
-        public bool IsEnabled(LogLevel level) => true;
-        public void Log<T>(LogLevel level, EventId id, T state, Exception? ex, Func<T, Exception?, string> format) =>
-            Messages.Add(format(state, ex));
-
-        public List<string> Messages { get; } = [];
     }
 }

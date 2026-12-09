@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration.EnvironmentVariables;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -14,10 +15,12 @@ namespace SimpleAgent.Hosting;
 /// <summary>Owns environment binding, option validation and application services.</summary>
 internal static class Composition
 {
-    internal static IHost Build(Command command)
+    internal static IHost Build(Command command) => Build(command, new EnvironmentVariablesConfigurationSource());
+
+    internal static IHost Build(Command command, IConfigurationSource settings)
     {
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
-        builder.Configuration.AddEnvironmentVariables();
+        builder.Configuration.Sources.Add(settings);
         var section = builder.Configuration.GetSection(SECTION);
         var apiKey = builder.Configuration[API_KEY_VARIABLE];
         builder.Services.AddOptions<OpenAiOptions>()

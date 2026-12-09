@@ -31,6 +31,22 @@ public sealed class ToolboxTests
         Assert.NotNull(tools.Execute(new(new("c"), "calculator", "{"), null).Error);
     }
 
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("""{"operation":"power","left":2,"right":3}""")]
+    [InlineData("""{"operation":null,"left":1,"right":2}""")]
+    [InlineData("""{"operation":"add","left":"one","right":2}""")]
+    [InlineData("""{"operation":"multiply","left":79228162514264337593543950335,"right":2}""")]
+    public void RejectedCalculatorPayloadsRetainTheCallIdAndCannotClaimAnEquation(string arguments)
+    {
+        var call = new FunctionCall(new("pending"), "calculator", arguments);
+        var result = new Toolbox().Execute(call, null);
+        Assert.Equal(call.Id, result.Call.Id);
+        Assert.NotNull(result.Error);
+        Assert.Null(result.Calculation);
+        Assert.StartsWith("Tool error:", result.Output);
+    }
+
     [Fact]
     public async Task AttachmentChecksSizeAndEncodingAsync()
     {
