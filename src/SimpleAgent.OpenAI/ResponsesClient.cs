@@ -196,7 +196,9 @@ public sealed class ResponsesClient : IModelClient
     private const string DISPLAY_FORMAT = " Use plain terminal text, with source URLs near the claims they support.";
     private const string EVALUATION_FORMAT =
         " Return only the final answer in the requested format: a number, short text, or comma-separated list. " +
-        "Omit explanatory prose, citations, labels and units unless the question explicitly requests them.";
+        "Keep list elements in the requested order. Preserve requested units, signs and decimal places, including " +
+        "trailing zeros. Write a percentage change with % unless the question asks to omit the symbol. " +
+        "For a count or a number-only request, return just the number. Omit commentary and citations.";
     private const int MAX_OUTPUT_TOKENS = 1024;
     private const int MAX_HOSTED_CALLS_PER_TURN = 1;
     private static readonly Uri _endpoint = new("https://api.openai.com/v1/responses");

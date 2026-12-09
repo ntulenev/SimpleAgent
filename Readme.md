@@ -384,6 +384,25 @@ Each task starts a fresh model conversation. The default limits are two tasks an
 
 The trace stays in the console. Each completed prediction is flushed to a **new** UTF-8 JSONL file with fields `task_id` and `model_answer`. Choose a fresh output path for each run. Labeled answers are scored locally after the batch. Hidden test answers produce submission rows only. Reference answers and annotator metadata are kept out of model requests. An unreadable supported attachment or a per-task turn limit produces an empty prediction for that task. Cancellation or an exhausted batch request budget preserves previously written rows.
 
+### Preserve the requested answer format
+
+In evaluation mode the agent follows the question's field order, units, sign and decimal precision in its final response. A percentage change includes the percent symbol unless the question requests otherwise. A count is a bare number. The submission contains the model's answer. The answer key stays with the scorer.
+
+We ran each task once per release with `gpt-5.4-mini`, web search disabled and a cap of eight requests per task. The two portfolio fixtures and the official scorer were identical in both runs.
+
+| Task | v0.17.0 prediction | v0.18.0 prediction | Model requests, old → new | Reported tokens, old → new |
+| --- | --- | --- | ---: | ---: |
+| Region and steepest signed decline, one decimal place | `Vale,-35.1` | `Vale,-35.1%` | 3 → 3 | 3,503 → 4,072 |
+| Number of shipments eligible for compensation | `3` | `3` | 7 → 7 | 9,604 → 8,994 |
+
+The score on these two examples rose from **1/2 to 2/2**. The second release used the existing final model turn. To reproduce the check in PowerShell, activate the GAIA environment above and choose a fresh output filename on each release.
+
+```powershell
+$env:SimpleAgent__MaxTurns = '8'
+dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/data-analysis/metadata.jsonl --id regional-percent-decline --limit 1 --max-requests 8 --no-web --output decline.jsonl
+dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/archive-reader/metadata.jsonl --id archive-delay-claims --limit 1 --max-requests 8 --no-web --output count.jsonl
+```
+
 ## Export and replay an ECB trip budget
 
 Give `ask` a new Markdown filename with `--out`. This makes the local `write_report` function available to the model. The trace shows the call and a receipt with the filename and UTF-8 byte count. The model supplies the content. The command line selects the destination. Reports are limited to 32 KiB and published atomically in an existing directory. Choose a fresh filename for each run.
@@ -586,6 +605,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.18.0** preserves requested units and numeric formatting in GAIA predictions. [Paired evaluation](#preserve-the-requested-answer-format)
 
 **v0.17.0** adds first-row column headers to `table_list` for local, downloaded and archived spreadsheets. [Spreadsheet tools and example output](#commands-and-tools)
 
