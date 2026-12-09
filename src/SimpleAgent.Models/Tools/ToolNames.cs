@@ -31,6 +31,8 @@ public static class ToolNames
     public const string TABLE_READ = "table_read";
     /// <summary>Aggregates filtered rows on one worksheet.</summary>
     public const string TABLE_QUERY = "table_query";
+    /// <summary>Matches keys across two table ranges and ranks changes in a numeric column.</summary>
+    public const string TABLE_COMPARE = "table_compare";
     /// <summary>Publishes the requested Markdown report.</summary>
     public const string WRITE_REPORT = "write_report";
     /// <summary>The local attachment reader.</summary>

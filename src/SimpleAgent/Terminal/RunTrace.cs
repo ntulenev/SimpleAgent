@@ -116,7 +116,21 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
             Detail("Table", result.TableSummary);
         }
 
-        if (result.Call.Name == ToolNames.INTERACT_WEB_PAGE && result.Error is null)
+        if (result.Comparison is { } comparison)
+        {
+            Detail("Join", $"{comparison.Matched} matched · {comparison.LeftOnly} left only · " +
+                $"{comparison.RightOnly} right only · {comparison.Undefined} undefined");
+            int rank = 0;
+            foreach (var row in comparison.Rows)
+            {
+                string unit = comparison.Percentage ? "%" : string.Empty;
+                string cells = FormattableString.Invariant(
+                    $"{row.LeftCell} = {row.Before:G29} → {row.RightCell} = {row.After:G29}");
+                string evidence = FormattableString.Invariant($"{row.Key} · {cells} · change {row.Change:G6}{unit}");
+                Detail($"Rank {++rank}", evidence);
+            }
+        }
+        else if (result.Call.Name == ToolNames.INTERACT_WEB_PAGE && result.Error is null)
         {
             foreach (string line in result.Output.Split(LINE_FEED, StringSplitOptions.TrimEntries))
             {

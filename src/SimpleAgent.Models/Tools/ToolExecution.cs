@@ -1,5 +1,6 @@
 using System.Globalization;
 using SimpleAgent.Models.Documents;
+using SimpleAgent.Models.Tables;
 using SimpleAgent.Models.Turns;
 
 namespace SimpleAgent.Models.Tools;
@@ -123,6 +124,23 @@ public sealed class ToolExecution
 
         return new ToolExecution(call, output, null, null) { TableSummary = summary };
     }
+
+    /// <summary>Records the observed source ranges and the ranked comparison sent to the model.</summary>
+    /// <param name="call">The table comparison call.</param>
+    /// <param name="output">The bounded wire representation of the result.</param>
+    /// <param name="summary">The source identifiers and ranges in baseline order.</param>
+    /// <param name="comparison">The observed matches and ranked changes.</param>
+    public static ToolExecution FromComparison(FunctionCall call, string output, string summary,
+        TableComparison comparison)
+    {
+        RequireTool(call, ToolNames.TABLE_COMPARE);
+        ArgumentException.ThrowIfNullOrWhiteSpace(summary);
+        ArgumentNullException.ThrowIfNull(comparison);
+        return new ToolExecution(call, output, null, null) { TableSummary = summary, Comparison = comparison };
+    }
+
+    /// <summary>Gets the ranked changes produced by a successful comparison.</summary>
+    public TableComparison? Comparison { get; private init; }
 
     /// <summary>Gets the table operation shown in the terminal trace.</summary>
     public string? TableSummary { get; private init; }

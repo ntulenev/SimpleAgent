@@ -224,7 +224,7 @@ public sealed partial class RunTests
             default);
 
         var schemas = transport.Requests[0].GetProperty("tools").EnumerateArray().ToArray();
-        Assert.Equal(["calculator", "table_list", "table_read", "table_query"],
+        Assert.Equal(["calculator", "table_list", "table_read", "table_query", "table_compare"],
             schemas.Select(schema => schema.GetProperty("name").GetString()));
         Assert.All(schemas, schema => Assert.True(schema.GetProperty("strict").GetBoolean()));
         var outputs = transport.Requests[1].GetProperty("input").EnumerateArray().ToArray();

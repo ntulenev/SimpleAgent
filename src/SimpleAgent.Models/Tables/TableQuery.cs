@@ -33,22 +33,13 @@ public static class TableQuery
             throw new ArgumentOutOfRangeException(nameof(operation));
         }
 
-        int Column(string? name)
-        {
-            var indices = Enumerable.Range(range.Left, range.Right - range.Left + 1)
-                .Where(i => name is not null && string.Equals(sheet.At(range.Top, i).Trim(), name.Trim(),
-                    StringComparison.OrdinalIgnoreCase)).ToArray();
-            return indices.Length == 1 ? indices[0] :
-                throw new FormatException($"Expected one header named '{name}' in {range}.");
-        }
-
         var predicates = filters.Select(filter =>
         {
             ArgumentNullException.ThrowIfNull(filter);
-            return (Index: Column(filter.Column), Filter: filter);
+            return (Index: sheet.FindColumn(range, filter.Column), Filter: filter);
         }).ToArray();
-        int numberColumn = operation == TableAggregate.Count ? 0 : Column(valueColumn);
-        int groupColumn = groupBy is null ? 0 : Column(groupBy);
+        int numberColumn = operation == TableAggregate.Count ? 0 : sheet.FindColumn(range, valueColumn);
+        int groupColumn = groupBy is null ? 0 : sheet.FindColumn(range, groupBy);
         var groups = new Dictionary<string, List<decimal>>(StringComparer.Ordinal);
         if (groupBy is null)
         {

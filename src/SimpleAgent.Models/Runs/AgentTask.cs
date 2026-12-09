@@ -64,6 +64,7 @@ public sealed class AgentTask
             tools.Add(ToolNames.TABLE_LIST);
             tools.Add(ToolNames.TABLE_READ);
             tools.Add(ToolNames.TABLE_QUERY);
+            tools.Add(ToolNames.TABLE_COMPARE);
         }
 
         if (exportReport)
@@ -105,6 +106,7 @@ public sealed class AgentTask
             tools.Add(ToolNames.TABLE_LIST);
             tools.Add(ToolNames.TABLE_READ);
             tools.Add(ToolNames.TABLE_QUERY);
+            tools.Add(ToolNames.TABLE_COMPARE);
         }
 
         turn.Tools = tools.ToImmutable();

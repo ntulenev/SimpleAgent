@@ -1,0 +1,2 @@
+{"task_id":"regional-unit-growth","Question":"Among regions reported in both FY2023 and FY2024, which had the largest increase in units shipped? Give only the region name.","file_name":"regional-units.xlsx","Final answer":"Ridge"}
+{"task_id":"regional-percent-decline","Question":"Which region present in both annual reports had the steepest percentage decline in units shipped from FY2023 to FY2024? Give the region and its signed percentage change rounded to one decimal, separated by a comma.","file_name":"regional-units.xlsx","Final answer":"Vale, -35.1%"}
