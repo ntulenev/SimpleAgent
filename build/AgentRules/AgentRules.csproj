@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(RoslynTargetsPath)/bincore/Microsoft.CodeAnalysis.dll" Private="false" />
+    <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(RoslynTargetsPath)/bincore/Microsoft.CodeAnalysis.CSharp.dll" Private="false" />
+  </ItemGroup>
+  <!-- Compile a bootstrap copy so the normal compilation checks the analyzer itself. -->
+  <Target Name="BootstrapAgentRules" BeforeTargets="CoreCompile"
+          Inputs="@(Compile);$(MSBuildProjectFullPath)" Outputs="$(IntermediateOutputPath)bootstrap/AgentRules.dll">
+    <MakeDir Directories="$(IntermediateOutputPath)bootstrap" />
+    <Csc Sources="@(Compile)" References="@(ReferencePathWithRefAssemblies)"
+         OutputAssembly="$(IntermediateOutputPath)bootstrap/AgentRules.dll"
+         TargetType="Library" Nullable="enable" LangVersion="$(LangVersion)"
+         NoStandardLib="true" Deterministic="true" />
+  </Target>
+  <Target Name="CheckAgentRules" BeforeTargets="CoreCompile" DependsOnTargets="BootstrapAgentRules">
+    <ItemGroup>
+      <Analyzer Include="$(IntermediateOutputPath)bootstrap/AgentRules.dll" />
+    </ItemGroup>
+  </Target>
+</Project>

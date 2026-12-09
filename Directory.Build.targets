@@ -1,0 +1,15 @@
+<Project>
+  <PropertyGroup Condition="'$(IsTestProject)' == 'true'">
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <CompilerVisibleProperty Include="IsTestProject" />
+    <CompilerVisibleProperty Include="MSBuildProjectDirectory" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'AgentRules'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)build/AgentRules/AgentRules.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false"
+                      SkipGetTargetFrameworkProperties="true" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,23 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.cs]
+indent_style = space
+indent_size = 4
+max_line_length = 120
+csharp_new_line_before_open_brace = all
+csharp_using_directive_placement = outside_namespace:suggestion
+csharp_style_namespace_declarations = file_scoped:suggestion
+dotnet_sort_system_directives_first = true
+dotnet_diagnostic.SAG001.severity = error
+dotnet_diagnostic.SAG002.severity = error
+dotnet_diagnostic.SAG003.severity = error
+dotnet_diagnostic.SAG004.severity = error
+dotnet_diagnostic.SAG005.severity = error
+dotnet_diagnostic.SAG006.severity = error
+dotnet_diagnostic.SAG007.severity = error
