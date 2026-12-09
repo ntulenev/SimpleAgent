@@ -9,6 +9,8 @@
     <ProjectReference Include="../SimpleAgent.OpenAI/SimpleAgent.OpenAI.csproj" />
     <ProjectReference Include="../SimpleAgent.Models/SimpleAgent.Models.csproj" />
     <PackageReference Include="ExcelDataReader" />
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <PackageReference Include="Spectre.Console" />
     <InternalsVisibleTo Include="SimpleAgent.Tests" />
     <None Update="Evaluation/gaia_bridge.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

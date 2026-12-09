@@ -30,6 +30,11 @@ public sealed class AgentTask
             tools.Add(ToolNames.READ_FILE);
         }
 
+        if (attachment?.Image is not null)
+        {
+            tools.Add(ToolNames.INSPECT_IMAGE);
+        }
+
         if (attachment is { Sheets.IsEmpty: false })
         {
             tools.Add(ToolNames.TABLE_LIST);

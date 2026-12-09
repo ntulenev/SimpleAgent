@@ -94,6 +94,16 @@ The following excerpt renders the recorded console output for the Excel task.
 
 The second query grouped shipped orders by region and returned East 20, West 22 and North 12. The two predictions were `23` and `West`. These fixtures exercised the official scorer with nine model requests, 5,115 reported tokens and web search disabled. The score applies only to the two bundled tasks.
 
+### Read a chart and verify the arithmetic
+
+```sh
+dotnet run --project src/SimpleAgent -- ask --file examples/media/orders.png --no-web "How many more online orders shipped in March than in January? Use the calculator for the difference and return only the number."
+```
+
+The chart labels online orders as 12 in January and 19 in March. In this live run, `inspect_image` supplied one 400 by 250 pixel JPEG preview (7,837 bytes). The next turn called `calculator` with 19 and 12 and returned **7**. The inspector reported 1,015 tokens across three model requests. [Sample chart](examples/media/orders.png)
+
+![Recorded console trace showing image inspection followed by a local subtraction.](docs/image-inspection.png)
+
 ## Evaluate a GAIA split
 
 The `eval gaia` command accepts the official local `metadata.parquet` or legacy `metadata.jsonl`, with attachments beside the manifest under their original `file_name`. Obtain the split through your own authorized account. Keep benchmark files and submissions outside the public repository. [GAIA dataset and access conditions](https://huggingface.co/datasets/gaia-benchmark/GAIA)
@@ -123,7 +133,7 @@ The trace stays in the console. Each completed prediction is flushed to a **new*
 | --- | --- |
 | `demo` | Runs the fixed offline example through the same HTTP response parser, tool dispatcher and terminal renderer as a live task. |
 | `ask "question"` | Starts a fresh live session. OpenAI chooses among the tools advertised for this run. |
-| `--file path` | Selects one attachment. Text, Markdown and JSON support 32 KiB. CSV and XLSX support 4 MiB. |
+| `--file path` | Selects one attachment. Text, Markdown and JSON support 32 KiB. CSV and XLSX support 4 MiB. PNG and JPEG support 2 MiB. |
 | `--no-web` | Removes hosted web search from the live toolbox. |
 | `--plain` | Disables color, animation and replay pacing. Redirecting standard output or setting `NO_COLOR` also enables plain mode. |
 | `--help` | Prints usage and exits. Running without arguments also shows help. |
@@ -134,6 +144,8 @@ The trace stays in the console. Each completed prediction is flushed to a **new*
 **Calculator** takes an operation (`add`, `subtract`, `multiply`, `divide`) and two .NET decimal operands. Invalid input, overflow and division by zero return a tool error that the model can correct on a subsequent turn.
 
 **File reader** snapshots the user-selected file before the first turn and advertises its basename. The function takes no path argument. Calling it sends the full validated text back to the model. The trace shows up to 180 characters of each argument or result preview. Small UTF-8 CSV files also retain this raw text view.
+
+**Image inspection** validates PNG and JPEG locally before the first API call. The input limits are 2 MiB, 4 million pixels and 4,096 pixels per side. The reader applies image orientation, fits the first frame within 512 by 512 pixels and exports a metadata-free JPEG of at most 96 KiB. Only an actual `inspect_image` call submits those pixels, once per task, with `detail: low`. The console logs the preview dimensions and encoded size. Later model turns can still incur context charges. [OpenAI image inputs](https://developers.openai.com/api/docs/guides/images-vision)
 
 **Spreadsheet tools** run locally on a snapshot of the selected file. `table_list` reports sheet names and dimensions. `table_read` returns an A1 rectangle of up to 200 cells. `table_query` uses the first row of a selected rectangle as headers, combines column filters with AND and optionally groups an aggregate by one column. Supported operations are count, sum, min, max and average. Headers are matched case-insensitively. Numeric aggregates ignore empty cells and report nonnumeric values. Results include the scanned and matched row counts.
 
@@ -242,6 +254,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.5.0** adds bounded image inspection, a sample chart and its live calculator trace. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.5.0)
 
 **v0.4.0** adds local Excel and CSV worksheet discovery, range reads and filtered or grouped aggregates. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.4.0)
 

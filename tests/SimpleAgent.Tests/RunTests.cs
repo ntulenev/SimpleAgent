@@ -274,6 +274,98 @@ public sealed class RunTests
         }
     }
 
+    [Fact]
+    public async Task ImagePixelsAreSentOnlyOnceAndTheCalculatorEvidenceIsVisibleAsync()
+    {
+        var handler = new ScriptedHandler(
+            Complete("visual", Call("a", "inspect_image", "{}"), Call("b", "inspect_image", "{}")),
+            Complete("math", Call("c", "inspect_image", "{}"),
+                Call("d", "calculator", """{"operation":"subtract","left":19,"right":12}""")),
+            Complete("answer", Message("7")));
+        using var session = new Session(handler);
+        string file = Path.Combine(AppContext.BaseDirectory, "media", "orders.png");
+        await session.ConsoleSession.RunAsync(Command.Parse(["ask", "Compare orders.", "--no-web", "--file", file]),
+            default);
+
+        var first = handler.Requests[0];
+        Assert.Equal("Compare orders.", first.GetProperty("input").GetString());
+        Assert.Equal(["calculator", "inspect_image"], first.GetProperty("tools").EnumerateArray()
+            .Select(tool => tool.GetProperty("name").GetString()));
+        var results = handler.Requests[1].GetProperty("input");
+        Assert.Equal("a", results[0].GetProperty("call_id").GetString());
+        var image = Assert.Single(results[0].GetProperty("output").EnumerateArray());
+        Assert.Equal("input_image", image.GetProperty("type").GetString());
+        Assert.Equal("low", image.GetProperty("detail").GetString());
+        string url = image.GetProperty("image_url").GetString()!;
+        const string prefix = "data:image/jpeg;base64,";
+        Assert.StartsWith(prefix, url);
+        byte[] jpeg = Convert.FromBase64String(url[prefix.Length..]);
+        using var data = SkiaSharp.SKData.CreateCopy(jpeg);
+        using var codec = SkiaSharp.SKCodec.Create(data);
+        Assert.Equal(SkiaSharp.SKEncodedImageFormat.Jpeg, codec.EncodedFormat);
+        Assert.Equal((400, 250), (codec.Info.Width, codec.Info.Height));
+        Assert.Contains("already supplied", results[1].GetProperty("output").GetString());
+        Assert.Contains("already supplied", handler.Requests[2].GetProperty("input")[0].GetProperty("output").GetString());
+        Assert.Contains("19 − 12 = 7", session.Output.ToString());
+        Assert.DoesNotContain("base64", session.Output.ToString());
+    }
+
+    [Theory]
+    [InlineData(0, 0, 0)]
+    [InlineData(5, 0, 0)]
+    [InlineData(2097153, 0, 0)]
+    [InlineData(0, 2100, 2100)]
+    [InlineData(0, 4097, 1)]
+    public async Task InvalidImagesMakeNoApiRequestsAsync(int junkBytes, int width, int height)
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.png");
+        try
+        {
+            if (width > 0)
+            {
+                using var bitmap = new SkiaSharp.SKBitmap(width, height);
+                bitmap.Erase(SkiaSharp.SKColors.White);
+                using var png = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+                await File.WriteAllBytesAsync(path, png.ToArray());
+            }
+            else
+            {
+                await File.WriteAllBytesAsync(path, new byte[junkBytes]);
+            }
+
+            var handler = new ScriptedHandler();
+            using var session = new Session(handler);
+            await Assert.ThrowsAsync<InvalidDataException>(() => session.ConsoleSession.RunAsync(
+                Command.Parse(["ask", "Describe the picture.", "--file", path]), default));
+            Assert.Empty(handler.Requests);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task APreviewPreservesTheAspectRatioOfALargerJpegAsync()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.JPEG");
+        try
+        {
+            using var bitmap = new SkiaSharp.SKBitmap(1200, 300);
+            bitmap.Erase(SkiaSharp.SKColors.Blue);
+            using var jpeg = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 90);
+            await File.WriteAllBytesAsync(path, jpeg.ToArray());
+            var attachment = await SimpleAgent.Tools.AttachmentReader.LoadAsync(path, default);
+            Assert.Equal((512, 128), (attachment.Image!.Width, attachment.Image.Height));
+            Assert.InRange(attachment.Image.Jpeg.Length, 1, SimpleAgent.Models.Documents.ImagePreview.MAX_BYTES);
+            Assert.False(attachment.HasText);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     private static object Call(string id, string name, string arguments) =>
         new { type = "function_call", call_id = id, name, arguments };
 

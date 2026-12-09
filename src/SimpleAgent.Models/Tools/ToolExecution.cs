@@ -1,4 +1,5 @@
 using System.Globalization;
+using SimpleAgent.Models.Documents;
 using SimpleAgent.Models.Turns;
 
 namespace SimpleAgent.Models.Tools;
@@ -43,6 +44,20 @@ public sealed class ToolExecution
 
     /// <summary>Gets the table operation shown in the terminal trace.</summary>
     public string? TableSummary { get; private init; }
+
+    /// <summary>Supplies pixels and a display-safe description of a successful image inspection.</summary>
+    /// <param name="call">The originating image inspection.</param>
+    /// <param name="image">The bounded JPEG sent to the model.</param>
+    public static ToolExecution FromImage(FunctionCall call, ImagePreview image)
+    {
+        RequireTool(call, ToolNames.INSPECT_IMAGE);
+        ArgumentNullException.ThrowIfNull(image);
+        string summary = $"JPEG preview · {image.Width} × {image.Height} px · {image.Jpeg.Length} bytes";
+        return new ToolExecution(call, summary, null, null) { Image = image };
+    }
+
+    /// <summary>Gets the image content to return to the vision model.</summary>
+    public ImagePreview? Image { get; private init; }
 
     /// <summary>Records a calculator result in both provider and display form.</summary>
     /// <param name="call">The originating function call.</param>

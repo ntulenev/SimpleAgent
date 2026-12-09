@@ -4,7 +4,7 @@ using SimpleAgent.Models.Tables;
 
 namespace SimpleAgent.Models.Documents;
 
-/// <summary>An immutable, size-limited UTF-8 document explicitly supplied for a run.</summary>
+/// <summary>An immutable snapshot of the one file selected for a task.</summary>
 public sealed class Attachment
 {
     private Attachment(string name, string? content, ImmutableArray<TableSheet> sheets)
@@ -52,6 +52,19 @@ public sealed class Attachment
         return new Attachment(name, text?._content, snapshot);
     }
 
+    /// <summary>Associates a prepared image with the selected file.</summary>
+    /// <param name="name">The source basename.</param>
+    /// <param name="image">The bounded preview.</param>
+    public static Attachment FromImage(string name, ImagePreview image)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(image);
+        return new Attachment(name, null, []) { Image = image };
+    }
+
+    /// <summary>Gets the image preview, when this attachment is a picture.</summary>
+    public ImagePreview? Image { get; private init; }
+
     /// <summary>Gets the workbook sheets in source order.</summary>
     public ImmutableArray<TableSheet> Sheets { get; }
 
@@ -61,7 +74,7 @@ public sealed class Attachment
     /// <summary>Gets the document's display name.</summary>
     public string Name { get; }
     /// <summary>Gets the validated text.</summary>
-    public string Content => _content ?? throw new InvalidOperationException("Use the table tools for this file.");
+    public string Content => _content ?? throw new InvalidOperationException("This attachment has no raw text view.");
 
     /// <summary>The maximum original size, including a UTF-8 byte order mark.</summary>
     public const int MAX_BYTES = 32 * 1024;
