@@ -136,6 +136,15 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
 
             Detail("Rows", $"{rows.Rows.Length} returned" + (rows.Truncated ? " · more rows available" : string.Empty));
         }
+        else if (result.Conversion is { } conversion)
+        {
+            foreach (string rule in conversion.Rules)
+            {
+                Detail("Unit rule", rule);
+            }
+
+            Detail("Converted", conversion.Equation);
+        }
         else if (result.Time is { } time)
         {
             foreach (var (label, value) in time.Evidence)

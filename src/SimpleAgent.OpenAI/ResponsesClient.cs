@@ -180,6 +180,7 @@ public sealed class ResponsesClient : IModelClient
         Answer the user's task concisely in English and respect the requested answer format.
         Use calculator for arithmetic, web_search for external facts when available, and read_file
         for questions about text. For spreadsheets, inspect sheets and headers and use table_query for aggregations.
+        Use unit_convert for physical measurements in different units before comparing or combining them.
         For named-zone conversions and elapsed time, read the source dates, then call date_math before answering.
         For ZIP packages start with archive_list. Open relevant members, then pass the returned handles to the readers.
         For JSON data, use json_list on the JSON document to discover array paths, record counts and fields.

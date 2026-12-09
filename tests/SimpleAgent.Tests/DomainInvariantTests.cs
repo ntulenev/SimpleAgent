@@ -64,10 +64,11 @@ public sealed class DomainInvariantTests
     public void ATaskOffersOnlyTheSelectedCapabilities()
     {
         var document = Attachment.FromUtf8("file.txt", []);
-        Assert.Equal<string>([ToolNames.CALCULATOR, ToolNames.DATE_MATH], new AgentTask("Hello", false, null).Tools);
+        Assert.Equal<string>([ToolNames.CALCULATOR, ToolNames.UNIT_CONVERT, ToolNames.DATE_MATH], new AgentTask("Hello", false, null).Tools);
         var task = new AgentTask("Read this.", true, document);
         Assert.Equal<string>([ToolNames.WEB, ToolNames.CALCULATOR, ToolNames.READ_FILE, ToolNames.OPEN_DOCUMENT,
-            ToolNames.READ_WEB_PAGE, ToolNames.INTERACT_WEB_PAGE, ToolNames.READ_ARCHIVED_PAGE, ToolNames.DATE_MATH], task.Tools);
+            ToolNames.READ_WEB_PAGE, ToolNames.INTERACT_WEB_PAGE, ToolNames.READ_ARCHIVED_PAGE,
+            ToolNames.UNIT_CONVERT, ToolNames.DATE_MATH], task.Tools);
         Assert.Same(document, task.Attachment);
         Assert.Throws<ArgumentException>(() => new AgentTask(" ", false, null));
     }
