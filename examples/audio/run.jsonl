@@ -1,0 +1,25 @@
+{"format":"simpleagent.trace","version":1}
+{"kind":"Start","milliseconds":29,"label":"gpt-5.4-mini","text":"What is the total cost of the order in this voice note? Use the calculator and give the total in euros."}
+{"kind":"Detail","milliseconds":95,"label":"Attachment","text":"order-note.mp3 \u00B7 6.984 s \u00B7 voice note"}
+{"kind":"Detail","milliseconds":96,"label":"Available tools","text":"calculator \u00B7 transcribe_audio"}
+{"kind":"Stage","milliseconds":116,"label":"Model turn 1","text":"submit task"}
+{"kind":"Detail","milliseconds":1837,"label":"Model","text":"Response opened"}
+{"kind":"Detail","milliseconds":2692,"label":"Received","text":"resp_0e320e77f260f51d006b1951a0142c87d29b4853264c99ec7e \u00B7 2,571 ms"}
+{"kind":"Stage","milliseconds":2695,"label":"transcribe_audio","text":"audio tool \u00B7 call_186c9e02da904d02aba03d029e6f1bd4"}
+{"kind":"Detail","milliseconds":2697,"label":"Arguments","text":"{}"}
+{"kind":"Detail","milliseconds":2733,"label":"OpenAI transcription","text":"gpt-transcribe \u00B7 6.984 s \u00B7 attempt 1/1"}
+{"kind":"Detail","milliseconds":4451,"label":"Result","text":"We ordered seven boxes. Each box costs twelve euros and fifty cents."}
+{"kind":"Detail","milliseconds":4453,"label":"Returned","text":"1752.327 ms"}
+{"kind":"Stage","milliseconds":4458,"label":"Model turn 2","text":"return tool outputs"}
+{"kind":"Detail","milliseconds":5199,"label":"Model","text":"Response opened"}
+{"kind":"Detail","milliseconds":6326,"label":"Received","text":"resp_0e320e77f260f51d006b1951a344b887d2a1dded7cab6d142f \u00B7 1,867 ms"}
+{"kind":"Stage","milliseconds":6327,"label":"calculator","text":"local tool \u00B7 call_3e4106a761c74f448c9807300b3ccdeb"}
+{"kind":"Detail","milliseconds":6328,"label":"Arguments","text":"{\u0022operation\u0022: \u0022multiply\u0022, \u0022left\u0022: 7, \u0022right\u0022: 12.5}"}
+{"kind":"Detail","milliseconds":6335,"label":"Result","text":"87.5"}
+{"kind":"Detail","milliseconds":6336,"label":"Returned","text":"6.549 ms"}
+{"kind":"Stage","milliseconds":6337,"label":"Model turn 3","text":"return tool outputs"}
+{"kind":"Detail","milliseconds":8174,"label":"Model","text":"Response opened"}
+{"kind":"Detail","milliseconds":9109,"label":"Received","text":"resp_0e320e77f260f51d006b1951a6145c87d2b59873fbc43742d6 \u00B7 2,771 ms"}
+{"kind":"Answer","milliseconds":9135,"label":"","text":"The total cost is **\u20AC87.50**."}
+{"kind":"Summary","milliseconds":9137,"label":"Calculator","text":"7 \u00D7 12.5 = 87.5"}
+{"kind":"Completed","milliseconds":9138,"label":"","text":"3 model turns  \u00B7  2 local calls  \u00B7  903 Responses tokens  \u00B7  9.14s"}

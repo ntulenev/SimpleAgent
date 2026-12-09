@@ -9,6 +9,9 @@ public sealed class OpenAiOptions
     /// <summary>Gets the requested model ID.</summary>
     public string Model { get; init; } = "gpt-5.4-mini";
 
+    /// <summary>Gets the file transcription model ID.</summary>
+    public string TranscriptionModel { get; init; } = "gpt-transcribe";
+
     /// <summary>Gets the request deadline in seconds.</summary>
     public int TimeoutSeconds { get; init; } = DEFAULT_TIMEOUT_SECONDS;
 

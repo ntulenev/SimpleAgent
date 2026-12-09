@@ -44,6 +44,8 @@ internal static class Composition
             .PostConfigure(o => o.ApiKey = command.Demo ? "offline" : apiKey ?? string.Empty)
             .Validate(o => !string.IsNullOrWhiteSpace(o.ApiKey), "Set OPENAI_API_KEY to run a live task.")
             .Validate(o => !string.IsNullOrWhiteSpace(o.Model), "SimpleAgent__Model must contain a model ID.")
+            .Validate(o => !string.IsNullOrWhiteSpace(o.TranscriptionModel),
+                "SimpleAgent__TranscriptionModel must contain a model ID.")
             .Validate(o => o.TimeoutSeconds is >= 1 and <= OpenAiOptions.MAX_TIMEOUT_SECONDS,
                 $"SimpleAgent__TimeoutSeconds must be between 1 and {OpenAiOptions.MAX_TIMEOUT_SECONDS}.")
             .ValidateOnStart();
@@ -69,8 +71,9 @@ internal static class Composition
         builder.Services.AddSingleton<IRunObserver>(sp => sp.GetRequiredService<RunTrace>());
         builder.Services.AddSingleton<IResponseProgress>(sp => sp.GetRequiredService<RunTrace>());
         builder.Services.AddSingleton<IModelClient, ResponsesClient>();
-        builder.Services.AddSingleton<ILocalTools>(_ => command.Report is { } report
-            ? new Toolbox(new MarkdownReportWriter(report)) : new Toolbox());
+        builder.Services.AddSingleton<TranscriptionClient>();
+        builder.Services.AddSingleton<ILocalTools>(sp => new Toolbox(sp.GetRequiredService<TranscriptionClient>(),
+            command.Report is { } report ? new MarkdownReportWriter(report) : null));
         builder.Services.AddSingleton<ConsoleSession>();
         builder.Services.AddSingleton<AgentRunner>();
         return builder.Build();

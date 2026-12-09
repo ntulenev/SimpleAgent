@@ -120,6 +120,24 @@ The chart and dispatch note also have an original two-task GAIA-format manifest.
 dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/media/metadata.jsonl --output media-answers.jsonl --limit 2 --max-requests 6 --no-web
 ```
 
+### Calculate an order total from a voice note
+
+The bundled MP3 contains a short, locally synthesized English order. The question leaves both the quantity and the price in the recording. [Listen to the voice note](examples/audio/order-note.mp3)
+
+```sh
+dotnet run --project src/SimpleAgent -- ask --file examples/audio/order-note.mp3 --no-web "What is the total cost of the order in this voice note? Use the calculator and give the total in euros."
+```
+
+In this live run, `transcribe_audio` sent the 6.984-second note to `gpt-transcribe` once. The transcript said “We ordered seven boxes. Each box costs twelve euros and fifty cents.” The next turn called `calculator` with `multiply`, `7` and `12.5`. It returned **€87.50**. Three Responses API turns used 903 reported tokens. Audio transcription was a separate request.
+
+![Live console showing one OpenAI transcription, its text, and the local calculator multiplying 7 by 12.5.](docs/audio-transcription.png)
+
+To watch the same run offline without an API key:
+
+```sh
+dotnet run --project src/SimpleAgent -- replay examples/audio/run.jsonl
+```
+
 ## Evaluate a GAIA split
 
 The `eval gaia` command accepts the official local `metadata.parquet` or legacy `metadata.jsonl`, with attachments beside the manifest under their original `file_name`. Obtain the split through your own authorized account. Keep benchmark files and submissions outside the public repository. [GAIA dataset and access conditions](https://huggingface.co/datasets/gaia-benchmark/GAIA)
@@ -139,7 +157,7 @@ Preparation caches a checksum-verified revision of the official scorer in the us
 dotnet run --project src/SimpleAgent -- eval gaia --dataset C:\data\GAIA\2023\validation\metadata.parquet --limit 2 --max-requests 8 --output gaia-answers.jsonl
 ```
 
-Each task starts a fresh model conversation. The default limits are two tasks and eight outbound model requests for the entire batch. Each request can consume up to 1,024 output tokens and one hosted tool call. Use `--no-web` for attachment-only tasks. To select particular tasks, repeat `--id ID` and set `--limit` at least as large as the number of IDs. A request cap controls attempts; the monetary cost depends on input, output and hosted tools.
+Each task starts a fresh model conversation. The default limits are two tasks and eight outbound OpenAI requests for the entire batch. An audio transcription consumes one of those requests. Each Responses API request can consume up to 1,024 output tokens and one hosted tool call. Use `--no-web` for attachment-only tasks. To select particular tasks, repeat `--id ID` and set `--limit` at least as large as the number of IDs. A request cap controls attempts; the monetary cost depends on input, output and hosted tools.
 
 The trace stays in the console. Each completed prediction is flushed to a **new** UTF-8 JSONL file with fields `task_id` and `model_answer`. Choose a fresh output path for each run. Labeled answers are scored locally after the batch. Hidden test answers produce submission rows only. Reference answers and annotator metadata are kept out of model requests. An unreadable supported attachment or a per-task turn limit produces an empty prediction for that task. Cancellation or an exhausted batch request budget preserves previously written rows.
 
@@ -174,7 +192,7 @@ Playback reads only the recording and renders the events in order. It works offl
 | `--out file.md` | Enables `write_report` for this live task and selects the output filename. |
 | `--record run.jsonl` | Saves the visible trace of a completed live task. |
 | `replay run.jsonl [--plain]` | Plays a saved trace offline without a key. |
-| `--file path` | Selects one attachment. Text, Markdown and JSON support 32 KiB. CSV and XLSX support 4 MiB. PNG, JPEG and PDF support 2 MiB. |
+| `--file path` | Selects one attachment. Text, Markdown and JSON support 32 KiB. CSV and XLSX support 4 MiB. PNG, JPEG and PDF support 2 MiB. WAV and MP3 voice notes support 12 MiB and up to 30 seconds. |
 | `--no-web` | Removes hosted web search from the live toolbox. |
 | `--plain` | Disables color, animation and replay pacing. Redirecting standard output or setting `NO_COLOR` also enables plain mode. |
 | `--help` | Prints usage and exits. Running without arguments also shows help. |
@@ -187,6 +205,8 @@ Playback reads only the recording and renders the events in order. It works offl
 **File reader** snapshots the user-selected file before the first turn and advertises its basename. The function takes no path argument. Calling it sends the full validated text back to the model. The trace shows up to 180 characters of each argument or result preview. Small UTF-8 CSV files also retain this raw text view.
 
 **PDF tools** extract selectable text locally with PdfPig. Inputs are limited to 2 MiB, 32 physical pages and 200,000 extracted characters. Encrypted documents and scans without selectable text are rejected before the first API request. Search is case-insensitive and treats consecutive whitespace as one space. It returns up to three matching pages, with at most 180 characters of context each. Page reads return up to 1,200 characters and a continuation offset for longer pages. Page numbers start at 1 and offsets start at 0. Across a task the combined PDF results, including headers, can contain up to 4,096 characters. The API receives the requested excerpts. The PDF bytes and embedded images stay on the machine. [PdfPig text extraction](https://github.com/UglyToad/PdfPig#reading-text-from-a-pdf)
+
+**Voice notes** support MP3 and integer PCM WAV, mono or stereo, sampled at 8–48 kHz. The reader decodes locally, measures the sample frames and rejects audio over 30 seconds before contacting OpenAI. Exactly 30 seconds is accepted. When the model calls `transcribe_audio`, the tool uploads only the decoded audio as a mono WAV to `/v1/audio/transcriptions`. Only the transcript is returned to the reasoning model. Once an upload is attempted, every later transcription call in that task returns a tool error, including after a timeout or provider failure. A new task has its own allowance. Trace recordings include the displayed transcript preview. [OpenAI file transcription](https://developers.openai.com/api/docs/guides/speech-to-text)
 
 **Image inspection** validates PNG and JPEG locally before the first API call. The input limits are 2 MiB, 4 million pixels and 4,096 pixels per side. The reader applies image orientation, fits the first frame within 512 by 512 pixels and exports a metadata-free JPEG of at most 96 KiB. Only an actual `inspect_image` call submits those pixels, once per task, with `detail: low`. The console logs the preview dimensions and encoded size. Later model turns can still incur context charges. [OpenAI image inputs](https://developers.openai.com/api/docs/guides/images-vision)
 
@@ -210,10 +230,11 @@ Live requests set `store: true` so OpenAI can continue the previous response. Th
 | --- | --- | --- |
 | `OPENAI_API_KEY` | Required for `ask` | OpenAI project key. The demo uses an in-memory replay transport. |
 | `SimpleAgent__Model` | `gpt-5.4-mini` | Responses model ID. Live runs need function calling, image input for pictures and hosted web search when enabled. |
+| `SimpleAgent__TranscriptionModel` | `gpt-transcribe` | Audio model for a voice note. Uses the same project key. |
 | `SimpleAgent__MaxTurns` | `6` | Maximum model requests per task, from 1 to 20. The last response must contain the answer. |
-| `SimpleAgent__TimeoutSeconds` | `120` | Deadline for each complete model turn, including its response stream, from 1 to 600 seconds. |
+| `SimpleAgent__TimeoutSeconds` | `120` | Deadline for each Responses or transcription request, including the response body, from 1 to 600 seconds. |
 
-Each request allows up to 1,024 output tokens and one hosted tool call. The turn limit counts requests that return local functions as well as requests that return answers. Token totals come from the API's usage fields. Hosted tool fees can apply separately. [Default model capabilities](https://developers.openai.com/api/docs/models/gpt-5.4-mini) · [OpenAI API pricing](https://developers.openai.com/api/docs/pricing)
+Each Responses API request allows up to 1,024 output tokens and one hosted tool call. The turn limit counts requests that return local functions as well as requests that return answers. The footer sums Responses API token usage. Audio transcription is billed separately. Hosted tool fees can apply separately. [Default model capabilities](https://developers.openai.com/api/docs/models/gpt-5.4-mini) · [OpenAI API pricing](https://developers.openai.com/api/docs/pricing)
 
 | Exit code | Meaning |
 | --- | --- |
@@ -255,6 +276,7 @@ dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --
 | v0.4.0 | 85 | 902 / 976 (92.4%) | 592 / 666 (88.9%) |
 | v0.6.0 | 101 | 1,079 / 1,165 (92.6%) | 787 / 892 (88.2%) |
 | v0.8.0 | 115 | 1,241 / 1,334 (93.0%) | 906 / 1,024 (88.5%) |
+| v0.9.0 | 128 | 1,380 / 1,485 (92.9%) | 996 / 1,131 (88.1%) |
 
 | v0.4.0 layer | Lines | Branches |
 | --- | ---: | ---: |
@@ -280,7 +302,7 @@ Two live smoke tasks were verified for v0.1.0 using `gpt-5.4-mini`.
 | `SimpleAgent.Abstractions` | Model client, local tool dispatcher and run lifecycle observer contracts. | Models |
 | `SimpleAgent.Logic` | The turn budget, tool dispatch, cancellation, usage accumulation and final run result. | Models, Abstractions |
 | `SimpleAgent.OpenAI` | HTTP and SSE, OpenAI tool schemas, JSON argument decoding and response mapping. | Models, Abstractions |
-| `SimpleAgent` | CLI, GAIA evaluation, dependency injection, spreadsheet, image and PDF decoding, attachment I/O, terminal renderer and offline transport. | Models, Abstractions, Logic, OpenAI |
+| `SimpleAgent` | CLI, GAIA evaluation, dependency injection, spreadsheet, image, audio and PDF decoding, attachment I/O, terminal renderer and offline transport. | Models, Abstractions, Logic, OpenAI |
 
 The original run loop also constructed OpenAI request data, opened files and wrote terminal rows. The loop now accepts an `AgentTask` and returns a `RunResult`. The console subscribes to observed model and tool events. The OpenAI adapter translates those calls into the wire format and reports hosted search progress. The offline demo supplies an HTTP handler to this same adapter.
 
@@ -299,6 +321,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.9.0** adds WAV and MP3 voice notes, a 30-second limit and one transcription attempt per task. Includes a spoken order, its live calculator trace and an offline replay. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.9.0)
 
 **v0.8.0** adds JSONL trace recording and offline playback. Includes a recorded ECB conversion, the exported Markdown and a console screenshot. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.8.0)
 

@@ -7,6 +7,8 @@ public static class ToolNames
     public const string WEB = "web_search";
     /// <summary>The local decimal calculator.</summary>
     public const string CALCULATOR = "calculator";
+    /// <summary>Transcribes the selected voice note with OpenAI.</summary>
+    public const string TRANSCRIBE_AUDIO = "transcribe_audio";
     /// <summary>Supplies a reduced image for visual inspection.</summary>
     public const string INSPECT_IMAGE = "inspect_image";
     /// <summary>Searches the selected PDF for a phrase.</summary>

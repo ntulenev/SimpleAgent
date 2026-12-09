@@ -27,6 +27,20 @@ public sealed class ToolExecution
         return new(call, receipt, null, null);
     }
 
+    /// <summary>Correlates a bounded transcript with the audio function that requested it.</summary>
+    /// <param name="call">The originating transcription call.</param>
+    /// <param name="text">The spoken content returned by the transcription service.</param>
+    public static ToolExecution FromTranscript(FunctionCall call, string text)
+    {
+        RequireTool(call, ToolNames.TRANSCRIBE_AUDIO);
+        if (string.IsNullOrWhiteSpace(text) || text.Length > MAX_TRANSCRIPT_CHARACTERS)
+        {
+            throw new InvalidDataException("The transcription service returned empty or oversized text.");
+        }
+
+        return new(call, text, null, null);
+    }
+
     /// <summary>Records the full text returned by the document reader.</summary>
     /// <param name="call">The originating function call.</param>
     /// <param name="text">The tool's full text result, including empty documents.</param>
@@ -119,4 +133,6 @@ public sealed class ToolExecution
     public Calculation? Calculation { get; }
     /// <summary>Gets the reason for a failed attempt.</summary>
     public string? Error { get; }
+
+    private const int MAX_TRANSCRIPT_CHARACTERS = 4096;
 }
