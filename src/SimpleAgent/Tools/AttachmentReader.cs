@@ -21,7 +21,7 @@ internal static class AttachmentReader
 
         if (extension == ".pdf")
         {
-            return await PdfReader.LoadAsync(stream, Path.GetFileName(path), token);
+            return await PdfReader.LoadAsync(stream, Path.GetFileName(path), token, allowLocalOcr: true);
         }
 
         if (extension is ".wav" or ".mp3")

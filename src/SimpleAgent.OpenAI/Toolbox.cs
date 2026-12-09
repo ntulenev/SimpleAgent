@@ -26,13 +26,15 @@ public sealed class Toolbox : ILocalTools
     /// <param name="reports">The report writer when export is enabled.</param>
     /// <param name="documents">The public document reader when web access is enabled.</param>
     /// <param name="pages">The static HTML reader when web access is enabled.</param>
+    /// <param name="ocr">The local scan and screenshot reader.</param>
     public Toolbox(TranscriptionClient transcription, IReportWriter? reports, IWebDocumentReader? documents = null,
-        IWebPageReader? pages = null)
+        IWebPageReader? pages = null, IOcrReader? ocr = null)
     {
         ArgumentNullException.ThrowIfNull(transcription);
         _transcription = transcription;
         _documents = documents;
         _pages = pages;
+        _ocr = ocr;
         _reports = reports;
     }
 
@@ -57,11 +59,13 @@ public sealed class Toolbox : ILocalTools
                 "Find a literal phrase in the attached Word document. Search for a heading, phrase or unique row " +
                 "label. Start with occurrence 1. Returns one paragraph or row, its section and match count.",
                 new { query = new { type = "string" }, occurrence = new { type = "integer" } }, ["query", "occurrence"]),
+            ToolNames.OCR_READ => OcrFunctions.Definition(task.Attachment!.Ocr!),
             ToolNames.TRANSCRIBE_AUDIO => Function(name,
                 "Transcribe the attached voice note once with OpenAI. Use the transcript for spoken facts.",
                 new Dictionary<string, object>(), []),
             ToolNames.INSPECT_IMAGE => Function(name,
-                "Inspect the attached picture. Returns its pixels once as a low-detail preview.",
+                "Inspect colors, shapes, charts, photos or spatial layout. Returns a low-detail preview once. " +
+                "Use ocr_read for a timetable, departure board, printed label or other text lookup.",
                 new Dictionary<string, object>(), []),
             ToolNames.WRITE_REPORT => Function(name,
                 "Save the final Markdown report after gathering evidence. Include the calculation, date and source " +
@@ -138,6 +142,11 @@ public sealed class Toolbox : ILocalTools
         if (call.Name is ToolNames.OPEN_DOCUMENT or ToolNames.READ_WEB_PAGE)
         {
             return await ReadWebAsync(call, allowance, token);
+        }
+
+        if (call.Name == ToolNames.OCR_READ)
+        {
+            return OcrFunctions.Execute(call, attachment?.Ocr, _ocr, allowance, token);
         }
 
         if (call.Name != ToolNames.TRANSCRIBE_AUDIO)
@@ -262,6 +271,7 @@ public sealed class Toolbox : ILocalTools
         };
     }
 
+    private readonly IOcrReader? _ocr;
     private readonly IWebPageReader? _pages;
     private readonly IWebDocumentReader? _documents;
     private readonly TranscriptionClient? _transcription;

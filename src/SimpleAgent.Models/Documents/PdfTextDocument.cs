@@ -9,6 +9,25 @@ public sealed class PdfTextDocument
     /// <param name="pages">The extracted text for each page, enumerated once.</param>
     public PdfTextDocument(IEnumerable<string> pages)
     {
+        _pages = IndexPages(pages);
+        if (!HasText)
+        {
+            throw new InvalidDataException("The PDF contains no selectable text. Image-only scans require OCR.");
+        }
+    }
+
+    private PdfTextDocument(ImmutableArray<string> pages) => _pages = pages;
+
+    /// <summary>Builds a text index when a local PDF contains selectable text.</summary>
+    /// <param name="pages">The extracted text for each physical page.</param>
+    public static PdfTextDocument? FromScannablePages(IEnumerable<string> pages)
+    {
+        var index = new PdfTextDocument(IndexPages(pages));
+        return index.HasText ? index : null;
+    }
+
+    private static ImmutableArray<string> IndexPages(IEnumerable<string> pages)
+    {
         ArgumentNullException.ThrowIfNull(pages);
         var snapshot = ImmutableArray.CreateBuilder<string>();
         int remaining = MAX_LOCAL_CHARACTERS;
@@ -24,13 +43,13 @@ public sealed class PdfTextDocument
             snapshot.Add(Normalize(page));
         }
 
-        if (!snapshot.Any(page => page.Length > 0))
-        {
-            throw new InvalidDataException("The PDF contains no selectable text. Image-only scans require OCR.");
-        }
-
-        _pages = snapshot.ToImmutable();
+        return snapshot.ToImmutable();
     }
+
+    private bool HasText => _pages.Any(page => page.Length > 0);
+
+    /// <summary>Gets whether at least one physical page has no selectable text.</summary>
+    public bool HasEmptyPages => _pages.Any(page => page.Length == 0);
 
     /// <summary>Gets the number of physical pages, including pages without selectable text.</summary>
     public int PageCount => _pages.Length;

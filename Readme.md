@@ -120,6 +120,36 @@ The chart and dispatch note also have an original two-task GAIA-format manifest.
 dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/media/metadata.jsonl --output media-answers.jsonl --limit 2 --max-requests 6 --no-web
 ```
 
+### Read a scanned order and a departures board
+
+`ocr_read` reads printed English locally. For the dispatch scan, ask for a physical page. For the departures board, name the tool to request a trace of the recognized text. [Scanned order](examples/ocr/dispatch-scan.pdf) · [Departures screenshot](examples/ocr/departures.png)
+
+```sh
+dotnet run --project src/SimpleAgent -- ask --file examples/ocr/dispatch-scan.pdf --no-web "What is the order number on page 2 of the attached dispatch scan? Return only the order number."
+dotnet run --project src/SimpleAgent -- ask --file examples/ocr/departures.png --no-web "Use ocr_read to read the departures board locally. What time is the last train to York? Return the 24-hour time."
+```
+
+The inspector shows the selected page, crop dimensions and recognized lines. Here the last York service leaves at **21:47** from platform 4. The later **22:12** service goes to Leeds. This live example used one local OCR call, two model requests and 1,227 reported tokens.
+
+![Live OCR run with the full 720 × 405 board, the evidence rows for York and Leeds, and the final answer of 21:47.](docs/ocr-reader.png)
+
+#### Comparison with v0.12.0
+
+Both versions received the same two original GAIA-format tasks and the same files with web access disabled. The PDF contains two raster pages and zero selectable characters. The PNG is a screenshot of a sample station board. The comparison prompts leave tool selection to `gpt-5.4-mini`. [Exact questions and reference answers](examples/ocr/metadata.jsonl)
+
+| Task | v0.12.0 observed result | v0.13.0 observed result |
+| --- | --- | --- |
+| Read the order number on page 2 | PDF rejected before the first API call | `ocr_read` returned `Order number: NT-48271`. Answer **NT-48271**, 1,120 tokens |
+| Find the last train to York | `inspect_image` → **21:47**, 1,021 tokens | `inspect_image` → **21:47**, 1,275 tokens |
+
+The official GAIA scorer marked **1/2** correct on v0.12.0 and **2/2** on v0.13.0 for these fixtures. After refining the tool descriptions, one repeat of the original timetable question also chose the image preview (1,361 tokens). The explicit OCR example pictured above shows the alternate path on the same board. All runs together used 10 model requests and 6,004 reported tokens.
+
+After the GAIA scorer setup below, run the comparison tasks with a fresh output filename.
+
+```sh
+dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/ocr/metadata.jsonl --output ocr-predictions.jsonl --limit 2 --max-requests 8 --no-web
+```
+
 ### Find a paragraph or a labeled row in a Word document
 
 The dispatch brief contains a collection cutoff under **Evening handover** and a crate manifest under **Packing list**. Ask about either section using the local attachment. [Sample Word document](examples/docx/dispatch-brief.docx)
@@ -308,9 +338,13 @@ Downloads use a separate HTTP client with no API credentials, cookies or proxy. 
 
 The package limits are 2 MiB on disk, 16 MiB expanded, 512 ZIP entries and 4,194,304 XML characters per parsed part. The local index allows up to 4,096 passages and 200,000 characters including headings and locations. A query supports up to 120 characters. The API receives at most 1,200 characters per lookup and 4,096 characters of DOCX results across the task.
 
-**PDF tools** extract selectable text locally with PdfPig. Inputs are limited to 2 MiB, 32 physical pages and 200,000 extracted characters. The local parser rejects encrypted documents and scans without selectable text. Search is case-insensitive and treats consecutive whitespace as one space. It returns up to three matching pages, with at most 180 characters of context each. Page reads return up to 1,200 characters and a continuation offset for longer pages. Page numbers start at 1 and offsets start at 0. Across a task the combined PDF results, including headers, can contain up to 4,096 characters. The API receives the requested excerpts. The PDF bytes and embedded images stay on the machine. [PdfPig text extraction](https://github.com/UglyToad/PdfPig#reading-text-from-a-pdf)
+**PDF tools** extract selectable text locally with PdfPig. Inputs are limited to 2 MiB, 32 physical pages and 200,000 extracted characters. The local parser rejects encrypted documents. Local scans can use OCR. PDFs opened by HTTPS still require selectable text. Search is case-insensitive and treats consecutive whitespace as one space. It returns up to three matching pages, with at most 180 characters of context each. Page reads return up to 1,200 characters and a continuation offset for longer pages. Page numbers start at 1 and offsets start at 0. Across a task the combined PDF results, including headers, can contain up to 4,096 characters. The API receives the requested excerpts. The PDF bytes and embedded images stay on the machine. [PdfPig text extraction](https://github.com/UglyToad/PdfPig#reading-text-from-a-pdf)
 
 **Voice notes** support MP3 and integer PCM WAV, mono or stereo, sampled at 8–48 kHz. The reader decodes locally, measures the sample frames and rejects audio over 30 seconds before contacting OpenAI. Exactly 30 seconds is accepted. When the model calls `transcribe_audio`, the tool uploads only the decoded audio as a mono WAV to `/v1/audio/transcriptions`. Only the transcript is returned to the reasoning model. Once an upload is attempted, every later transcription call in that task returns a tool error, including after a timeout or provider failure. A new task has its own allowance. Trace recordings include the displayed transcript preview. [OpenAI file transcription](https://developers.openai.com/api/docs/guides/speech-to-text)
+
+**Local OCR** reads one physical PDF page or an original-resolution PNG or JPEG with Tesseract. Use page 1 for an image. An optional crop takes integer percentages measured from the top left of the upright picture (`left`, `top`, `width`, `height`). PDFium renders only the selected page at up to 2,000 pixels per side. The existing PDF and image input limits apply. Each task allows two recognition attempts and each result includes up to 12 lines and 1,200 characters of recognized text, plus its source header. A clipped excerpt is labeled in the trace. The OCR call sends only that text to the model. The separate `inspect_image` tool can still supply one preview when selected.
+
+NuGet restore supplies the English language data and native OCR packages. The release was exercised on Windows x64 with the Visual C++ runtime. For Linux and macOS, install the matching native dependencies described by the wrapper before running OCR. [TesseractOCR runtime setup](https://github.com/Sicos1977/TesseractOCR/blob/cda2ff66d7f1df87f7dfd391cbc6a131dc603447/README.md#linux-native-libraries) · [English language data](https://www.nuget.org/packages/Tesseract.Data.English/4.0.0)
 
 **Image inspection** validates PNG and JPEG locally before the first API call. The input limits are 2 MiB, 4 million pixels and 4,096 pixels per side. The reader applies image orientation, fits the first frame within 512 by 512 pixels and exports a metadata-free JPEG of at most 96 KiB. Only an actual `inspect_image` call submits those pixels, once per task, with `detail: low`. The console logs the preview dimensions and encoded size. Later model turns can still incur context charges. [OpenAI image inputs](https://developers.openai.com/api/docs/guides/images-vision)
 
@@ -384,6 +418,7 @@ dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --
 | v0.10.0 | 166 | 1,584 / 1,706 (92.8%) | 1,198 / 1,353 (88.5%) |
 | v0.11.0 | 183 | 1,727 / 1,851 (93.3%) | 1,399 / 1,591 (87.9%) |
 | v0.12.0 | 194 | 1,872 / 2,001 (93.6%) | 1,590 / 1,817 (87.5%) |
+| v0.13.0 | 199 | 2,032 / 2,173 (93.5%) | 1,705 / 1,954 (87.3%) |
 
 | v0.4.0 layer | Lines | Branches |
 | --- | ---: | ---: |
@@ -428,6 +463,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.13.0** adds local English OCR for scanned PDF pages and image regions, with line-by-line evidence in the inspector. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.13.0)
 
 **v0.12.0** adds local DOCX lookup with heading and table-row evidence, a Word fixture, and a two-task comparison with v0.11.0. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.12.0)
 

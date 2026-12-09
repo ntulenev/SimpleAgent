@@ -13,6 +13,11 @@
     <PackageReference Include="ExcelDataReader" />
     <PackageReference Include="NAudio.Core" />
     <PackageReference Include="NLayer" />
+    <PackageReference Include="PDFtoImage" />
+    <PackageReference Include="TesseractOCR" />
+    <PackageReference Include="Tesseract.Data.English" GeneratePathProperty="true" ExcludeAssets="all" />
+    <None Include="$(PkgTesseract_Data_English)/build/tessdata/eng.traineddata" Link="tessdata/eng.traineddata"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="PdfPig" />
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />

@@ -39,6 +39,11 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
             Detail("Attachment", $"{task.Attachment.Name} · DOCX · {word.PassageCount} searchable passages");
         }
 
+        if (task.Attachment?.Ocr is { IsPdf: true } scan)
+        {
+            Detail("Attachment", $"{task.Attachment.Name} · {scan.PageCount} PDF page(s) · local OCR available");
+        }
+
         if (task.Attachment?.Pdf is { } pdf)
         {
             Detail("Attachment", $"{task.Attachment.Name} · {pdf.PageCount} PDF page(s) · local text extraction");
@@ -110,7 +115,20 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
             Detail("Table", result.TableSummary);
         }
 
-        Detail(result.Error is null ? "Result" : "Tool error", result.Error ?? result.Output);
+        if (result.Call.Name == ToolNames.OCR_READ && result.Error is null)
+        {
+            string[] lines = result.Output.Split(LINE_FEED);
+            Detail("OCR", lines[0]);
+            foreach (string line in lines.Skip(1))
+            {
+                Detail("Evidence", line);
+            }
+        }
+        else
+        {
+            Detail(result.Error is null ? "Result" : "Tool error", result.Error ?? result.Output);
+        }
+
         Detail("Returned", $"{_stage.Elapsed.TotalMilliseconds:0.###} ms");
     }
 

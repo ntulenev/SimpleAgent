@@ -88,17 +88,42 @@ public sealed class Attachment
         return new Attachment(name, null, []) { Pdf = pdf };
     }
 
+    /// <summary>Attaches a PDF with at least one page that can be read using local OCR.</summary>
+    /// <param name="name">The source basename.</param>
+    /// <param name="source">The original PDF snapshot.</param>
+    /// <param name="text">The optional matching selectable text index.</param>
+    public static Attachment FromScannedPdf(string name, OcrSource source, PdfTextDocument? text = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(source);
+        if (!source.IsPdf || (text is not null && text.PageCount != source.PageCount))
+        {
+            throw new ArgumentException("Expected a PDF and matching physical pages.");
+        }
+
+        return new Attachment(name, null, []) { Ocr = source, Pdf = text };
+    }
+
+    /// <summary>Gets the validated local source available to the OCR reader.</summary>
+    public OcrSource? Ocr { get; private init; }
+
     /// <summary>Gets the searchable page text for a PDF attachment.</summary>
     public PdfTextDocument? Pdf { get; private init; }
 
     /// <summary>Associates a prepared image with the selected file.</summary>
     /// <param name="name">The source basename.</param>
     /// <param name="image">The bounded preview.</param>
-    public static Attachment FromImage(string name, ImagePreview image)
+    /// <param name="original">The original encoded image retained for local OCR.</param>
+    public static Attachment FromImage(string name, ImagePreview image, OcrSource? original = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(image);
-        return new Attachment(name, null, []) { Image = image };
+        if (original is { IsPdf: true })
+        {
+            throw new ArgumentException("Expected a source image.", nameof(original));
+        }
+
+        return new Attachment(name, null, []) { Image = image, Ocr = original };
     }
 
     /// <summary>Gets the image preview, when this attachment is a picture.</summary>

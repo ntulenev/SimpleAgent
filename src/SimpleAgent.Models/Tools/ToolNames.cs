@@ -13,6 +13,8 @@ public static class ToolNames
     public const string CALCULATOR = "calculator";
     /// <summary>Transcribes the selected voice note with OpenAI.</summary>
     public const string TRANSCRIBE_AUDIO = "transcribe_audio";
+    /// <summary>Recognizes printed text from one scan page or screenshot region.</summary>
+    public const string OCR_READ = "ocr_read";
     /// <summary>Supplies a reduced image for visual inspection.</summary>
     public const string INSPECT_IMAGE = "inspect_image";
     /// <summary>Finds a paragraph or table row in a Word attachment.</summary>
