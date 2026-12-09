@@ -68,7 +68,16 @@ internal static class Composition
             return new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
         });
         builder.Services.AddSingleton<RunTrace>();
-        builder.Services.AddSingleton<IRunObserver>(sp => sp.GetRequiredService<RunTrace>());
+        if (command.Evaluation?.Report is not null)
+        {
+            builder.Services.AddSingleton(sp => new EvaluationObserver(sp.GetRequiredService<RunTrace>()));
+            builder.Services.AddSingleton<IRunObserver>(sp => sp.GetRequiredService<EvaluationObserver>());
+        }
+        else
+        {
+            builder.Services.AddSingleton<IRunObserver>(sp => sp.GetRequiredService<RunTrace>());
+        }
+
         builder.Services.AddSingleton<IResponseProgress>(sp => sp.GetRequiredService<RunTrace>());
         builder.Services.AddSingleton<IModelClient, ResponsesClient>();
         builder.Services.AddSingleton<TranscriptionClient>();

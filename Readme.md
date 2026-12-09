@@ -415,7 +415,33 @@ dotnet run --project src/SimpleAgent -- eval gaia --dataset C:\data\GAIA\2023\va
 
 Each task starts a fresh model conversation. The default limits are two tasks and eight outbound OpenAI requests for the entire batch. An audio transcription consumes one of those requests. Each Responses API request can consume up to 1,024 output tokens and one hosted tool call. Use `--no-web` for attachment-only tasks. To select particular tasks, repeat `--id ID` and set `--limit` at least as large as the number of IDs. A request cap controls attempts; the monetary cost depends on input, output and hosted tools.
 
-The trace stays in the console. Each completed prediction is flushed to a **new** UTF-8 JSONL file with fields `task_id` and `model_answer`. Choose a fresh output path for each run. Labeled answers are scored locally after the batch. Hidden test answers produce submission rows only. Reference answers and annotator metadata are kept out of model requests. An unreadable supported attachment or a per-task turn limit produces an empty prediction for that task. Cancellation or an exhausted batch request budget preserves previously written rows.
+The trace stays in the console. Each completed prediction is flushed to a **new** UTF-8 JSONL file with fields `task_id` and `model_answer`. Choose a fresh output path for each run. By default, the official scorer checks labeled answers locally after the batch. Hidden test answers remain unscored. Reference answers and annotator metadata are kept out of model requests. An unreadable supported attachment or a per-task turn limit produces an empty prediction for that task. Cancellation or an exhausted batch request budget preserves previously written rows.
+
+### Inspect a GAIA evaluation report
+
+Pass `--report` with a fresh JSONL filename to see how each task reached its answer. The submission and report have separate paths. This example evaluates the rack audit with the same eight-turn budget used in the range comparison.
+
+```powershell
+$env:SimpleAgent__MaxTurns = '8'
+dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/table-range-hints/metadata.jsonl --limit 1 --max-requests 8 --no-web --output predictions.jsonl --report metrics.jsonl
+Get-Content metrics.jsonl | ForEach-Object { $_ | ConvertFrom-Json } | Format-Table task_id,status,correct,model_turns,response_tokens,tool_errors
+```
+
+With reporting enabled, the official scorer grades each labeled prediction locally. Each task gets a console summary and a flushed JSONL row. The `tools` array records the turn, name, source, status and any local error for each call. It includes hosted web searches reported in completed Responses and local tools that actually started. A tool request still pending on the final allowed turn does not count as an execution. The report uses the same model exchanges as the submission.
+
+| Report field | How to read it |
+| --- | --- |
+| `status`, `correct` | Execution and scoring are independent. A completed answer can be incorrect. Hidden labels or interrupted tasks have `correct: null`. If local grading fails, `scoring_error` records why. |
+| `started_turns`, `model_turns` | Model turns started and responses completed. A request blocked by the shared budget can start a turn without completing one. |
+| `response_tokens` | Sum of reported Responses API tokens. A task that fails before its first turn reports zero. Missing usage or an unfinished turn yields `null`. Transcription and hosted tool fees are outside this metric. |
+| `tool_errors`, `tools` | Count of failed or incomplete calls and their ordered details. A successful answer can include a recovered tool error. |
+| `model_answer`, `error` | The submitted prediction and any task-level failure message. An interrupted task has a null answer in the report and no submission row. |
+
+In an offline transport test, the agent used hosted search, called the calculator with an invalid operation and retried successfully. Its report showed three completed model turns, 21 fixture tokens and one tool error. Enabling the report produced identical request payloads and an identical submission file. A separate CLI check with a missing attachment exercised the official scorer. Its summary distinguishes an input failure from a tool error:
+
+```text
+Eval · missing-attachment · failed · incorrect · 0 turns · 0 Responses tokens · 0 tool errors · no tools
+```
 
 ### Preserve the requested answer format
 
@@ -599,6 +625,7 @@ dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --
 | v0.17.0 | 232 | 2,665 / 2,862 (93.1%) | 2,067 / 2,381 (86.8%) |
 | v0.19.0 | 239 | 2,783 / 2,980 (93.4%) | 2,105 / 2,421 (86.9%) |
 | v0.20.0 | 240 | 2,795 / 2,992 (93.4%) | 2,112 / 2,429 (86.9%) |
+| v0.21.0 | 246 | 2,906 / 3,103 (93.7%) | 2,176 / 2,495 (87.2%) |
 
 | v0.4.0 layer | Lines | Branches |
 | --- | ---: | ---: |
@@ -644,6 +671,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.21.0** adds an optional per-task GAIA report with local scores, tool errors, model turns and reported usage. [CLI example and field reference](#inspect-a-gaia-evaluation-report)
 
 **v0.20.0** adds worksheet bounds to listings and range errors. [Two-task comparison](#read-the-last-cell-of-a-wide-table)
 

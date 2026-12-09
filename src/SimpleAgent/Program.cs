@@ -62,7 +62,8 @@ internal static class Program
                     var session = host.Services.GetRequiredService<ConsoleSession>();
                     if (command.Evaluation is not null)
                     {
-                        await GaiaEvaluation.RunAsync(command, session, lifetime.ApplicationStopping);
+                        await GaiaEvaluation.RunAsync(command, session, host.Services.GetService<EvaluationObserver>(),
+                            lifetime.ApplicationStopping);
                     }
                     else
                     {
@@ -105,6 +106,7 @@ internal static class Program
           eval gaia --dataset path [--output path]  Evaluate a local Parquet or JSONL split
                     [--limit N] [--id ID]           Default 2 tasks; repeat --id to select tasks
                     [--max-requests N] [--no-web]   Default 8 model requests across the batch
+                    [--report metrics.jsonl]       Save per-task scores, tool calls, errors, turns and tokens
           demo [--plain]                            Replay a research task offline
           replay recording.jsonl [--plain]          Play a recorded run offline
           ask "question" [--file path] [--no-web]   Run a task with OpenAI

@@ -13,6 +13,19 @@ public sealed class ModelTurn
     /// <param name="tokens">Reported usage, or null when unavailable.</param>
     public ModelTurn(ResponseId id, IEnumerable<FunctionCall> calls, string answer, IEnumerable<SourceCitation> sources,
         int? tokens)
+        : this(id, calls, answer, sources, tokens, [])
+    {
+    }
+
+    /// <summary>Snapshots the model response, including the outcomes of hosted web searches.</summary>
+    /// <param name="id">The identifier used to continue this response.</param>
+    /// <param name="calls">Pending functions in provider order.</param>
+    /// <param name="answer">Visible text, including a refusal when present.</param>
+    /// <param name="sources">Formatted source references.</param>
+    /// <param name="tokens">Reported usage, or null when unavailable.</param>
+    /// <param name="searchStatuses">Provider statuses for hosted web searches observed in this response.</param>
+    public ModelTurn(ResponseId id, IEnumerable<FunctionCall> calls, string answer, IEnumerable<SourceCitation> sources,
+        int? tokens, IEnumerable<string> searchStatuses)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentNullException.ThrowIfNull(calls);
@@ -21,6 +34,13 @@ public sealed class ModelTurn
         if (tokens < 0)
         {
             throw new ArgumentOutOfRangeException(nameof(tokens));
+        }
+
+        ArgumentNullException.ThrowIfNull(searchStatuses);
+        SearchStatuses = [.. searchStatuses];
+        if (SearchStatuses.Any(string.IsNullOrWhiteSpace))
+        {
+            throw new ArgumentException("Expected a status for each hosted search.", nameof(searchStatuses));
         }
 
         Id = id;
@@ -54,6 +74,8 @@ public sealed class ModelTurn
     public string Answer { get; }
     /// <summary>Gets the cited sources.</summary>
     public ImmutableArray<SourceCitation> Sources { get; }
+    /// <summary>Gets the statuses of hosted searches reported in this completed response.</summary>
+    public ImmutableArray<string> SearchStatuses { get; }
     /// <summary>Gets the reported token count.</summary>
     public int? Tokens { get; }
 }

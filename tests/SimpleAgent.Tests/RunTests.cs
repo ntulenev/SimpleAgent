@@ -253,7 +253,13 @@ public sealed partial class RunTests
         using var session = new Session(handler, maxTurns: 1);
         try
         {
-            var labels = await GaiaEvaluation.RunBatchAsync(command, session.ConsoleSession, rows, default);
+            List<GaiaEvaluation.ScoredAnswer> labels = [];
+            Task<bool[]> Score(GaiaEvaluation.ScoredAnswer[] pairs, CancellationToken _)
+            {
+                labels.AddRange(pairs);
+                return Task.FromResult(pairs.Select(pair => pair.Answer == pair.Expected).ToArray());
+            }
+            await GaiaEvaluation.RunBatchAsync(command, session.ConsoleSession, rows, null, Score, default);
             Assert.Equal(["UNSEEN_LABEL", "True"], labels.Select(label => label.Expected));
             string[] lines = await File.ReadAllLinesAsync(output);
             Assert.Equal(["{\"task_id\":\"one\",\"model_answer\":\"One\"}",
@@ -271,7 +277,7 @@ public sealed partial class RunTests
                 Assert.Contains("number-only request, return just the number", instructions);
             });
             await Assert.ThrowsAsync<IOException>(() =>
-                GaiaEvaluation.RunBatchAsync(command, session.ConsoleSession, rows, default));
+                GaiaEvaluation.RunBatchAsync(command, session.ConsoleSession, rows, null, Score, default));
             Assert.Equal(3, handler.Requests.Count);
         }
         finally
@@ -556,7 +562,7 @@ public sealed partial class RunTests
     {
         public Session(HttpMessageHandler handler, int maxTurns = 6, int timeoutSeconds = 120, bool interactive = false,
             IReportWriter? reports = null, IWebDocumentReader? documents = null, IWebPageReader? pages = null,
-            IOcrReader? ocr = null)
+            IOcrReader? ocr = null, bool observeEvaluation = false)
         {
             var console = AnsiConsole.Create(new AnsiConsoleSettings
             {
@@ -569,9 +575,10 @@ public sealed partial class RunTests
             var options = Options.Create(new OpenAiOptions { ApiKey = "fixture", TimeoutSeconds = timeoutSeconds });
             var runOptions = Options.Create(new RunOptions { MaxTurns = maxTurns });
             var trace = new RunTrace(console);
+            Observer = new EvaluationObserver(trace);
             var runner = new AgentRunner(new ResponsesClient(_client, options, trace),
-                new Toolbox(new TranscriptionClient(_client, options, trace), reports, documents, pages, ocr, new ArchiveReader()), trace,
-                runOptions, Logger);
+                new Toolbox(new TranscriptionClient(_client, options, trace), reports, documents, pages, ocr,
+                    new ArchiveReader()), observeEvaluation ? Observer : trace, runOptions, Logger);
             ConsoleSession = new ConsoleSession(runner, trace, options);
         }
 
@@ -583,6 +590,7 @@ public sealed partial class RunTests
 
         public StringWriter Output { get; } = new();
         public ConsoleSession ConsoleSession { get; }
+        public EvaluationObserver Observer { get; }
         public RecordingLogger<AgentRunner> Logger { get; } = new();
         private readonly HttpClient _client;
     }
