@@ -99,6 +99,7 @@ internal static class Program
                     [--max-requests N] [--no-web]   Default 8 model requests across the batch
           demo [--plain]                            Replay a research task offline
           ask "question" [--file path] [--no-web]   Run a task with OpenAI
+                         [--out file.md]            Export a Markdown report to a new file
                          [--plain]                  Disable color and animation
 
         Set OPENAI_API_KEY for live tasks. Attach text (32 KiB), CSV/XLSX (4 MiB), PNG/JPEG or PDF (2 MiB).

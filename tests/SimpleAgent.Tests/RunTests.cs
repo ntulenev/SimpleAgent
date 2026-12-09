@@ -3,6 +3,8 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using SimpleAgent.Demo;
+using SimpleAgent.Abstractions;
+using SimpleAgent.Tools;
 using SimpleAgent.Evaluation;
 using SimpleAgent.Logic;
 using SimpleAgent.Hosting;
@@ -431,6 +433,46 @@ public sealed class RunTests
         }
     }
 
+    [Fact]
+    public async Task ExportPublishesOnlyToTheAuthorizedFileAndReturnsAReceiptAsync()
+    {
+        string directory = Directory.CreateTempSubdirectory().FullName;
+        string path = Path.Combine(directory, "trip.md");
+        try
+        {
+            var command = Command.Parse(["ask", "Save my report.", "--out", path, "--no-web"]);
+            var handler = new ScriptedHandler(Complete("save", Call("a", "write_report", """{"markdown":"# Trip"}""")),
+                Complete("answer", Message("Saved.")));
+            using var session = new Session(handler, reports: new MarkdownReportWriter(command.Report!));
+            await session.ConsoleSession.RunAsync(command, default);
+            Assert.Equal("# Trip", await File.ReadAllTextAsync(path));
+            var schema = handler.Requests[0].GetProperty("tools")[1];
+            Assert.Equal("write_report", schema.GetProperty("name").GetString());
+            Assert.Equal(["markdown"], schema.GetProperty("parameters").GetProperty("required").EnumerateArray()
+                .Select(p => p.GetString()));
+            Assert.DoesNotContain(directory, handler.Requests[0].ToString());
+            Assert.Contains("Saved trip.md", handler.Requests[1].GetProperty("input")[0].GetProperty("output").GetString());
+            Assert.Contains("6 UTF-8 bytes", session.Output.ToString());
+            Assert.Throws<IOException>(() => Command.Parse(["ask", "Again.", "--out", path]));
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [Fact]
+    public async Task AnAnswerWithoutARequestedExportCannotClaimCompletionAsync()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.md");
+        var command = Command.Parse(["ask", "Save.", "--out", path]);
+        using var session = new Session(new ScriptedHandler(Complete("answer", Message("Done."))),
+            reports: new MarkdownReportWriter(command.Report!));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.ConsoleSession.RunAsync(command, default));
+        Assert.False(File.Exists(path));
+        Assert.DoesNotContain("Completed", session.Output.ToString());
+    }
+
     private static object Call(string id, string name, string arguments) =>
         new { type = "function_call", call_id = id, name, arguments };
 
@@ -466,7 +508,8 @@ public sealed class RunTests
 
     private sealed class Session : IDisposable
     {
-        public Session(HttpMessageHandler handler, int maxTurns = 6, int timeoutSeconds = 120, bool interactive = false)
+        public Session(HttpMessageHandler handler, int maxTurns = 6, int timeoutSeconds = 120, bool interactive = false,
+            IReportWriter? reports = null)
         {
             var console = AnsiConsole.Create(new AnsiConsoleSettings
             {
@@ -479,7 +522,8 @@ public sealed class RunTests
             var options = Options.Create(new OpenAiOptions { ApiKey = "fixture", TimeoutSeconds = timeoutSeconds });
             var runOptions = Options.Create(new RunOptions { MaxTurns = maxTurns });
             var trace = new RunTrace(console);
-            var runner = new AgentRunner(new ResponsesClient(_client, options, trace), new Toolbox(), trace,
+            var runner = new AgentRunner(new ResponsesClient(_client, options, trace),
+                reports is null ? new Toolbox() : new Toolbox(reports), trace,
                 runOptions, Logger);
             ConsoleSession = new ConsoleSession(runner, trace, options);
         }

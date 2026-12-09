@@ -1,4 +1,5 @@
 using SimpleAgent.Evaluation;
+using SimpleAgent.Storage;
 
 namespace SimpleAgent.Hosting;
 
@@ -10,6 +11,7 @@ namespace SimpleAgent.Hosting;
 /// <param name="Plain">Whether to disable terminal animation and color.</param>
 internal sealed record Command(string Question, bool Demo, string? File, bool Web, bool Plain)
 {
+    internal OutputFile? Report { get; init; }
     internal GaiaOptions? Evaluation { get; init; }
 
     internal static Command Parse(string[] args)
@@ -29,6 +31,7 @@ internal sealed record Command(string Question, bool Demo, string? File, bool We
         bool web = true;
         bool plain = false;
         string? file = null;
+        OutputFile? report = null;
         List<string> words = [];
         for (int i = 1; i < args.Length; i++)
         {
@@ -39,6 +42,10 @@ internal sealed record Command(string Question, bool Demo, string? File, bool We
                     break;
                 case "--no-web" when !demo:
                     web = false;
+                    break;
+                case "--out" when !demo && report is null && i + 1 < args.Length
+                    && !args[i + 1].StartsWith("--", StringComparison.Ordinal):
+                    report = new OutputFile(args[++i], ".md");
                     break;
                 case "--file" when !demo && file is null && i + 1 < args.Length
                     && !args[i + 1].StartsWith("--", StringComparison.Ordinal):
@@ -62,7 +69,7 @@ internal sealed record Command(string Question, bool Demo, string? File, bool We
             throw new ArgumentException("Supply a question after 'ask'.");
         }
 
-        return new(question, demo, file, web, plain);
+        return new(question, demo, file, web, plain) { Report = report };
     }
 
     private const string DEMO_QUESTION =

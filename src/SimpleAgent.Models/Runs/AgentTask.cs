@@ -12,7 +12,9 @@ public sealed class AgentTask
     /// <param name="web">Whether the provider may search the web.</param>
     /// <param name="attachment">The optional document snapshot.</param>
     /// <param name="answerOnly">Whether the answer is used for exact-match evaluation.</param>
-    public AgentTask(string question, bool web, Attachment? attachment, bool answerOnly = false)
+    /// <param name="exportReport">Whether the user supplied a report destination.</param>
+    public AgentTask(string question, bool web, Attachment? attachment, bool answerOnly = false,
+        bool exportReport = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(question);
         Question = question;
@@ -46,6 +48,11 @@ public sealed class AgentTask
             tools.Add(ToolNames.TABLE_LIST);
             tools.Add(ToolNames.TABLE_READ);
             tools.Add(ToolNames.TABLE_QUERY);
+        }
+
+        if (exportReport)
+        {
+            tools.Add(ToolNames.WRITE_REPORT);
         }
 
         Tools = tools.ToImmutable();

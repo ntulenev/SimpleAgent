@@ -9,6 +9,7 @@ using SimpleAgent.Abstractions;
 using SimpleAgent.Logic;
 using SimpleAgent.OpenAI;
 using SimpleAgent.Terminal;
+using SimpleAgent.Tools;
 using Spectre.Console;
 
 namespace SimpleAgent.Hosting;
@@ -62,7 +63,8 @@ internal static class Composition
         builder.Services.AddSingleton<IRunObserver>(sp => sp.GetRequiredService<RunTrace>());
         builder.Services.AddSingleton<IResponseProgress>(sp => sp.GetRequiredService<RunTrace>());
         builder.Services.AddSingleton<IModelClient, ResponsesClient>();
-        builder.Services.AddSingleton<ILocalTools, Toolbox>();
+        builder.Services.AddSingleton<ILocalTools>(_ => command.Report is { } report
+            ? new Toolbox(new MarkdownReportWriter(report)) : new Toolbox());
         builder.Services.AddSingleton<ConsoleSession>();
         builder.Services.AddSingleton<AgentRunner>();
         return builder.Build();
