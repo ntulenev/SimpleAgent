@@ -34,6 +34,8 @@ public sealed class ResponsesClient : IModelClient
         ArgumentNullException.ThrowIfNull(task);
         bool directDocument = continuation is null && task.Tools.Contains(ToolNames.OPEN_DOCUMENT) &&
             DocumentLink.IsMatch(task.Question);
+        bool linkedPage = continuation is null && task.Tools.Contains(ToolNames.READ_WEB_PAGE) &&
+            MentionsWebPage(task.Question);
         bool readingDocument = continuation?.Outputs.Any(result => result.DocumentSource is not null) == true;
         var payload = new Dictionary<string, object>
         {
@@ -41,7 +43,7 @@ public sealed class ResponsesClient : IModelClient
             ["instructions"] = INSTRUCTIONS + (task.AnswerOnly ? EVALUATION_FORMAT : DISPLAY_FORMAT),
             ["input"] = continuation is null ? task.Question : continuation.Outputs.Select(result =>
                 new { type = "function_call_output", call_id = result.Call.Id.Value, output = ToolOutput(result) }),
-            ["tools"] = Toolbox.Definitions(task, includeSearch: !directDocument && !readingDocument),
+            ["tools"] = Toolbox.Definitions(task, includeSearch: !directDocument && !linkedPage && !readingDocument),
             ["max_output_tokens"] = MAX_OUTPUT_TOKENS,
             ["max_tool_calls"] = MAX_HOSTED_CALLS_PER_TURN,
             ["stream"] = true,
@@ -155,6 +157,14 @@ public sealed class ResponsesClient : IModelClient
         }
     }
 
+    private static bool MentionsWebPage(string question) => WebLink.Matches(question).Any(match =>
+        Uri.TryCreate(match.Value.TrimEnd(SentencePunctuation), UriKind.Absolute, out var link) &&
+        Path.GetExtension(link.AbsolutePath).ToLowerInvariant() is "" or ".html" or ".htm"
+            or ".php" or ".asp" or ".aspx");
+
+    private static readonly char[] SentencePunctuation = ['.', ',', ';', '!', ')', ']'];
+    private static readonly Regex WebLink = new("""https://[^\s<>"']+""",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
     private static readonly Regex DocumentLink = new(
         """https://[^/\s<>"']+/[^\s<>"'?#]*\.(?:pdf|csv|xlsx)(?=[?#\s)\]>"',;!]|\.(?:\s|$)|$)""",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -162,6 +172,9 @@ public sealed class ResponsesClient : IModelClient
         Answer the user's task concisely in English and respect the requested answer format.
         Use calculator for arithmetic, web_search for external facts when available, and read_file
         for questions about text. For spreadsheets, inspect sheets and headers and use table_query for aggregations.
+        To look up a row, passage or download on a supplied HTML page, first call read_web_page with the URL
+        and a short literal label from the question. For a linked spreadsheet, pass the returned link to
+        open_document even if the URL has no extension. Read the requested cell using its document handle.
         For a direct public PDF, CSV or XLSX URL, call open_document first when available, then use its
         handle with the PDF or table reader. For an explicit A1 address, use table_read with that single cell
         as the range. Do not infer the physical column from a header label.

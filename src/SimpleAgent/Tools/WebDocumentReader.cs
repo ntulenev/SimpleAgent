@@ -6,7 +6,7 @@ using SimpleAgent.Models.Documents;
 namespace SimpleAgent.Tools;
 
 /// <summary>Streams public PDF and spreadsheet downloads into the existing bounded attachment readers.</summary>
-internal sealed class WebDocumentReader : IWebDocumentReader, IDisposable
+internal sealed class WebDocumentReader : IWebDocumentReader, IWebPageReader, IDisposable
 {
     internal WebDocumentReader() : this(new SocketsHttpHandler
     {
@@ -16,13 +16,24 @@ internal sealed class WebDocumentReader : IWebDocumentReader, IDisposable
     internal WebDocumentReader(HttpMessageHandler transport) => _http = new HttpClient(transport);
 
     /// <inheritdoc/>
-    public async Task<WebDocument> ReadAsync(Uri url, CancellationToken token)
+    public Task<WebDocument> ReadAsync(Uri url, CancellationToken token) =>
+        DownloadAsync(url, (final, content, ct) => ParseDocumentAsync(url, final, content, ct), token);
+
+    /// <inheritdoc/>
+    public Task<WebPageExcerpt> ReadPageAsync(Uri url, string find, CancellationToken token)
+    {
+        HtmlPageReader.ValidateFind(find);
+        return DownloadAsync(url, (final, content, ct) => HtmlPageReader.ReadAsync(final, content, find, ct), token);
+    }
+
+    private async Task<T> DownloadAsync<T>(Uri url, Func<Uri, HttpContent, CancellationToken, Task<T>> read,
+        CancellationToken token)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(DownloadTimeout);
         try
         {
-            return await DownloadAsync(url, deadline.Token);
+            return await FollowRedirectsAsync(url, read, deadline.Token);
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
@@ -30,7 +41,8 @@ internal sealed class WebDocumentReader : IWebDocumentReader, IDisposable
         }
     }
 
-    private async Task<WebDocument> DownloadAsync(Uri requested, CancellationToken token)
+    private async Task<T> FollowRedirectsAsync<T>(Uri requested,
+        Func<Uri, HttpContent, CancellationToken, Task<T>> read, CancellationToken token)
     {
         Uri url = requested;
         for (int redirects = 0; redirects <= MAX_REDIRECTS; redirects++)
@@ -46,30 +58,40 @@ internal sealed class WebDocumentReader : IWebDocumentReader, IDisposable
             }
 
             response.EnsureSuccessStatusCode();
-            var content = response.Content;
-            string name = DocumentName(requested, url, content.Headers);
-            string extension = Path.GetExtension(name).ToLowerInvariant();
-            int limit = extension == PDF ? PdfReader.MAX_BYTES : SpreadsheetReader.MAX_BYTES;
-            if (content.Headers.ContentLength > limit || content.Headers.ContentEncoding.Count > 0)
-            {
-                throw new InvalidDataException("The document exceeds its byte limit or uses an unsupported encoding.");
-            }
-
-            using var body = await content.ReadAsStreamAsync(token);
-            byte[] buffer = new byte[limit + 1];
-            int length = await body.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, token);
-            if (length == 0 || length > limit)
-            {
-                throw new InvalidDataException($"Choose a nonempty {extension} document up to {limit:N0} bytes.");
-            }
-
-            using var file = new MemoryStream(buffer, 0, length, writable: false);
-            var attachment = extension == PDF ? await PdfReader.LoadAsync(file, name, token) :
-                await SpreadsheetReader.LoadAsync(file, name, extension == CSV, token);
-            return new WebDocument(url, attachment);
+            return await read(url, response.Content, token);
         }
 
         throw new InvalidDataException("Too many document redirects.");
+    }
+
+    private static async Task<WebDocument> ParseDocumentAsync(Uri requested, Uri final, HttpContent content,
+        CancellationToken token)
+    {
+        string name = DocumentName(requested, final, content.Headers);
+        string extension = Path.GetExtension(name).ToLowerInvariant();
+        int limit = extension == PDF ? PdfReader.MAX_BYTES : SpreadsheetReader.MAX_BYTES;
+        using var file = await ReadBodyAsync(content, limit, token);
+        var attachment = extension == PDF ? await PdfReader.LoadAsync(file, name, token) :
+            await SpreadsheetReader.LoadAsync(file, name, extension == CSV, token);
+        return new WebDocument(final, attachment);
+    }
+
+    internal static async Task<MemoryStream> ReadBodyAsync(HttpContent content, int limit, CancellationToken token)
+    {
+        if (content.Headers.ContentLength > limit || content.Headers.ContentEncoding.Count > 0)
+        {
+            throw new InvalidDataException("The response exceeds its byte limit or uses an unsupported encoding.");
+        }
+
+        using var body = await content.ReadAsStreamAsync(token);
+        byte[] buffer = new byte[limit + 1];
+        int length = await body.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, token);
+        if (length == 0 || length > limit)
+        {
+            throw new InvalidDataException($"Choose a nonempty response up to {limit:N0} bytes.");
+        }
+
+        return new MemoryStream(buffer, 0, length, writable: false);
     }
 
     private static string DocumentName(Uri requested, Uri final, HttpContentHeaders headers)

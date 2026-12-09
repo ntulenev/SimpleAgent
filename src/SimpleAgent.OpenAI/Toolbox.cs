@@ -25,11 +25,14 @@ public sealed class Toolbox : ILocalTools
     /// <param name="transcription">The audio transcription transport.</param>
     /// <param name="reports">The report writer when export is enabled.</param>
     /// <param name="documents">The public document reader when web access is enabled.</param>
-    public Toolbox(TranscriptionClient transcription, IReportWriter? reports, IWebDocumentReader? documents = null)
+    /// <param name="pages">The static HTML reader when web access is enabled.</param>
+    public Toolbox(TranscriptionClient transcription, IReportWriter? reports, IWebDocumentReader? documents = null,
+        IWebPageReader? pages = null)
     {
         ArgumentNullException.ThrowIfNull(transcription);
         _transcription = transcription;
         _documents = documents;
+        _pages = pages;
         _reports = reports;
     }
 
@@ -42,6 +45,10 @@ public sealed class Toolbox : ILocalTools
             ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE => PdfFunctions.Definition(name,
                 task.Documents is null ? task.Attachment!.Pdf!.PageCount : null,
                 task.Documents?.Handles(name, task.Attachment)),
+            ToolNames.READ_WEB_PAGE => Function(name,
+                "Read one excerpt from a public HTTPS HTML page. Use a short literal phrase: for a table, the row " +
+                "label; for a download, the visible link label. Returns its section, row or passage and matching URLs.",
+                new { url = new { type = "string" }, find = new { type = "string" } }, ["url", "find"]),
             ToolNames.OPEN_DOCUMENT => Function(name,
                 "Open a direct public HTTPS PDF, CSV or XLSX link. Returns a document handle. " +
                 "Use the PDF or table functions on the next turn to inspect its contents.",
@@ -122,9 +129,9 @@ public sealed class Toolbox : ILocalTools
         ArgumentNullException.ThrowIfNull(call);
         ArgumentNullException.ThrowIfNull(allowance);
         token.ThrowIfCancellationRequested();
-        if (call.Name == ToolNames.OPEN_DOCUMENT)
+        if (call.Name is ToolNames.OPEN_DOCUMENT or ToolNames.READ_WEB_PAGE)
         {
-            return await OpenDocumentAsync(call, allowance, token);
+            return await ReadWebAsync(call, allowance, token);
         }
 
         if (call.Name != ToolNames.TRANSCRIBE_AUDIO)
@@ -158,10 +165,10 @@ public sealed class Toolbox : ILocalTools
         return await _transcription.TranscribeAsync(call, audio, token);
     }
 
-    private async Task<ToolExecution> OpenDocumentAsync(FunctionCall call, AttachmentAllowance allowance,
+    private async Task<ToolExecution> ReadWebAsync(FunctionCall call, AttachmentAllowance allowance,
         CancellationToken token)
     {
-        if (!allowance.WebDocumentsEnabled || _documents is null)
+        if (!allowance.WebDocumentsEnabled)
         {
             return ToolExecution.Failed(call, "Web document access is disabled.");
         }
@@ -176,6 +183,22 @@ public sealed class Toolbox : ILocalTools
             }
 
             var url = new UriBuilder(address) { Fragment = string.Empty }.Uri;
+            if (call.Name == ToolNames.READ_WEB_PAGE)
+            {
+                string find = args.RootElement.Required("find");
+                if (_pages is null || !allowance.TryReadPage())
+                {
+                    return ToolExecution.Failed(call, "The page reader is unavailable or its three reads have been used.");
+                }
+
+                return ToolExecution.FromPage(call, await _pages.ReadPageAsync(url, find, token));
+            }
+
+            if (_documents is null)
+            {
+                return ToolExecution.Failed(call, "Web document access is disabled.");
+            }
+
             var catalog = allowance.Documents;
             string? handle = catalog.Find(url);
             if (handle is null)
@@ -233,6 +256,7 @@ public sealed class Toolbox : ILocalTools
         };
     }
 
+    private readonly IWebPageReader? _pages;
     private readonly IWebDocumentReader? _documents;
     private readonly TranscriptionClient? _transcription;
     private readonly IReportWriter? _reports;
