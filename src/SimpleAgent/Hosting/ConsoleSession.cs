@@ -21,13 +21,14 @@ internal sealed class ConsoleSession
         _model = options.Value.Model;
     }
 
-    internal async Task RunAsync(Command command, CancellationToken token)
+    internal async Task<RunResult> RunAsync(Command command, CancellationToken token)
     {
         var attachment = command.File is null ? null : await AttachmentReader.LoadAsync(command.File, token);
-        var task = new AgentTask(command.Question, command.Web, attachment);
+        var task = new AgentTask(command.Question, command.Web, attachment, command.Evaluation is not null);
         _trace.Begin(command, task, _model);
         var result = await _trace.WaitAsync(() => _runner.RunAsync(task, token));
         _trace.Finish(result);
+        return result;
     }
 
     private readonly AgentRunner _runner;

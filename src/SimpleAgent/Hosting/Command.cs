@@ -1,3 +1,5 @@
+using SimpleAgent.Evaluation;
+
 namespace SimpleAgent.Hosting;
 
 /// <summary>Describes a single terminal invocation and its permitted tools.</summary>
@@ -8,11 +10,19 @@ namespace SimpleAgent.Hosting;
 /// <param name="Plain">Whether to disable terminal animation and color.</param>
 internal sealed record Command(string Question, bool Demo, string? File, bool Web, bool Plain)
 {
+    internal GaiaOptions? Evaluation { get; init; }
+
     internal static Command Parse(string[] args)
     {
+        if (args is ["eval", "gaia", .. var arguments])
+        {
+            var evaluation = GaiaOptions.Parse(arguments);
+            return new Command(string.Empty, false, null, evaluation.Web, evaluation.Plain) { Evaluation = evaluation };
+        }
+
         if (args.Length == 0 || args[0] is not ("demo" or "ask"))
         {
-            throw new ArgumentException("Choose 'demo' or 'ask'. See --help for examples.");
+            throw new ArgumentException("Choose 'demo', 'ask' or 'eval gaia'. See --help for examples.");
         }
 
         bool demo = args[0] == "demo";

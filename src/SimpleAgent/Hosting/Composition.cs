@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using SimpleAgent.Demo;
+using SimpleAgent.Evaluation;
 using SimpleAgent.Abstractions;
 using SimpleAgent.Logic;
 using SimpleAgent.OpenAI;
@@ -46,8 +47,17 @@ internal static class Composition
             ColorSystem = plain ? ColorSystemSupport.NoColors : ColorSystemSupport.Detect
         }));
         builder.Logging.AddDebug();
-        builder.Services.AddSingleton(_ => new HttpClient(command.Demo ? new ReplayHandler(!plain) :
-            new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = Timeout.InfiniteTimeSpan });
+        builder.Services.AddSingleton(_ =>
+        {
+            HttpMessageHandler handler = command.Demo ? new ReplayHandler(!plain) :
+                new HttpClientHandler { AllowAutoRedirect = false };
+            if (command.Evaluation is { } evaluation)
+            {
+                handler = new EvaluationBudget(evaluation.MaxRequests, handler);
+            }
+
+            return new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+        });
         builder.Services.AddSingleton<RunTrace>();
         builder.Services.AddSingleton<IRunObserver>(sp => sp.GetRequiredService<RunTrace>());
         builder.Services.AddSingleton<IResponseProgress>(sp => sp.GetRequiredService<RunTrace>());

@@ -6,3 +6,5 @@ TestResults/
 *.user
 .env
 .env.*
+gaia-answers.jsonl
+.venv/
