@@ -90,6 +90,8 @@ An HTTP 401 points to the key. An HTTP 429 points to quota or rate limits. A tru
 
 ## Build and verification
 
+In Visual Studio 2026 with the .NET 10 SDK installed, open `SimpleAgent.slnx` and choose **Build → Rebuild Solution**. The first build restores the compiler API package for the repository analyzer along with the application dependencies.
+
 ```sh
 dotnet build SimpleAgent.slnx -c Release
 dotnet test SimpleAgent.slnx -c Release --no-build
@@ -97,6 +99,8 @@ pwsh -NoProfile -File build/verify-rules.ps1
 dotnet publish src/SimpleAgent -c Release -o ./bin/publish
 dotnet ./bin/publish/SimpleAgent.dll demo
 ```
+
+In a Visual Studio Developer PowerShell, run `./build/verify-rules.ps1 -MSBuildPath (Get-Command MSBuild.exe).Source` to exercise the same compiler checks with Visual Studio's MSBuild.
 
 The published application is framework-dependent and runs with the .NET 10 runtime. The test suite uses an in-memory HTTP transport. It covers streamed responses, continuation IDs, multiple function calls, tool recovery, cancellation, limits, attachment validation, arithmetic, API failures and the offline replay.
 
@@ -117,7 +121,7 @@ Two live smoke tasks were verified for v0.1.0 using `gpt-5.4-mini`.
 | `src/SimpleAgent/Tools` | Tool schemas, calculator and document snapshot. |
 | `src/SimpleAgent/Terminal` | Spectre.Console timeline, live status and answer rendering. |
 | `src/SimpleAgent/Demo` | Embedded, synthetic SSE fixtures and offline HTTP handler. |
-| `build/AgentRules` | Shared Roslyn diagnostics, compiled against the selected .NET SDK. |
+| `build/AgentRules` | Shared Roslyn diagnostics targeting .NET Standard 2.0 with a private compiler API package reference. |
 | `tests/SimpleAgent.Tests` | xUnit tests for the agent, transport and tools. |
 
 The Generic Host reads raw configuration in `Hosting/Composition.cs`, validates it on startup and supplies required `IOptions<AgentOptions>` dependencies. Shared MSBuild imports enable XML documentation and attach error-level Roslyn checks. The documentation checks cover handwritten types of every visibility and public methods, including those on internal types. They check summaries or inherited contracts, parameter names, indentation, line length and multiline XML tag layout. Test projects opt out of documentation after MSBuild evaluates `IsTestProject`.
@@ -125,5 +129,7 @@ The Generic Host reads raw configuration in `Hosting/Composition.cs`, validates 
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.1.1** fixes the Visual Studio build of the shared analyzer. Both the IDE and the .NET CLI resolve the same Roslyn API from NuGet. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.1.1)
 
 **v0.1.0** introduces the live run inspector, OpenAI web search, local arithmetic, text attachments and the offline portfolio demo. The implementation branch is `feature/observable-console-agent`. Releases use a merge commit on `main` and an annotated SemVer tag on that commit. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.1.0)

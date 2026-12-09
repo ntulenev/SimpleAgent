@@ -1,23 +1,25 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(RoslynTargetsPath)/bincore/Microsoft.CodeAnalysis.dll" Private="false" />
-    <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(RoslynTargetsPath)/bincore/Microsoft.CodeAnalysis.CSharp.dll" Private="false" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
   </ItemGroup>
   <!-- Compile a bootstrap copy so the normal compilation checks the analyzer itself. -->
-  <Target Name="BootstrapAgentRules" BeforeTargets="CoreCompile"
+  <Target Name="BootstrapAgentRules" Condition="'$(DesignTimeBuild)' != 'true'"
           Inputs="@(Compile);$(MSBuildProjectFullPath)" Outputs="$(IntermediateOutputPath)bootstrap/AgentRules.dll">
     <MakeDir Directories="$(IntermediateOutputPath)bootstrap" />
     <Csc Sources="@(Compile)" References="@(ReferencePathWithRefAssemblies)"
          OutputAssembly="$(IntermediateOutputPath)bootstrap/AgentRules.dll"
          TargetType="Library" Nullable="enable" LangVersion="$(LangVersion)"
-         NoStandardLib="true" Deterministic="true" />
+         NoConfig="true" NoStandardLib="true" Deterministic="true" DisabledWarnings="$(NoWarn)" />
   </Target>
   <Target Name="CheckAgentRules" BeforeTargets="CoreCompile" DependsOnTargets="BootstrapAgentRules">
     <ItemGroup>
-      <Analyzer Include="$(IntermediateOutputPath)bootstrap/AgentRules.dll" />
+      <Analyzer Include="$(IntermediateOutputPath)bootstrap/AgentRules.dll"
+                Condition="'$(DesignTimeBuild)' != 'true' or Exists('$(IntermediateOutputPath)bootstrap/AgentRules.dll')" />
     </ItemGroup>
   </Target>
 </Project>

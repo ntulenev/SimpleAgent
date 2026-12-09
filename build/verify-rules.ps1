@@ -1,4 +1,6 @@
 # Build temporary consumers under the repository so the real MSBuild imports apply.
+param([string]$MSBuildPath)
+
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -8,7 +10,11 @@ $probe = Join-Path $parent ([Guid]::NewGuid().ToString('N'))
 
 function Invoke-Probe([bool]$testProject, [string[]]$expected) {
     $project = Join-Path $probe 'Probe.csproj'
-    $output = & dotnet build $project -c Release --nologo "-p:ProbeIsTest=$testProject" 2>&1
+    if ($MSBuildPath) {
+        $output = & $MSBuildPath $project -restore -nologo -p:Configuration=Release "-p:ProbeIsTest=$testProject" 2>&1
+    } else {
+        $output = & dotnet build $project -c Release --nologo "-p:ProbeIsTest=$testProject" 2>&1
+    }
     $code = $LASTEXITCODE
     $log = $output -join [Environment]::NewLine
     if ($expected.Length -eq 0) {

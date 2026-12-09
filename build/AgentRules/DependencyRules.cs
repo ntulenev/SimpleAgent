@@ -67,7 +67,7 @@ internal static class DependencyRules
 
         string ns = type.ContainingNamespace.ToDisplayString();
         if (ns == "Microsoft.Extensions.Logging.Abstractions" && type.Name is "NullLogger" or "NullLoggerFactory"
-            || symbol is IMethodSymbol { Name: "GetService", TypeArguments: [var logger] } && IsLogger(logger))
+            || symbol is IMethodSymbol { Name: "GetService", Arity: 1 } method && IsLogger(method.TypeArguments[0]))
         {
             context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.Logger, name.GetLocation()));
         }
@@ -78,7 +78,8 @@ internal static class DependencyRules
         {
             var globals = context.Options.AnalyzerConfigOptionsProvider.GlobalOptions;
             if (!globals.TryGetValue("build_property.MSBuildProjectDirectory", out string? root)
-                || Path.GetRelativePath(root, name.SyntaxTree.FilePath) != Path.Combine("Hosting", "Composition.cs"))
+                || !string.Equals(Path.GetFullPath(name.SyntaxTree.FilePath),
+                    Path.Combine(root, "Hosting", "Composition.cs"), PathComparison))
             {
                 context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.Configuration, name.GetLocation()));
             }
@@ -144,4 +145,7 @@ internal static class DependencyRules
 
         return false;
     }
+
+    private static readonly StringComparison PathComparison = Path.DirectorySeparatorChar == '\\'
+        ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 }
