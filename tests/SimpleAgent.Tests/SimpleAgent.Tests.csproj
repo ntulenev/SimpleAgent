@@ -21,6 +21,10 @@
           CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../examples/table-join/deliveries.zip" Link="archives/deliveries.zip"
           CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../examples/data-query/orders.csv" Link="tables/monthly-orders.csv"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../examples/data-query/regional-sales.zip" Link="archives/regional-sales.zip"
+          CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/SimpleAgent/SimpleAgent.csproj" />
   </ItemGroup>
 </Project>

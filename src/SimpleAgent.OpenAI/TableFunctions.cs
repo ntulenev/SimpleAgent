@@ -175,7 +175,7 @@ internal static class TableFunctions
     }
 
     internal static (TableSheet Sheet, CellRange Range, string Source) ReadSource(JsonElement input,
-        Attachment? local, DocumentCatalog? catalog)
+        Attachment? local, DocumentCatalog? catalog, bool includeFileName = false)
     {
         var handle = DocumentHandle.Parse(input.Required("document"));
         var file = handle == DocumentHandle.Local ? local : catalog?.ResolveFile(handle);
@@ -186,7 +186,8 @@ internal static class TableFunctions
 
         var sheet = FindSheet(file, input.Required("sheet"));
         var range = CellRange.Resolve(input.GetProperty("range").GetString(), sheet.Rows, sheet.Columns);
-        return (sheet, range, $"{handle.Value}/{sheet.Name}!{range}");
+        string origin = includeFileName ? $"{handle.Value}/{file.Name}" : handle.Value;
+        return (sheet, range, $"{origin}/{sheet.Name}!{range}");
     }
 
     internal static TableSheet FindSheet(Attachment file, string name) =>

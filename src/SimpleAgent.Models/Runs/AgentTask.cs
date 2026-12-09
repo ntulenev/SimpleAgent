@@ -72,6 +72,7 @@ public sealed class AgentTask
             tools.Add(ToolNames.TABLE_QUERY);
             tools.Add(ToolNames.TABLE_COMPARE);
             tools.Add(ToolNames.TABLE_JOIN);
+            tools.Add(ToolNames.DATA_QUERY);
         }
 
         if (exportReport)
@@ -117,6 +118,7 @@ public sealed class AgentTask
             tools.Add(ToolNames.TABLE_QUERY);
             tools.Add(ToolNames.TABLE_COMPARE);
             tools.Add(ToolNames.TABLE_JOIN);
+            tools.Add(ToolNames.DATA_QUERY);
         }
 
         if (Attachment?.Archive is not null && documents.HandlesFor(ToolNames.READ_FILE, null).Length > 0)

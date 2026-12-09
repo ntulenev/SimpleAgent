@@ -10,6 +10,7 @@
     <ProjectReference Include="../SimpleAgent.Models/SimpleAgent.Models.csproj" />
     <PackageReference Include="Microsoft.Playwright" />
     <EmbeddedResource Include="Tools/Interactive/page-evidence.js" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
     <PackageReference Include="AngleSharp" />
     <PackageReference Include="DocumentFormat.OpenXml" />
     <PackageReference Include="ExcelDataReader" />

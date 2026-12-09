@@ -141,6 +141,36 @@ The inspector showed `orders.csv` opening as `zip1` and `shipments.xlsx` as `zip
 
 The tool applied `left.DeliveredOn > 2024-06-01` to the joined rows and counted orders by `right.Carrier`. Kestrel had three late deliveries and Larch had one. The scorer accepted **Kestrel, 3** on this original Level 2-style task. The run used eight model requests, ten local calls and 12,796 reported tokens with `gpt-5.4-mini`. Two earlier `table_read` calls requested out-of-range cells. The model corrected the ranges and completed the join.
 
+### Query two worksheets with SQL
+
+Which region lost the most revenue between consecutive calendar months? The agent opens the sales workbook and store directory from the ZIP, maps each store to a region, and totals revenue by region and month. A window function finds the preceding observation. The query checks that it belongs to the preceding calendar month so gaps do not count as declines.
+
+```powershell
+$env:SimpleAgent__MaxTurns = "8"
+dotnet run --project src/SimpleAgent -- ask "Which region had the largest revenue drop from the immediately preceding calendar month? Sum stores by region. Return the region and the positive dollar amount." --file examples/data-query/regional-sales.zip --no-web
+```
+
+The inspector shows the files behind `t1` and `t2`, the executed SQL, its column names and the returned row. In this example, Harbor's total fell from $900 in March to $520 in April.
+
+![Live console excerpt showing the Sales and CSV inputs, the query that checks consecutive months, and the result Harbor | 380.](docs/data-query.png)
+
+#### Comparison with v0.23.0
+
+Each release ran the same two locally authored tasks once with `gpt-5.4-mini`, web access disabled, eight model turns per task and a batch cap of 16 requests. The official GAIA scorer accepted **0/2 on v0.23.0** and **2/2 on v0.24.0**. These measurements cover the two bundled examples.
+
+| Task | v0.23.0 answer | v0.24.0 answer | Model turns, old → new | Responses tokens, old → new |
+| --- | --- | --- | ---: | ---: |
+| Longest monthly purchase streak in a CSV, counting each customer-month once | Linden, 6 | Maple, 7 | 5 → 3 | 10,553 → 5,580 |
+| Largest regional revenue decline across an XLSX and a CSV in a ZIP | Turn limit reached | Harbor, 380 | 8 → 6 | 15,352 → 11,484 |
+
+With the [evaluation environment](#evaluate-a-gaia-split) active, run the same two fixtures with the comparison limits on the current checkout.
+
+```powershell
+$env:SimpleAgent__Model = "gpt-5.4-mini"
+$env:SimpleAgent__MaxTurns = "8"
+dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/data-query/metadata.jsonl --limit 2 --max-requests 16 --no-web --output obj/data-query-answers.jsonl --report obj/data-query-report.jsonl
+```
+
 ### Read the last cell of a wide table
 
 The rack audit has 12 rows and 27 columns. Its `table_list` entry includes `"range":"A1:AA12"`. The last cell can be read directly with `table_read` and `"range":"AA12"`. When a request extends beyond a sheet, the error includes both addresses, for example `Requested A1:B10. Available range: A1:B9.` The limit of 200 cells per read still applies.
@@ -608,6 +638,10 @@ A null `query` previews up to ten matching rows and reports whether more exist. 
 
 A CSV has one sheet named `CSV`. XLSX uses its saved cell values, including cached formula results, and date cells are exposed in ISO format. Workbook limits are 64 sheets, 500,000 cells and 32 MiB of expanded XLSX data. Each table output is capped at 16,000 characters. A smaller range or more selective filter can reduce it.
 
+**Worksheet SQL** uses `data_query(sources, sql)` with one to three sheet ranges from local attachments, opened downloads or opened ZIP members. In source order, the ranges become `t1`, `t2` and `t3` in a fresh in-memory SQLite database. A null range selects the whole sheet. The first selected row supplies trimmed, unique column names. Input cells use TEXT to preserve identifiers such as `0001`. Empty cells become SQL NULL. Use `CAST` for numeric ordering or comparisons.
+
+Queries support joins, ordinary common table expressions, aggregates, date functions and window functions. SQLite authorizes reads of the selected tables and a limited set of functions. Each call accepts a single read-only statement of up to 4,096 characters, 20,000 input cells total and 64 columns per source or result. The query has a two-second execution budget and a two-million-instruction cap checked every 1,000 SQLite instructions. The model receives column names, up to 25 rows and a truncation flag. Results above the shared 16,000-character JSON limit return a recoverable error. Use fewer columns or aggregate further. [SQLite authorizer](https://www.sqlite.org/c3ref/set_authorizer.html) · [SQLite progress handler](https://www.sqlite.org/c3ref/progress_handler.html)
+
 **Comparing tables** uses `table_compare` with two inputs. Each selects a document handle (`local` or an opened web spreadsheet), a sheet, a header-based A1 range or the whole sheet, a key column and a numeric value column. The tool matches trimmed, case-sensitive keys and returns the first 1–10 rows sorted by signed change, with ordinal key order for ties. Choose absolute units (`right - left`) or percentage change (`100 × (right - left) / left`) and ascending or descending order. The result reports unmatched keys as counts, skips zero baselines in percentage rankings and includes the original cell addresses. Duplicate keys, missing keys in populated rows and nonnumeric matched values produce recoverable tool errors. The same 16,000-character table result limit applies.
 
 ## Reading the timeline
@@ -687,6 +721,7 @@ dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --
 | v0.21.0 | 246 | 2,906 / 3,103 (93.7%) | 2,176 / 2,495 (87.2%) |
 | v0.22.0 | 254 | 3,021 / 3,222 (93.8%) | 2,264 / 2,585 (87.6%) |
 | v0.23.0 | 264 | 3,158 / 3,371 (93.7%) | 2,349 / 2,686 (87.5%) |
+| v0.24.0 | 284 | 3,335 / 3,550 (93.9%) | 2,455 / 2,798 (87.7%) |
 
 | v0.4.0 layer | Lines | Branches |
 | --- | ---: | ---: |
@@ -732,6 +767,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.24.0** adds local read-only SQL over opened CSV and Excel ranges. The console records which tables the agent selected, the SQL it executed and the rows it received. [Example, screenshot and two-task comparison](#query-two-worksheets-with-sql)
 
 **v0.23.0** adds date-bounded historical HTML reads with verified capture times and replay citations. [Live ticket comparison and console screenshot](#compare-historical-ticket-prices)
 
