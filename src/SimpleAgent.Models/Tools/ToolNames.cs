@@ -3,6 +3,10 @@ namespace SimpleAgent.Models.Tools;
 /// <summary>Identifies the tools advertised for an agent task.</summary>
 public static class ToolNames
 {
+    /// <summary>Lists the files indexed in the selected ZIP.</summary>
+    public const string ARCHIVE_LIST = "archive_list";
+    /// <summary>Opens one selected archive member and returns a reader handle.</summary>
+    public const string ARCHIVE_OPEN = "archive_open";
     /// <summary>The provider's hosted search tool.</summary>
     public const string WEB = "web_search";
     /// <summary>Reads evidence after changing visible controls on a web page.</summary>

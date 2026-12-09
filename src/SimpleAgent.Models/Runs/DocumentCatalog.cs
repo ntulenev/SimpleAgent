@@ -3,21 +3,23 @@ using SimpleAgent.Models.Tools;
 
 namespace SimpleAgent.Models.Runs;
 
-/// <summary>Keeps downloaded documents and their handles within one task.</summary>
+/// <summary>Keeps opened web documents and ZIP members within one task.</summary>
 public sealed class DocumentCatalog
 {
     /// <summary>Creates an empty task-local document catalog.</summary>
-    public DocumentCatalog() : this([], [])
+    public DocumentCatalog() : this([], [], [])
     {
     }
 
-    private DocumentCatalog(Dictionary<DocumentHandle, WebDocument> files, Dictionary<Uri, DocumentHandle> handles)
+    private DocumentCatalog(Dictionary<DocumentHandle, WebDocument> files, Dictionary<Uri, DocumentHandle> handles,
+        Dictionary<DocumentHandle, Attachment> members)
     {
         _files = files;
         _handles = handles;
+        _members = members;
     }
 
-    internal DocumentCatalog Snapshot() => new(new(_files), new(_handles));
+    internal DocumentCatalog Snapshot() => new(new(_files), new(_handles), new(_members));
 
     /// <summary>Finds a previously downloaded document by its requested or final URL.</summary>
     /// <param name="url">The address without a fragment.</param>
@@ -77,6 +79,58 @@ public sealed class DocumentCatalog
             throw new FormatException("Unknown web document handle.");
     }
 
+    /// <summary>Finds the stable handle of an already decoded archive member.</summary>
+    /// <param name="member">The selected directory entry.</param>
+    public DocumentHandle? FindMember(ArchiveMember member)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+        return _members.FirstOrDefault(pair => pair.Value.Name == member.Path).Key;
+    }
+
+    /// <summary>Retains the decoded archive member and assigns it a task-local handle.</summary>
+    /// <param name="member">The source directory entry.</param>
+    /// <param name="file">The decoded member with its exact archive path.</param>
+    public DocumentHandle RegisterMember(ArchiveMember member, Attachment file)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+        ArgumentNullException.ThrowIfNull(file);
+        bool readable = member.Extension switch
+        {
+            ".txt" or ".md" => file.HasText && file.Sheets.IsEmpty,
+            ".pdf" => file.Pdf is not null,
+            ".csv" or ".xlsx" => !file.Sheets.IsEmpty,
+            _ => false
+        };
+        if (!readable || file.Name != member.Path)
+        {
+            throw new ArgumentException("Expected a readable attachment for the selected ZIP member.");
+        }
+
+        if (FindMember(member) is { } existing)
+        {
+            return existing;
+        }
+
+        if (MemberCount >= MAX_OPEN_MEMBERS)
+        {
+            throw new InvalidOperationException("The six-member ZIP limit has been reached.");
+        }
+
+        var handle = DocumentHandle.ForArchiveMember(MemberCount + 1);
+        _members.Add(handle, file);
+        return handle;
+    }
+
+    /// <summary>Resolves an opened archive member or web document to its parsed snapshot.</summary>
+    /// <param name="handle">The document identifier visible to this turn.</param>
+    public Attachment ResolveFile(DocumentHandle handle)
+    {
+        ArgumentNullException.ThrowIfNull(handle);
+        return handle.IsArchiveMember
+            ? _members.GetValueOrDefault(handle) ?? throw new FormatException("Unknown ZIP member handle.")
+            : Resolve(handle).File;
+    }
+
     /// <summary>Lists the handles a PDF or table function can operate on.</summary>
     /// <param name="name">The PDF or table tool name.</param>
     /// <param name="local">The original local attachment, if any.</param>
@@ -93,15 +147,23 @@ public sealed class DocumentCatalog
             or ToolNames.TABLE_COMPARE;
         bool Matches(Attachment? file) => pdf && file?.Pdf is not null || table && file is { Sheets.IsEmpty: false };
         var web = _files.Where(pair => Matches(pair.Value.File)).Select(pair => pair.Key);
-        return Matches(local) ? [DocumentHandle.Local, .. web] : [.. web];
+        var members = _members.Where(pair => Matches(pair.Value) ||
+            name == ToolNames.READ_FILE && pair.Value is { HasText: true, Sheets.IsEmpty: true }).Select(p => p.Key);
+        return Matches(local) || name == ToolNames.READ_FILE && local?.HasText == true
+            ? [DocumentHandle.Local, .. web, .. members] : [.. web, .. members];
     }
 
     /// <summary>Gets the number of unique downloaded documents.</summary>
     public int Count => _files.Count;
-    /// <summary>Maximum distinct documents retained during one task.</summary>
+    /// <summary>Gets the number of opened ZIP members.</summary>
+    public int MemberCount => _members.Count;
+    /// <summary>The maximum number of distinct ZIP members retained by one task.</summary>
+    public const int MAX_OPEN_MEMBERS = 6;
+    /// <summary>Maximum distinct web documents retained during one task.</summary>
     public const int MAX_DOCUMENTS = 3;
     /// <summary>The handle reserved for the command-line attachment.</summary>
     public const string LOCAL_HANDLE = DocumentHandle.LOCAL_NAME;
     private readonly Dictionary<DocumentHandle, WebDocument> _files;
     private readonly Dictionary<Uri, DocumentHandle> _handles;
+    private readonly Dictionary<DocumentHandle, Attachment> _members;
 }

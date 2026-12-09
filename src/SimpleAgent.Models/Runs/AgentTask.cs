@@ -33,6 +33,12 @@ public sealed class AgentTask
             tools.Add(ToolNames.READ_FILE);
         }
 
+        if (attachment?.Archive is not null)
+        {
+            tools.Add(ToolNames.ARCHIVE_LIST);
+            tools.Add(ToolNames.ARCHIVE_OPEN);
+        }
+
         if (attachment?.Audio is not null)
         {
             tools.Add(ToolNames.TRANSCRIBE_AUDIO);
@@ -87,7 +93,8 @@ public sealed class AgentTask
     public AgentTask WithDocuments(DocumentCatalog documents)
     {
         ArgumentNullException.ThrowIfNull(documents);
-        if (documents.Count == 0 || !Tools.Contains(ToolNames.OPEN_DOCUMENT))
+        if ((documents.Count == 0 || !Tools.Contains(ToolNames.OPEN_DOCUMENT)) &&
+            (documents.MemberCount == 0 || Attachment?.Archive is null))
         {
             return this;
         }
@@ -107,6 +114,11 @@ public sealed class AgentTask
             tools.Add(ToolNames.TABLE_READ);
             tools.Add(ToolNames.TABLE_QUERY);
             tools.Add(ToolNames.TABLE_COMPARE);
+        }
+
+        if (Attachment?.Archive is not null && documents.HandlesFor(ToolNames.READ_FILE, null).Length > 0)
+        {
+            tools.Add(ToolNames.READ_FILE);
         }
 
         turn.Tools = tools.ToImmutable();

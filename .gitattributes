@@ -1,6 +1,7 @@
 * text=auto eol=lf
 *.gif binary
 *.pdf binary
+*.zip binary
 *.wav binary
 *.mp3 binary
 *.sse text eol=lf whitespace=-blank-at-eof

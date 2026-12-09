@@ -53,6 +53,19 @@ public sealed class Attachment
         return new Attachment(name, text?._content, snapshot);
     }
 
+    /// <summary>Attaches the compressed bytes and directory of a selected local ZIP.</summary>
+    /// <param name="name">The source basename.</param>
+    /// <param name="archive">The validated ZIP snapshot.</param>
+    public static Attachment FromArchive(string name, ArchiveBundle archive)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(archive);
+        return new Attachment(name, null, []) { Archive = archive };
+    }
+
+    /// <summary>Gets the local ZIP available for listing and selective opening.</summary>
+    public ArchiveBundle? Archive { get; private init; }
+
     /// <summary>Attaches decoded audio for a single voice note.</summary>
     /// <param name="name">The source basename.</param>
     /// <param name="audio">The duration-limited recording.</param>
