@@ -38,9 +38,15 @@ public sealed class CellRange
 
         var (top, left) = ParseCell(cells[0]);
         var (bottom, right) = ParseCell(cells[^1]);
-        if (top > bottom || left > right || bottom > rows || right > columns)
+        if (top > bottom || left > right)
         {
-            throw new FormatException("The requested range is reversed or outside the sheet.");
+            throw new FormatException($"Requested {reference} has reversed endpoints. Available range: " +
+                $"{new CellRange(1, 1, rows, columns)}.");
+        }
+
+        if (bottom > rows || right > columns)
+        {
+            throw new FormatException($"Requested {reference}. Available range: {new CellRange(1, 1, rows, columns)}.");
         }
 
         return new CellRange(top, left, bottom, right);
@@ -54,13 +60,17 @@ public sealed class CellRange
             throw new FormatException("Invalid cell address.");
         }
 
-        int column = 0;
+        long column = 0;
         foreach (char letter in match.Groups["column"].Value.ToUpperInvariant())
         {
-            column = checked(column * ALPHABET_SIZE + letter - FIRST_COLUMN + 1);
+            column = column * ALPHABET_SIZE + letter - FIRST_COLUMN + 1;
+            if (column > int.MaxValue)
+            {
+                throw new FormatException("Invalid cell address.");
+            }
         }
 
-        return (row, column);
+        return (row, (int)column);
     }
 
     /// <summary>Formats a physical row and column as an A1 address.</summary>
@@ -102,5 +112,5 @@ public sealed class CellRange
     private const int ALPHABET_SIZE = 26;
     private const char FIRST_COLUMN = 'A';
     private const char RANGE_SEPARATOR = ':';
-    private static readonly Regex _cell = new(@"\A(?<column>[a-zA-Z]{1,3})(?<row>[1-9][0-9]*)\z");
+    private static readonly Regex _cell = new(@"\A(?<column>[a-zA-Z]+)(?<row>[1-9][0-9]*)\z");
 }

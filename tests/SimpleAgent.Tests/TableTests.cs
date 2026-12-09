@@ -230,6 +230,8 @@ public sealed class TableTests
         Assert.Equal(["  Units  ", "", "Units", "Units", ""], Headers(result.RootElement[0]));
         Assert.Equal(5, result.RootElement[0].GetProperty("columns").GetInt32());
         Assert.Empty(Headers(result.RootElement[1]));
+        Assert.Equal("A1:E2", result.RootElement[0].GetProperty("range").GetString());
+        Assert.Equal(JsonValueKind.Null, result.RootElement[1].GetProperty("range").ValueKind);
     }
 
     [Fact]
@@ -261,6 +263,24 @@ public sealed class TableTests
         Assert.Equal(name, sheet.GetProperty("sheet").GetString());
         Assert.Equal(1, sheet.GetProperty("rows").GetInt32());
         Assert.False(sheet.TryGetProperty("headers", out _));
+    }
+
+    [Fact]
+    public void ListAndRangeErrorAgreeOnWideSheetBounds()
+    {
+        var rows = Enumerable.Range(1, 12).Select(row => Enumerable.Range(1, 27).Select(col => $"{row}-{col}"));
+        var file = Attachment.FromSheets("wide.xlsx", [new TableSheet("Rack", rows)]);
+        using var sheets = JsonDocument.Parse(Call(file, ToolNames.TABLE_LIST, new { }).Output);
+        Assert.Equal("A1:AA12", sheets.RootElement[0].GetProperty("range").GetString());
+        var invalid = Call(file, ToolNames.TABLE_READ, new { sheet = "Rack", range = "A1:AB13" });
+        Assert.Equal("Requested A1:AB13. Available range: A1:AA12.", invalid.Error);
+        var valid = Call(file, ToolNames.TABLE_READ, new { sheet = "Rack", range = "AA12" });
+        Assert.Equal("""[["12-27"]]""", valid.Output);
+        Assert.Contains("200 cells", Call(file, ToolNames.TABLE_READ, new { sheet = "Rack", range = "A1:AA12" }).Error);
+        Assert.Contains("bottom-right: AA12", Call(file, ToolNames.TABLE_READ,
+            new { sheet = "Rack", range = "A1:AA12" }).Error);
+        Assert.Equal("A1:AAAA1", CellRange.Resolve("A1:AAAA1", 1, 18279).ToString());
+        Assert.Throws<FormatException>(() => CellRange.Resolve("ZZZZZZZ1", 1, 1));
     }
 
     private static string[] Headers(JsonElement sheet) =>

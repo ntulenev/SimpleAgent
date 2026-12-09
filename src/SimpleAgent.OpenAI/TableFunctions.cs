@@ -13,7 +13,8 @@ internal static class TableFunctions
     internal static object Definition(string name, DocumentHandle[]? handles = null) => name switch
     {
         ToolNames.TABLE_LIST => Toolbox.Function(name,
-            "List worksheet names, dimensions and first-row headers in column order. CSV has one sheet named CSV. " +
+            "List worksheet bounds as an A1 range, dimensions and first-row headers. CSV has one sheet named CSV. " +
+            "Use the listed endpoints when choosing cells. A table_read can return up to 200 cells. " +
             "If fewer headers than columns are shown, use table_read for the remaining cells.", new { }, [], handles),
         ToolNames.TABLE_READ => Toolbox.Function(name, "Read an A1 rectangle of up to 200 cells, including headers.",
             new { sheet = _text, range = _text }, ["sheet", "range"], handles),
@@ -46,7 +47,10 @@ internal static class TableFunctions
             int columns = range.Right - range.Left + 1;
             if ((long)rows * columns > MAX_READ_CELLS)
             {
-                throw new FormatException("Select a smaller range of at most 200 cells.");
+                string lastCell = CellRange.Address(sheet.Rows, sheet.Columns);
+                throw new FormatException($"Requested {range} ({(long)rows * columns} cells). Read at most " +
+                    $"{MAX_READ_CELLS} cells. Sheet bounds: A1:{lastCell}. For a corner value, read just its " +
+                    $"address (bottom-right: {lastCell}).");
             }
 
             if (args.TryGetProperty("document", out _))
@@ -92,12 +96,15 @@ internal static class TableFunctions
     private static ToolExecution ListSheets(FunctionCall call, Attachment file)
     {
         var listing = file.Sheets.Select(s => new { sheet = s.Name, rows = s.Rows, columns = s.Columns,
+            range = s.Rows == 0 || s.Columns == 0 ? null : CellRange.Resolve(null, s.Rows, s.Columns).ToString(),
             headers = new List<string>() }).ToArray();
         string summary = $"{file.Name} · {listing.Length} sheet(s)";
         int remaining = MAX_RESULT_CHARACTERS - JsonSerializer.Serialize(listing).Length;
         if (remaining < 0)
         {
-            return Result(call, listing.Select(s => new { s.sheet, s.rows, s.columns }), summary);
+            var bounds = listing.Select(s => new { s.sheet, s.rows, s.columns, s.range }).ToArray();
+            return JsonSerializer.Serialize(bounds).Length <= MAX_RESULT_CHARACTERS ? Result(call, bounds, summary) :
+                Result(call, listing.Select(s => new { s.sheet, s.rows, s.columns }), summary);
         }
 
         for (int index = 0; index < listing.Length; index++)
