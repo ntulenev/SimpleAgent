@@ -1,0 +1,2 @@
+{"task_id": "paid-orders", "Question": "Which customer spent the most on paid orders in March 2024? Return the customer and their total in whole dollars, separated by a comma.", "file_name": "orders.json", "Final answer": "Rowan, 572"}
+{"task_id": "late-deliveries", "Question": "Which city had the most late deliveries? A delivery is late only if it arrived after its promised date. Use the warehouse directory. Return the city and the number of late deliveries, separated by a comma.", "file_name": "deliveries.zip", "Final answer": "York, 12"}

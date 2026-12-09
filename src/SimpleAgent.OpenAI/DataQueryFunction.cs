@@ -27,7 +27,8 @@ internal static class DataQueryFunction
             "Run one read-only SQLite SELECT, including WITH and window functions, over opened worksheets. " +
             "Pass sources in order as t1, t2, t3. Null range uses the whole sheet. First row supplies column " +
             "names. All input values are TEXT; blanks are NULL. CAST numbers for numeric comparisons. " +
-            "Use table_list for headers and table_read for sample values. At most 25 result rows.",
+            "List spreadsheet headers with table_list or JSON array paths and fields with json_list. " +
+            "For JSON use the exact path as sheet. Use table_read for sample values. At most 25 result rows.",
             new { sources = new { type = "array", items = source, minItems = 1, maxItems = WorksheetQuery.MAX_SOURCES },
                 sql = new { type = "string" } }, ["sources", "sql"]);
     }

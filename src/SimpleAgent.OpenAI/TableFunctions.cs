@@ -144,6 +144,24 @@ internal static class TableFunctions
         return Result(call, listing, summary);
     }
 
+    internal static ToolExecution ListArrays(FunctionCall call, JsonRecordIndex index)
+    {
+        if (index.Error is not null)
+        {
+            return ToolExecution.Failed(call, index.Error);
+        }
+
+        var listing = index.Arrays.Select(sheet => new { path = sheet.Name, records = sheet.Rows - 1,
+            field_count = sheet.Columns, fields = new List<string>() }).ToArray();
+        int remaining = MAX_RESULT_CHARACTERS - JsonSerializer.Serialize(listing).Length;
+        for (int i = 0; i < listing.Length; i++)
+        {
+            remaining -= AppendHeaders(index.Arrays[i], listing[i].fields, remaining / (listing.Length - i));
+        }
+
+        return ToolExecution.FromJsonList(call, SerializeResult(listing), index);
+    }
+
     private static int AppendHeaders(TableSheet sheet, List<string> headers, int budget)
     {
         int used = 0;
@@ -187,12 +205,21 @@ internal static class TableFunctions
         var sheet = FindSheet(file, input.Required("sheet"));
         var range = CellRange.Resolve(input.GetProperty("range").GetString(), sheet.Rows, sheet.Columns);
         string origin = includeFileName ? $"{handle.Value}/{file.Name}" : handle.Value;
-        return (sheet, range, $"{origin}/{sheet.Name}!{range}");
+        string source = $"{origin}/{sheet.Name}!{range}";
+        if (includeFileName && file.Json is not null)
+        {
+            int records = range.Bottom - range.Top;
+            source += $" · {records} JSON {(records == 1 ? "record" : "records")}";
+        }
+
+        return (sheet, range, source);
     }
 
     internal static TableSheet FindSheet(Attachment file, string name) =>
-        file.Sheets.FirstOrDefault(sheet => sheet.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
-        ?? throw new FormatException($"Unknown worksheet '{name}'. Use table_list.");
+        file.Sheets.FirstOrDefault(sheet => sheet.Name.Equals(name,
+            file.Json is null ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+        ?? throw new FormatException(file.Json is null ? $"Unknown worksheet '{name}'. Use table_list." :
+            $"Unknown JSON array '{name}'. Use the exact path returned by json_list.");
 
     internal static string SerializeResult(object value)
     {

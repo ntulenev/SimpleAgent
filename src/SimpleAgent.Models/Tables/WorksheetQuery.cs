@@ -52,8 +52,9 @@ public sealed class WorksheetQuery
     public const int MAX_SOURCES = 3;
     /// <summary>The maximum number of columns per table or query result.</summary>
     public const int MAX_COLUMNS = 64;
+    /// <summary>The maximum number of cells loaded across query sources.</summary>
+    public const int MAX_CELLS = 20_000;
     private const char NULL_CHARACTER = '\0';
-    private const int MAX_CELLS = 20_000;
     private const int MAX_SQL_LENGTH = 4096;
 }
 

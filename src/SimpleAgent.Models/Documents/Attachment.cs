@@ -34,6 +34,19 @@ public sealed class Attachment
         return new Attachment(name, content, []);
     }
 
+    /// <summary>Pairs the raw JSON text with its locally indexed record arrays.</summary>
+    /// <param name="text">The validated UTF-8 snapshot.</param>
+    /// <param name="index">The arrays available to the query tools or the parsing diagnostic.</param>
+    public static Attachment FromJson(Attachment text, JsonRecordIndex index)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(index);
+        return new Attachment(text.Name, text.Content, index.Arrays) { Json = index };
+    }
+
+    /// <summary>Gets the structured index of a JSON attachment.</summary>
+    public JsonRecordIndex? Json { get; private init; }
+
     /// <summary>Attaches parsed sheets to a binary workbook or to the original text snapshot.</summary>
     /// <param name="name">The workbook display name.</param>
     /// <param name="sheets">The parsed sheets in file order.</param>

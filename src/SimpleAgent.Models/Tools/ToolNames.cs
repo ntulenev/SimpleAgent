@@ -31,6 +31,8 @@ public static class ToolNames
     public const string PDF_SEARCH = "pdf_search";
     /// <summary>Reads a bounded excerpt from a numbered PDF page.</summary>
     public const string PDF_READ_PAGE = "pdf_read_page";
+    /// <summary>Lists queryable JSON array paths, record counts and field names.</summary>
+    public const string JSON_LIST = "json_list";
     /// <summary>Lists worksheet names, dimensions and physical first-row headers.</summary>
     public const string TABLE_LIST = "table_list";
     /// <summary>Reads a bounded A1 range.</summary>

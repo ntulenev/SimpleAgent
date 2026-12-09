@@ -42,6 +42,7 @@ internal static class AttachmentReader
 
         byte[] bytes = new byte[Attachment.MAX_BYTES + 1];
         int count = await stream.ReadAtLeastAsync(bytes, bytes.Length, false, token);
-        return Attachment.FromUtf8(Path.GetFileName(path), bytes.AsSpan(0, count));
+        var text = Attachment.FromUtf8(Path.GetFileName(path), bytes.AsSpan(0, count));
+        return extension == ".json" ? JsonRecordReader.Decode(text, token) : text;
     }
 }

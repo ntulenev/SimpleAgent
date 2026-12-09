@@ -56,10 +56,10 @@ internal sealed class ArchiveReader : IArchiveMemberReader
         member = archive.Find(member.Path);
         int limit = member.Extension switch
         {
-            ".txt" or ".md" => Attachment.MAX_BYTES,
+            ".txt" or ".md" or ".json" => Attachment.MAX_BYTES,
             ".csv" or ".xlsx" => SpreadsheetReader.MAX_BYTES,
             ".pdf" => PdfReader.MAX_BYTES,
-            _ => throw new InvalidDataException("Choose a TXT, Markdown, PDF, CSV or XLSX member.")
+            _ => throw new InvalidDataException("Choose a TXT, Markdown, JSON, PDF, CSV or XLSX member.")
         };
         if (member.Length > limit)
         {
@@ -82,6 +82,7 @@ internal sealed class ArchiveReader : IArchiveMemberReader
         {
             ".csv" or ".xlsx" => await SpreadsheetReader.LoadAsync(data, member.Path, member.Extension == ".csv", token),
             ".pdf" => await PdfReader.LoadAsync(data, member.Path, token, allowLocalOcr: false),
+            ".json" => JsonRecordReader.Decode(Attachment.FromUtf8(member.Path, bytes), token),
             _ => Attachment.FromUtf8(member.Path, bytes)
         };
     }
