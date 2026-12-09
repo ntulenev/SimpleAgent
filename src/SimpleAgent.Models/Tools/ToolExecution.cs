@@ -1,6 +1,7 @@
 using System.Globalization;
 using SimpleAgent.Models.Documents;
 using SimpleAgent.Models.Tables;
+using SimpleAgent.Models.Time;
 using SimpleAgent.Models.Runs;
 using SimpleAgent.Models.Turns;
 
@@ -266,6 +267,20 @@ public sealed class ToolExecution
 
     /// <summary>Gets the image content to return to the vision model.</summary>
     public ImagePreview? Image { get; private init; }
+
+    /// <summary>Records the local and UTC evidence from the date tool.</summary>
+    /// <param name="call">The originating date_math call.</param>
+    /// <param name="result">The resolved conversion or elapsed interval.</param>
+    public static ToolExecution FromTime(FunctionCall call, TimeCalculation result)
+    {
+        RequireTool(call, ToolNames.DATE_MATH);
+        ArgumentNullException.ThrowIfNull(result);
+        string output = string.Join("\n", result.Evidence.Select(row => $"{row.Label}: {row.Value}"));
+        return new ToolExecution(call, output, null, null) { Time = result };
+    }
+
+    /// <summary>Gets the observed date calculation.</summary>
+    public TimeCalculation? Time { get; private init; }
 
     /// <summary>Records a calculator result in both provider and display form.</summary>
     /// <param name="call">The originating function call.</param>

@@ -1,0 +1,2 @@
+{"task_id":"berlin-meeting","Question":"Read the meeting invitation. At what local time in Berlin does the meeting begin? Give only the time in 24-hour HH:mm format.","file_name":"meeting.txt","Final answer":"14:00"}
+{"task_id":"night-shift","Question":"According to the duty log, how many hours actually elapsed during the night shift? Give only the number of hours.","file_name":"shift.txt","Final answer":"5"}

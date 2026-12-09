@@ -93,6 +93,7 @@ public sealed class AgentTask
             tools.Add(ToolNames.READ_ARCHIVED_PAGE);
         }
 
+        tools.Add(ToolNames.DATE_MATH);
         Tools = tools.ToImmutable();
     }
 

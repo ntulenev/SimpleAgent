@@ -124,6 +124,7 @@ public sealed class Toolbox : ILocalTools
                 "when relevant. Call this before answering. The user has already selected the destination.",
                 new { markdown = new { type = "string" } }, ["markdown"]),
             ToolNames.WEB => new { type = ToolNames.WEB },
+            ToolNames.DATE_MATH => DateMathFunction.Definition(),
             ToolNames.CALCULATOR => Function(name, "Perform one exact decimal arithmetic operation.", new
             {
                 operation = new { type = "string", @enum = _operations.Keys },
@@ -180,6 +181,7 @@ public sealed class Toolbox : ILocalTools
                 ToolNames.INSPECT_IMAGE when attachment?.Image is { } preview => ToolExecution.FromImage(call, preview),
                 ToolNames.WRITE_REPORT when _reports is not null => ToolExecution.FromReport(call,
                     _reports.Write(args.Required("markdown"))),
+                ToolNames.DATE_MATH => DateMathFunction.Execute(call, args),
                 ToolNames.CALCULATOR => ToolExecution.FromCalculation(call, Calculate(args)),
                 ToolNames.READ_FILE when attachment is { HasText: true } &&
                     (!archivedText || attachment.Sheets.IsEmpty || attachment.Json is not null) =>

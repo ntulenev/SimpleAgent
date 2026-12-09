@@ -17,6 +17,8 @@ public static class ToolNames
     public const string READ_WEB_PAGE = "read_web_page";
     /// <summary>Opens a public PDF or spreadsheet by HTTPS URL.</summary>
     public const string OPEN_DOCUMENT = "open_document";
+    /// <summary>The local time-zone conversion and elapsed-time tool.</summary>
+    public const string DATE_MATH = "date_math";
     /// <summary>The local decimal calculator.</summary>
     public const string CALCULATOR = "calculator";
     /// <summary>Transcribes the selected voice note with OpenAI.</summary>

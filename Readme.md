@@ -40,6 +40,35 @@ export OPENAI_API_KEY
 
 Run these examples from the repository root after setting your API key. The screenshots show excerpts from live runs. The web search and CSV calculator examples were recorded with v0.1.0. Response and call IDs are shortened for readability.
 
+### Measure a night shift across a clock change
+
+```powershell
+dotnet run --project src/SimpleAgent -- ask "According to the duty log, how many hours actually elapsed during the night shift?" --file examples/date-time/shift.txt --no-web
+```
+
+The log records 22:30 on March 30 and 04:30 on March 31 in Berlin. The clock advanced during the shift. The start was 21:30 UTC and the end was 02:30 UTC the next day, so the worker completed **5 hours**. The inspector shows the local times, both offsets, the UTC interval and the two durations from the same local `date_math` call.
+
+![Live date_math call for the Berlin night shift showing UTC+01:00 at the start, UTC+02:00 at the end, six wall-clock hours and five elapsed hours.](docs/date-time-night-shift.png)
+
+`date_math` also converts an instant between named zones. It uses the host's .NET time-zone rules for the given dates. Supply ISO local times to the minute or second and an IANA zone for each endpoint. A repeated local time needs an explicit matching offset. A skipped local time, unknown zone or end before the start returns a recoverable tool error. [Time arithmetic with named zones](https://learn.microsoft.com/en-us/dotnet/standard/datetime/use-time-zones-in-arithmetic)
+
+#### Comparison with v0.25.0
+
+Each version ran both [locally authored tasks](examples/date-time/metadata.jsonl) once with the same attachments, `gpt-5.4-mini`, web access disabled, five model turns per task and ten requests per batch. The official GAIA scorer accepted **1/2 on v0.25.0** and **2/2 on v0.26.0** for these examples.
+
+| Task | v0.25.0 answer | v0.26.0 answer | Turns, old → new | Responses tokens, old → new |
+| --- | --- | --- | ---: | ---: |
+| 09:00 New York meeting on March 18, 2024, in Berlin time | 14:00 | 14:00 | 2 → 3 | 1,932 → 3,502 |
+| Berlin night shift across the spring clock change | 6 hours | 5 hours | 3 → 3 | 2,991 → 3,559 |
+
+Both v0.26.0 runs read the attachment and executed `date_math` once. The baseline night-shift run called the arithmetic calculator. To repeat the evaluation with the [scoring environment](#evaluate-a-gaia-split) active, choose fresh output paths.
+
+```powershell
+$env:SimpleAgent__Model = "gpt-5.4-mini"
+$env:SimpleAgent__MaxTurns = "5"
+dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/date-time/metadata.jsonl --limit 2 --max-requests 10 --no-web --output obj/time-answers.jsonl --report obj/time-report.jsonl
+```
+
 ### Find a source with web search
 
 ```sh
@@ -767,6 +796,7 @@ dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --
 | v0.23.0 | 264 | 3,158 / 3,371 (93.7%) | 2,349 / 2,686 (87.5%) |
 | v0.24.0 | 284 | 3,335 / 3,550 (93.9%) | 2,455 / 2,798 (87.7%) |
 | v0.25.0 | 299 | 3,462 / 3,678 (94.1%) | 2,574 / 2,926 (88.0%) |
+| v0.26.0 | 313 | 3,551 / 3,771 (94.2%) | 2,620 / 2,974 (88.1%) |
 
 | v0.4.0 layer | Lines | Branches |
 | --- | ---: | ---: |
@@ -812,6 +842,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.26.0** adds named-zone conversions and elapsed-time calculations with local and UTC evidence. [Night shift example and live comparison](#measure-a-night-shift-across-a-clock-change)
 
 **v0.25.0** adds local discovery of JSON record arrays and SQL queries across JSON, CSV and XLSX. [Live JSON and CSV join, console screenshot and comparison](#query-json-records-and-join-them-to-a-csv)
 

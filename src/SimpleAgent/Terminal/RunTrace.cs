@@ -136,6 +136,13 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
 
             Detail("Rows", $"{rows.Rows.Length} returned" + (rows.Truncated ? " · more rows available" : string.Empty));
         }
+        else if (result.Time is { } time)
+        {
+            foreach (var (label, value) in time.Evidence)
+            {
+                Detail(label, value);
+            }
+        }
         else if (result.ListedArrays is { } index)
         {
             foreach (var sheet in index.Arrays)
