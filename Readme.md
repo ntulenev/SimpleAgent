@@ -32,15 +32,37 @@ echo
 export OPENAI_API_KEY
 ```
 
-Run any of these from the repository root.
+## Tool calls in action
+
+Run these examples from the repository root after setting your API key. The screenshots replay excerpts from two live runs recorded with v0.1.0. Response and call IDs are shortened for readability.
+
+### Find a source with web search
 
 ```sh
 dotnet run --project src/SimpleAgent -- ask "Search NASA's Mars moons page. Name the two moons and cite the source in one sentence."
+```
+
+The `Web search` rows show the hosted search starting and completing. The answer names **Phobos and Deimos** and cites NASA. The footer reports `0 local calls` because OpenAI hosted the search. [NASA’s Mars moons reference](https://science.nasa.gov/mars/moons/)
+
+![Web search starts and completes, followed by the answer naming Phobos and Deimos and a NASA source URL.](docs/web-search.png)
+
+### Read a CSV and calculate a difference
+
+```sh
 dotnet run --project src/SimpleAgent -- ask --file examples/observations.csv --no-web "Read the CSV. Using the calculator, subtract North's accepted count from East's. Return the number only."
+```
+
+The `read_file` result shows 24 accepted observations for East and 18 for North. On the next turn, `calculator` receives the `subtract` operation with those two operands and returns **6**. [Sample CSV](examples/observations.csv)
+
+![The file reader returns the station counts. The local calculator then receives subtract, 24 and 18, and returns 6.](docs/csv-calculator.png)
+
+You can also ask a standalone arithmetic question.
+
+```sh
 dotnet run --project src/SimpleAgent -- ask --no-web "What is 17.5 percent of 240?"
 ```
 
-The CSV contains 24 accepted observations for East and 18 for North. The expected answer is **6**. The percentage example should return **42**. These are original, GAIA Level 1–style exercises in finding evidence and applying a small calculation. An official GAIA benchmark score has not been measured. [GAIA benchmark paper](https://arxiv.org/abs/2311.12983)
+The expected answer is **42**. The `Calculator` row below the answer shows whether the local tool ran. These are original, GAIA Level 1–style exercises in finding evidence and applying a small calculation. An official GAIA benchmark score has not been measured. [GAIA benchmark paper](https://arxiv.org/abs/2311.12983)
 
 ## Commands and tools
 
@@ -131,6 +153,8 @@ The Generic Host reads raw configuration in `Hosting/Composition.cs`, validates 
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.1.3** adds illustrated command examples for hosted web search, CSV reading and local arithmetic. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.1.3)
 
 **v0.1.2** shows the local calculator's actual operations alongside the model answer. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.1.2)
 
