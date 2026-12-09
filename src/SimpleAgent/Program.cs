@@ -11,9 +11,14 @@ namespace SimpleAgent;
 /// <summary>Starts one agent session and maps its outcome to a shell exit code.</summary>
 internal static class Program
 {
-    private static async Task<int> Main(string[] args)
+    private static Task<int> Main(string[] args)
     {
         Console.OutputEncoding = Encoding.UTF8;
+        return RunAsync(args, Composition.Build);
+    }
+
+    internal static async Task<int> RunAsync(string[] args, Func<Command, IHost> buildHost)
+    {
         if (args.Length == 0 || args is ["--help"] or ["-h"] or ["help"])
         {
             Console.WriteLine(HELP);
@@ -23,7 +28,7 @@ internal static class Program
         try
         {
             Command command = Command.Parse(args);
-            using IHost host = Composition.Build(command);
+            using IHost host = buildHost(command);
             try
             {
                 await host.StartAsync();
@@ -33,10 +38,21 @@ internal static class Program
                 Console.Error.WriteLine("Setup error · Check the numeric SimpleAgent environment settings.");
                 return SETUP_ERROR;
             }
+            catch (AggregateException ex) when (ex.InnerExceptions.All(error => error is OptionsValidationException))
+            {
+                foreach (var error in ex.InnerExceptions)
+                {
+                    Console.Error.WriteLine($"Setup error · {RunTrace.Clean(error.Message)}");
+                }
+
+                return SETUP_ERROR;
+            }
+
             var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
             try
             {
-                await host.Services.GetRequiredService<ConsoleSession>().RunAsync(command, lifetime.ApplicationStopping);
+                var session = host.Services.GetRequiredService<ConsoleSession>();
+                await session.RunAsync(command, lifetime.ApplicationStopping);
             }
             finally
             {

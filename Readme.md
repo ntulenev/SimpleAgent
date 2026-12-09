@@ -114,7 +114,7 @@ An HTTP 401 points to the key. An HTTP 429 points to quota or rate limits. A tru
 
 ## Build and verification
 
-In Visual Studio 2026 with the .NET 10 SDK installed, open `SimpleAgent.slnx` and choose **Build → Rebuild Solution**. The first build restores the compiler API package for the repository analyzer along with the application dependencies.
+In Visual Studio 2026 with the .NET 10 SDK installed, open `SimpleAgent.slnx`, let the initial NuGet restore finish, then choose **Build → Rebuild Solution**. This restores the compiler API for the repository analyzer along with the application dependencies. For a fresh checkout built with `devenv.com /Rebuild`, run `dotnet restore SimpleAgent.slnx` first. Visual Studio's MSBuild also supports restore and rebuild together with `MSBuild.exe SimpleAgent.slnx -restore -t:Rebuild -p:Configuration=Release`. [NuGet package restore](https://learn.microsoft.com/en-us/nuget/consume-packages/package-restore)
 
 ```sh
 dotnet build SimpleAgent.slnx -c Release
@@ -127,6 +127,28 @@ dotnet ./bin/publish/SimpleAgent.dll demo
 In a Visual Studio Developer PowerShell, run `./build/verify-rules.ps1 -MSBuildPath (Get-Command MSBuild.exe).Source` to exercise the same compiler checks with Visual Studio's MSBuild.
 
 The published application is framework-dependent and runs with the .NET 10 runtime. The test suite uses an in-memory HTTP transport. It covers streamed responses, continuation IDs, multiple function calls, tool recovery, cancellation, limits, attachment validation, arithmetic, API failures and the offline replay.
+
+### Test coverage
+
+Run the offline suite with the same Coverlet settings used for the release. The test runner prints the path to its Cobertura XML report.
+
+```sh
+dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --results-directory ./obj/coverage
+```
+
+| Runtime code | Tests passed | Lines covered | Branches covered |
+| --- | ---: | ---: | ---: |
+| v0.1.3 baseline | 21 | 298 / 391 (76.2%) | 192 / 260 (73.8%) |
+| v0.2.0 | 56 | 564 / 578 (97.6%) | 285 / 303 (94.1%) |
+
+| v0.2.0 layer | Lines | Branches |
+| --- | ---: | ---: |
+| Models | 100% | 100% |
+| Logic | 100% | 100% |
+| OpenAI adapter | 99.3% | 98.2% |
+| Console host | 94.3% | 88.1% |
+
+The measurement covers the shipped runtime assemblies. The contracts assembly contains only interfaces. The build-time Roslyn analyzer is exercised separately by `build/verify-rules.ps1`. The offline suite checks inter-layer dependencies, invalid model turns, tool result correlation, exact decimal arithmetic, duplicate citations, missing usage, per-turn deadlines, cancellation, interactive replay and CLI setup errors. Remaining gaps include process-level cancellation handling and replay error cleanup.
 
 Two live smoke tasks were verified for v0.1.0 using `gpt-5.4-mini`.
 
@@ -162,6 +184,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.2.0** separates the domain, application loop, OpenAI adapter and console host. Run statistics and calculator evidence derive from completed turns. The release includes the offline coverage configuration and preserves the existing CLI commands and environment keys. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.2.0)
 
 **v0.1.3** adds illustrated command examples for hosted web search, CSV reading and local arithmetic. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.1.3)
 
