@@ -22,13 +22,14 @@ internal static class ResponseParser
     {
         List<FunctionCall> calls = [];
         List<string> parts = [];
-        List<string> sources = [];
+        List<SourceCitation> sources = [];
         foreach (JsonElement item in response.GetProperty("output").EnumerateArray())
         {
             switch (item.GetProperty("type").GetString())
             {
                 case "function_call":
-                    calls.Add(new(new ToolCallId(item.Required("call_id")), item.Required("name"), item.Required("arguments")));
+                    calls.Add(new(new ToolCallId(item.Required("call_id")), item.Required("name"),
+                        item.Required("arguments")));
                     break;
                 case "message":
                     ReadMessage(item, parts, sources);
@@ -41,7 +42,7 @@ internal static class ResponseParser
         return new(new ResponseId(response.Required("id")), calls, string.Join("\n", parts), sources, tokens);
     }
 
-    private static void ReadMessage(JsonElement item, List<string> parts, List<string> sources)
+    private static void ReadMessage(JsonElement item, List<string> parts, List<SourceCitation> sources)
     {
         foreach (JsonElement part in item.GetProperty("content").EnumerateArray())
         {
@@ -55,7 +56,7 @@ internal static class ResponseParser
                         {
                             if (citation.Required("type") == "url_citation")
                             {
-                                sources.Add($"{citation.Required("title")}  {citation.Required("url")}");
+                                sources.Add(new SourceCitation(citation.Required("title"), citation.Required("url")));
                             }
                         }
                     }

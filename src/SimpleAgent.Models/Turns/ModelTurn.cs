@@ -11,7 +11,7 @@ public sealed class ModelTurn
     /// <param name="answer">Visible text, including a refusal when present.</param>
     /// <param name="sources">Formatted source references.</param>
     /// <param name="tokens">Reported usage, or null when unavailable.</param>
-    public ModelTurn(ResponseId id, IEnumerable<FunctionCall> calls, string answer, IEnumerable<string> sources,
+    public ModelTurn(ResponseId id, IEnumerable<FunctionCall> calls, string answer, IEnumerable<SourceCitation> sources,
         int? tokens)
     {
         ArgumentNullException.ThrowIfNull(id);
@@ -38,6 +38,11 @@ public sealed class ModelTurn
 
         Answer = answer;
         Sources = [.. sources];
+        if (Sources.Contains(null!))
+        {
+            throw new ArgumentException("A source citation cannot be null.", nameof(sources));
+        }
+
         Tokens = tokens;
     }
 
@@ -48,7 +53,7 @@ public sealed class ModelTurn
     /// <summary>Gets the visible assistant text.</summary>
     public string Answer { get; }
     /// <summary>Gets the cited sources.</summary>
-    public ImmutableArray<string> Sources { get; }
+    public ImmutableArray<SourceCitation> Sources { get; }
     /// <summary>Gets the reported token count.</summary>
     public int? Tokens { get; }
 }

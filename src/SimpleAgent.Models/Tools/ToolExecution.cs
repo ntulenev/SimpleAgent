@@ -1,0 +1,64 @@
+using System.Globalization;
+using SimpleAgent.Models.Turns;
+
+namespace SimpleAgent.Models.Tools;
+
+/// <summary>Correlates a completed local tool invocation with its output or recoverable failure.</summary>
+public sealed class ToolExecution
+{
+    private ToolExecution(FunctionCall call, string output, Calculation? calculation, string? error)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        ArgumentNullException.ThrowIfNull(output);
+        Call = call;
+        Output = output;
+        Calculation = calculation;
+        Error = error;
+    }
+
+    /// <summary>Records the full text returned by the document reader.</summary>
+    /// <param name="call">The originating function call.</param>
+    /// <param name="text">The tool's full text result, including empty documents.</param>
+    public static ToolExecution FromText(FunctionCall call, string text)
+    {
+        RequireTool(call, ToolNames.READ_FILE);
+        return new(call, text, null, null);
+    }
+
+    /// <summary>Records a calculator result in both provider and display form.</summary>
+    /// <param name="call">The originating function call.</param>
+    /// <param name="value">The calculation that actually ran.</param>
+    public static ToolExecution FromCalculation(FunctionCall call, Calculation value)
+    {
+        RequireTool(call, ToolNames.CALCULATOR);
+        ArgumentNullException.ThrowIfNull(value);
+        return new(call, value.Value.ToString(CultureInfo.InvariantCulture), value, null);
+    }
+
+    /// <summary>Records a tool failure the model may correct on a subsequent turn.</summary>
+    /// <param name="call">The originating function call.</param>
+    /// <param name="error">The failure reason.</param>
+    public static ToolExecution Failed(FunctionCall call, string error)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(error);
+        return new(call, $"Tool error: {error}", null, error);
+    }
+
+    private static void RequireTool(FunctionCall call, string name)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        if (call.Name != name)
+        {
+            throw new ArgumentException($"This result requires a {name} call.", nameof(call));
+        }
+    }
+
+    /// <summary>Gets the originating call.</summary>
+    public FunctionCall Call { get; }
+    /// <summary>Gets the full text returned to the model.</summary>
+    public string Output { get; }
+    /// <summary>Gets the executed equation, when successful.</summary>
+    public Calculation? Calculation { get; }
+    /// <summary>Gets the reason for a failed attempt.</summary>
+    public string? Error { get; }
+}

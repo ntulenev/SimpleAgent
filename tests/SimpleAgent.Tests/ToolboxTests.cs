@@ -1,5 +1,6 @@
 using System.Text;
-using System.Text.Json;
+using SimpleAgent.Models.Turns;
+using SimpleAgent.OpenAI;
 using SimpleAgent.Hosting;
 using SimpleAgent.Tools;
 using Xunit;
@@ -15,19 +16,19 @@ public sealed class ToolboxTests
     [InlineData("divide", "3", "4", "0.75")]
     public void CalculatorUsesInvariantDecimalArithmetic(string op, string left, string right, string expected)
     {
-        var tools = new Toolbox(null, false);
+        var tools = new Toolbox();
         string args = $$"""{"operation":"{{op}}","left":{{left}},"right":{{right}}}""";
-        Assert.Equal(expected, tools.Execute("calculator", args).Output);
+        Assert.Equal(expected, tools.Execute(new FunctionCall(new("call"), "calculator", args), null).Output);
     }
 
     [Fact]
     public void InvalidCallsAreRecoverable()
     {
-        var tools = new Toolbox(null, false);
+        var tools = new Toolbox();
         const string divideByZero = """{"operation":"divide","left":1,"right":0}""";
-        Assert.Throws<ArithmeticException>(() => tools.Execute("calculator", divideByZero));
-        Assert.Throws<FormatException>(() => tools.Execute("read_file", "{}"));
-        Assert.ThrowsAny<JsonException>(() => tools.Execute("calculator", "{"));
+        Assert.Equal("Division by zero.", tools.Execute(new(new("a"), "calculator", divideByZero), null).Error);
+        Assert.Equal("This tool is unavailable.", tools.Execute(new(new("b"), "read_file", "{}"), null).Error);
+        Assert.NotNull(tools.Execute(new(new("c"), "calculator", "{"), null).Error);
     }
 
     [Fact]

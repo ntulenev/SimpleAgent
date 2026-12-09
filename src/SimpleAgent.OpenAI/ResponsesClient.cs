@@ -3,43 +3,48 @@ using System.Net.Http.Json;
 using System.Net.ServerSentEvents;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
-using SimpleAgent.Hosting;
+using SimpleAgent.Abstractions;
+using SimpleAgent.Models.Runs;
 using SimpleAgent.Models.Turns;
-using SimpleAgent.Terminal;
 
 namespace SimpleAgent.OpenAI;
 
 /// <summary>Streams one Responses API request through to its terminal event.</summary>
-internal sealed class ResponsesClient
+public sealed class ResponsesClient : IModelClient
 {
     /// <summary>Creates a streaming client for a single run.</summary>
     /// <param name="http">The session's HTTP transport.</param>
     /// <param name="options">The validated credentials, model and deadline.</param>
     /// <param name="trace">The sink for visible protocol events.</param>
-    public ResponsesClient(HttpClient http, IOptions<AgentOptions> options, RunTrace trace)
+    public ResponsesClient(HttpClient http, IOptions<OpenAiOptions> options, IResponseProgress trace)
     {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(trace);
         _http = http;
         _options = options.Value;
         _trace = trace;
     }
 
-    internal async Task<ModelTurn> SendAsync(object input, ResponseId? previous,
-        IReadOnlyList<object> tools, CancellationToken token)
+    /// <inheritdoc/>
+    public async Task<ModelTurn> SendAsync(AgentTask task, ToolContinuation? continuation, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(task);
         var payload = new Dictionary<string, object>
         {
             ["model"] = _options.Model,
             ["instructions"] = INSTRUCTIONS,
-            ["input"] = input,
-            ["tools"] = tools,
+            ["input"] = continuation is null ? task.Question : continuation.Outputs.Select(result =>
+                new { type = "function_call_output", call_id = result.Call.Id.Value, output = result.Output }),
+            ["tools"] = Toolbox.Definitions(task),
             ["max_output_tokens"] = MAX_OUTPUT_TOKENS,
             ["max_tool_calls"] = MAX_HOSTED_CALLS_PER_TURN,
             ["stream"] = true,
             ["store"] = true
         };
-        if (previous is not null)
+        if (continuation is not null)
         {
-            payload["previous_response_id"] = previous.Value;
+            payload["previous_response_id"] = continuation.PreviousResponse.Value;
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint);
@@ -139,6 +144,6 @@ internal sealed class ResponsesClient
     private const int MAX_HOSTED_CALLS_PER_TURN = 1;
     private static readonly Uri Endpoint = new("https://api.openai.com/v1/responses");
     private readonly HttpClient _http;
-    private readonly AgentOptions _options;
-    private readonly RunTrace _trace;
+    private readonly OpenAiOptions _options;
+    private readonly IResponseProgress _trace;
 }

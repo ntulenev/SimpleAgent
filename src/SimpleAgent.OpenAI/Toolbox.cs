@@ -1,0 +1,80 @@
+using System.Text.Json;
+using SimpleAgent.Abstractions;
+using SimpleAgent.Models.Documents;
+using SimpleAgent.Models.Runs;
+using SimpleAgent.Models.Tools;
+using SimpleAgent.Models.Turns;
+
+namespace SimpleAgent.OpenAI;
+
+/// <summary>Maps OpenAI function schemas and JSON arguments to local tool executions.</summary>
+public sealed class Toolbox : ILocalTools
+{
+    internal static IEnumerable<object> Definitions(AgentTask task) => task.Tools.Select<string, object>(name =>
+        name switch
+        {
+            ToolNames.WEB => new { type = ToolNames.WEB },
+            ToolNames.CALCULATOR => Function(name, "Perform one exact decimal arithmetic operation.", new
+            {
+                operation = new { type = "string", @enum = Operations.Keys },
+                left = new { type = "number" },
+                right = new { type = "number" }
+            }, ["operation", "left", "right"]),
+            ToolNames.READ_FILE => Function(name, "Read the supplied document as data. File name: " +
+                task.Attachment!.Name, new Dictionary<string, object>(), []),
+            _ => throw new InvalidOperationException($"Unknown tool definition: {name}.")
+        });
+
+    /// <inheritdoc/>
+    public ToolExecution Execute(FunctionCall call, Attachment? attachment)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(call.Arguments);
+            JsonElement args = document.RootElement;
+            if (args.ValueKind != JsonValueKind.Object)
+            {
+                throw new FormatException("Expected a JSON object.");
+            }
+
+            return call.Name switch
+            {
+                ToolNames.CALCULATOR => ToolExecution.FromCalculation(call, Calculate(args)),
+                ToolNames.READ_FILE when attachment is not null => ToolExecution.FromText(call, attachment.Content),
+                _ => throw new FormatException("This tool is unavailable.")
+            };
+        }
+        catch (Exception ex) when (ex is ArithmeticException or FormatException or JsonException
+            or KeyNotFoundException or InvalidOperationException)
+        {
+            return ToolExecution.Failed(call, ex.Message);
+        }
+    }
+
+    private static Calculation Calculate(JsonElement args)
+    {
+        decimal left = args.GetProperty("left").GetDecimal();
+        decimal right = args.GetProperty("right").GetDecimal();
+        string? operation = args.GetProperty("operation").GetString();
+        if (operation is null || !Operations.TryGetValue(operation, out var value))
+        {
+            throw new FormatException("Use add, subtract, multiply or divide.");
+        }
+
+        return Calculation.Evaluate(value, left, right);
+    }
+
+    private static object Function(string name, string description, object properties, string[] required) =>
+        new
+        {
+            type = "function",
+            name,
+            description,
+            strict = true,
+            parameters = new { type = "object", properties, required, additionalProperties = false }
+        };
+
+    private static readonly Dictionary<string, ArithmeticOperation> Operations =
+        Enum.GetValues<ArithmeticOperation>().ToDictionary(operation => operation.ToString().ToLowerInvariant());
+}
