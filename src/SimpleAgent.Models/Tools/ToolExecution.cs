@@ -77,6 +77,11 @@ public sealed class ToolExecution
         string reader = file.Json is { } json ? $"JSON · {json.Arrays.Length} record array(s) · use json_list" :
             !file.Sheets.IsEmpty ? $"sheets: {string.Join(", ", file.Sheets.Select(sheet => sheet.Name))}"
             : file.Pdf is { } pdf ? $"{pdf.PageCount} PDF page(s)" : "text for read_file";
+        if (file.CanFindEvidence)
+        {
+            reader += " · evidence_find searches this and other opened text sources in one call";
+        }
+
         return new ToolExecution(call, $"{handle.Value} · {file.Name} · {reader}", null, null)
         {
             OpenedMember = file.Name
@@ -268,6 +273,19 @@ public sealed class ToolExecution
 
     /// <summary>Gets the image content to return to the vision model.</summary>
     public ImagePreview? Image { get; private init; }
+
+    /// <summary>Records the excerpts returned by the cross-document search.</summary>
+    /// <param name="call">The originating evidence_find call.</param>
+    /// <param name="result">The matching lines or pages from the available sources.</param>
+    public static ToolExecution FromEvidence(FunctionCall call, EvidenceSearchResult result)
+    {
+        RequireTool(call, ToolNames.EVIDENCE_FIND);
+        ArgumentNullException.ThrowIfNull(result);
+        return new ToolExecution(call, result.Output, null, null) { Search = result };
+    }
+
+    /// <summary>Gets the evidence returned by a successful literal search.</summary>
+    public EvidenceSearchResult? Search { get; private init; }
 
     /// <summary>Records the reference units and the quantity produced by a local unit conversion.</summary>
     /// <param name="call">The originating unit_convert call.</param>

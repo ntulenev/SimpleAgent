@@ -90,8 +90,9 @@ public sealed class Toolbox : ILocalTools
                 "List exact paths and uncompressed sizes in the attached ZIP. Pick the evidence for this question.",
                 new { }, []),
             ToolNames.ARCHIVE_OPEN => Function(name,
-                "Open one listed path in the local ZIP. On the next turn use its handle with read_file for notes, " +
-                "pdf_read_page for policy text, json_list for JSON, or table tools for CSV and XLSX. Independent opens may be batched.",
+                "Open one listed ZIP member. Batch independent opens. On the next turn use evidence_find for " +
+                "shared text or IDs, read_file or pdf_read_page for a single document, json_list for JSON, " +
+                "or table tools for CSV and XLSX.",
                 new { path = new { type = "string" } }, ["path"]),
             ToolNames.INTERACT_WEB_PAGE => InteractiveFunctions.Definition(),
             ToolNames.READ_ARCHIVED_PAGE => Function(name,
@@ -125,6 +126,11 @@ public sealed class Toolbox : ILocalTools
                 "when relevant. Call this before answering. The user has already selected the destination.",
                 new { markdown = new { type = "string" } }, ["markdown"]),
             ToolNames.WEB => new { type = ToolNames.WEB },
+            ToolNames.EVIDENCE_FIND => Function(name,
+                "Search all currently opened TXT, Markdown and text PDF documents for one literal phrase or ID. " +
+                "Returns up to five short quotes with file handles and line or physical page numbers. " +
+                "For a ZIP open the relevant members first. Use the identifier shared by the documents.",
+                new { query = _textField }, ["query"]),
             ToolNames.UNIT_CONVERT => Function(name,
                 "Convert a measurement between compatible units before comparing quantities. Temperatures are " +
                 "absolute, oz is mass, US gal is liquid, and d is a fixed 24 hours. Supply canonical symbols.",
@@ -186,6 +192,8 @@ public sealed class Toolbox : ILocalTools
                 ToolNames.INSPECT_IMAGE when attachment?.Image is { } preview => ToolExecution.FromImage(call, preview),
                 ToolNames.WRITE_REPORT when _reports is not null => ToolExecution.FromReport(call,
                     _reports.Write(args.Required("markdown"))),
+                ToolNames.EVIDENCE_FIND => ToolExecution.FromEvidence(call,
+                    (catalog ?? new DocumentCatalog()).FindEvidence(args.Required("query"), attachment, token)),
                 ToolNames.UNIT_CONVERT => ToolExecution.FromConversion(call, UnitConversion.Convert(
                     args.GetProperty("value").GetDecimal(), args.Required("from"), args.Required("to"))),
                 ToolNames.DATE_MATH => DateMathFunction.Execute(call, args),

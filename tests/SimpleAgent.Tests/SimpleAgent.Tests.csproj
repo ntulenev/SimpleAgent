@@ -27,6 +27,8 @@
           CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../examples/json-reader/orders.json" Link="json/orders.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../examples/json-reader/deliveries.zip" Link="json/deliveries.zip" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../examples/evidence-search/*.zip" Link="evidence/%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/SimpleAgent/SimpleAgent.csproj" />
   </ItemGroup>
 </Project>

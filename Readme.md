@@ -40,6 +40,39 @@ export OPENAI_API_KEY
 
 Run these examples from the repository root after setting your API key. The screenshots show excerpts from live runs. The web search and CSV calculator examples were recorded with v0.1.0. Response and call IDs are shortened for readability.
 
+### Find evidence across opened documents
+
+How much did parcel PKG-214 exceed its carrier's weight limit? The dispatcher recorded the weight in pounds in a text file. The carrier published its limit in grams in a PDF. Both files also mention another parcel. [Download the sample ZIP](examples/evidence-search/parcel.zip)
+
+```powershell
+dotnet run --project src/SimpleAgent -- ask "For parcel PKG-214, open the packing slip and carrier terms. Use evidence_find to quote its weight and limit together, then unit_convert and calculator to find the excess in grams. Round the answer to two decimal places." --file examples/evidence-search/parcel.zip --no-web
+```
+
+The screenshot shows excerpts from a live run with that prompt. A literal search for `PKG-214 weight limit` found nothing. Searching for the shared identifier `PKG-214` returned both sources in one call. Line 4 of the packing slip gives **2 lb** and page 1 of the carrier terms gives **900 g**. The converter returned **907.18474 g**. The calculator subtracted the limit, giving **7.18 g** excess after rounding. This run took five model turns and 9,165 reported tokens.
+
+![Live inspector showing the cited packing-slip line and carrier PDF page for PKG-214, the conversion from pounds to grams and the calculator subtraction.](docs/evidence-search.png)
+
+`evidence_find(query)` searches the eligible documents available at the start of the model turn. It can search an attached TXT, Markdown or selectable-text PDF, eligible ZIP members opened with `archive_open`, and PDFs opened with `open_document`. Each result identifies the document and its one-based line or physical page. Search is literal and case-insensitive, collapses whitespace and accepts 1–80 characters after normalization. The inspector reports the total matching locations and returns up to five quotes of up to 180 characters each. Each line or page contributes at most one quote. Each matching file gets a turn before any file contributes a second quote. PDF excerpts share the task's 4,096-character PDF allowance.
+
+#### Comparison with v0.27.0
+
+Both versions ran the same two locally authored GAIA-style questions with `gpt-5.4-mini`, web access disabled, up to eight model turns per task and sixteen requests per batch. The official scorer accepted **2/2 answers on each version**. [Questions and expected answers](examples/evidence-search/metadata.jsonl)
+
+| Task | v0.27.0 answer | Feature answer | Model turns, baseline → feature | Responses tokens, baseline → feature |
+| --- | ---: | ---: | ---: | ---: |
+| Binding lead time for PO-1842 after the signed amendment | 15 days | 15 days | 5 → 4 | 8,687 → 7,152 |
+| Excess weight of PKG-214 over its carrier limit | 7.18 g | 7.18 g | 8 → 6 | 15,917 → 11,671 |
+
+In both ordinary feature runs the model chose `read_file` and `pdf_search` to gather evidence. The shorter runs therefore do not measure a gain from `evidence_find`. After the comparison, the ZIP-open receipt was updated to mention the new search. The separate demonstration above explicitly requested it. [Order and signed amendment](examples/evidence-search/purchase-order.zip) · [Packing slip and carrier terms](examples/evidence-search/parcel.zip)
+
+To repeat the two-task comparison, activate the [scoring environment](#evaluate-a-gaia-split) and choose unused output paths.
+
+```powershell
+$env:SimpleAgent__Model = "gpt-5.4-mini"
+$env:SimpleAgent__MaxTurns = "8"
+dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/evidence-search/metadata.jsonl --limit 2 --max-requests 16 --no-web --output obj/evidence-answers.jsonl --report obj/evidence-report.jsonl
+```
+
 ### Compare routes in miles and kilometres
 
 ```powershell
@@ -824,6 +857,7 @@ dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --
 | v0.25.0 | 299 | 3,462 / 3,678 (94.1%) | 2,574 / 2,926 (88.0%) |
 | v0.26.0 | 313 | 3,551 / 3,771 (94.2%) | 2,620 / 2,974 (88.1%) |
 | v0.27.0 | 334 | 3,638 / 3,859 (94.3%) | 2,662 / 3,020 (88.1%) |
+| v0.28.0 | 343 | 3,728 / 3,945 (94.5%) | 2,726 / 3,080 (88.5%) |
 
 | v0.4.0 layer | Lines | Branches |
 | --- | ---: | ---: |
@@ -869,6 +903,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.28.0** adds local literal search across opened TXT, Markdown and PDF documents. The inspector shows each matching quote with its filename and line or page. [Parcel example and two-task comparison](#find-evidence-across-opened-documents)
 
 **v0.27.0** adds local unit conversions in seven dimensions, with reference factors and the converted quantity in the trace. [Route example and unit catalog](#compare-routes-in-miles-and-kilometres)
 

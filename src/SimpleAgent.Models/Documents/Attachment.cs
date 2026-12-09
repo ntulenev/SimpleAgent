@@ -159,6 +159,10 @@ public sealed class Attachment
     /// <summary>Gets the workbook sheets in source order.</summary>
     public ImmutableArray<TableSheet> Sheets { get; }
 
+    /// <summary>Gets whether evidence can be cited by text line or physical PDF page.</summary>
+    public bool CanFindEvidence => Pdf is not null ||
+        (HasText && Path.GetExtension(Name).ToLowerInvariant() is ".txt" or ".md");
+
     /// <summary>Gets whether a full text snapshot is available to read_file.</summary>
     public bool HasText => _content is not null;
 

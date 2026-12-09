@@ -93,6 +93,11 @@ public sealed class AgentTask
             tools.Add(ToolNames.READ_ARCHIVED_PAGE);
         }
 
+        if (attachment?.CanFindEvidence == true)
+        {
+            tools.Add(ToolNames.EVIDENCE_FIND);
+        }
+
         tools.Add(ToolNames.UNIT_CONVERT);
         tools.Add(ToolNames.DATE_MATH);
         Tools = tools.ToImmutable();
@@ -116,6 +121,11 @@ public sealed class AgentTask
         {
             tools.Add(ToolNames.PDF_SEARCH);
             tools.Add(ToolNames.PDF_READ_PAGE);
+        }
+
+        if (!tools.Contains(ToolNames.EVIDENCE_FIND) && documents.HandlesFor(ToolNames.EVIDENCE_FIND, null).Length > 0)
+        {
+            tools.Add(ToolNames.EVIDENCE_FIND);
         }
 
         if (!tools.Contains(ToolNames.JSON_LIST) && documents.HandlesFor(ToolNames.JSON_LIST, null).Length > 0)

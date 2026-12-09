@@ -63,15 +63,14 @@ public sealed class AttachmentAllowance
             _remainingWordCharacters -= result.Output.Length;
         }
 
-        if (result.Error is null && result.Call.Name is ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE)
+        int pdfCharacters = result.Error is null && result.Call.Name is ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE
+            ? result.Output.Length : result.Search?.PdfCharacters ?? 0;
+        if (pdfCharacters > _remainingPdfCharacters)
         {
-            if (result.Output.Length > _remainingPdfCharacters)
-            {
-                return ToolExecution.Failed(result.Call, "PDF text budget exceeded. Use the excerpts already returned.");
-            }
-
-            _remainingPdfCharacters -= result.Output.Length;
+            return ToolExecution.Failed(result.Call, "PDF text budget exceeded. Use the excerpts already returned.");
         }
+
+        _remainingPdfCharacters -= pdfCharacters;
 
         return result;
     }

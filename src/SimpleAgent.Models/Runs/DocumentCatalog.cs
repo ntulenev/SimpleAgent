@@ -132,6 +132,17 @@ public sealed class DocumentCatalog
             : Resolve(handle).File;
     }
 
+    /// <summary>Searches every eligible document visible to the current turn, including the local attachment.</summary>
+    /// <param name="query">The literal phrase or identifier to find.</param>
+    /// <param name="local">The original task attachment.</param>
+    /// <param name="token">Cancellation of the agent task.</param>
+    public EvidenceSearchResult FindEvidence(string query, Attachment? local, CancellationToken token)
+    {
+        var sources = HandlesFor(ToolNames.EVIDENCE_FIND, local).Select(handle =>
+            (handle, handle == DocumentHandle.Local ? local! : ResolveFile(handle)));
+        return EvidenceSearchResult.Find(query, sources, token);
+    }
+
     /// <summary>Lists the handles a PDF or table function can operate on.</summary>
     /// <param name="name">The PDF or table tool name.</param>
     /// <param name="local">The original local attachment, if any.</param>
@@ -147,7 +158,8 @@ public sealed class DocumentCatalog
         bool table = name is ToolNames.TABLE_LIST or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY
             or ToolNames.TABLE_COMPARE or ToolNames.TABLE_JOIN or ToolNames.DATA_QUERY;
         bool Matches(Attachment? file) => pdf && file?.Pdf is not null || table && file is { Sheets.IsEmpty: false } ||
-            name == ToolNames.JSON_LIST && file?.Json is not null;
+            name == ToolNames.JSON_LIST && file?.Json is not null ||
+            name == ToolNames.EVIDENCE_FIND && file?.CanFindEvidence == true;
         var web = _files.Where(pair => Matches(pair.Value.File)).Select(pair => pair.Key);
         var members = _members.Where(pair => Matches(pair.Value) ||
             name == ToolNames.READ_FILE && pair.Value is { HasText: true } &&

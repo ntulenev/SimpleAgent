@@ -17,6 +17,8 @@ public static class ToolNames
     public const string READ_WEB_PAGE = "read_web_page";
     /// <summary>Opens a public PDF or spreadsheet by HTTPS URL.</summary>
     public const string OPEN_DOCUMENT = "open_document";
+    /// <summary>The local literal search across opened text and PDF documents.</summary>
+    public const string EVIDENCE_FIND = "evidence_find";
     /// <summary>The local measurement unit converter.</summary>
     public const string UNIT_CONVERT = "unit_convert";
     /// <summary>The local time-zone conversion and elapsed-time tool.</summary>

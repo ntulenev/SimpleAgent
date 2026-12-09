@@ -1,0 +1,2 @@
+{"task_id": "delivery-term", "Question": "For order PO-1842, what delivery lead time is currently binding after the correspondence and amendment in the archive? Return only the number of calendar days.", "file_name": "purchase-order.zip", "Final answer": "15"}
+{"task_id": "parcel-excess", "Question": "Did parcel PKG-214 exceed its permitted weight? Use the dispatch and carrier documents. Give the excess in grams to two decimal places, or 0.00 if it was within the limit. Return only the number.", "file_name": "parcel.zip", "Final answer": "7.18"}
