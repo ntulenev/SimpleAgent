@@ -11,10 +11,12 @@ public sealed class AgentTask
     /// <param name="question">The nonblank task text.</param>
     /// <param name="web">Whether the provider may search the web.</param>
     /// <param name="attachment">The optional document snapshot.</param>
-    public AgentTask(string question, bool web, Attachment? attachment)
+    /// <param name="answerOnly">Whether the answer is used for exact-match evaluation.</param>
+    public AgentTask(string question, bool web, Attachment? attachment, bool answerOnly = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(question);
         Question = question;
+        AnswerOnly = answerOnly;
         Attachment = attachment;
         var tools = ImmutableArray.CreateBuilder<string>();
         if (web)
@@ -30,6 +32,9 @@ public sealed class AgentTask
 
         Tools = tools.ToImmutable();
     }
+
+    /// <summary>Gets whether the provider must return just the requested answer.</summary>
+    public bool AnswerOnly { get; }
 
     /// <summary>Gets the user's original question.</summary>
     public string Question { get; }

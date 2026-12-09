@@ -64,6 +64,29 @@ dotnet run --project src/SimpleAgent -- ask --no-web "What is 17.5 percent of 24
 
 The expected answer is **42**. The `Calculator` row below the answer shows whether the local tool ran. These are original, GAIA Level 1–style exercises in finding evidence and applying a small calculation. An official GAIA benchmark score has not been measured. [GAIA benchmark paper](https://arxiv.org/abs/2311.12983)
 
+## Evaluate a GAIA split
+
+The `eval gaia` command accepts the official local `metadata.parquet` or legacy `metadata.jsonl`, with attachments beside the manifest under their original `file_name`. Obtain the split through your own authorized account. Keep benchmark files and submissions outside the public repository. [GAIA dataset and access conditions](https://huggingface.co/datasets/gaia-benchmark/GAIA)
+
+Evaluation uses Python 3 on PATH for the upstream scorer and Parquet reader. From the repository root, prepare an environment once. Keep it activated when running the CLI.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install numpy pyarrow
+python -I src/SimpleAgent/Evaluation/gaia_bridge.py prepare
+```
+
+Preparation caches a checksum-verified revision of the official scorer in the user's home directory. Ordinary `ask` and `demo` commands run entirely on .NET. [Official scoring implementation](https://huggingface.co/spaces/gaia-benchmark/leaderboard/blob/9f133d71362e77b3539f1514f31b9c101a545fec/scorer.py)
+
+```powershell
+dotnet run --project src/SimpleAgent -- eval gaia --dataset C:\data\GAIA\2023\validation\metadata.parquet --limit 2 --max-requests 8 --output gaia-answers.jsonl
+```
+
+Each task starts a fresh model conversation. The default limits are two tasks and eight outbound model requests for the entire batch. Each request can consume up to 1,024 output tokens and one hosted tool call. Use `--no-web` for attachment-only tasks. To select particular tasks, repeat `--id ID` and set `--limit` at least as large as the number of IDs. A request cap controls attempts; the monetary cost depends on input, output and hosted tools.
+
+The trace stays in the console. Each completed prediction is flushed to a **new** UTF-8 JSONL file with fields `task_id` and `model_answer`. Choose a fresh output path for each run. Labeled answers are scored locally after the batch. Hidden test answers produce submission rows only. Reference answers and annotator metadata are kept out of model requests. Cancellation or an exhausted request budget preserves previously written rows.
+
 ## Commands and tools
 
 | Command or flag | Behavior |
@@ -184,6 +207,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.3.0** adds bounded GAIA evaluation, official scoring and JSONL submissions. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.3.0)
 
 **v0.2.0** separates the domain, application loop, OpenAI adapter and console host. Run statistics and calculator evidence derive from completed turns. The release includes the offline coverage configuration and preserves the existing CLI commands and environment keys. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.2.0)
 

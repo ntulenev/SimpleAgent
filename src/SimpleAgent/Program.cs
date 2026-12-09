@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using SimpleAgent.Evaluation;
 using SimpleAgent.Hosting;
 using SimpleAgent.Terminal;
 
@@ -52,7 +53,14 @@ internal static class Program
             try
             {
                 var session = host.Services.GetRequiredService<ConsoleSession>();
-                await session.RunAsync(command, lifetime.ApplicationStopping);
+                if (command.Evaluation is not null)
+                {
+                    await GaiaEvaluation.RunAsync(command, session, lifetime.ApplicationStopping);
+                }
+                else
+                {
+                    await session.RunAsync(command, lifetime.ApplicationStopping);
+                }
             }
             finally
             {
@@ -86,6 +94,9 @@ internal static class Program
     private const string HELP = """
         SimpleAgent  /  Run inspector
 
+          eval gaia --dataset path [--output path]  Evaluate a local Parquet or JSONL split
+                    [--limit N] [--id ID]           Default 2 tasks; repeat --id to select tasks
+                    [--max-requests N] [--no-web]   Default 8 model requests across the batch
           demo [--plain]                            Replay a research task offline
           ask "question" [--file path] [--no-web]   Run a task with OpenAI
                          [--plain]                  Disable color and animation
