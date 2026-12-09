@@ -30,6 +30,27 @@ public sealed class GaiaTests
         Assert.Throws<ArgumentException>(() => GaiaOptions.Parse(["--dataset", "tasks.jsonl", option, value]));
 
     [Fact]
+    public void ReportRequiresAnUnusedPathSeparateFromTheSubmission()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            string existing = Path.Combine(dir.FullName, "existing.jsonl");
+            File.WriteAllText(existing, "keep");
+            string fresh = Path.Combine(dir.FullName, "answers.jsonl");
+            Assert.Throws<IOException>(() => GaiaOptions.Parse(["--dataset", "test.jsonl", "--report", existing]));
+            Assert.Equal("keep", File.ReadAllText(existing));
+            Assert.Throws<ArgumentException>(() => GaiaOptions.Parse(["--dataset", "test.jsonl", "--report", fresh,
+                "--output", Path.Combine(dir.FullName, ".", "answers.jsonl")]));
+            Assert.Throws<ArgumentException>(() => GaiaOptions.Parse(["--dataset", "test.jsonl", "--report", "bad.md"]));
+        }
+        finally
+        {
+            dir.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task BudgetCountsAttemptsAcrossTasksBeforeTransportAsync()
     {
         var transport = new CountingHandler();

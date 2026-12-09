@@ -9,29 +9,30 @@ namespace SimpleAgent.Evaluation;
 /// <summary>Runs independent GAIA tasks, persists submission rows and scores labeled answers.</summary>
 internal static class GaiaEvaluation
 {
-    internal static async Task RunAsync(Command command, ConsoleSession session, CancellationToken token)
+    internal static async Task RunAsync(Command command, ConsoleSession session, EvaluationObserver? observer,
+        CancellationToken token)
     {
         var options = command.Evaluation!;
         var rows = await GaiaBridge.InvokeAsync<DatasetRow[]>("read", options.Dataset, null, token);
-        var labeled = await RunBatchAsync(command, session, rows, token);
-        if (labeled.Count != 0)
-        {
-            bool[] scores = await GaiaBridge.InvokeAsync<bool[]>("score", null, labeled, token);
-            int correct = scores.Count(score => score);
-            Console.WriteLine($"Official GAIA scorer · {correct}/{labeled.Count} labeled answers correct");
-        }
-
+        await RunBatchAsync(command, session, rows, observer,
+            (pairs, cancellation) => GaiaBridge.InvokeAsync<bool[]>("score", null, pairs, cancellation), token);
         Console.WriteLine($"Answers saved · {Path.GetFullPath(options.Output)}");
+        if (options.Report is { } report)
+        {
+            Console.WriteLine($"Evaluation report saved · {report.FullPath}");
+        }
     }
 
-    internal static async Task<List<ScoredAnswer>> RunBatchAsync(Command command, ConsoleSession session,
-        DatasetRow[] rows, CancellationToken token)
+    internal static async Task RunBatchAsync(Command command, ConsoleSession session, DatasetRow[] rows,
+        EvaluationObserver? observer, Func<ScoredAnswer[], CancellationToken, Task<bool[]>> score,
+        CancellationToken token)
     {
         var options = command.Evaluation!;
         var tasks = Select(rows, options);
         var directory = Path.GetDirectoryName(Path.GetFullPath(options.Dataset))!;
         var files = tasks.Select(task => AttachmentPath(directory, task.File)).ToArray();
         using var output = new FileStream(options.Output, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+        using var report = OpenReport(options, observer, output);
         await using var writer = new StreamWriter(output, new UTF8Encoding(false)) { AutoFlush = true };
         var labeled = new List<ScoredAnswer>();
         Console.WriteLine($"GAIA evaluation · {tasks.Length} tasks · request limit {options.MaxRequests}");
@@ -41,28 +42,70 @@ internal static class GaiaEvaluation
             var row = tasks[i];
             Console.WriteLine($"Task {i + 1}/{tasks.Length} · {RunTrace.Clean(row.Id)}");
             var invocation = command with { Question = row.Question, File = files[i] };
-            string answer;
-            try
-            {
-                var result = await session.RunAsync(invocation, token);
-                answer = result.Answer.Trim();
-            }
-            catch (Exception ex) when (ex is FileNotFoundException or InvalidDataException or DecoderFallbackException
-                or TurnLimitExceededException)
-            {
-                Console.Error.WriteLine($"Task failed · {RunTrace.Clean(ex.Message)}");
-                answer = string.Empty;
-            }
-
+            report?.BeginTask();
+            var (answer, failure) = await RunTaskAsync(row.Id, invocation, session, report, token);
             var submission = new { task_id = row.Id, model_answer = answer };
             await writer.WriteLineAsync(JsonSerializer.Serialize(submission).AsMemory(), token);
+
+            ScoredAnswer? pair = null;
             if (!string.IsNullOrWhiteSpace(row.Expected) && row.Expected != "?")
             {
-                labeled.Add(new ScoredAnswer(answer, row.Expected));
+                pair = new ScoredAnswer(answer, row.Expected);
+                labeled.Add(pair);
+            }
+
+            if (report is not null)
+            {
+                await report.WriteResultAsync(row.Id, answer, failure, pair, score, token);
             }
         }
 
-        return labeled;
+        if (labeled.Count != 0)
+        {
+            int correct = report?.CorrectCount ?? (await score([.. labeled], token)).Count(passed => passed);
+            Console.WriteLine($"Official GAIA scorer · {correct}/{labeled.Count} labeled answers correct");
+        }
+    }
+
+    private static GaiaReport? OpenReport(GaiaOptions options, EvaluationObserver? observer, FileStream submission)
+    {
+        if (options.Report is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return new GaiaReport(options.Report,
+                observer ?? throw new InvalidOperationException("The evaluation observer is unavailable."));
+        }
+        catch
+        {
+            submission.Dispose();
+            File.Delete(submission.Name);
+            throw;
+        }
+    }
+
+    private static async Task<(string Answer, string? Failure)> RunTaskAsync(string id, Command invocation,
+        ConsoleSession session, GaiaReport? report, CancellationToken token)
+    {
+        try
+        {
+            var result = await session.RunAsync(invocation, token);
+            return (result.Answer.Trim(), null);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or InvalidDataException or DecoderFallbackException
+            or TurnLimitExceededException)
+        {
+            Console.Error.WriteLine($"Task failed · {RunTrace.Clean(ex.Message)}");
+            return (string.Empty, ex.Message);
+        }
+        catch (Exception ex) when (report is not null)
+        {
+            report.Write(id, null, ex is OperationCanceledException ? "cancelled" : "aborted", ex.Message, null);
+            throw;
+        }
     }
 
     internal static DatasetRow[] Select(DatasetRow[] rows, GaiaOptions options)

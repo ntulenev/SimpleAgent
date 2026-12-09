@@ -22,6 +22,7 @@ internal static class ResponseParser
     {
         List<FunctionCall> calls = [];
         List<string> parts = [];
+        List<string> searches = [];
         List<SourceCitation> sources = [];
         foreach (JsonElement item in response.GetProperty("output").EnumerateArray())
         {
@@ -31,6 +32,11 @@ internal static class ResponseParser
                     calls.Add(new(new ToolCallId(item.Required("call_id")), item.Required("name"),
                         item.Required("arguments")));
                     break;
+                case "web_search_call":
+                    bool reported = item.TryGetProperty("status", out var status)
+                        && status.ValueKind == JsonValueKind.String;
+                    searches.Add(reported ? status.GetString()! : "unreported");
+                    break;
                 case "message":
                     ReadMessage(item, parts, sources);
                     break;
@@ -39,7 +45,7 @@ internal static class ResponseParser
 
         int? tokens = response.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object
             ? usage.GetProperty("total_tokens").GetInt32() : null;
-        return new(new ResponseId(response.Required("id")), calls, string.Join("\n", parts), sources, tokens);
+        return new(new ResponseId(response.Required("id")), calls, string.Join("\n", parts), sources, tokens, searches);
     }
 
     private static void ReadMessage(JsonElement item, List<string> parts, List<SourceCitation> sources)
