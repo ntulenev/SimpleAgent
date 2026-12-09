@@ -24,7 +24,8 @@ public sealed partial class RunTests
             Complete("b", Call("read", ToolNames.READ_FILE, """{"document":"zip1"}"""),
                 Call("old", ToolNames.ARCHIVE_OPEN, baseline), Call("final", ToolNames.ARCHIVE_OPEN, approved)),
             Complete("c", Call("repeat", ToolNames.ARCHIVE_OPEN, approved),
-                Call("compare", ToolNames.TABLE_COMPARE, compare)), Complete("d", Message("East")));
+                Call("compare", ToolNames.TABLE_COMPARE, compare),
+                Call("headers", ToolNames.TABLE_LIST, """{"document":"zip3"}""")), Complete("d", Message("East")));
         using var session = new Session(responses);
         var file = Path.Combine(AppContext.BaseDirectory, "archives", "sales-reports.zip");
         var result = await session.ConsoleSession.RunAsync(Command.Parse(["ask", "Compare", "--file", file, "--no-web"]),
@@ -34,6 +35,8 @@ public sealed partial class RunTests
         Assert.Contains("approved 2024 figures", result.Executions[3].Output);
         Assert.Equal(result.Executions[5].Output, result.Executions[6].Output);
         Assert.Equal("East", Assert.Single(result.Executions[7].Comparison!.Rows).Key);
+        using var listing = JsonDocument.Parse(result.Executions[8].Output);
+        Assert.Equal("Net sales", listing.RootElement[0].GetProperty("headers")[1].GetString());
         Assert.DoesNotContain(result.Executions, item => item.OpenedMember == "releases/ledger-A.csv");
         Assert.Contains("Opened  zip3 · releases/ledger-B.xlsx", session.Output.ToString());
     }

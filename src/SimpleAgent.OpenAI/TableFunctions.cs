@@ -12,7 +12,8 @@ internal static class TableFunctions
     internal static object Definition(string name, DocumentHandle[]? handles = null) => name switch
     {
         ToolNames.TABLE_LIST => Toolbox.Function(name,
-            "List worksheet names and dimensions. CSV files have a single sheet named CSV.", new { }, [], handles),
+            "List worksheet names, dimensions and first-row headers in column order. CSV has one sheet named CSV. " +
+            "If fewer headers than columns are shown, use table_read for the remaining cells.", new { }, [], handles),
         ToolNames.TABLE_READ => Toolbox.Function(name, "Read an A1 rectangle of up to 200 cells, including headers.",
             new { sheet = _text, range = _text }, ["sheet", "range"], handles),
         ToolNames.TABLE_QUERY => Toolbox.Function(name,
@@ -32,8 +33,7 @@ internal static class TableFunctions
     {
         if (call.Name == ToolNames.TABLE_LIST)
         {
-            var sheets = file.Sheets.Select(s => new { sheet = s.Name, rows = s.Rows, columns = s.Columns });
-            return Result(call, sheets, $"{file.Name} · {file.Sheets.Length} sheet(s)");
+            return ListSheets(call, file);
         }
 
         var sheet = FindSheet(file, args.Required("sheet"));
@@ -79,6 +79,50 @@ internal static class TableFunctions
             valuesByGroup.Select(g => new { group = g.Key, value = g.Value });
         return Result(call, new { matched, scanned, result = data },
             $"{sheet.Name} · {range} · {matched}/{scanned} rows matched · {operationName} {value}".TrimEnd());
+    }
+
+    private static ToolExecution ListSheets(FunctionCall call, Attachment file)
+    {
+        var listing = file.Sheets.Select(s => new { sheet = s.Name, rows = s.Rows, columns = s.Columns,
+            headers = new List<string>() }).ToArray();
+        string summary = $"{file.Name} · {listing.Length} sheet(s)";
+        int remaining = MAX_RESULT_CHARACTERS - JsonSerializer.Serialize(listing).Length;
+        if (remaining < 0)
+        {
+            return Result(call, listing.Select(s => new { s.sheet, s.rows, s.columns }), summary);
+        }
+
+        for (int index = 0; index < listing.Length; index++)
+        {
+            int budget = remaining / (listing.Length - index);
+            remaining -= AppendHeaders(file.Sheets[index], listing[index].headers, budget);
+        }
+
+        return Result(call, listing, summary);
+    }
+
+    private static int AppendHeaders(TableSheet sheet, List<string> headers, int budget)
+    {
+        int used = 0;
+        for (int column = 1; column <= Math.Min(sheet.Columns, MAX_READ_CELLS); column++)
+        {
+            string value = sheet.At(1, column);
+            if (value.Length > budget - used)
+            {
+                break;
+            }
+
+            int encoded = JsonSerializer.Serialize(value).Length + (headers.Count == 0 ? 0 : 1);
+            if (encoded > budget - used)
+            {
+                break;
+            }
+
+            headers.Add(value);
+            used += encoded;
+        }
+
+        return used;
     }
 
     private static ToolExecution Result(FunctionCall call, object value, string summary)

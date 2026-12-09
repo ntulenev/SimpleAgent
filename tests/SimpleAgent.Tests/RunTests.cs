@@ -229,6 +229,8 @@ public sealed partial class RunTests
         Assert.All(schemas, schema => Assert.True(schema.GetProperty("strict").GetBoolean()));
         var outputs = transport.Requests[1].GetProperty("input").EnumerateArray().ToArray();
         Assert.Equal(["a", "b", "c"], outputs.Select(item => item.GetProperty("call_id").GetString()));
+        using var listing = JsonDocument.Parse(outputs[0].GetProperty("output").GetString()!);
+        Assert.Equal("ShipDate", listing.RootElement[0].GetProperty("headers")[0].GetString());
         Assert.Contains("West", outputs[2].GetProperty("output").GetString());
         string trace = session.Output.ToString();
         Assert.Contains("Orders · A1:D7 · 5/6 rows matched · sum Units", trace);

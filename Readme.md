@@ -455,7 +455,15 @@ NuGet restore supplies the English language data and native OCR packages. The re
 
 **Image inspection** validates PNG and JPEG locally before the first API call. The input limits are 2 MiB, 4 million pixels and 4,096 pixels per side. The reader applies image orientation, fits the first frame within 512 by 512 pixels and exports a metadata-free JPEG of at most 96 KiB. Only an actual `inspect_image` call submits those pixels, once per task, with `detail: low`. The console logs the preview dimensions and encoded size. Later model turns can still incur context charges. [OpenAI image inputs](https://developers.openai.com/api/docs/guides/images-vision)
 
-**Spreadsheet tools** run locally on a snapshot of the selected file. `table_list` reports sheet names and dimensions. `table_read` returns an A1 rectangle of up to 200 cells. `table_query` uses the first row of a selected rectangle as headers, combines column filters with AND and optionally groups an aggregate by one column. Supported operations are count, sum, min, max and average. Headers are matched case-insensitively. Numeric aggregates ignore empty cells and report nonnumeric values. Results include the scanned and matched row counts.
+**Spreadsheet tools** run locally on a snapshot of the selected file. `table_list` reports sheet names, dimensions and a `headers` array with the values from physical row 1 in column order. The bundled dispatch CSV produces this listing. [Sample CSV](examples/gaia-tables/dispatch.csv)
+
+```json
+[{"sheet":"CSV","rows":7,"columns":4,"headers":["Region","Status","Units","Note"]}]
+```
+
+Blank and repeated values keep their positions. Each sheet can return up to 200 headers within the shared 16,000-character result limit. If the array is shorter than `columns`, use `table_read` for the remaining cells. When sheet metadata alone fills the budget, the listing can omit `headers`. For a sheet with a title in row 1, use `table_read` to locate the header row before choosing a query range.
+
+`table_read` returns an A1 rectangle of up to 200 cells. `table_query` uses the first row of a selected rectangle as headers, combines column filters with AND and optionally groups an aggregate by one column. Supported operations are count, sum, min, max and average. Headers are matched case-insensitively. Numeric aggregates ignore empty cells and report nonnumeric values. Results include the scanned and matched row counts.
 
 A CSV has one sheet named `CSV`. XLSX uses its saved cell values, including cached formula results, and date cells are exposed in ISO format. Workbook limits are 64 sheets, 500,000 cells and 32 MiB of expanded XLSX data. Each table output is capped at 16,000 characters. A smaller range or more selective filter can reduce it.
 
@@ -532,6 +540,7 @@ dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --
 | v0.14.2 | 214 | 2,357 / 2,527 (93.3%) | 1,827 / 2,095 (87.2%) |
 | v0.15.0 | 219 | 2,487 / 2,661 (93.5%) | 1,883 / 2,159 (87.2%) |
 | v0.16.0 | 229 | 2,646 / 2,843 (93.1%) | 2,056 / 2,371 (86.7%) |
+| v0.17.0 | 232 | 2,665 / 2,862 (93.1%) | 2,067 / 2,381 (86.8%) |
 
 | v0.4.0 layer | Lines | Branches |
 | --- | ---: | ---: |
@@ -577,6 +586,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.17.0** adds first-row column headers to `table_list` for local, downloaded and archived spreadsheets. [Spreadsheet tools and example output](#commands-and-tools)
 
 **v0.16.0** adds ZIP member listing and selective opening. The run inspector identifies the paths used to answer each question. [Example and measured results](#open-selected-files-from-a-zip)
 

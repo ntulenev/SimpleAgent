@@ -19,6 +19,8 @@ public sealed class TableTests
         Assert.True(file.HasText);
         var sheet = Assert.Single(file.Sheets);
         Assert.Equal("Dock 1, main gate", sheet.At(2, 4));
+        using var listing = JsonDocument.Parse(Call(file, ToolNames.TABLE_LIST, new { }).Output);
+        Assert.Equal(["Region", "Status", "Units", "Note"], Headers(listing.RootElement[0]));
         var result = Call(file, ToolNames.TABLE_QUERY, new
         {
             sheet = "CSV", range = (string?)null, operation = "sum", group_by = (string?)null,
@@ -39,7 +41,9 @@ public sealed class TableTests
         Assert.DoesNotContain(ToolNames.READ_FILE, new AgentTask("Inspect", false, file).Tools);
         Assert.Equal(["Orders", "Targets"], file.Sheets.Select(sheet => sheet.Name));
         var list = Call(file, ToolNames.TABLE_LIST, new { });
-        Assert.Contains("Targets", list.Output);
+        using var listing = JsonDocument.Parse(list.Output);
+        Assert.Equal(["ShipDate", "Region", "Status", "Units"], Headers(listing.RootElement[0]));
+        Assert.Equal("Targets", listing.RootElement[1].GetProperty("sheet").GetString());
         var read = Call(file, ToolNames.TABLE_READ, new { sheet = "orders", range = "A1:B2" });
         Assert.Equal("""[["ShipDate","Region"],["2026-01-01","East"]]""", read.Output);
         var groups = Call(file, ToolNames.TABLE_QUERY, new
@@ -216,6 +220,51 @@ public sealed class TableTests
             Assert.Null(result.Comparison);
         }
     }
+
+    [Fact]
+    public void ListPreservesFirstRowPositionsAndReportsEmptySheets()
+    {
+        var ragged = new TableSheet("Ragged", [["  Units  ", "", "Units", "Units"], ["a", "b", "c", "d", "e"]]);
+        var file = Attachment.FromSheets("schema.xlsx", [ragged, new TableSheet("Empty", [])]);
+        using var result = JsonDocument.Parse(Call(file, ToolNames.TABLE_LIST, new { }).Output);
+        Assert.Equal(["  Units  ", "", "Units", "Units", ""], Headers(result.RootElement[0]));
+        Assert.Equal(5, result.RootElement[0].GetProperty("columns").GetInt32());
+        Assert.Empty(Headers(result.RootElement[1]));
+    }
+
+    [Fact]
+    public void ListBoundsWideAndEscapedHeadersAndKeepsLaterSheetsVisible()
+    {
+        var wide = new TableSheet("Wide", [Enumerable.Repeat("x", 201)]);
+        var verbose = new TableSheet("Long", [["Order", new string('é', 3_000)]]);
+        var large = new TableSheet("Large", [[new string('A', 20_000)]]);
+        var normal = new TableSheet("Last", [["Amount"]]);
+        var file = Attachment.FromSheets("large.xlsx", [wide, verbose, large, normal]);
+        var list = Call(file, ToolNames.TABLE_LIST, new { });
+        Assert.Null(list.Error);
+        Assert.True(list.Output.Length <= 16_000);
+        using var result = JsonDocument.Parse(list.Output);
+        Assert.Equal(201, result.RootElement[0].GetProperty("columns").GetInt32());
+        Assert.Equal(200, Headers(result.RootElement[0]).Length);
+        Assert.Equal(["Order"], Headers(result.RootElement[1]));
+        Assert.Empty(Headers(result.RootElement[2]));
+        Assert.Equal(["Amount"], Headers(result.RootElement[3]));
+    }
+
+    [Fact]
+    public void ListKeepsLegacyDimensionsWhenOnlyMetadataFits()
+    {
+        string name = new('N', 15_960);
+        var file = Attachment.FromSheets("large.xlsx", [new TableSheet(name, [["Unit"]])]);
+        using var result = JsonDocument.Parse(Call(file, ToolNames.TABLE_LIST, new { }).Output);
+        var sheet = result.RootElement[0];
+        Assert.Equal(name, sheet.GetProperty("sheet").GetString());
+        Assert.Equal(1, sheet.GetProperty("rows").GetInt32());
+        Assert.False(sheet.TryGetProperty("headers", out _));
+    }
+
+    private static string[] Headers(JsonElement sheet) =>
+        sheet.GetProperty("headers").EnumerateArray().Select(header => Assert.IsType<string>(header.GetString())).ToArray();
 
     private static Task<Attachment> LoadAsync(string name) =>
         AttachmentReader.LoadAsync(Path.Combine(AppContext.BaseDirectory, "tables", name), default);
