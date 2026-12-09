@@ -33,10 +33,12 @@ internal sealed class AgentRunner
         var toolbox = new Toolbox(attachment, command.Web);
         _trace.Begin(command, command.Demo ? "bundled model events" : _options.Model);
         string toolNames = command.Web ? "web_search · calculator" : "calculator";
-        _trace.Detail("Toolbox", attachment is null ? toolNames : $"{toolNames} · read_file ({attachment.Name})");
+        _trace.Detail("Available tools",
+            attachment is null ? toolNames : $"{toolNames} · read_file ({attachment.Name})");
         object input = command.Question;
         string? previous = null;
         int localCalls = 0;
+        List<string> calculations = [];
         int? tokens = 0;
         var sources = new HashSet<string>(StringComparer.Ordinal);
         for (int turn = 1; turn <= _options.MaxTurns; turn++)
@@ -56,7 +58,7 @@ internal sealed class AgentRunner
                     throw new InvalidDataException("The response contained no answer or local tool call.");
                 }
 
-                _trace.Finish(response.Answer, sources, turn, localCalls, tokens);
+                _trace.Finish(response.Answer, calculations, sources, turn, localCalls, tokens);
                 _logger.LogDebug("Run completed after {TurnCount} model turns", turn);
                 return;
             }
@@ -71,7 +73,7 @@ internal sealed class AgentRunner
             {
                 token.ThrowIfCancellationRequested();
                 localCalls++;
-                outputs.Add(Execute(toolbox, call));
+                outputs.Add(Execute(toolbox, call, calculations));
             }
 
             previous = response.Id;
@@ -81,7 +83,7 @@ internal sealed class AgentRunner
         throw new InvalidOperationException($"Model turn limit reached ({_options.MaxTurns}) before a final answer.");
     }
 
-    private object Execute(Toolbox toolbox, FunctionCall call)
+    private object Execute(Toolbox toolbox, FunctionCall call, List<string> calculations)
     {
         _trace.Stage(call.Name, $"local tool · {call.Id}");
         _trace.Detail("Arguments", call.Arguments);
@@ -89,13 +91,23 @@ internal sealed class AgentRunner
         long started = Stopwatch.GetTimestamp();
         try
         {
-            output = toolbox.Execute(call.Name, call.Arguments);
+            (output, string? calculation) = toolbox.Execute(call.Name, call.Arguments);
+            if (calculation is not null)
+            {
+                calculations.Add(calculation);
+            }
+
             _trace.Detail("Result", output);
         }
         catch (Exception ex) when (ex is ArithmeticException or FormatException or JsonException
             or KeyNotFoundException or InvalidOperationException)
         {
             output = $"Tool error: {ex.Message}";
+            if (call.Name == Toolbox.CALCULATOR)
+            {
+                calculations.Add($"Failed · {ex.Message}");
+            }
+
             _trace.Detail("Tool error", ex.Message);
         }
 
