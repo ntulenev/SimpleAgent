@@ -10,6 +10,6 @@
   <ItemGroup Condition="'$(MSBuildProjectName)' != 'AgentRules'">
     <ProjectReference Include="$(MSBuildThisFileDirectory)build/AgentRules/AgentRules.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false"
-                      SkipGetTargetFrameworkProperties="true" PrivateAssets="all" />
+                      PrivateAssets="all" />
   </ItemGroup>
 </Project>

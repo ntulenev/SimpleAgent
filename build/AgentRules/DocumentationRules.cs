@@ -119,7 +119,7 @@ internal static class DocumentationRules
     private static string CommentText(TextLine line)
     {
         string text = line.ToString().TrimStart();
-        return text.StartsWith("///", StringComparison.Ordinal) ? text[COMMENT_PREFIX_LENGTH..].Trim() : text;
+        return text.StartsWith("///", StringComparison.Ordinal) ? text.Substring(COMMENT_PREFIX_LENGTH).Trim() : text;
     }
 
     private const int COMMENT_PREFIX_LENGTH = 3;
