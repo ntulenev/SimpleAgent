@@ -393,7 +393,7 @@ public sealed partial class RunTests
             "--no-web"]), default);
 
         var first = handler.Requests[0];
-        Assert.Equal(["calculator", "pdf_search", "pdf_read_page", "unit_convert", "date_math"], first.GetProperty("tools").EnumerateArray()
+        Assert.Equal(["calculator", "pdf_search", "pdf_read_page", "evidence_find", "unit_convert", "date_math"], first.GetProperty("tools").EnumerateArray()
             .Select(tool => tool.GetProperty("name").GetString()));
         Assert.Equal("Confirm the start time.", first.GetProperty("input").GetString());
         string search = handler.Requests[1].GetProperty("input")[0].GetProperty("output").GetString()!;

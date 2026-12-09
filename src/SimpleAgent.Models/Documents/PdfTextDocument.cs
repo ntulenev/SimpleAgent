@@ -40,7 +40,7 @@ public sealed class PdfTextDocument
             }
 
             remaining -= page.Length;
-            snapshot.Add(Normalize(page));
+            snapshot.Add(LiteralPhrase.Normalize(page));
         }
 
         return snapshot.ToImmutable();
@@ -65,13 +65,13 @@ public sealed class PdfTextDocument
         }
 
         string content = _pages[page - 1];
-        if (offset < 0 || offset > content.Length || SplitsCharacter(content, offset))
+        if (offset < 0 || offset > content.Length || LiteralPhrase.SplitsCharacter(content, offset))
         {
             throw new FormatException("Choose a valid character offset or use the previous next_offset.");
         }
 
         int stop = Math.Min(content.Length, offset + PAGE_EXCERPT_LENGTH);
-        if (SplitsCharacter(content, stop))
+        if (LiteralPhrase.SplitsCharacter(content, stop))
         {
             stop--;
         }
@@ -84,19 +84,14 @@ public sealed class PdfTextDocument
     /// <param name="query">The literal phrase, matched without case or whitespace differences.</param>
     public string Search(string query)
     {
-        string phrase = Normalize(query);
-        if (phrase.Length is 0 or > MAX_QUERY_LENGTH)
-        {
-            throw new FormatException($"Search for a phrase of 1 to {MAX_QUERY_LENGTH} characters.");
-        }
+        var phrase = new LiteralPhrase(query);
 
         List<string> hits = [];
         int matched = 0;
         for (int index = 0; index < _pages.Length; index++)
         {
             string content = _pages[index];
-            int match = content.IndexOf(phrase, StringComparison.OrdinalIgnoreCase);
-            if (match < 0)
+            if (phrase.FindIn(content) is not { } match)
             {
                 continue;
             }
@@ -104,19 +99,7 @@ public sealed class PdfTextDocument
             matched++;
             if (hits.Count < MAX_HITS)
             {
-                int start = Math.Max(0, match - LEADING_CONTEXT);
-                int stop = Math.Min(content.Length, start + SNIPPET_LENGTH);
-                if (SplitsCharacter(content, start))
-                {
-                    start++;
-                }
-
-                if (SplitsCharacter(content, stop))
-                {
-                    stop--;
-                }
-
-                hits.Add($"Page {index + 1} · offset={start}: {content[start..stop]}");
+                hits.Add($"Page {index + 1} · offset={match.Offset}: {match.Text}");
             }
         }
 
@@ -124,20 +107,12 @@ public sealed class PdfTextDocument
         return string.Join(Environment.NewLine, hits.Prepend(header));
     }
 
-    private static bool SplitsCharacter(string text, int offset) =>
-        offset > 0 && offset < text.Length && char.IsLowSurrogate(text[offset]);
-
-    private static string Normalize(string text) =>
-        string.Join(WORD_SEPARATOR, text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    internal ImmutableArray<string> Pages => _pages;
 
     /// <summary>The maximum number of locally decoded pages.</summary>
     public const int MAX_PAGES = 32;
-    private const char WORD_SEPARATOR = ' ';
     private const int MAX_LOCAL_CHARACTERS = 200_000;
     private const int PAGE_EXCERPT_LENGTH = 1200;
-    private const int MAX_QUERY_LENGTH = 80;
     private const int MAX_HITS = 3;
-    private const int LEADING_CONTEXT = 48;
-    private const int SNIPPET_LENGTH = 180;
     private readonly ImmutableArray<string> _pages;
 }
