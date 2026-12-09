@@ -16,6 +16,7 @@ internal static class GaiaBridge
             RedirectStandardInput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8,
             StandardInputEncoding = new UTF8Encoding(false)
         };
+        info.Environment.Remove("OPENAI_API_KEY");
         info.ArgumentList.Add("-I");
         info.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "Evaluation", "gaia_bridge.py"));
         info.ArgumentList.Add(action);

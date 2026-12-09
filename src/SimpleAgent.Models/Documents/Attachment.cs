@@ -1,14 +1,17 @@
+using System.Collections.Immutable;
 using System.Text;
+using SimpleAgent.Models.Tables;
 
 namespace SimpleAgent.Models.Documents;
 
 /// <summary>An immutable, size-limited UTF-8 document explicitly supplied for a run.</summary>
 public sealed class Attachment
 {
-    private Attachment(string name, string content)
+    private Attachment(string name, string? content, ImmutableArray<TableSheet> sheets)
     {
         Name = name;
-        Content = content;
+        _content = content;
+        Sheets = sheets;
     }
 
     /// <summary>Decodes the selected bytes and rejects oversized or binary content.</summary>
@@ -28,17 +31,42 @@ public sealed class Attachment
             throw new InvalidDataException("The attachment must contain UTF-8 text.");
         }
 
-        return new Attachment(name, content);
+        return new Attachment(name, content, []);
     }
+
+    /// <summary>Attaches parsed sheets to a binary workbook or to the original text snapshot.</summary>
+    /// <param name="name">The workbook display name.</param>
+    /// <param name="sheets">The parsed sheets in file order.</param>
+    /// <param name="text">The optional matching UTF-8 snapshot for the text reader.</param>
+    public static Attachment FromSheets(string name, IEnumerable<TableSheet> sheets, Attachment? text = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(sheets);
+        var snapshot = sheets.ToImmutableArray();
+        if (snapshot.IsEmpty || snapshot.DistinctBy(sheet => sheet.Name, StringComparer.OrdinalIgnoreCase).Count()
+            != snapshot.Length || (text is not null && text.Name != name))
+        {
+            throw new ArgumentException("Expected uniquely named sheets belonging to one attachment.");
+        }
+
+        return new Attachment(name, text?._content, snapshot);
+    }
+
+    /// <summary>Gets the workbook sheets in source order.</summary>
+    public ImmutableArray<TableSheet> Sheets { get; }
+
+    /// <summary>Gets whether a full text snapshot is available to read_file.</summary>
+    public bool HasText => _content is not null;
 
     /// <summary>Gets the document's display name.</summary>
     public string Name { get; }
     /// <summary>Gets the validated text.</summary>
-    public string Content { get; }
+    public string Content => _content ?? throw new InvalidOperationException("Use the table tools for this file.");
 
     /// <summary>The maximum original size, including a UTF-8 byte order mark.</summary>
     public const int MAX_BYTES = 32 * 1024;
     private const char NULL_CHARACTER = '\0';
     private const char BYTE_ORDER_MARK = '\uFEFF';
+    private readonly string? _content;
     private static readonly UTF8Encoding Utf8 = new(false, true);
 }

@@ -32,6 +32,11 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
         _console.Write(new Panel(new Text(Clean(command.Question)))
             .Header(" Task ").RoundedBorder().BorderColor(Color.Teal).Expand());
         _console.MarkupLine("[grey]ELAPSED     EXECUTION TRACE[/]");
+        if (task.Attachment is { Sheets.IsEmpty: false } workbook)
+        {
+            Detail("Attachment", $"{workbook.Name} · {workbook.Sheets.Length} sheet(s)");
+        }
+
         var names = task.Tools.Select(name => name == ToolNames.READ_FILE ? $"{name} ({task.Attachment!.Name})" : name);
         Detail("Available tools", string.Join(" · ", names));
     }
@@ -82,6 +87,11 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
     /// <inheritdoc/>
     public void ToolFinished(ToolExecution result)
     {
+        if (result.TableSummary is not null)
+        {
+            Detail("Table", result.TableSummary);
+        }
+
         Detail(result.Error is null ? "Result" : "Tool error", result.Error ?? result.Output);
         Detail("Returned", $"{_stage.Elapsed.TotalMilliseconds:0.###} ms");
     }

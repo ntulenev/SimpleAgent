@@ -101,7 +101,7 @@ internal static class Program
           ask "question" [--file path] [--no-web]   Run a task with OpenAI
                          [--plain]                  Disable color and animation
 
-        Set OPENAI_API_KEY for live tasks. Attach one UTF-8 text or CSV file up to 32 KiB.
+        Set OPENAI_API_KEY for live tasks. Attach UTF-8 text (32 KiB) or one CSV/XLSX table (4 MiB).
         Press Ctrl+C to cancel. Use --help to show this guide.
         """;
 }
