@@ -98,6 +98,22 @@ public sealed class ToolExecution
         return new ToolExecution(call, page.Text, null, null) { DocumentSource = page.Source };
     }
 
+    /// <summary>Returns a dated passage and citation to the exact replay used for the lookup.</summary>
+    /// <param name="call">The historical page call.</param>
+    /// <param name="capture">The verified snapshot.</param>
+    public static ToolExecution FromArchivedPage(FunctionCall call, ArchivedPage capture)
+    {
+        RequireTool(call, ToolNames.READ_ARCHIVED_PAGE);
+        ArgumentNullException.ThrowIfNull(capture);
+        string timestamp = capture.Captured.ToString("u", CultureInfo.InvariantCulture);
+        string output = $"Captured {timestamp}\nOriginal: {capture.Original}\nSnapshot: {capture.Page.Source.Url}" +
+            $"\n{capture.Page.Text}";
+        return new ToolExecution(call, output, null, null) { Capture = capture, DocumentSource = capture.Page.Source };
+    }
+
+    /// <summary>Gets the verified historical snapshot used for an archived page read.</summary>
+    public ArchivedPage? Capture { get; private init; }
+
     /// <summary>Gets the verified source address of a document opened in this run.</summary>
     public SourceCitation? DocumentSource { get; private init; }
 

@@ -39,6 +39,10 @@ internal sealed class WebDocumentReader : IWebDocumentReader, IWebPageReader, ID
         return DownloadAsync(url, (final, response, ct) => HtmlPageReader.ReadAsync(final, response.Content, find, ct), token);
     }
 
+    /// <inheritdoc/>
+    public Task<ArchivedPage> ReadArchivedPageAsync(Uri url, ArchivePeriod period, string find, CancellationToken token)
+        => HistoricalPageReader.ReadAsync(_http, url, period, find, _downloadTimeout, token);
+
     private async Task<T> DownloadAsync<T>(Uri url, Func<Uri, HttpResponseMessage, CancellationToken, Task<T>> read,
         CancellationToken token, Uri? origin = null)
     {
@@ -94,7 +98,8 @@ internal sealed class WebDocumentReader : IWebDocumentReader, IWebPageReader, ID
         return new WebDocument(final, attachment);
     }
 
-    internal static async Task<MemoryStream> ReadBodyAsync(HttpContent content, int limit, CancellationToken token)
+    internal static async Task<MemoryStream> ReadBodyAsync(HttpContent content, int limit, CancellationToken token,
+        bool allowEmpty = false)
     {
         if (content.Headers.ContentLength > limit || content.Headers.ContentEncoding.Count > 0)
         {
@@ -104,7 +109,7 @@ internal sealed class WebDocumentReader : IWebDocumentReader, IWebPageReader, ID
         using var body = await content.ReadAsStreamAsync(token);
         byte[] buffer = new byte[limit + 1];
         int length = await body.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, token);
-        if (length == 0 || length > limit)
+        if ((!allowEmpty && length == 0) || length > limit)
         {
             throw new InvalidDataException($"Choose a nonempty response up to {limit:N0} bytes.");
         }
