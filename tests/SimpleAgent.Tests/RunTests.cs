@@ -265,7 +265,10 @@ public sealed partial class RunTests
             {
                 Assert.False(payload.TryGetProperty("previous_response_id", out _));
                 Assert.DoesNotContain("UNSEEN_LABEL", payload.ToString());
-                Assert.Contains("only the final answer", payload.GetProperty("instructions").GetString());
+                string instructions = payload.GetProperty("instructions").GetString()!;
+                Assert.Contains("only the final answer", instructions);
+                Assert.Contains("percentage change with %", instructions);
+                Assert.Contains("number-only request, return just the number", instructions);
             });
             await Assert.ThrowsAsync<IOException>(() =>
                 GaiaEvaluation.RunBatchAsync(command, session.ConsoleSession, rows, default));
