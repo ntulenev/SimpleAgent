@@ -14,6 +14,8 @@ public sealed class Toolbox : ILocalTools
         name switch
         {
             ToolNames.TABLE_LIST or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY => TableFunctions.Definition(name),
+            ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE => PdfFunctions.Definition(name,
+                task.Attachment!.Pdf!.PageCount),
             ToolNames.INSPECT_IMAGE => Function(name,
                 "Inspect the attached picture. Returns its pixels once as a low-detail preview.",
                 new Dictionary<string, object>(), []),
@@ -44,6 +46,8 @@ public sealed class Toolbox : ILocalTools
 
             return call.Name switch
             {
+                ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE when attachment?.Pdf is { } pdf =>
+                    PdfFunctions.Execute(call, args, pdf),
                 ToolNames.INSPECT_IMAGE when attachment?.Image is { } preview => ToolExecution.FromImage(call, preview),
                 ToolNames.CALCULATOR => ToolExecution.FromCalculation(call, Calculate(args)),
                 ToolNames.READ_FILE when attachment is { HasText: true } =>

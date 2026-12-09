@@ -14,6 +14,11 @@ internal static class AttachmentReader
             return await ImageReader.LoadAsync(stream, Path.GetFileName(path), token);
         }
 
+        if (extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
+        {
+            return await PdfReader.LoadAsync(stream, Path.GetFileName(path), token);
+        }
+
         bool csv = extension.Equals(".csv", StringComparison.OrdinalIgnoreCase);
         if (csv || extension.Equals(".xlsx", StringComparison.OrdinalIgnoreCase))
         {

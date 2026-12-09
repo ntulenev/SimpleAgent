@@ -9,6 +9,7 @@
     <ProjectReference Include="../SimpleAgent.OpenAI/SimpleAgent.OpenAI.csproj" />
     <ProjectReference Include="../SimpleAgent.Models/SimpleAgent.Models.csproj" />
     <PackageReference Include="ExcelDataReader" />
+    <PackageReference Include="PdfPig" />
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <PackageReference Include="Spectre.Console" />

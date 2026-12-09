@@ -52,6 +52,19 @@ public sealed class Attachment
         return new Attachment(name, text?._content, snapshot);
     }
 
+    /// <summary>Attaches a locally extracted PDF text snapshot.</summary>
+    /// <param name="name">The source basename.</param>
+    /// <param name="pdf">The physical pages in reading order.</param>
+    public static Attachment FromPdf(string name, PdfTextDocument pdf)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(pdf);
+        return new Attachment(name, null, []) { Pdf = pdf };
+    }
+
+    /// <summary>Gets the searchable page text for a PDF attachment.</summary>
+    public PdfTextDocument? Pdf { get; private init; }
+
     /// <summary>Associates a prepared image with the selected file.</summary>
     /// <param name="name">The source basename.</param>
     /// <param name="image">The bounded preview.</param>

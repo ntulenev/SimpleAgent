@@ -20,8 +20,21 @@ public sealed class AttachmentAllowance
             _imageUsed = true;
         }
 
+        if (result.Error is null && result.Call.Name is ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE)
+        {
+            if (result.Output.Length > _remainingPdfCharacters)
+            {
+                return ToolExecution.Failed(result.Call, "PDF text budget exceeded. Use the excerpts already returned.");
+            }
+
+            _remainingPdfCharacters -= result.Output.Length;
+        }
+
         return result;
     }
 
+    /// <summary>Maximum PDF result characters supplied across an entire task, including excerpt headers.</summary>
+    public const int MAX_PDF_CHARACTERS = 4096;
+    private int _remainingPdfCharacters = MAX_PDF_CHARACTERS;
     private bool _imageUsed;
 }

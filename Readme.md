@@ -34,7 +34,7 @@ export OPENAI_API_KEY
 
 ## Tool calls in action
 
-Run these examples from the repository root after setting your API key. The screenshots replay excerpts from two live runs recorded with v0.1.0. Response and call IDs are shortened for readability.
+Run these examples from the repository root after setting your API key. The screenshots show excerpts from live runs. The web search and CSV calculator examples were recorded with v0.1.0. Response and call IDs are shortened for readability.
 
 ### Find a source with web search
 
@@ -104,6 +104,22 @@ The chart labels online orders as 12 in January and 19 in March. In this live ru
 
 ![Recorded console trace showing image inspection followed by a local subtraction.](docs/image-inspection.png)
 
+### Find a time in a PDF and cite its page
+
+```sh
+dotnet run --project src/SimpleAgent -- ask --file examples/media/dispatch-note.pdf --no-web "Search the dispatch note for 'delivery window', then read the matching page to confirm the start time. Give the time and page number."
+```
+
+The two-page dispatch note is 3,132 bytes. In the recorded run, `pdf_search` found the phrase on page 2. The start time was outside the search snippet, so the model called `pdf_read_page` at the reported offset and answered **14:30 local time, page 2**. Three requests used 1,209 reported tokens. [Sample dispatch note](examples/media/dispatch-note.pdf)
+
+![Recorded PDF search and page read from a live console run, followed by the confirmed start time.](docs/pdf-reader.png)
+
+The chart and dispatch note also have an original two-task GAIA-format manifest. After the one-time setup below, use a fresh output filename for each evaluation. [Media task definitions](examples/media/metadata.jsonl)
+
+```sh
+dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/media/metadata.jsonl --output media-answers.jsonl --limit 2 --max-requests 6 --no-web
+```
+
 ## Evaluate a GAIA split
 
 The `eval gaia` command accepts the official local `metadata.parquet` or legacy `metadata.jsonl`, with attachments beside the manifest under their original `file_name`. Obtain the split through your own authorized account. Keep benchmark files and submissions outside the public repository. [GAIA dataset and access conditions](https://huggingface.co/datasets/gaia-benchmark/GAIA)
@@ -133,7 +149,7 @@ The trace stays in the console. Each completed prediction is flushed to a **new*
 | --- | --- |
 | `demo` | Runs the fixed offline example through the same HTTP response parser, tool dispatcher and terminal renderer as a live task. |
 | `ask "question"` | Starts a fresh live session. OpenAI chooses among the tools advertised for this run. |
-| `--file path` | Selects one attachment. Text, Markdown and JSON support 32 KiB. CSV and XLSX support 4 MiB. PNG and JPEG support 2 MiB. |
+| `--file path` | Selects one attachment. Text, Markdown and JSON support 32 KiB. CSV and XLSX support 4 MiB. PNG, JPEG and PDF support 2 MiB. |
 | `--no-web` | Removes hosted web search from the live toolbox. |
 | `--plain` | Disables color, animation and replay pacing. Redirecting standard output or setting `NO_COLOR` also enables plain mode. |
 | `--help` | Prints usage and exits. Running without arguments also shows help. |
@@ -144,6 +160,8 @@ The trace stays in the console. Each completed prediction is flushed to a **new*
 **Calculator** takes an operation (`add`, `subtract`, `multiply`, `divide`) and two .NET decimal operands. Invalid input, overflow and division by zero return a tool error that the model can correct on a subsequent turn.
 
 **File reader** snapshots the user-selected file before the first turn and advertises its basename. The function takes no path argument. Calling it sends the full validated text back to the model. The trace shows up to 180 characters of each argument or result preview. Small UTF-8 CSV files also retain this raw text view.
+
+**PDF tools** extract selectable text locally with PdfPig. Inputs are limited to 2 MiB, 32 physical pages and 200,000 extracted characters. Encrypted documents and scans without selectable text are rejected before the first API request. Search is case-insensitive and treats consecutive whitespace as one space. It returns up to three matching pages, with at most 180 characters of context each. Page reads return up to 1,200 characters and a continuation offset for longer pages. Page numbers start at 1 and offsets start at 0. Across a task the combined PDF results, including headers, can contain up to 4,096 characters. The API receives the requested excerpts. The PDF bytes and embedded images stay on the machine. [PdfPig text extraction](https://github.com/UglyToad/PdfPig#reading-text-from-a-pdf)
 
 **Image inspection** validates PNG and JPEG locally before the first API call. The input limits are 2 MiB, 4 million pixels and 4,096 pixels per side. The reader applies image orientation, fits the first frame within 512 by 512 pixels and exports a metadata-free JPEG of at most 96 KiB. Only an actual `inspect_image` call submits those pixels, once per task, with `detail: low`. The console logs the preview dimensions and encoded size. Later model turns can still incur context charges. [OpenAI image inputs](https://developers.openai.com/api/docs/guides/images-vision)
 
@@ -166,7 +184,7 @@ Live requests set `store: true` so OpenAI can continue the previous response. Th
 | Environment variable | Default | Meaning |
 | --- | --- | --- |
 | `OPENAI_API_KEY` | Required for `ask` | OpenAI project key. The demo uses an in-memory replay transport. |
-| `SimpleAgent__Model` | `gpt-5.4-mini` | Responses model ID. Live runs need function calling and, when enabled, web search. |
+| `SimpleAgent__Model` | `gpt-5.4-mini` | Responses model ID. Live runs need function calling, image input for pictures and hosted web search when enabled. |
 | `SimpleAgent__MaxTurns` | `6` | Maximum model requests per task, from 1 to 20. The last response must contain the answer. |
 | `SimpleAgent__TimeoutSeconds` | `120` | Deadline for each complete model turn, including its response stream, from 1 to 600 seconds. |
 
@@ -210,6 +228,7 @@ dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --
 | v0.1.3 baseline | 21 | 298 / 391 (76.2%) | 192 / 260 (73.8%) |
 | v0.2.0 | 56 | 564 / 578 (97.6%) | 285 / 303 (94.1%) |
 | v0.4.0 | 85 | 902 / 976 (92.4%) | 592 / 666 (88.9%) |
+| v0.6.0 | 101 | 1,079 / 1,165 (92.6%) | 787 / 892 (88.2%) |
 
 | v0.4.0 layer | Lines | Branches |
 | --- | ---: | ---: |
@@ -235,7 +254,7 @@ Two live smoke tasks were verified for v0.1.0 using `gpt-5.4-mini`.
 | `SimpleAgent.Abstractions` | Model client, local tool dispatcher and run lifecycle observer contracts. | Models |
 | `SimpleAgent.Logic` | The turn budget, tool dispatch, cancellation, usage accumulation and final run result. | Models, Abstractions |
 | `SimpleAgent.OpenAI` | HTTP and SSE, OpenAI tool schemas, JSON argument decoding and response mapping. | Models, Abstractions |
-| `SimpleAgent` | CLI, GAIA evaluation, dependency injection, spreadsheet decoding, attachment I/O, terminal renderer and offline transport. | Models, Abstractions, Logic, OpenAI |
+| `SimpleAgent` | CLI, GAIA evaluation, dependency injection, spreadsheet, image and PDF decoding, attachment I/O, terminal renderer and offline transport. | Models, Abstractions, Logic, OpenAI |
 
 The original run loop also constructed OpenAI request data, opened files and wrote terminal rows. The loop now accepts an `AgentTask` and returns a `RunResult`. The console subscribes to observed model and tool events. The OpenAI adapter translates those calls into the wire format and reports hosted search progress. The offline demo supplies an HTTP handler to this same adapter.
 
@@ -254,6 +273,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.6.0** adds local PDF phrase search and page reads with a shared per-task text budget. Includes a two-page sample, its live trace and a two-task media manifest. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.6.0)
 
 **v0.5.0** adds bounded image inspection, a sample chart and its live calculator trace. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.5.0)
 

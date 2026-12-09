@@ -32,6 +32,11 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
         _console.Write(new Panel(new Text(Clean(command.Question)))
             .Header(" Task ").RoundedBorder().BorderColor(Color.Teal).Expand());
         _console.MarkupLine("[grey]ELAPSED     EXECUTION TRACE[/]");
+        if (task.Attachment?.Pdf is { } pdf)
+        {
+            Detail("Attachment", $"{task.Attachment.Name} · {pdf.PageCount} PDF page(s) · local text extraction");
+        }
+
         if (task.Attachment?.Image is { } image)
         {
             Detail("Attachment", $"{task.Attachment.Name} · preview {image.Width} × {image.Height} px");
