@@ -50,11 +50,17 @@ internal sealed class RunTrace
             $"[teal]{Escape(name)}[/]  {Escape(Preview(detail))}");
     }
 
-    internal void Finish(string answer, IEnumerable<string> sources, int turns, int functions, int? tokens)
+    internal void Finish(string answer, IReadOnlyList<string> calculations, IEnumerable<string> sources,
+        int turns, int functions, int? tokens)
     {
         _console.WriteLine();
         _console.Write(new Panel(new Text(Clean(answer)))
-            .Header("[bold green] Answer [/]").RoundedBorder().BorderColor(Color.Green).Expand());
+            .Header("[bold green] Model answer [/]").RoundedBorder().BorderColor(Color.Green).Expand());
+        foreach (string calculation in calculations.DefaultIfEmpty("Not called"))
+        {
+            _console.MarkupLine($"[teal]Calculator[/]  {Escape(calculation)}");
+        }
+
         foreach (string source in sources)
         {
             _console.MarkupLine($"[teal]Source[/]  {Escape(source)}");

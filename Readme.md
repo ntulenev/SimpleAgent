@@ -62,6 +62,8 @@ The CSV contains 24 accepted observations for East and 18 for North. The expecte
 
 ## Reading the timeline
 
+`Available tools` lists the tools offered to the model. Below `Model answer`, each `Calculator` row shows an operation the local calculator actually executed, such as `4 × 2 = 8`, or a failed attempt. `Calculator  Not called` means the model returned its answer without invoking the local calculator, even if its answer contains an equation.
+
 The left column measures seconds from the start of the trace. A diamond opens a model turn or local function. Indented rows show the observed events, arguments and results. Model rows carry response IDs and request durations. Function rows carry call IDs so a result can be matched to the request that produced it. The terminal keeps completed rows visible while a spinner marks the active request.
 
 One task can span several model turns. On each turn the client posts to `https://api.openai.com/v1/responses` with streaming enabled. It reads server-sent events until a terminal event arrives. For a completed response containing local function calls, it executes each call and posts the outputs together with their original `call_id` values and `previous_response_id`. When the response contains an answer and no pending calls, the run ends. [Function calling](https://developers.openai.com/api/docs/guides/function-calling) · [Streaming events](https://developers.openai.com/api/docs/guides/streaming-responses)
@@ -129,6 +131,8 @@ The Generic Host reads raw configuration in `Hosting/Composition.cs`, validates 
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.1.2** shows the local calculator's actual operations alongside the model answer. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.1.2)
 
 **v0.1.1** fixes the Visual Studio build of the shared analyzer. Both the IDE and the .NET CLI resolve the same Roslyn API from NuGet. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.1.1)
 

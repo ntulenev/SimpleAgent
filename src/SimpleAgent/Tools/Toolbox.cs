@@ -34,7 +34,7 @@ internal sealed class Toolbox
 
     internal IReadOnlyList<object> Definitions { get; }
 
-    internal string Execute(string name, string arguments)
+    internal (string Output, string? Calculation) Execute(string name, string arguments)
     {
         using JsonDocument document = JsonDocument.Parse(arguments);
         JsonElement args = document.RootElement;
@@ -45,25 +45,27 @@ internal sealed class Toolbox
 
         return name switch
         {
-            CALCULATOR => Calculate(args).ToString(CultureInfo.InvariantCulture),
-            READ_FILE when _attachment is not null => _attachment.Content,
+            CALCULATOR => Calculate(args),
+            READ_FILE when _attachment is not null => (_attachment.Content, null),
             _ => throw new FormatException("This tool is unavailable.")
         };
     }
 
-    private static decimal Calculate(JsonElement args)
+    private static (string Output, string Calculation) Calculate(JsonElement args)
     {
         decimal left = args.GetProperty("left").GetDecimal();
         decimal right = args.GetProperty("right").GetDecimal();
-        return args.GetProperty("operation").GetString() switch
+        (decimal result, string symbol) = args.GetProperty("operation").GetString() switch
         {
-            "add" => left + right,
-            "subtract" => left - right,
-            "multiply" => left * right,
+            "add" => (left + right, "+"),
+            "subtract" => (left - right, "−"),
+            "multiply" => (left * right, "×"),
             "divide" when right == 0 => throw new ArithmeticException("Division by zero."),
-            "divide" => left / right,
+            "divide" => (left / right, "÷"),
             _ => throw new FormatException("Use add, subtract, multiply or divide.")
         };
+        string output = result.ToString(CultureInfo.InvariantCulture);
+        return (output, FormattableString.Invariant($"{left} {symbol} {right} = {output}"));
     }
 
     private static object Function(string name, string description, object properties, string[] required) =>

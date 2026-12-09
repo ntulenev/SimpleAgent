@@ -25,9 +25,22 @@ public sealed class RunTests
         Assert.Contains("OFFLINE REPLAY", trace);
         Assert.Contains("Searching the web", trace);
         Assert.Contains("Result  24", trace);
+        Assert.Contains("Calculator  2 × 12 = 24", trace);
         Assert.Contains("Source  Mars Moons", trace);
         Assert.Contains("2 model turns", trace);
         Assert.Single(session.Logger.Messages);
+    }
+
+    [Fact]
+    public async Task ArithmeticInTheModelAnswerIsNotAttributedToTheCalculatorAsync()
+    {
+        using var session = new Session(new ScriptedHandler(Complete("answer", Message("4 × 2 = 8"))));
+        await session.Runner.RunAsync(Command.Parse(["ask", "How many wheels on two cars?"]), default);
+
+        string trace = session.Output.ToString();
+        Assert.Contains("Available tools  web_search · calculator", trace);
+        Assert.Contains("4 × 2 = 8", trace);
+        Assert.Contains("Calculator  Not called", trace);
     }
 
     [Fact]
@@ -61,6 +74,8 @@ public sealed class RunTests
             Assert.Equal("second", transport.Requests[2].GetProperty("previous_response_id").GetString());
             Assert.Equal("36", transport.Requests[2].GetProperty("input")[0].GetProperty("output").GetString());
             Assert.Contains("21 tokens", session.Output.ToString());
+            Assert.Contains("Calculator  Failed", session.Output.ToString());
+            Assert.Contains("Calculator  18 × 2 = 36", session.Output.ToString());
             Assert.DoesNotContain(fileText, session.Output.ToString());
         }
         finally

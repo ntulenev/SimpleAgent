@@ -17,7 +17,7 @@ public sealed class ToolboxTests
     {
         var tools = new Toolbox(null, false);
         string args = $$"""{"operation":"{{op}}","left":{{left}},"right":{{right}}}""";
-        Assert.Equal(expected, tools.Execute("calculator", args));
+        Assert.Equal(expected, tools.Execute("calculator", args).Output);
     }
 
     [Fact]
