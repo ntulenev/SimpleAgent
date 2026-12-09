@@ -116,7 +116,23 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
             Detail(result.Call.Name == ToolNames.TABLE_JOIN ? "Join" : "Table", result.TableSummary);
         }
 
-        if (result.Comparison is { } comparison)
+        if (result.Query is { } query && result.QueryResult is { } rows)
+        {
+            for (int index = 0; index < query.Sources.Length; index++)
+            {
+                Emit(TraceKind.Detail, $"Input t{index + 1}", query.Sources[index].Origin);
+            }
+
+            Emit(TraceKind.Detail, "SQL", query.Sql);
+            Emit(TraceKind.Detail, "Columns", string.Join(" | ", rows.Columns));
+            foreach (var row in rows.Rows)
+            {
+                Emit(TraceKind.Detail, "Row", string.Join(" | ", row.Select(cell => cell ?? "NULL")));
+            }
+
+            Detail("Rows", $"{rows.Rows.Length} returned" + (rows.Truncated ? " · more rows available" : string.Empty));
+        }
+        else if (result.Comparison is { } comparison)
         {
             Detail("Join", $"{comparison.Matched} matched · {comparison.LeftOnly} left only · " +
                 $"{comparison.RightOnly} right only · {comparison.Undefined} undefined");

@@ -224,7 +224,7 @@ public sealed partial class RunTests
             default);
 
         var schemas = transport.Requests[0].GetProperty("tools").EnumerateArray().ToArray();
-        Assert.Equal(["calculator", "table_list", "table_read", "table_query", "table_compare", "table_join"],
+        Assert.Equal(["calculator", "table_list", "table_read", "table_query", "table_compare", "table_join", "data_query"],
             schemas.Select(schema => schema.GetProperty("name").GetString()));
         Assert.All(schemas, schema => Assert.True(schema.GetProperty("strict").GetBoolean()));
         var outputs = transport.Requests[1].GetProperty("input").EnumerateArray().ToArray();
@@ -578,7 +578,7 @@ public sealed partial class RunTests
             Observer = new EvaluationObserver(trace);
             var runner = new AgentRunner(new ResponsesClient(_client, options, trace),
                 new Toolbox(new TranscriptionClient(_client, options, trace), reports, documents, pages, ocr,
-                    new ArchiveReader()), observeEvaluation ? Observer : trace, runOptions, Logger);
+                    new ArchiveReader(), new SqliteWorksheetReader()), observeEvaluation ? Observer : trace, runOptions, Logger);
             ConsoleSession = new ConsoleSession(runner, trace, options);
         }
 

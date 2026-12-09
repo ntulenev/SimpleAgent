@@ -41,7 +41,22 @@ public sealed class Toolbox : ILocalTools
     /// <param name="archives">The local ZIP member decoder.</param>
     public Toolbox(TranscriptionClient transcription, IReportWriter? reports, IWebDocumentReader? documents,
         IWebPageReader? pages, IOcrReader? ocr, IArchiveMemberReader? archives)
+        : this(transcription, reports, documents, pages, ocr, archives, null)
     {
+    }
+
+    /// <summary>Creates a toolbox with document readers and local worksheet SQL execution.</summary>
+    /// <param name="transcription">The audio transport.</param>
+    /// <param name="reports">The authorized report writer.</param>
+    /// <param name="documents">The public document reader.</param>
+    /// <param name="pages">The public page reader.</param>
+    /// <param name="ocr">The scan reader.</param>
+    /// <param name="archives">The archive decoder.</param>
+    /// <param name="queries">The local worksheet query reader.</param>
+    public Toolbox(TranscriptionClient transcription, IReportWriter? reports, IWebDocumentReader? documents,
+        IWebPageReader? pages, IOcrReader? ocr, IArchiveMemberReader? archives, IWorksheetQueryReader? queries)
+    {
+        _queries = queries;
         ArgumentNullException.ThrowIfNull(transcription);
         _transcription = transcription;
         _documents = documents;
@@ -60,6 +75,8 @@ public sealed class Toolbox : ILocalTools
             ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE => PdfFunctions.Definition(name,
                 task.Documents is null ? task.Attachment!.Pdf!.PageCount : null,
                 task.Documents?.HandlesFor(name, task.Attachment)),
+            ToolNames.DATA_QUERY => DataQueryFunction.Definition(
+                task.Documents?.HandlesFor(name, task.Attachment) ?? [DocumentHandle.Local]),
             ToolNames.TABLE_JOIN => TableJoinFunction.Definition(
                 task.Documents?.HandlesFor(name, task.Attachment) ?? [DocumentHandle.Local]),
             ToolNames.TABLE_COMPARE => TableComparisonFunction.Definition(
@@ -120,7 +137,8 @@ public sealed class Toolbox : ILocalTools
     /// <inheritdoc/>
     public ToolExecution Execute(FunctionCall call, Attachment? attachment) => Execute(call, attachment, null);
 
-    private ToolExecution Execute(FunctionCall call, Attachment? attachment, DocumentCatalog? catalog)
+    private ToolExecution Execute(FunctionCall call, Attachment? attachment, DocumentCatalog? catalog,
+        CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(call);
         try
@@ -141,6 +159,8 @@ public sealed class Toolbox : ILocalTools
 
             var result = call.Name switch
             {
+                ToolNames.DATA_QUERY when _queries is not null =>
+                    DataQueryFunction.Execute(call, args, attachment, catalog, _queries, token),
                 ToolNames.TABLE_JOIN => TableJoinFunction.Execute(call, args, attachment, catalog),
                 ToolNames.TABLE_COMPARE => TableComparisonFunction.Execute(call, args, attachment, catalog),
                 ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE when attachment?.Pdf is { } pdf =>
@@ -260,7 +280,7 @@ public sealed class Toolbox : ILocalTools
 
         if (call.Name != ToolNames.TRANSCRIBE_AUDIO)
         {
-            return Execute(call, attachment, allowance.AvailableDocuments);
+            return Execute(call, attachment, allowance.AvailableDocuments, token);
         }
 
         if (attachment?.Audio is not { } audio || _transcription is null)
@@ -403,6 +423,7 @@ public sealed class Toolbox : ILocalTools
     private static readonly object _textField = new { type = "string" };
     private const string EXPECTED_TEXT = "expected_text";
     private readonly IOcrReader? _ocr;
+    private readonly IWorksheetQueryReader? _queries;
     private readonly IArchiveMemberReader? _archives;
     private readonly IWebPageReader? _pages;
     private readonly IWebDocumentReader? _documents;

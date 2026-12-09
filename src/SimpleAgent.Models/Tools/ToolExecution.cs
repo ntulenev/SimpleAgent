@@ -190,6 +190,25 @@ public sealed class ToolExecution
         return new ToolExecution(call, output, null, null) { TableSummary = summary, Comparison = comparison };
     }
 
+    /// <summary>Records the executed SQL, its sources and the bounded rows sent back to the model.</summary>
+    /// <param name="call">The originating data query.</param>
+    /// <param name="output">The result serialized for the model.</param>
+    /// <param name="query">The locally executed statement and sources.</param>
+    /// <param name="result">The observed rows and column names.</param>
+    public static ToolExecution FromQuery(FunctionCall call, string output, WorksheetQuery query,
+        WorksheetQueryResult result)
+    {
+        RequireTool(call, ToolNames.DATA_QUERY);
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(result);
+        return new ToolExecution(call, output, null, null) { Query = query, QueryResult = result };
+    }
+
+    /// <summary>Gets the worksheet SQL statement and its sources.</summary>
+    public WorksheetQuery? Query { get; private init; }
+    /// <summary>Gets the observed SQL result.</summary>
+    public WorksheetQueryResult? QueryResult { get; private init; }
+
     /// <summary>Gets the ranked changes produced by a successful comparison.</summary>
     public TableComparison? Comparison { get; private init; }
 
