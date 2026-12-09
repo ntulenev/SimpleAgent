@@ -4,6 +4,7 @@ using System.Net.ServerSentEvents;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using SimpleAgent.Hosting;
+using SimpleAgent.Models.Turns;
 using SimpleAgent.Terminal;
 
 namespace SimpleAgent.OpenAI;
@@ -22,7 +23,7 @@ internal sealed class ResponsesClient
         _trace = trace;
     }
 
-    internal async Task<ResponseTurn> SendAsync(object input, string? previous,
+    internal async Task<ModelTurn> SendAsync(object input, ResponseId? previous,
         IReadOnlyList<object> tools, CancellationToken token)
     {
         var payload = new Dictionary<string, object>
@@ -38,7 +39,7 @@ internal sealed class ResponsesClient
         };
         if (previous is not null)
         {
-            payload["previous_response_id"] = previous;
+            payload["previous_response_id"] = previous.Value;
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint);
@@ -70,7 +71,7 @@ internal sealed class ResponsesClient
         }
     }
 
-    private async Task<ResponseTurn> ReadStreamAsync(Stream stream, CancellationToken token)
+    private async Task<ModelTurn> ReadStreamAsync(Stream stream, CancellationToken token)
     {
         await foreach (var frame in SseParser.Create(stream).EnumerateAsync(token))
         {
@@ -99,7 +100,7 @@ internal sealed class ResponsesClient
                     DescribeSearch(data.GetProperty("item"));
                     break;
                 case "response.completed":
-                    return ResponseTurn.Parse(data.GetProperty("response"));
+                    return ResponseParser.Parse(data.GetProperty("response"));
                 case "response.incomplete":
                     var details = data.GetProperty("response").GetProperty("incomplete_details");
                     throw new InvalidDataException($"Incomplete model response ({details.Required("reason")}).");
