@@ -25,13 +25,13 @@ public sealed class ModelTurnTests
     public void TurnOwnsItsPendingCallsAndSources()
     {
         List<FunctionCall> calls = [new(new("call"), "read_file", "{}")];
-        List<string> sources = ["source"];
+        List<SourceCitation> sources = [new("source", "https://example.org")];
         var turn = new ModelTurn(new("turn"), calls, "", sources, null);
         calls.Clear();
         sources.Clear();
 
         Assert.Equal("call", Assert.Single(turn.Calls).Id.Value);
-        Assert.Equal("source", Assert.Single(turn.Sources));
+        Assert.Equal("source", Assert.Single(turn.Sources).Title);
         Assert.Null(turn.Tokens);
     }
 }

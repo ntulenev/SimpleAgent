@@ -4,7 +4,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SimpleAgent.Demo;
-using SimpleAgent.Execution;
+using SimpleAgent.Logic;
 using SimpleAgent.Hosting;
 using SimpleAgent.OpenAI;
 using SimpleAgent.Terminal;
@@ -19,7 +19,7 @@ public sealed class RunTests
     public async Task OfflineReplayCompletesUsingTheCalculatorAsync()
     {
         using var session = new Session(new ReplayHandler(false));
-        await session.Runner.RunAsync(Command.Parse(["demo"]), default);
+        await session.ConsoleSession.RunAsync(Command.Parse(["demo"]), default);
 
         string trace = session.Output.ToString();
         Assert.Contains("OFFLINE REPLAY", trace);
@@ -35,7 +35,7 @@ public sealed class RunTests
     public async Task ArithmeticInTheModelAnswerIsNotAttributedToTheCalculatorAsync()
     {
         using var session = new Session(new ScriptedHandler(Complete("answer", Message("4 × 2 = 8"))));
-        await session.Runner.RunAsync(Command.Parse(["ask", "How many wheels on two cars?"]), default);
+        await session.ConsoleSession.RunAsync(Command.Parse(["ask", "How many wheels on two cars?"]), default);
 
         string trace = session.Output.ToString();
         Assert.Contains("Available tools  web_search · calculator", trace);
@@ -56,7 +56,7 @@ public sealed class RunTests
                 Complete("second", Call("c", "calculator", """{"operation":"multiply","left":18,"right":2}""")),
                 Complete("third", Message("36")));
             using var session = new Session(transport);
-            await session.Runner.RunAsync(Command.Parse(["ask", "Use the file.", "--no-web", "--file", path]), default);
+            await session.ConsoleSession.RunAsync(Command.Parse(["ask", "Use the file.", "--no-web", "--file", path]), default);
 
             var first = transport.Requests[0];
             Assert.Equal("Use the file.", first.GetProperty("input").GetString());
@@ -90,7 +90,7 @@ public sealed class RunTests
         var transport = new ScriptedHandler(Complete("last", Call("a", "calculator", "{}")));
         using var session = new Session(transport, maxTurns: 1);
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => session.Runner.RunAsync(Command.Parse(["ask", "calculate"]), default));
+            () => session.ConsoleSession.RunAsync(Command.Parse(["ask", "calculate"]), default));
         Assert.Contains("turn limit", exception.Message);
         Assert.Single(transport.Requests);
         Assert.DoesNotContain("local tool ·", session.Output.ToString());
@@ -106,7 +106,7 @@ public sealed class RunTests
     {
         using var session = new Session(new ScriptedHandler(stream));
         var error = await Record.ExceptionAsync(
-            () => session.Runner.RunAsync(Command.Parse(["ask", "hello"]), default));
+            () => session.ConsoleSession.RunAsync(Command.Parse(["ask", "hello"]), default));
         Assert.Contains(message, error!.Message);
         Assert.DoesNotContain("✓ Completed", session.Output.ToString());
     }
@@ -116,7 +116,7 @@ public sealed class RunTests
     {
         using var session = new Session(new ScriptedHandler(Complete("empty")));
         await Assert.ThrowsAsync<InvalidDataException>(
-            () => session.Runner.RunAsync(Command.Parse(["ask", "task"]), default));
+            () => session.ConsoleSession.RunAsync(Command.Parse(["ask", "task"]), default));
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public sealed class RunTests
         var handler = new ScriptedHandler("private upstream text") { Status = HttpStatusCode.Unauthorized };
         using var session = new Session(handler);
         var error = await Assert.ThrowsAsync<HttpRequestException>(
-            () => session.Runner.RunAsync(Command.Parse(["ask", "hello"]), default));
+            () => session.ConsoleSession.RunAsync(Command.Parse(["ask", "hello"]), default));
         Assert.Contains("401", error.Message);
         Assert.DoesNotContain("private upstream text", error.Message);
     }
@@ -136,7 +136,7 @@ public sealed class RunTests
         var handler = new ScriptedHandler();
         using var session = new Session(handler);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => session.Runner.RunAsync(Command.Parse(["ask", "hello"]), new CancellationToken(true)));
+            () => session.ConsoleSession.RunAsync(Command.Parse(["ask", "hello"]), new CancellationToken(true)));
         Assert.Empty(handler.Requests);
     }
 
@@ -183,9 +183,12 @@ public sealed class RunTests
             });
             console.Profile.Width = 180;
             _client = new HttpClient(handler);
-            var options = Options.Create(new AgentOptions { ApiKey = "fixture", MaxTurns = maxTurns });
+            var options = Options.Create(new OpenAiOptions { ApiKey = "fixture" });
+            var runOptions = Options.Create(new RunOptions { MaxTurns = maxTurns });
             var trace = new RunTrace(console);
-            Runner = new AgentRunner(new ResponsesClient(_client, options, trace), trace, options, Logger);
+            var runner = new AgentRunner(new ResponsesClient(_client, options, trace), new Toolbox(), trace,
+                runOptions, Logger);
+            ConsoleSession = new ConsoleSession(runner, trace, options);
         }
 
         public void Dispose()
@@ -195,7 +198,7 @@ public sealed class RunTests
         }
 
         public StringWriter Output { get; } = new();
-        public AgentRunner Runner { get; }
+        public ConsoleSession ConsoleSession { get; }
         public RecordingLogger Logger { get; } = new();
         private readonly HttpClient _client;
     }

@@ -3,6 +3,9 @@
     <Project Path="build/AgentRules/AgentRules.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/SimpleAgent.Abstractions/SimpleAgent.Abstractions.csproj" />
+    <Project Path="src/SimpleAgent.Logic/SimpleAgent.Logic.csproj" />
+    <Project Path="src/SimpleAgent.OpenAI/SimpleAgent.OpenAI.csproj" />
     <Project Path="src/SimpleAgent.Models/SimpleAgent.Models.csproj" />
     <Project Path="src/SimpleAgent/SimpleAgent.csproj" />
   </Folder>

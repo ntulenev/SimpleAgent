@@ -3,7 +3,6 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
-using SimpleAgent.Execution;
 using SimpleAgent.Hosting;
 using SimpleAgent.Terminal;
 
@@ -37,7 +36,7 @@ internal static class Program
             var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
             try
             {
-                await host.Services.GetRequiredService<AgentRunner>().RunAsync(command, lifetime.ApplicationStopping);
+                await host.Services.GetRequiredService<ConsoleSession>().RunAsync(command, lifetime.ApplicationStopping);
             }
             finally
             {

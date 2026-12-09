@@ -1,7 +1,7 @@
 namespace SimpleAgent.Models.Turns;
 
 /// <summary>A pending function call whose argument payload is interpreted by the tool adapter.</summary>
-public sealed class FunctionCall
+public sealed record FunctionCall
 {
     /// <summary>Associates one operation with the ID required for its result.</summary>
     /// <param name="id">The tool call identifier.</param>

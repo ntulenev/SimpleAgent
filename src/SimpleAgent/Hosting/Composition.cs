@@ -3,7 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using SimpleAgent.Demo;
-using SimpleAgent.Execution;
+using SimpleAgent.Abstractions;
+using SimpleAgent.Logic;
 using SimpleAgent.OpenAI;
 using SimpleAgent.Terminal;
 using Spectre.Console;
@@ -17,17 +18,20 @@ internal static class Composition
     {
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
         builder.Configuration.AddEnvironmentVariables();
-        var section = builder.Configuration.GetSection(AgentOptions.SECTION);
+        var section = builder.Configuration.GetSection(SECTION);
         var apiKey = builder.Configuration[API_KEY_VARIABLE];
-        builder.Services.AddOptions<AgentOptions>()
+        builder.Services.AddOptions<OpenAiOptions>()
             .Bind(section)
             .PostConfigure(o => o.ApiKey = command.Demo ? "offline" : apiKey ?? string.Empty)
             .Validate(o => !string.IsNullOrWhiteSpace(o.ApiKey), "Set OPENAI_API_KEY to run a live task.")
             .Validate(o => !string.IsNullOrWhiteSpace(o.Model), "SimpleAgent__Model must contain a model ID.")
-            .Validate(o => o.MaxTurns is >= 1 and <= AgentOptions.MAX_TURNS,
-                $"SimpleAgent__MaxTurns must be between 1 and {AgentOptions.MAX_TURNS}.")
-            .Validate(o => o.TimeoutSeconds is >= 1 and <= AgentOptions.MAX_TIMEOUT_SECONDS,
-                $"SimpleAgent__TimeoutSeconds must be between 1 and {AgentOptions.MAX_TIMEOUT_SECONDS}.")
+            .Validate(o => o.TimeoutSeconds is >= 1 and <= OpenAiOptions.MAX_TIMEOUT_SECONDS,
+                $"SimpleAgent__TimeoutSeconds must be between 1 and {OpenAiOptions.MAX_TIMEOUT_SECONDS}.")
+            .ValidateOnStart();
+
+        builder.Services.AddOptions<RunOptions>()
+            .Bind(section)
+            .Validate(o => o.IsValid, $"SimpleAgent__MaxTurns must be between 1 and {RunOptions.MAX_TURNS}.")
             .ValidateOnStart();
 
         bool plain = command.Plain || Console.IsOutputRedirected
@@ -42,11 +46,16 @@ internal static class Composition
         builder.Services.AddSingleton(_ => new HttpClient(command.Demo ? new ReplayHandler(!plain) :
             new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = Timeout.InfiniteTimeSpan });
         builder.Services.AddSingleton<RunTrace>();
-        builder.Services.AddSingleton<ResponsesClient>();
+        builder.Services.AddSingleton<IRunObserver>(sp => sp.GetRequiredService<RunTrace>());
+        builder.Services.AddSingleton<IResponseProgress>(sp => sp.GetRequiredService<RunTrace>());
+        builder.Services.AddSingleton<IModelClient, ResponsesClient>();
+        builder.Services.AddSingleton<ILocalTools, Toolbox>();
+        builder.Services.AddSingleton<ConsoleSession>();
         builder.Services.AddSingleton<AgentRunner>();
         return builder.Build();
     }
 
+    private const string SECTION = "SimpleAgent";
     private const string API_KEY_VARIABLE = "OPENAI_API_KEY";
     private const string NO_COLOR_VARIABLE = "NO_COLOR";
 }

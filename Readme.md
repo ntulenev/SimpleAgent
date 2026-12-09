@@ -135,20 +135,29 @@ Two live smoke tasks were verified for v0.1.0 using `gpt-5.4-mini`.
 | Compare East and North in the sample CSV | File reader → calculator | 6 | 3 | 706 |
 | Look up the names of Mars’s moons | One hosted web search | Phobos and Deimos, with a NASA citation | 1 | 8,873 |
 
-### Code layout
+### Architecture
 
-| Location | Responsibility |
-| --- | --- |
-| `src/SimpleAgent/Hosting` | Command parsing, DI, configuration binding and startup validation. |
-| `src/SimpleAgent/Execution` | Turn loop, correlation of calls and outputs, and run limits. |
-| `src/SimpleAgent/OpenAI` | Responses request, SSE decoding, visible output and citation extraction. |
-| `src/SimpleAgent/Tools` | Tool schemas, calculator and document snapshot. |
-| `src/SimpleAgent/Terminal` | Spectre.Console timeline, live status and answer rendering. |
-| `src/SimpleAgent/Demo` | Embedded, synthetic SSE fixtures and offline HTTP handler. |
-| `build/AgentRules` | Shared Roslyn diagnostics targeting .NET Standard 2.0 with a private compiler API package reference. |
-| `tests/SimpleAgent.Tests` | xUnit tests for the agent, transport and tools. |
+| Project | Owns | Project dependencies |
+| --- | --- | --- |
+| `SimpleAgent.Models` | Immutable tasks, responses, tool calls, executions, citations and document snapshots. | None |
+| `SimpleAgent.Abstractions` | Model client, local tool dispatcher and run lifecycle observer contracts. | Models |
+| `SimpleAgent.Logic` | The turn budget, tool dispatch, cancellation, usage accumulation and final run result. | Models, Abstractions |
+| `SimpleAgent.OpenAI` | HTTP and SSE, OpenAI tool schemas, JSON argument decoding and response mapping. | Models, Abstractions |
+| `SimpleAgent` | CLI, dependency injection, attachment I/O, terminal renderer and bundled offline transport. | Models, Abstractions, Logic, OpenAI |
 
-The Generic Host reads raw configuration in `Hosting/Composition.cs`, validates it on startup and supplies required `IOptions<AgentOptions>` dependencies. Shared MSBuild imports enable XML documentation and attach error-level Roslyn checks. The documentation checks cover handwritten types of every visibility and public methods, including those on internal types. They check summaries or inherited contracts, parameter names, indentation, line length and multiline XML tag layout. Test projects opt out of documentation after MSBuild evaluates `IsTestProject`.
+The original run loop also constructed OpenAI request data, opened files and wrote terminal rows. The loop now accepts an `AgentTask` and returns a `RunResult`. The console subscribes to observed model and tool events. The OpenAI adapter translates those calls into the wire format and reports hosted search progress. The offline demo supplies an HTTP handler to this same adapter.
+
+Domain files are grouped under `Runs`, `Turns`, `Tools` and `Documents`. Each type enforces the rules it owns at construction.
+
+- A model turn contains a visible answer or pending calls with unique IDs. `ResponseId` and `ToolCallId` are distinct types.
+- A continuation requires exactly one output per original call. A recoverable tool error counts as an output. The runner stops at the turn limit before executing calls whose outputs it could never submit.
+- A calculator success carries the decimal result and the equation produced by that same operation. The terminal reads the actual execution history when it displays calculator usage.
+- The attachment factory checks the original byte count, strict UTF-8 decoding and embedded NULs. Both the model and the local tool use the same immutable snapshot.
+- The run preserves citations and ordered local executions across turns. Missing usage on any turn makes the total unknown.
+
+The Generic Host binds both `RunOptions` and `OpenAiOptions` from the existing environment keys in `Hosting/Composition.cs` and validates them on startup. The run loop receives only its turn budget. The OpenAI adapter receives its credentials, model ID and deadline.
+
+Shared MSBuild imports enable XML documentation and attach error-level Roslyn checks. The documentation checks cover handwritten types of every visibility and public methods, including those on internal types. They check summaries or inherited contracts, parameter names, indentation, line length and multiline XML tag layout. Test projects opt out of documentation after MSBuild evaluates `IsTestProject`.
 
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 

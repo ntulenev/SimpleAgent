@@ -1,0 +1,36 @@
+using Microsoft.Extensions.Options;
+using SimpleAgent.Logic;
+using SimpleAgent.Models.Runs;
+using SimpleAgent.OpenAI;
+using SimpleAgent.Terminal;
+using SimpleAgent.Tools;
+
+namespace SimpleAgent.Hosting;
+
+/// <summary>Translates a CLI invocation into a task and renders its progress and answer.</summary>
+internal sealed class ConsoleSession
+{
+    /// <summary>Connects the application use case to the terminal.</summary>
+    /// <param name="runner">The model and tool coordinator.</param>
+    /// <param name="trace">The current terminal timeline.</param>
+    /// <param name="options">The live model configuration.</param>
+    public ConsoleSession(AgentRunner runner, RunTrace trace, IOptions<OpenAiOptions> options)
+    {
+        _runner = runner;
+        _trace = trace;
+        _model = options.Value.Model;
+    }
+
+    internal async Task RunAsync(Command command, CancellationToken token)
+    {
+        var attachment = command.File is null ? null : await AttachmentReader.LoadAsync(command.File, token);
+        var task = new AgentTask(command.Question, command.Web, attachment);
+        _trace.Begin(command, task, _model);
+        var result = await _trace.WaitAsync(() => _runner.RunAsync(task, token));
+        _trace.Finish(result);
+    }
+
+    private readonly AgentRunner _runner;
+    private readonly RunTrace _trace;
+    private readonly string _model;
+}
