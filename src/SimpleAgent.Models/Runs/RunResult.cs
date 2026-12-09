@@ -9,36 +9,34 @@ public sealed class RunResult
 {
     /// <summary>Snapshots a finished run once the model has no pending work.</summary>
     /// <param name="final">The terminal model turn.</param>
-    /// <param name="turns">The total number of model requests.</param>
-    /// <param name="executions">All attempted local tools in execution order.</param>
-    /// <param name="sources">The sources collected across all turns.</param>
-    /// <param name="tokens">Total reported tokens, or null when any turn omitted usage.</param>
-    public RunResult(ModelTurn final, int turns, IEnumerable<ToolExecution> executions,
-        IEnumerable<SourceCitation> sources, long? tokens)
+    /// <param name="history">Each earlier tool-requesting turn together with its complete outputs.</param>
+    public RunResult(ModelTurn final, IEnumerable<ToolContinuation> history)
     {
         ArgumentNullException.ThrowIfNull(final);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(turns);
-        ArgumentNullException.ThrowIfNull(executions);
-        ArgumentNullException.ThrowIfNull(sources);
-        if (!final.Calls.IsEmpty || tokens < 0)
+        ArgumentNullException.ThrowIfNull(history);
+        if (!final.Calls.IsEmpty)
         {
-            throw new ArgumentException("A finished run requires a final answer and valid usage.");
+            throw new ArgumentException("A finished run cannot have pending calls.", nameof(final));
         }
 
+        var executions = ImmutableArray.CreateBuilder<ToolExecution>();
+        var sources = new HashSet<SourceCitation>();
+        long? tokens = final.Tokens;
+        int turns = 1;
+        foreach (var step in history)
+        {
+            ArgumentNullException.ThrowIfNull(step);
+            executions.AddRange(step.Outputs);
+            sources.UnionWith(step.Origin.Sources);
+            tokens += step.Origin.Tokens;
+            turns++;
+        }
+
+        sources.UnionWith(final.Sources);
         Answer = final.Answer;
         Turns = turns;
-        Executions = [.. executions];
-        if (Executions.Contains(null!))
-        {
-            throw new ArgumentException("A tool execution cannot be null.", nameof(executions));
-        }
-
+        Executions = executions.ToImmutable();
         Sources = [.. sources];
-        if (Sources.Contains(null!))
-        {
-            throw new ArgumentException("A source citation cannot be null.", nameof(sources));
-        }
-
         Tokens = tokens;
     }
 

@@ -153,7 +153,7 @@ Domain files are grouped under `Runs`, `Turns`, `Tools` and `Documents`. Each ty
 - A continuation requires exactly one output per original call. A recoverable tool error counts as an output. The runner stops at the turn limit before executing calls whose outputs it could never submit.
 - A calculator success carries the decimal result and the equation produced by that same operation. The terminal reads the actual execution history when it displays calculator usage.
 - The attachment factory checks the original byte count, strict UTF-8 decoding and embedded NULs. Both the model and the local tool use the same immutable snapshot.
-- The run preserves citations and ordered local executions across turns. Missing usage on any turn makes the total unknown.
+- The final answer and the completed tool turns form one history. The result derives its turn count, citations, ordered local executions and token total from that history. Missing usage on any turn makes the total unknown.
 
 The Generic Host binds both `RunOptions` and `OpenAiOptions` from the existing environment keys in `Hosting/Composition.cs` and validates them on startup. The run loop receives only its turn budget. The OpenAI adapter receives its credentials, model ID and deadline.
 
