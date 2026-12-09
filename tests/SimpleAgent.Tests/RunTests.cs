@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using SimpleAgent.Demo;
+using SimpleAgent.Evaluation;
 using SimpleAgent.Logic;
 using SimpleAgent.Hosting;
 using SimpleAgent.OpenAI;
@@ -89,7 +90,7 @@ public sealed class RunTests
     {
         var transport = new ScriptedHandler(Complete("last", Call("a", "calculator", "{}")));
         using var session = new Session(transport, maxTurns: 1);
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+        var exception = await Assert.ThrowsAsync<TurnLimitExceededException>(
             () => session.ConsoleSession.RunAsync(Command.Parse(["ask", "calculate"]), default));
         Assert.Contains("turn limit", exception.Message);
         Assert.Single(transport.Requests);
@@ -203,6 +204,74 @@ public sealed class RunTests
         }
 
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    [Fact]
+    public async Task WorkbookToolsAreAdvertisedDispatchedAndRenderedThroughTheSameSessionAsync()
+    {
+        const string query = """
+            {"sheet":"Orders","range":null,"filters":[{"column":"Status","op":"eq","value":"Shipped"}],
+             "operation":"sum","value_column":"Units","group_by":"Region"}
+            """;
+        var transport = new ScriptedHandler(Complete("workbook", Call("a", "table_list", "{}"),
+            Call("b", "table_read", """{"sheet":"Orders","range":"A1:D1"}"""), Call("c", "table_query", query)),
+            Complete("answer", Message("West")));
+        using var session = new Session(transport);
+        string file = Path.Combine(AppContext.BaseDirectory, "tables", "orders.xlsx");
+        await session.ConsoleSession.RunAsync(Command.Parse(["ask", "Compare regions.", "--file", file, "--no-web"]),
+            default);
+
+        var schemas = transport.Requests[0].GetProperty("tools").EnumerateArray().ToArray();
+        Assert.Equal(["calculator", "table_list", "table_read", "table_query"],
+            schemas.Select(schema => schema.GetProperty("name").GetString()));
+        Assert.All(schemas, schema => Assert.True(schema.GetProperty("strict").GetBoolean()));
+        var outputs = transport.Requests[1].GetProperty("input").EnumerateArray().ToArray();
+        Assert.Equal(["a", "b", "c"], outputs.Select(item => item.GetProperty("call_id").GetString()));
+        Assert.Contains("West", outputs[2].GetProperty("output").GetString());
+        string trace = session.Output.ToString();
+        Assert.Contains("Orders · A1:D7 · 5/6 rows matched · sum Units", trace);
+        Assert.Contains("Calculator  Not called", trace);
+    }
+
+    [Fact]
+    public async Task EvaluationRunsIndependentTasksAndSubmitsOnlyFinalAnswersAsync()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        string manifest = Path.Combine(directory, "metadata.jsonl");
+        string output = Path.Combine(directory, "predictions.jsonl");
+        var command = Command.Parse(["eval", "gaia", "--dataset", manifest, "--output", output,
+            "--limit", "3", "--no-web"]);
+        GaiaEvaluation.DatasetRow[] rows = [new("one", "First question", null, "UNSEEN_LABEL"),
+            new("two", "Second question", null, "?"), new("three", "Third question", null, "True")];
+        var handler = new ScriptedHandler(Complete("a", Message("One")), Complete("b", Message("Two")),
+            Complete("c", Call("pending", "calculator", "{}")));
+        using var session = new Session(handler, maxTurns: 1);
+        try
+        {
+            var labels = await GaiaEvaluation.RunBatchAsync(command, session.ConsoleSession, rows, default);
+            Assert.Equal(["UNSEEN_LABEL", "True"], labels.Select(label => label.Expected));
+            string[] lines = await File.ReadAllLinesAsync(output);
+            Assert.Equal(["{\"task_id\":\"one\",\"model_answer\":\"One\"}",
+                "{\"task_id\":\"two\",\"model_answer\":\"Two\"}",
+                "{\"task_id\":\"three\",\"model_answer\":\"\"}"], lines);
+            Assert.Equal(["First question", "Second question", "Third question"],
+                handler.Requests.Select(payload => payload.GetProperty("input").GetString()));
+            Assert.All(handler.Requests, payload =>
+            {
+                Assert.False(payload.TryGetProperty("previous_response_id", out _));
+                Assert.DoesNotContain("UNSEEN_LABEL", payload.ToString());
+                Assert.Contains("only the final answer", payload.GetProperty("instructions").GetString());
+            });
+            await Assert.ThrowsAsync<IOException>(() =>
+                GaiaEvaluation.RunBatchAsync(command, session.ConsoleSession, rows, default));
+            Assert.Equal(3, handler.Requests.Count);
+        }
+        finally
+        {
+            File.Delete(output);
+            Directory.Delete(directory);
+        }
     }
 
     private static object Call(string id, string name, string arguments) =>

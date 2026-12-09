@@ -25,9 +25,16 @@ public sealed class AgentTask
         }
 
         tools.Add(ToolNames.CALCULATOR);
-        if (attachment is not null)
+        if (attachment is { HasText: true })
         {
             tools.Add(ToolNames.READ_FILE);
+        }
+
+        if (attachment is { Sheets.IsEmpty: false })
+        {
+            tools.Add(ToolNames.TABLE_LIST);
+            tools.Add(ToolNames.TABLE_READ);
+            tools.Add(ToolNames.TABLE_QUERY);
         }
 
         Tools = tools.ToImmutable();

@@ -1,0 +1,2 @@
+{"task_id":"sample-csv-dispatch","Question":"How many units were delivered to the North region in the attached dispatch log? Return only the total number of units.","Level":"1","Final answer":"23","file_name":"dispatch.csv"}
+{"task_id":"sample-xlsx-orders","Question":"On the Orders sheet, which region has the largest total Units for orders with Status Shipped? Return only the region name.","Level":"1","Final answer":"West","file_name":"orders.xlsx"}

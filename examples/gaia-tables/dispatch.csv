@@ -1,0 +1,7 @@
+Region,Status,Units,Note
+North,Delivered,12,"Dock 1, main gate"
+South,Delivered,31,Depot
+North,Pending,19,Waiting
+North,Delivered,7,Express
+East,Delivered,8,Standard
+North,Delivered,4,Standard

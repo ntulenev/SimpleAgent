@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using SimpleAgent.Hosting;
+using SimpleAgent.Logic;
 using SimpleAgent.Terminal;
 
 namespace SimpleAgent.Evaluation;
@@ -12,6 +13,21 @@ internal static class GaiaEvaluation
     {
         var options = command.Evaluation!;
         var rows = await GaiaBridge.InvokeAsync<DatasetRow[]>("read", options.Dataset, null, token);
+        var labeled = await RunBatchAsync(command, session, rows, token);
+        if (labeled.Count != 0)
+        {
+            bool[] scores = await GaiaBridge.InvokeAsync<bool[]>("score", null, labeled, token);
+            int correct = scores.Count(score => score);
+            Console.WriteLine($"Official GAIA scorer · {correct}/{labeled.Count} labeled answers correct");
+        }
+
+        Console.WriteLine($"Answers saved · {Path.GetFullPath(options.Output)}");
+    }
+
+    internal static async Task<List<ScoredAnswer>> RunBatchAsync(Command command, ConsoleSession session,
+        DatasetRow[] rows, CancellationToken token)
+    {
+        var options = command.Evaluation!;
         var tasks = Select(rows, options);
         var directory = Path.GetDirectoryName(Path.GetFullPath(options.Dataset))!;
         var files = tasks.Select(task => AttachmentPath(directory, task.File)).ToArray();
@@ -31,7 +47,8 @@ internal static class GaiaEvaluation
                 var result = await session.RunAsync(invocation, token);
                 answer = result.Answer.Trim();
             }
-            catch (Exception ex) when (ex is FileNotFoundException or InvalidDataException or DecoderFallbackException)
+            catch (Exception ex) when (ex is FileNotFoundException or InvalidDataException or DecoderFallbackException
+                or TurnLimitExceededException)
             {
                 Console.Error.WriteLine($"Task failed · {RunTrace.Clean(ex.Message)}");
                 answer = string.Empty;
@@ -45,13 +62,7 @@ internal static class GaiaEvaluation
             }
         }
 
-        if (labeled.Count != 0)
-        {
-            bool[] scores = await GaiaBridge.InvokeAsync<bool[]>("score", null, labeled, token);
-            Console.WriteLine($"Official GAIA scorer · {scores.Count(correct => correct)}/{labeled.Count} labeled answers correct");
-        }
-
-        Console.WriteLine($"Answers saved · {Path.GetFullPath(options.Output)}");
+        return labeled;
     }
 
     internal static DatasetRow[] Select(DatasetRow[] rows, GaiaOptions options)
@@ -99,7 +110,7 @@ internal static class GaiaEvaluation
     /// <summary>Supplies one prediction and label exclusively to the scorer.</summary>
     /// <param name="Answer">The model prediction.</param>
     /// <param name="Expected">The validation answer.</param>
-    private sealed record ScoredAnswer(string Answer, string Expected);
+    internal sealed record ScoredAnswer(string Answer, string Expected);
 
     private static readonly char[] InvalidNameCharacters = ['/', '\\', ':'];
 }

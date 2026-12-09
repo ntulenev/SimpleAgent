@@ -73,7 +73,7 @@ public sealed class AgentRunner
             history.Add(new ToolContinuation(response, outputs));
         }
 
-        throw new InvalidOperationException($"Model turn limit reached ({_maxTurns}) before a final answer.");
+        throw new TurnLimitExceededException(_maxTurns);
     }
 
     private readonly IModelClient _client;

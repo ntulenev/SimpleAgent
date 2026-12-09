@@ -25,6 +25,25 @@ public sealed class ToolExecution
         return new(call, text, null, null);
     }
 
+    /// <summary>Records structured table output and a short trace of the operation that produced it.</summary>
+    /// <param name="call">The table function that ran.</param>
+    /// <param name="output">The full result returned to the model.</param>
+    /// <param name="summary">The observed sheet, range or row counts.</param>
+    public static ToolExecution FromTable(FunctionCall call, string output, string summary)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        ArgumentException.ThrowIfNullOrWhiteSpace(summary);
+        if (call.Name is not (ToolNames.TABLE_LIST or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY))
+        {
+            throw new ArgumentException("Table results must belong to a table tool.", nameof(call));
+        }
+
+        return new ToolExecution(call, output, null, null) { TableSummary = summary };
+    }
+
+    /// <summary>Gets the table operation shown in the terminal trace.</summary>
+    public string? TableSummary { get; private init; }
+
     /// <summary>Records a calculator result in both provider and display form.</summary>
     /// <param name="call">The originating function call.</param>
     /// <param name="value">The calculation that actually ran.</param>

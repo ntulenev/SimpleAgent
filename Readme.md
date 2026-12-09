@@ -1,6 +1,6 @@
 # SimpleAgent
 
-A .NET 10 console agent for short research, document lookup and arithmetic tasks. Give it a question and watch the execution trace grow as OpenAI opens a response, searches the web, calls a local tool and uses the result. Each run ends with the answer, cited sources, elapsed time and reported token usage.
+A .NET 10 console agent for short research, document lookup, spreadsheet analysis and arithmetic. Give it a question and watch the execution trace grow as OpenAI opens a response, searches the web, calls a local tool and uses the result. Each run ends with the answer, cited sources, elapsed time and reported token usage.
 
 ![Animated terminal recording of the offline demo, from a Mars moons search through a calculator call to the answer of 24 prints.](docs/run-inspector.gif)
 
@@ -64,6 +64,36 @@ dotnet run --project src/SimpleAgent -- ask --no-web "What is 17.5 percent of 24
 
 The expected answer is **42**. The `Calculator` row below the answer shows whether the local tool ran. These are original, GAIA Level 1–style exercises in finding evidence and applying a small calculation. An official GAIA benchmark score has not been measured. [GAIA benchmark paper](https://arxiv.org/abs/2311.12983)
 
+### Filter CSV rows and compare Excel regions
+
+From the repository root, ask a single question about the bundled Excel workbook.
+
+```sh
+dotnet run --project src/SimpleAgent -- ask --file examples/gaia-tables/orders.xlsx --no-web "On the Orders sheet, which region has the largest total Units for orders with Status Shipped?"
+```
+
+After the one-time GAIA setup below, this command runs both original portfolio tasks and writes submission-format predictions. It uses the project API key. [CSV and Excel fixtures](examples/gaia-tables)
+
+```sh
+dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/gaia-tables/metadata.jsonl --output table-answers.jsonl --limit 2 --max-requests 10 --no-web
+```
+
+Selected lines from a live run with `gpt-5.4-mini` follow. On the dispatch task the model initially guessed the wrong sheet name, listed the available sheets, then repeated the query on `CSV`. The successful query counted three matching rows.
+
+```text
+Task 1/2 · sample-csv-dispatch
+  8.929s  │   Table  CSV · A1:D7 · 3/6 rows matched · sum Units
+  8.929s  │   Result  {"matched":3,"scanned":6,"result":23}
+
+Official GAIA scorer · 2/2 labeled answers correct
+```
+
+The following excerpt renders the recorded console output for the Excel task.
+
+![Live Excel trace showing table_list, table_read and table_query and the final answer West.](docs/spreadsheet-trace.png)
+
+The second query grouped shipped orders by region and returned East 20, West 22 and North 12. The two predictions were `23` and `West`. These fixtures exercised the official scorer with nine model requests, 5,115 reported tokens and web search disabled. The score applies only to the two bundled tasks.
+
 ## Evaluate a GAIA split
 
 The `eval gaia` command accepts the official local `metadata.parquet` or legacy `metadata.jsonl`, with attachments beside the manifest under their original `file_name`. Obtain the split through your own authorized account. Keep benchmark files and submissions outside the public repository. [GAIA dataset and access conditions](https://huggingface.co/datasets/gaia-benchmark/GAIA)
@@ -85,7 +115,7 @@ dotnet run --project src/SimpleAgent -- eval gaia --dataset C:\data\GAIA\2023\va
 
 Each task starts a fresh model conversation. The default limits are two tasks and eight outbound model requests for the entire batch. Each request can consume up to 1,024 output tokens and one hosted tool call. Use `--no-web` for attachment-only tasks. To select particular tasks, repeat `--id ID` and set `--limit` at least as large as the number of IDs. A request cap controls attempts; the monetary cost depends on input, output and hosted tools.
 
-The trace stays in the console. Each completed prediction is flushed to a **new** UTF-8 JSONL file with fields `task_id` and `model_answer`. Choose a fresh output path for each run. Labeled answers are scored locally after the batch. Hidden test answers produce submission rows only. Reference answers and annotator metadata are kept out of model requests. Cancellation or an exhausted request budget preserves previously written rows.
+The trace stays in the console. Each completed prediction is flushed to a **new** UTF-8 JSONL file with fields `task_id` and `model_answer`. Choose a fresh output path for each run. Labeled answers are scored locally after the batch. Hidden test answers produce submission rows only. Reference answers and annotator metadata are kept out of model requests. An unreadable supported attachment or a per-task turn limit produces an empty prediction for that task. Cancellation or an exhausted batch request budget preserves previously written rows.
 
 ## Commands and tools
 
@@ -93,7 +123,7 @@ The trace stays in the console. Each completed prediction is flushed to a **new*
 | --- | --- |
 | `demo` | Runs the fixed offline example through the same HTTP response parser, tool dispatcher and terminal renderer as a live task. |
 | `ask "question"` | Starts a fresh live session. OpenAI chooses among the tools advertised for this run. |
-| `--file path` | Makes one UTF-8 text document available to `read_file`. Accepts plain text, CSV, Markdown or JSON up to 32 KiB. |
+| `--file path` | Selects one attachment. Text, Markdown and JSON support 32 KiB. CSV and XLSX support 4 MiB. |
 | `--no-web` | Removes hosted web search from the live toolbox. |
 | `--plain` | Disables color, animation and replay pacing. Redirecting standard output or setting `NO_COLOR` also enables plain mode. |
 | `--help` | Prints usage and exits. Running without arguments also shows help. |
@@ -103,7 +133,11 @@ The trace stays in the console. Each completed prediction is flushed to a **new*
 
 **Calculator** takes an operation (`add`, `subtract`, `multiply`, `divide`) and two .NET decimal operands. Invalid input, overflow and division by zero return a tool error that the model can correct on a subsequent turn.
 
-**File reader** snapshots the user-selected file before the first turn and advertises its basename. The function takes no path argument. Calling it sends the full validated text back to the model. The trace shows up to 180 characters of each argument or result preview. PDF, Office, image and audio attachments are outside this release's scope.
+**File reader** snapshots the user-selected file before the first turn and advertises its basename. The function takes no path argument. Calling it sends the full validated text back to the model. The trace shows up to 180 characters of each argument or result preview. Small UTF-8 CSV files also retain this raw text view.
+
+**Spreadsheet tools** run locally on a snapshot of the selected file. `table_list` reports sheet names and dimensions. `table_read` returns an A1 rectangle of up to 200 cells. `table_query` uses the first row of a selected rectangle as headers, combines column filters with AND and optionally groups an aggregate by one column. Supported operations are count, sum, min, max and average. Headers are matched case-insensitively. Numeric aggregates ignore empty cells and report nonnumeric values. Results include the scanned and matched row counts.
+
+A CSV has one sheet named `CSV`. XLSX uses its saved cell values, including cached formula results, and date cells are exposed in ISO format. Workbook limits are 64 sheets, 500,000 cells and 32 MiB of expanded XLSX data. Each table output is capped at 16,000 characters. A smaller range or more selective filter can reduce it.
 
 ## Reading the timeline
 
@@ -163,15 +197,16 @@ dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --
 | --- | ---: | ---: | ---: |
 | v0.1.3 baseline | 21 | 298 / 391 (76.2%) | 192 / 260 (73.8%) |
 | v0.2.0 | 56 | 564 / 578 (97.6%) | 285 / 303 (94.1%) |
+| v0.4.0 | 85 | 902 / 976 (92.4%) | 592 / 666 (88.9%) |
 
-| v0.2.0 layer | Lines | Branches |
+| v0.4.0 layer | Lines | Branches |
 | --- | ---: | ---: |
-| Models | 100% | 100% |
+| Models | 98.7% | 91.0% |
 | Logic | 100% | 100% |
-| OpenAI adapter | 99.3% | 98.2% |
-| Console host | 94.3% | 88.1% |
+| OpenAI adapter | 99.1% | 98.0% |
+| Console host | 83.7% | 82.1% |
 
-The measurement covers the shipped runtime assemblies. The contracts assembly contains only interfaces. The build-time Roslyn analyzer is exercised separately by `build/verify-rules.ps1`. The offline suite checks inter-layer dependencies, invalid model turns, tool result correlation, exact decimal arithmetic, duplicate citations, missing usage, per-turn deadlines, cancellation, interactive replay and CLI setup errors. Remaining gaps include process-level cancellation handling and replay error cleanup.
+The measurement covers the shipped .NET runtime assemblies. The Python GAIA bridge was checked separately with JSONL and Parquet inputs. The contracts assembly contains only interfaces. The build-time Roslyn analyzer is exercised separately by `build/verify-rules.ps1`. The offline suite checks inter-layer dependencies, invalid model turns, tool result correlation, exact decimal arithmetic, duplicate citations, missing usage, per-turn deadlines, cancellation, interactive replay and CLI setup errors. Remaining gaps include process-level cancellation handling and replay error cleanup.
 
 Two live smoke tasks were verified for v0.1.0 using `gpt-5.4-mini`.
 
@@ -188,11 +223,11 @@ Two live smoke tasks were verified for v0.1.0 using `gpt-5.4-mini`.
 | `SimpleAgent.Abstractions` | Model client, local tool dispatcher and run lifecycle observer contracts. | Models |
 | `SimpleAgent.Logic` | The turn budget, tool dispatch, cancellation, usage accumulation and final run result. | Models, Abstractions |
 | `SimpleAgent.OpenAI` | HTTP and SSE, OpenAI tool schemas, JSON argument decoding and response mapping. | Models, Abstractions |
-| `SimpleAgent` | CLI, dependency injection, attachment I/O, terminal renderer and bundled offline transport. | Models, Abstractions, Logic, OpenAI |
+| `SimpleAgent` | CLI, GAIA evaluation, dependency injection, spreadsheet decoding, attachment I/O, terminal renderer and offline transport. | Models, Abstractions, Logic, OpenAI |
 
 The original run loop also constructed OpenAI request data, opened files and wrote terminal rows. The loop now accepts an `AgentTask` and returns a `RunResult`. The console subscribes to observed model and tool events. The OpenAI adapter translates those calls into the wire format and reports hosted search progress. The offline demo supplies an HTTP handler to this same adapter.
 
-Domain files are grouped under `Runs`, `Turns`, `Tools` and `Documents`. Each type enforces the rules it owns at construction.
+Domain files are grouped under `Runs`, `Turns`, `Tools`, `Tables` and `Documents`. Each type enforces the rules it owns at construction.
 
 - A model turn contains a visible answer or pending calls with unique IDs. `ResponseId` and `ToolCallId` are distinct types.
 - A continuation requires exactly one output per original call. A recoverable tool error counts as an output. The runner stops at the turn limit before executing calls whose outputs it could never submit.
@@ -207,6 +242,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.4.0** adds local Excel and CSV worksheet discovery, range reads and filtered or grouped aggregates. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.4.0)
 
 **v0.3.0** adds bounded GAIA evaluation, official scoring and JSONL submissions. [Tagged source](https://github.com/ntulenev/SimpleAgent/tree/v0.3.0)
 

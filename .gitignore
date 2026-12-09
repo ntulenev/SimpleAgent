@@ -7,4 +7,5 @@ TestResults/
 .env
 .env.*
 gaia-answers.jsonl
+table-answers.jsonl
 .venv/

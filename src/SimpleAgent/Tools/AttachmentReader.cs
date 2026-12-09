@@ -8,6 +8,13 @@ internal static class AttachmentReader
     internal static async Task<Attachment> LoadAsync(string path, CancellationToken token)
     {
         using FileStream stream = File.OpenRead(path);
+        string extension = Path.GetExtension(path);
+        bool csv = extension.Equals(".csv", StringComparison.OrdinalIgnoreCase);
+        if (csv || extension.Equals(".xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            return await SpreadsheetReader.LoadAsync(stream, Path.GetFileName(path), csv, token);
+        }
+
         byte[] bytes = new byte[Attachment.MAX_BYTES + 1];
         int count = await stream.ReadAtLeastAsync(bytes, bytes.Length, false, token);
         return Attachment.FromUtf8(Path.GetFileName(path), bytes.AsSpan(0, count));

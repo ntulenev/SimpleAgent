@@ -13,6 +13,7 @@ public sealed class Toolbox : ILocalTools
     internal static IEnumerable<object> Definitions(AgentTask task) => task.Tools.Select<string, object>(name =>
         name switch
         {
+            ToolNames.TABLE_LIST or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY => TableFunctions.Definition(name),
             ToolNames.WEB => new { type = ToolNames.WEB },
             ToolNames.CALCULATOR => Function(name, "Perform one exact decimal arithmetic operation.", new
             {
@@ -41,12 +42,15 @@ public sealed class Toolbox : ILocalTools
             return call.Name switch
             {
                 ToolNames.CALCULATOR => ToolExecution.FromCalculation(call, Calculate(args)),
-                ToolNames.READ_FILE when attachment is not null => ToolExecution.FromText(call, attachment.Content),
+                ToolNames.READ_FILE when attachment is { HasText: true } =>
+                    ToolExecution.FromText(call, attachment.Content),
+                ToolNames.TABLE_LIST or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY
+                    when attachment is { Sheets.IsEmpty: false } => TableFunctions.Execute(call, args, attachment),
                 _ => throw new FormatException("This tool is unavailable.")
             };
         }
         catch (Exception ex) when (ex is ArithmeticException or FormatException or JsonException
-            or KeyNotFoundException or InvalidOperationException)
+            or KeyNotFoundException or InvalidOperationException or InvalidDataException)
         {
             return ToolExecution.Failed(call, ex.Message);
         }
@@ -65,7 +69,7 @@ public sealed class Toolbox : ILocalTools
         return Calculation.Evaluate(value, left, right);
     }
 
-    private static object Function(string name, string description, object properties, string[] required) =>
+    internal static object Function(string name, string description, object properties, string[] required) =>
         new
         {
             type = "function",
