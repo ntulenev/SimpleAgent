@@ -53,7 +53,7 @@ internal sealed class WikidataReader : IEntityReader, IDisposable
             return EntityLookupResult.Candidates([]);
         }
 
-        var items = await DescribeAsync(ids, token);
+        var items = await DescribeAsync(ids, token, includeTitles: true);
         return EntityLookupResult.Candidates(ids.Select(id => items[id]));
     }
 
@@ -100,10 +100,11 @@ internal sealed class WikidataReader : IEntityReader, IDisposable
     }
 
     private async Task<Dictionary<EntityId, EntityItem>> DescribeAsync(IEnumerable<EntityId> ids,
-        CancellationToken token)
+        CancellationToken token, bool includeTitles = false)
     {
         string joined = string.Join('|', ids.Select(id => id.Value));
-        var json = await GetAsync($"action=wbgetentities&ids={joined}&props=labels|descriptions" +
+        string fields = includeTitles ? "labels|descriptions|sitelinks&sitefilter=enwiki" : "labels|descriptions";
+        var json = await GetAsync($"action=wbgetentities&ids={joined}&props={fields}" +
             "&languages=en|mul&languagefallback=1", token);
         Dictionary<EntityId, EntityItem> items = [];
         foreach (var entity in json.GetProperty("entities").EnumerateObject())
@@ -115,7 +116,7 @@ internal sealed class WikidataReader : IEntityReader, IDisposable
 
             var id = new EntityId(entity.Name);
             items.Add(id, new EntityItem(id, English(entity.Value, "labels") ?? id.Value,
-                English(entity.Value, "descriptions") ?? string.Empty));
+                English(entity.Value, "descriptions") ?? string.Empty, EnglishTitle(entity.Value)));
         }
 
         return items;
@@ -136,6 +137,10 @@ internal sealed class WikidataReader : IEntityReader, IDisposable
 
     private static EntityId IdOf(JsonElement value, string key) =>
         new(value.GetProperty(key).GetString() ?? throw new InvalidDataException("Wikidata item ID is missing."));
+
+    private static string? EnglishTitle(JsonElement item) =>
+        item.TryGetProperty("sitelinks", out var links) && links.ValueKind == JsonValueKind.Object &&
+        links.TryGetProperty("enwiki", out var article) ? article.GetProperty("title").GetString() : null;
 
     private static string? English(JsonElement value, string key) =>
         value.TryGetProperty(key, out var entries) && entries.ValueKind == JsonValueKind.Object &&

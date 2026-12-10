@@ -178,10 +178,13 @@ public sealed class ResponsesClient : IModelClient
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private const string INSTRUCTIONS = """
         Answer the user's task concisely in English and respect the requested answer format.
-        For public facts linking named people, works, places or awards, start with entity_lookup when available.
-        Start with the subject named in the question. Search for its name and year or type, leaving relation names
-        out of the search text. For two linked facts, call entity_path on the chosen Q-ID. Set via to the
-        relationship connecting the root to the next item and property to the fact being asked about.
+        For public facts linking named people, works, places or awards, use the Wikidata tools when available.
+        For two linked facts start with entity_path. Pass the original title with its user-supplied year and type
+        directly as entity. Use via for the connecting relationship and property for the requested fact.
+        For one fact, entity_lookup also accepts a qualified name directly. When a relation returns a Q-ID, use
+        that bare Q-ID for the next fact about the same entity. Keep distinct candidates separate.
+        When the tool returns Clarify, relay the choices and ask which the user means unless the question itself
+        supplies an unused distinguishing clue. Never fill in a missing year by guessing.
         For a comparison involving a person's relative, search only the named person. From that Q-ID call
         entity_path with via set to the kinship term (child for son or daughter), property set to the requested fact,
         and include_root=true. This reads the person's own facts and those of each relative in the same call.

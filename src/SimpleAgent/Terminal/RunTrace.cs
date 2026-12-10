@@ -120,6 +120,14 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
     /// <inheritdoc/>
     public void ToolFinished(ToolExecution result)
     {
+        if (result.Resolution is { } resolution)
+        {
+            foreach (var (label, value) in resolution.Rows)
+            {
+                Emit(TraceKind.Detail, label, value);
+            }
+        }
+
         if (result.TableSummary is not null)
         {
             Detail(result.Call.Name == ToolNames.TABLE_JOIN ? "Join" : "Table", result.TableSummary);
@@ -233,7 +241,7 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
                 Detail("Evidence", line);
             }
         }
-        else
+        else if (result.Resolution is null || result.Error is not null)
         {
             Detail(result.Error is null ? "Result" : "Tool error", result.Error ?? result.Output);
         }

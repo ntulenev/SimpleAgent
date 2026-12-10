@@ -295,6 +295,31 @@ public sealed class ToolExecution
         return new ToolExecution(call, path.Output, null, null) { EntityPath = path, DocumentSource = path.Sources[0] };
     }
 
+    /// <summary>Combines the name decision with the original operation, or returns clarification alone.</summary>
+    /// <param name="call">The originating Wikidata function call.</param>
+    /// <param name="resolution">The name decision based on the observed candidates.</param>
+    /// <param name="read">The resulting property or path execution when a candidate was selected.</param>
+    public static ToolExecution FromResolution(FunctionCall call, EntityResolution resolution, ToolExecution? read)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        ArgumentNullException.ThrowIfNull(resolution);
+        if (call.Name is not (ToolNames.ENTITY_LOOKUP or ToolNames.ENTITY_PATH) ||
+            (resolution.Selected is null) != (read is null) || (read is not null && read.Call != call))
+        {
+            throw new ArgumentException("Expected a name decision for the originating Wikidata call.");
+        }
+
+        string output = read is null ? resolution.Output : $"{resolution.Output}\n{read.Output}";
+        return new ToolExecution(call, output, null, read?.Error)
+        {
+            Resolution = resolution, Entity = read?.Entity, EntityPath = read?.EntityPath,
+            DocumentSource = read?.DocumentSource
+        };
+    }
+
+    /// <summary>Gets the name resolution returned before any Wikidata statements.</summary>
+    public EntityResolution? Resolution { get; private init; }
+
     /// <summary>Gets the evidence collected by a two-hop Wikidata read.</summary>
     public EntityPathResult? EntityPath { get; private init; }
 

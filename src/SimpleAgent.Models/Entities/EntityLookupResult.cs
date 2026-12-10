@@ -22,8 +22,10 @@ public sealed class EntityLookupResult
     public static EntityLookupResult Candidates(IEnumerable<EntityItem> items)
     {
         ArgumentNullException.ThrowIfNull(items);
-        return new(items.Take(MAX_CANDIDATES).Select(item => ("Candidate", item.Details))
-            .DefaultIfEmpty(("Search", "No candidates. Try a shorter name or add a year or type.")), null);
+        var choices = items.DistinctBy(item => item.Id).Take(MAX_CANDIDATES).ToImmutableArray();
+        return new(choices.Select(item => ("Candidate", item.Details))
+            .DefaultIfEmpty(("Search", "No candidates. Try a shorter name or add a year or type.")), null)
+            { Choices = choices };
     }
 
     /// <summary>Records the selected item, the property read and its observed values.</summary>
@@ -59,6 +61,9 @@ public sealed class EntityLookupResult
             Destinations = [.. shownTargets.Select(target => target.Item).DistinctBy(target => target.Id)]
         };
     }
+
+    /// <summary>Gets the typed items returned by a name search.</summary>
+    public ImmutableArray<EntityItem> Choices { get; private init; } = [];
 
     /// <summary>Gets the source item of a property read.</summary>
     public EntityItem? Selected { get; private init; }

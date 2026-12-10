@@ -104,7 +104,7 @@ public sealed partial class RunTests
     [InlineData(true, "Q1", "\"via\":\"child\"")]
     [InlineData(true, "Q1", "\"via\":\"child\",\"property\":\"invented\",\"include_root\":false")]
     [InlineData(true, "Q1", "\"via\":\"child\",\"property\":\"award_received\",\"include_root\":42")]
-    [InlineData(true, "Name", "\"via\":\"child\",\"property\":\"award_received\",\"include_root\":false")]
+    [InlineData(true, "Q01", "\"via\":\"child\",\"property\":\"award_received\",\"include_root\":false")]
     [InlineData(false, "Q1", "\"via\":\"child\",\"property\":\"award_received\",\"include_root\":false")]
     public async Task RejectsInvalidOrDisabledPathsBeforeNetworkAccessAsync(bool web, string entity, string fields)
     {
