@@ -17,11 +17,21 @@ public sealed record EntityId
         Value = value;
     }
 
+    /// <summary>Identifies ID-shaped input so an invalid Q-number is not silently searched as a name.</summary>
+    /// <param name="value">The trimmed tool argument.</param>
+    public static bool LooksLikeIdentifier(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return value.Length > 1 && char.ToUpperInvariant(value[0]) is ITEM_PREFIX or PROPERTY_PREFIX &&
+            char.IsDigit(value[1]);
+    }
+
     /// <summary>Gets the wire identifier.</summary>
     public string Value { get; }
 
     private const char FIRST_DIGIT = '0';
     private const char LAST_DIGIT = '9';
+    private const char PROPERTY_PREFIX = 'P';
     private const char ITEM_PREFIX = 'Q';
     private const int MAX_LENGTH = 16;
 }
