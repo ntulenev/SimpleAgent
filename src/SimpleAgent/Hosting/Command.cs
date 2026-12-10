@@ -12,6 +12,7 @@ namespace SimpleAgent.Hosting;
 internal sealed record Command(string Question, bool Demo, string? File, bool Web, bool Plain)
 {
     internal string? ReplayPath { get; init; }
+    internal string? McpConfigPath { get; init; }
     internal OutputFile? Recording { get; init; }
     internal OutputFile? Report { get; init; }
     internal GaiaOptions? Evaluation { get; init; }
@@ -50,6 +51,7 @@ internal sealed record Command(string Question, bool Demo, string? File, bool We
         bool web = true;
         bool plain = false;
         string? file = null;
+        string? mcpConfigPath = null;
         OutputFile? report = null;
         OutputFile? recording = null;
         List<string> words = [];
@@ -62,6 +64,11 @@ internal sealed record Command(string Question, bool Demo, string? File, bool We
                     break;
                 case "--no-web" when !demo:
                     web = false;
+                    break;
+                case "--mcp-config" when !demo && mcpConfigPath is null && i + 1 < args.Length
+                    && !args[i + 1].StartsWith("--", StringComparison.Ordinal):
+                    mcpConfigPath = args[++i];
+                    ArgumentException.ThrowIfNullOrWhiteSpace(mcpConfigPath);
                     break;
                 case "--record" when !demo && recording is null && i + 1 < args.Length
                     && !args[i + 1].StartsWith("--", StringComparison.Ordinal):
@@ -93,7 +100,7 @@ internal sealed record Command(string Question, bool Demo, string? File, bool We
             throw new ArgumentException("Supply a question after 'ask'.");
         }
 
-        return new(question, demo, file, web, plain) { Report = report, Recording = recording };
+        return new(question, demo, file, web, plain) { Report = report, Recording = recording, McpConfigPath = mcpConfigPath };
     }
 
     private const string DEMO_QUESTION =

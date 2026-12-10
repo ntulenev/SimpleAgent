@@ -1,12 +1,16 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.EnvironmentVariables;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using SimpleAgent.Abstractions;
 using SimpleAgent.Demo;
 using SimpleAgent.Evaluation;
-using SimpleAgent.Abstractions;
 using SimpleAgent.Logic;
+using SimpleAgent.Mcp;
 using SimpleAgent.OpenAI;
 using SimpleAgent.Terminal;
 using SimpleAgent.Tools;
@@ -55,6 +59,25 @@ internal static class Composition
             .Validate(o => o.IsValid, $"SimpleAgent__MaxTurns must be between 1 and {RunOptions.MAX_TURNS}.")
             .ValidateOnStart();
 
+        if (command.McpConfigPath is { } configPath)
+        {
+            var mcp = ReadMcpOptions(configPath);
+            builder.Services.AddOptions<McpOptions>()
+                .Configure(options => options.Servers = mcp.Servers?.ToDictionary(entry => entry.Key, entry =>
+                    entry.Value is { } server ? server with
+                    {
+                        Env = ExpandMcpVariables(server.Env, builder.Configuration),
+                        Headers = ExpandMcpVariables(server.Headers, builder.Configuration)
+                    } : null))
+                .Validate(options => options.Servers is not null,
+                    "The MCP config must contain a 'mcpServers' object.")
+                .Validate(options => options.Servers?.All(server => !string.IsNullOrWhiteSpace(server.Key)
+                    && server.Value is { IsValid: true }) == true,
+                    "Each MCP server must specify either a command with optional args and env, " +
+                    "or an HTTPS/loopback HTTP URL with optional headers.")
+                .ValidateOnStart();
+        }
+
         builder.Logging.AddDebug();
         builder.Services.AddSingleton(_ =>
         {
@@ -102,7 +125,41 @@ internal static class Composition
         return builder.Build();
     }
 
+    private static McpOptions ReadMcpOptions(string path)
+    {
+        try
+        {
+            using var file = File.OpenRead(path);
+            return JsonSerializer.Deserialize<McpOptions>(file, _mcpJson)
+                ?? throw new JsonException();
+        }
+        catch (JsonException)
+        {
+            throw new ArgumentException("The MCP config must be valid JSON with recognized MCP settings.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            throw new ArgumentException("The MCP config file could not be opened.");
+        }
+    }
+
+    private static Dictionary<string, string?>? ExpandMcpVariables(Dictionary<string, string?>? values,
+        IConfiguration settings) => values?.ToDictionary(entry => entry.Key, entry =>
+            entry.Value is { } template ? _mcpVariable.Replace(template, match =>
+            {
+                string name = match.Groups["name"].Value;
+                return settings[name]
+                    ?? throw new ArgumentException($"Set environment variable '{name}' referenced by the MCP config.");
+            }) : null);
+
     private const string SECTION = "SimpleAgent";
     private const string API_KEY_VARIABLE = "OPENAI_API_KEY";
     private const string NO_COLOR_VARIABLE = "NO_COLOR";
+    private static readonly JsonSerializerOptions _mcpJson = new(JsonSerializerDefaults.Web)
+    {
+        AllowDuplicateProperties = false,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
+    };
+    private static readonly Regex _mcpVariable = new(@"\$\{(?<name>[A-Za-z_][A-Za-z0-9_]*)\}",
+        RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 }

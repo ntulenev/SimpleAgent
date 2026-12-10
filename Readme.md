@@ -51,6 +51,44 @@ echo
 export OPENAI_API_KEY
 ```
 
+## Connect MCP tools
+
+Pass a local JSON file with `--mcp-config` on an `ask` run. Keep the file outside the repository. The CLI
+accepts absolute paths and paths relative to the current directory. Git ignores files named `mcp.local.json`.
+
+```powershell
+dotnet run --project src/SimpleAgent -- ask "Look up order 1042." --mcp-config "$env:USERPROFILE\.simpleagent\mcp.local.json" --no-web
+```
+
+This example shows a Streamable HTTP server and a local stdio process. Use the URL or executable for
+your server and keep only the entries you want to enable.
+
+```json
+{
+  "mcpServers": {
+    "orders": {
+      "url": "https://mcp.example.com/mcp",
+      "headers": { "Authorization": "Bearer ${ORDERS_MCP_TOKEN}" },
+      "tools": ["lookup_order"]
+    },
+    "catalog": {
+      "command": "dotnet",
+      "args": ["C:/tools/CatalogMcp.dll"],
+      "env": { "CATALOG_TOKEN": "${CATALOG_MCP_TOKEN}" }
+    }
+  }
+}
+```
+
+The optional `tools` array limits each server to the named tools. With the array omitted, the agent
+offers all tools discovered from that server. The agent sends text and structured tool results to the
+model. `--no-web` disables the built-in web tools. MCP stays available when explicitly configured.
+
+Set the referenced environment variables in the current shell. The agent expands `${NAME}` in
+`headers` and `env` and keeps connection settings local. The HTTP transport accepts HTTPS and
+loopback HTTP. A stdio server runs locally and receives the SDK's default environment allowlist
+plus the variables selected in `env`.
+
 ## Tool calls in action
 
 Run these examples from the repository root after setting your API key. The screenshots show excerpts from live runs. The web search and CSV calculator examples were recorded with v0.1.0. Response and call IDs are shortened for readability.
