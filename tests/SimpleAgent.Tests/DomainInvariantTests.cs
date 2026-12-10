@@ -68,7 +68,7 @@ public sealed class DomainInvariantTests
         var task = new AgentTask("Read this.", true, document);
         Assert.Equal<string>([ToolNames.WEB, ToolNames.CALCULATOR, ToolNames.READ_FILE, ToolNames.OPEN_DOCUMENT,
             ToolNames.READ_WEB_PAGE, ToolNames.INTERACT_WEB_PAGE, ToolNames.READ_ARCHIVED_PAGE, ToolNames.ENTITY_LOOKUP,
-            ToolNames.EVIDENCE_FIND,
+            ToolNames.ENTITY_PATH, ToolNames.EVIDENCE_FIND,
             ToolNames.UNIT_CONVERT, ToolNames.DATE_MATH], task.Tools);
         Assert.Same(document, task.Attachment);
         Assert.Throws<ArgumentException>(() => new AgentTask(" ", false, null));

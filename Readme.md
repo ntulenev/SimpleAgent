@@ -40,6 +40,39 @@ export OPENAI_API_KEY
 
 Run these examples from the repository root after setting your API key. The screenshots show excerpts from live runs. The web search and CSV calculator examples were recorded with v0.1.0. Response and call IDs are shortened for readability.
 
+### Follow two Wikidata relations in one call
+
+How many years apart were the chemistry prizes awarded to Marie Curie and her daughter? The question identifies the daughter by her relationship and the prize she received. In this live run the agent searched for Marie, selected `Q7186` and made one `entity_path` call. Wikidata returned both daughters. The inspector groups each person's awards under her own Q-ID and cites the property read.
+
+```powershell
+dotnet run --project src/SimpleAgent -- ask "How many years apart were the Nobel Prizes in Chemistry awarded to Marie Curie and her daughter? Return only the number of years."
+```
+
+![Live entity_path call showing both daughters, Marie’s chemistry prize in 1911, Irène’s in 1935, Ève’s separate award branch and the calculator result of 24.](docs/entity-path.png)
+
+The arguments in the screenshot select Marie as the root, `child` as the first relation and `award_received` as the property to read on each child. With `include_root=true`, the tool also reads Marie’s own awards. The matching prize ID is `Q44585` on both Marie’s and Irène’s dated statements. The calculator subtracts **1935 − 1911 = 24 years**. Ellipses mark omitted rows. [Marie’s children](https://www.wikidata.org/wiki/Q7186#P40) · [Marie’s awards](https://www.wikidata.org/wiki/Q7186#P166) · [Irène’s awards](https://www.wikidata.org/wiki/Q7504#P166) · [Ève’s awards](https://www.wikidata.org/wiki/Q230068#P166)
+
+**Limits.** Supply one selected item ID, two properties from the [existing catalog](#follow-an-entity-through-wikidata), and a boolean `include_root`. The two tools share eight Wikidata search or property-read attempts per task. The first hop, the optional separate root comparison and each intermediate item read consume one attempt each. Each property read uses up to two HTTP requests. A whole path shares one 15-second deadline. Up to twelve statements per property are shown, and at most three distinct intermediate items are expanded in their returned order. Repeated destinations are expanded once. A successful empty property is labeled `showing 0 of 0`. `Unread` gives the reason a visible branch could not be checked. The model receives the same evidence and URLs as the console. `--no-web` disables the tool.
+
+#### Comparison with v0.29.0
+
+The final v0.30.0 batch used the same two locally authored questions, web access, `gpt-5.4-mini`, eight-turn limit per task and sixteen-request limit per batch as the saved live v0.29.0 baseline. Neither question names a tool. The official scorer accepted **2/2 on both versions**. [Questions and expected answers](examples/entity-lookup/metadata.jsonl)
+
+| Task | Answer on both versions | Model turns, v0.29.0 → v0.30.0 | Responses tokens, v0.29.0 → v0.30.0 | Observed final v0.30.0 tools |
+| --- | --- | ---: | ---: | --- |
+| Birthplace of the director of *Dune* (1984) | Missoula | 5 → 2 | 28,835 → 17,859 | entity_lookup ×1 (invalid ID), hosted web_search ×2 |
+| Years between the Curie chemistry prizes | 24 | 5 → 4 | 30,942 → 25,183 | entity_lookup ×1, entity_path ×1, calculator ×1 |
+
+The final film run passed a title to a property lookup and recovered through hosted search. Its token count therefore measures that fallback. In an earlier live development run the path tool did traverse **Dune (Q114819) → director (P57) → David Lynch (Q2071) → place of birth (P19) → Missoula (Q189602)** in three turns. An offline console regression exercises that route with the shipped argument schema. During development an earlier Curie run returned 24 without verifying kinship, and a retry returned 8 after selecting Ève. The final interface gives the connecting relation and the requested property separate arguments and supports comparing the root in the same call.
+
+To run the paired evaluation again, activate the [scoring environment](#evaluate-a-gaia-split) and choose unused output paths.
+
+```powershell
+$env:SimpleAgent__Model = "gpt-5.4-mini"
+$env:SimpleAgent__MaxTurns = "8"
+dotnet run --project src/SimpleAgent -- eval gaia --dataset examples/entity-lookup/metadata.jsonl --limit 2 --max-requests 16 --output path-answers.jsonl --report path-report.jsonl
+```
+
 ### Follow an entity through Wikidata
 
 Which city was the director of the 1984 film *Dune* born in? A search for the title and year finds both the film and its soundtrack. The inspector labels search results `Candidate`. A `Selected` row identifies the item the agent actually queried, and each `Relation` row shows the Wikidata property and the target it returned.
@@ -894,6 +927,7 @@ dotnet test SimpleAgent.slnx -c Release --settings tests/coverage.runsettings --
 | v0.27.0 | 334 | 3,638 / 3,859 (94.3%) | 2,662 / 3,020 (88.1%) |
 | v0.28.0 | 343 | 3,728 / 3,945 (94.5%) | 2,726 / 3,080 (88.5%) |
 | v0.29.0 | 354 | 3,923 / 4,145 (94.6%) | 2,830 / 3,193 (88.6%) |
+| v0.30.0 | 365 | 4,020 / 4,247 (94.7%) | 2,899 / 3,275 (88.5%) |
 
 | v0.4.0 layer | Lines | Branches |
 | --- | ---: | ---: |
@@ -939,6 +973,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.30.0** adds bounded, branching two-hop Wikidata reads with per-property citations and an optional comparison against the starting item. [Live family award trace and two-task comparison](#follow-two-wikidata-relations-in-one-call)
 
 **v0.29.0** adds Wikidata entity search and relation traversal, with item IDs, dated statements and property citations in the live inspector. [Entity lookup example and two-task comparison](#follow-an-entity-through-wikidata)
 

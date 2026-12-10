@@ -39,7 +39,8 @@ public sealed class EntityLookupResult
         ArgumentNullException.ThrowIfNull(targets);
         List<(string, string)> rows = [("Selected", item.Details)];
         string relation = $"{property.Name.Replace('_', ' ')} ({property.Code})";
-        foreach (var target in targets.Take(MAX_RELATIONS))
+        var shownTargets = targets.Take(MAX_RELATIONS).ToArray();
+        foreach (var target in shownTargets)
         {
             string year = target.Year is null ? string.Empty : $" · year {target.Year}";
             rows.Add(("Relation", $"{relation} → {target.Item.Display}{year}"));
@@ -52,8 +53,19 @@ public sealed class EntityLookupResult
         }
 
         var source = new SourceCitation(item.Label, $"https://www.wikidata.org/wiki/{item.Id.Value}#{property.Code}");
-        return new(rows, source);
+        return new(rows, source)
+        {
+            Selected = item, Property = property,
+            Destinations = [.. shownTargets.Select(target => target.Item).DistinctBy(target => target.Id)]
+        };
     }
+
+    /// <summary>Gets the source item of a property read.</summary>
+    public EntityItem? Selected { get; private init; }
+    /// <summary>Gets the property that produced the observed statements.</summary>
+    public EntityProperty? Property { get; private init; }
+    /// <summary>Gets the distinct destination items in returned statement order.</summary>
+    public ImmutableArray<EntityItem> Destinations { get; private init; } = [];
 
     /// <summary>Gets the evidence shared by the console and the model.</summary>
     public ImmutableArray<(string Label, string Value)> Rows { get; }

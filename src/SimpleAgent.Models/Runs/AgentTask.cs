@@ -92,6 +92,7 @@ public sealed class AgentTask
             tools.Add(ToolNames.INTERACT_WEB_PAGE);
             tools.Add(ToolNames.READ_ARCHIVED_PAGE);
             tools.Add(ToolNames.ENTITY_LOOKUP);
+            tools.Add(ToolNames.ENTITY_PATH);
         }
 
         if (attachment?.CanFindEvidence == true)

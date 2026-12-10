@@ -108,7 +108,7 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
         string kind = call.Name switch
         {
             ToolNames.TRANSCRIBE_AUDIO => "audio tool",
-            ToolNames.ENTITY_LOOKUP => "Wikidata API",
+            ToolNames.ENTITY_LOOKUP or ToolNames.ENTITY_PATH => "Wikidata API",
             _ => "local tool"
         };
         Stage(call.Name, $"{kind} · {call.Id.Value}");
@@ -141,9 +141,9 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
 
             Detail("Rows", $"{rows.Rows.Length} returned" + (rows.Truncated ? " · more rows available" : string.Empty));
         }
-        else if (result.Entity is { } entity)
+        else if ((result.EntityPath?.Rows ?? result.Entity?.Rows) is { } entityRows)
         {
-            foreach (var (label, value) in entity.Rows)
+            foreach (var (label, value) in entityRows)
             {
                 Emit(TraceKind.Detail, label, value);
             }

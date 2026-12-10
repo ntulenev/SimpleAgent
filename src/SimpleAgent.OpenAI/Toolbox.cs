@@ -110,6 +110,7 @@ public sealed class Toolbox : ILocalTools
                 "or table tools for CSV and XLSX.",
                 new { path = new { type = "string" } }, ["path"]),
             ToolNames.ENTITY_LOOKUP => EntityLookupFunction.Definition(),
+            ToolNames.ENTITY_PATH => EntityLookupFunction.PathDefinition(),
             ToolNames.INTERACT_WEB_PAGE => InteractiveFunctions.Definition(),
             ToolNames.READ_ARCHIVED_PAGE => Function(name,
                 "Read historical HTML for an original public HTTPS URL within an inclusive UTC date window. " +
@@ -312,7 +313,7 @@ public sealed class Toolbox : ILocalTools
             return await InteractiveFunctions.ExecuteAsync(call, allowance.WebDocumentsEnabled ? session : null, token);
         }
 
-        if (call.Name == ToolNames.ENTITY_LOOKUP)
+        if (call.Name is ToolNames.ENTITY_LOOKUP or ToolNames.ENTITY_PATH)
         {
             return await EntityLookupFunction.ExecuteAsync(call, _entities, allowance, token);
         }
