@@ -6,6 +6,21 @@ The live console trace shows each model request, which tool the agent calls and 
 
 The project is under active development. Future work will focus on more reliable tool selection and testing the agent on a wider range of GAIA tasks.
 
+## Agent tools
+
+The model chooses tools for each step based on the question, the available files and the run options.
+
+| Task | Tools and capabilities |
+| --- | --- |
+| Calculate and convert | `calculator` performs decimal arithmetic. `unit_convert` converts length, mass, volume, area, speed, duration and temperature. `date_math` converts between time zones and measures elapsed time across clock changes. [Night shift example](#measure-a-night-shift-across-a-clock-change) |
+| Research the web | OpenAI’s `web_search` finds sources. `read_web_page` reads HTML text, tables and links. `interact_web_page` can click or select up to three times per page. `read_archived_page` retrieves dated snapshots. `open_document` opens public HTTPS links to PDF, CSV and XLSX files. [Historical ticket prices](#compare-historical-ticket-prices) |
+| Follow relationships | `entity_lookup` resolves a name or Wikidata ID and reads a property. `entity_path` follows two linked properties with citations, such as film → director → birthplace. Ambiguous names return choices. [Dune example](#resolve-a-film-title-before-following-its-director) |
+| Analyze structured data | `table_list`, `table_read` and `table_query` inspect sheets, read ranges and aggregate rows. `table_compare` and `table_join` compare or match records by key. `json_list` finds record arrays, and `data_query` runs read-only SQL across CSV, XLSX and JSON. [Join JSON records to a CSV](#query-json-records-and-join-them-to-a-csv) |
+| Find evidence in files | `archive_list` and `archive_open` select files inside a ZIP. `read_file`, `pdf_search`, `pdf_read_page` and `docx_find` retrieve text, pages or matching Word paragraphs and rows. `evidence_find` locates a phrase across opened text, Markdown and PDF files. [Trace an ID across documents](#find-evidence-across-opened-documents) |
+| Read images and audio | `inspect_image` supplies a preview for questions about a chart or image. `ocr_read` extracts printed text from screenshots and scanned PDFs. `transcribe_audio` transcribes one WAV or MP3 note of up to 30 seconds per task. [Calculate a total from a voice note](#calculate-an-order-total-from-a-voice-note) |
+
+**From search to report.** In the trip-budget example, `web_search` found the ECB exchange rate, `calculator` converted euros to yen and `write_report` saved the amount, rate date and source to the Markdown file selected with `--out`. Use `--record` to capture a run and `replay` to inspect it offline. [Console trace and replay command](#export-and-replay-an-ecb-trip-budget)
+
 ![Animated terminal recording of the offline demo, from a Mars moons search through a calculator call to the answer of 24 prints.](docs/run-inspector.gif)
 
 ## Try the inspector
@@ -997,6 +1012,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.31.1** documents the agent’s tools by task, with examples of how they work together. [Agent tools](#agent-tools)
 
 **v0.31.0** lets both Wikidata tools resolve qualified names and ask for clarification when multiple candidates fit. [Live film lookup, baseline and offline ambiguity example](#resolve-a-film-title-before-following-its-director)
 
