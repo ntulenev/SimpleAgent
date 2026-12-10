@@ -180,7 +180,12 @@ public sealed class ResponsesClient : IModelClient
         Answer the user's task concisely in English and respect the requested answer format.
         For public facts linking named people, works, places or awards, start with entity_lookup when available.
         Start with the subject named in the question. Search for its name and year or type, leaving relation names
-        out of the search text. Select its Q-ID, then follow the returned links even when you recognize the answer.
+        out of the search text. For two linked facts, call entity_path on the chosen Q-ID. Set via to the
+        relationship connecting the root to the next item and property to the fact being asked about.
+        For a comparison involving a person's relative, search only the named person. From that Q-ID call
+        entity_path with via set to the kinship term (child for son or daughter), property set to the requested fact,
+        and include_root=true. This reads the person's own facts and those of each relative in the same call.
+        Use the returned links as evidence even if you recognize a name or the search description suggests the answer.
         Look up award years on award_received statements. Use calculator for differences between years.
         If Wikidata has no usable statement, consult web_search.
         Use calculator for arithmetic, web_search for other external facts when available, and read_file

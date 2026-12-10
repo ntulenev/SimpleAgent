@@ -285,6 +285,19 @@ public sealed class ToolExecution
         return new ToolExecution(call, lookup.Output, null, null) { Entity = lookup, DocumentSource = lookup.Source };
     }
 
+    /// <summary>Records the grouped, cited statements returned by a two-hop Wikidata read.</summary>
+    /// <param name="call">The originating function call.</param>
+    /// <param name="path">The actual traversal, including unread branches.</param>
+    public static ToolExecution FromEntityPath(FunctionCall call, EntityPathResult path)
+    {
+        RequireTool(call, ToolNames.ENTITY_PATH);
+        ArgumentNullException.ThrowIfNull(path);
+        return new ToolExecution(call, path.Output, null, null) { EntityPath = path, DocumentSource = path.Sources[0] };
+    }
+
+    /// <summary>Gets the evidence collected by a two-hop Wikidata read.</summary>
+    public EntityPathResult? EntityPath { get; private init; }
+
     /// <summary>Gets the evidence returned by a successful Wikidata lookup.</summary>
     public EntityLookupResult? Entity { get; private init; }
 

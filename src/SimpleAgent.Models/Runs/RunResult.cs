@@ -28,7 +28,17 @@ public sealed class RunResult
             ArgumentNullException.ThrowIfNull(step);
             executions.AddRange(step.Outputs);
             sources.UnionWith(step.Origin.Sources);
-            sources.UnionWith(step.Outputs.Select(result => result.DocumentSource).OfType<SourceCitation>());
+            foreach (var result in step.Outputs)
+            {
+                if (result.EntityPath is { } path)
+                {
+                    sources.UnionWith(path.Sources);
+                }
+                else if (result.DocumentSource is { } source)
+                {
+                    sources.Add(source);
+                }
+            }
             tokens += step.Origin.Tokens;
             turns++;
         }

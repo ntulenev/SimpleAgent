@@ -9,6 +9,8 @@ public static class ToolNames
     public const string ARCHIVE_OPEN = "archive_open";
     /// <summary>Searches Wikidata items and follows one relation from a selected item.</summary>
     public const string ENTITY_LOOKUP = "entity_lookup";
+    /// <summary>Follows two item-valued properties from one selected Wikidata item.</summary>
+    public const string ENTITY_PATH = "entity_path";
     /// <summary>The provider's hosted search tool.</summary>
     public const string WEB = "web_search";
     /// <summary>Reads evidence after changing visible controls on a web page.</summary>
