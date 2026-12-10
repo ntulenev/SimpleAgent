@@ -30,5 +30,23 @@
     <None Include="../../examples/evidence-search/*.zip" Link="evidence/%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/SimpleAgent/SimpleAgent.csproj" />
+    <ProjectReference Include="../../src/ResearchMcp/ResearchMcp.csproj" ReferenceOutputAssembly="false"
+                      OutputItemType="ResearchMcpExecutable" />
+    <ProjectReference Include="../../src/ResearchMcp.Http/ResearchMcp.Http.csproj" />
   </ItemGroup>
+  <!-- Running the stdio sample as a child process requires its own framework-dependent output. -->
+  <Target Name="CopyResearchMcpFixture" BeforeTargets="CopyFilesToOutputDirectory"
+          Condition="'@(ResearchMcpExecutable)' != ''">
+    <PropertyGroup>
+      <ResearchMcpFixtureDirectory>@(ResearchMcpExecutable->'%(RootDir)%(Directory)')</ResearchMcpFixtureDirectory>
+    </PropertyGroup>
+    <ItemGroup>
+      <ResearchMcpFixtureFile Include="$(ResearchMcpFixtureDirectory)**/*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ResearchMcpFixtureFile)"
+          DestinationFiles="@(ResearchMcpFixtureFile->'$(OutDir)research-mcp/%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true">
+      <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
+    </Copy>
+  </Target>
 </Project>

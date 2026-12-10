@@ -10,14 +10,17 @@ The project is under active development. Future work will focus on more reliable
 
 The model chooses tools for each step based on the question, the available files and the run options.
 
-| Task | Tools and capabilities |
-| --- | --- |
-| Calculate and convert | `calculator` performs decimal arithmetic. `unit_convert` converts length, mass, volume, area, speed, duration and temperature. `date_math` converts between time zones and measures elapsed time across clock changes. [Night shift example](#measure-a-night-shift-across-a-clock-change) |
-| Research the web | OpenAI’s `web_search` finds sources. `read_web_page` reads HTML text, tables and links. `interact_web_page` can click or select up to three times per page. `read_archived_page` retrieves dated snapshots. `open_document` opens public HTTPS links to PDF, CSV and XLSX files. [Historical ticket prices](#compare-historical-ticket-prices) |
-| Follow relationships | `entity_lookup` resolves a name or Wikidata ID and reads a property. `entity_path` follows two linked properties with citations, such as film → director → birthplace. Ambiguous names return choices. [Dune example](#resolve-a-film-title-before-following-its-director) |
-| Analyze structured data | `table_list`, `table_read` and `table_query` inspect sheets, read ranges and aggregate rows. `table_compare` and `table_join` compare or match records by key. `json_list` finds record arrays, and `data_query` runs read-only SQL across CSV, XLSX and JSON. [Join JSON records to a CSV](#query-json-records-and-join-them-to-a-csv) |
-| Find evidence in files | `archive_list` and `archive_open` select files inside a ZIP. `read_file`, `pdf_search`, `pdf_read_page` and `docx_find` retrieve text, pages or matching Word paragraphs and rows. `evidence_find` locates a phrase across opened text, Markdown and PDF files. [Trace an ID across documents](#find-evidence-across-opened-documents) |
-| Read images and audio | `inspect_image` supplies a preview for questions about a chart or image. `ocr_read` extracts printed text from screenshots and scanned PDFs. `transcribe_audio` transcribes one WAV or MP3 note of up to 30 seconds per task. [Calculate a total from a voice note](#calculate-an-order-total-from-a-voice-note) |
+| Task | Source | Tools and capabilities |
+| --- | --- | --- |
+| Calculate and convert | Built into SimpleAgent | `calculator` performs decimal arithmetic. `unit_convert` converts length, mass, volume, area, speed, duration and temperature. `date_math` converts between time zones and measures elapsed time across clock changes. [Night shift example](#measure-a-night-shift-across-a-clock-change) |
+| Research the web | Built into SimpleAgent | OpenAI’s `web_search` finds sources. `read_web_page` reads HTML text, tables and links. `interact_web_page` can click or select up to three times per page. `read_archived_page` retrieves dated snapshots. `open_document` opens public HTTPS links to PDF, CSV and XLSX files. [Historical ticket prices](#compare-historical-ticket-prices) |
+| Follow relationships | Built into SimpleAgent | `entity_lookup` resolves a name or Wikidata ID and reads a property. `entity_path` follows two linked properties with citations, such as film → director → birthplace. Ambiguous names return choices. [Dune example](#resolve-a-film-title-before-following-its-director) |
+| Analyze structured data | Built into SimpleAgent | `table_list`, `table_read` and `table_query` inspect sheets, read ranges and aggregate rows. `table_compare` and `table_join` compare or match records by key. `json_list` finds record arrays, and `data_query` runs read-only SQL across CSV, XLSX and JSON. [Join JSON records to a CSV](#query-json-records-and-join-them-to-a-csv) |
+| Find evidence in files | Built into SimpleAgent | `archive_list` and `archive_open` select files inside a ZIP. `read_file`, `pdf_search`, `pdf_read_page` and `docx_find` retrieve text, pages or matching Word paragraphs and rows. `evidence_find` locates a phrase across opened text, Markdown and PDF files. [Trace an ID across documents](#find-evidence-across-opened-documents) |
+| Read images and audio | Built into SimpleAgent | `inspect_image` supplies a preview for questions about a chart or image. `ocr_read` extracts printed text from screenshots and scanned PDFs. `transcribe_audio` transcribes one WAV or MP3 note of up to 30 seconds per task. [Calculate a total from a voice note](#calculate-an-order-total-from-a-voice-note) |
+| Export a report | Built into SimpleAgent | `write_report` saves Markdown to the destination selected with `--out`. [Report example](#export-and-replay-an-ecb-trip-budget) |
+| Analyze coordinates, dates and frequencies | MCP DLL (`ResearchMcp`) | `geo_distance` estimates great-circle distances, `weekday_counts` counts days of the week across a date range, and `rank_frequencies` ranks repeated labels. [stdio example](#run-the-stdio-example) |
+| Compare lists and summarize numbers | MCP web server (`ResearchMcp.Http`) | `compare_lists` finds shared and unique labels in two sources. `summarize_numbers` reports the count, minimum, maximum, mean and median. [Streamable HTTP example](#run-the-streamable-http-example) |
 
 **From search to report.** In the trip-budget example, `web_search` found the ECB exchange rate, `calculator` converted euros to yen and `write_report` saved the amount, rate date and source to the Markdown file selected with `--out`. Use `--record` to capture a run and `replay` to inspect it offline. [Console trace and replay command](#export-and-replay-an-ecb-trip-budget)
 
@@ -50,6 +53,101 @@ read -rsp 'OpenAI API key: ' OPENAI_API_KEY
 echo
 export OPENAI_API_KEY
 ```
+
+## Connect MCP tools
+
+Pass a local JSON file with `--mcp-config` on an `ask` run. Keep the file outside the repository. The CLI
+accepts absolute paths and paths relative to the current directory. Git ignores files named `mcp.local.json`.
+The two sample servers work entirely on the values passed in each tool call.
+
+### Run the stdio example
+
+Build `ResearchMcp` from the repository root.
+
+```powershell
+dotnet build src/ResearchMcp
+```
+
+Save this configuration as `mcp.local.json` in your private directory. The agent starts the server
+and closes it when the run ends. The DLL path here is relative to the directory you run the agent from.
+
+```json
+{
+  "mcpServers": {
+    "research": {
+      "command": "dotnet",
+      "args": ["src/ResearchMcp/bin/Debug/net10.0/ResearchMcp.dll"],
+      "tools": ["geo_distance", "weekday_counts", "rank_frequencies"]
+    }
+  }
+}
+```
+
+| Tool | Research task |
+| --- | --- |
+| `geo_distance` | Estimate the great-circle distance in kilometers after collecting two sets of coordinates. [Spherical distance model](https://geopy.readthedocs.io/en/stable/#calculating-distance) |
+| `weekday_counts` | Count occurrences of each weekday over an inclusive date range, including leap days. |
+| `rank_frequencies` | Find the most frequent names or labels across observations, with optional case folding and a result limit. |
+
+```powershell
+dotnet run --project src/SimpleAgent -- ask "How many Fridays fell between February 28 and March 13, 2024, inclusive?" --mcp-config "$env:USERPROFILE\.simpleagent\mcp.local.json" --no-web
+```
+
+### Run the Streamable HTTP example
+
+Start the ASP.NET Core server in a separate terminal. It listens on the loopback interface at
+`http://127.0.0.1:5072/mcp`.
+
+```powershell
+dotnet run --project src/ResearchMcp.Http
+```
+
+Use the following configuration for HTTP. To use both servers in one run, include both
+`research` and `research_http` under `mcpServers`.
+
+```json
+{
+  "mcpServers": {
+    "research_http": {
+      "url": "http://127.0.0.1:5072/mcp",
+      "tools": ["compare_lists", "summarize_numbers"]
+    }
+  }
+}
+```
+
+| Tool | Research task |
+| --- | --- |
+| `compare_lists` | Compare two source lists and report shared labels and labels unique to each source. |
+| `summarize_numbers` | Calculate the count, minimum, maximum, mean and median of measurements in the same unit. |
+
+```powershell
+dotnet run --project src/SimpleAgent -- ask "Compare York and Leeds with leeds and Hull, ignoring case. Which stops occur only in the second list?" --mcp-config "$env:USERPROFILE\.simpleagent\mcp.local.json" --no-web
+```
+
+### Connect another server
+
+Use a `command` and optional `args` for stdio, or a `url` for Streamable HTTP. HTTP supports HTTPS
+endpoints and loopback HTTP. Omit the `tools` array to offer all tools that the server reports.
+
+```json
+{
+  "mcpServers": {
+    "orders": {
+      "url": "https://mcp.example.com/mcp",
+      "headers": { "Authorization": "Bearer ${ORDERS_MCP_TOKEN}" },
+      "tools": ["lookup_order"]
+    }
+  }
+}
+```
+
+Set the referenced environment variables in the current shell. The agent expands `${NAME}` in
+`headers` and `env` and keeps connection settings local. A stdio server receives the SDK's default
+environment allowlist plus the variables selected in `env`.
+
+The agent sends text and structured tool results to the model. `--no-web` disables the built-in web
+tools. MCP stays available when explicitly configured.
 
 ## Tool calls in action
 
@@ -1012,6 +1110,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.32.0** adds optional MCP tools over stdio and Streamable HTTP, with two research servers and five example tools. [MCP configuration and examples](#connect-mcp-tools)
 
 **v0.31.1** documents the agent’s tools by task, with examples of how they work together. [Agent tools](#agent-tools)
 

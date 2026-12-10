@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using SimpleAgent.Abstractions;
 using SimpleAgent.Logic;
 using SimpleAgent.Models.Runs;
 using SimpleAgent.Models.Tools;
@@ -25,13 +26,19 @@ internal sealed class ConsoleSession
         _model = options.Value.Model;
     }
 
-    internal async Task<RunResult> RunAsync(Command command, CancellationToken token)
+    internal async Task<RunResult> RunAsync(Command command, CancellationToken token,
+        IExternalTools? externalTools = null)
     {
         var attachment = command.File is null ? null : await AttachmentReader.LoadAsync(command.File, token);
         var task = new AgentTask(command.Question, command.Web, attachment, command.Evaluation is not null,
             command.Report is not null, allowWebDocuments: !command.Demo);
+        if (externalTools is not null)
+        {
+            task = task.WithExternalTools(externalTools.Definitions);
+        }
+
         _trace.Begin(command, task, _model);
-        var result = await _trace.WaitAsync(() => _runner.RunAsync(task, token));
+        var result = await _trace.WaitAsync(() => _runner.RunAsync(task, token, externalTools));
         if (command.Report is not null &&
             !result.Executions.Any(execution => execution.Call.Name == ToolNames.WRITE_REPORT && execution.Error is null))
         {

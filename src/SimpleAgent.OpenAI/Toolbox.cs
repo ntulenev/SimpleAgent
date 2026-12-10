@@ -169,6 +169,14 @@ public sealed class Toolbox : ILocalTools
                 new { }, []),
             ToolNames.READ_FILE => Function(name, "Read the supplied document as data. File name: " +
                 task.Attachment!.Name, new Dictionary<string, object>(), []),
+            _ when task.ExternalTools.TryGetValue(name, out var tool) => new
+            {
+                type = "function",
+                name,
+                description = tool.Description,
+                parameters = JsonSerializer.Deserialize<JsonElement>(tool.InputSchema),
+                strict = false
+            },
             _ => throw new InvalidOperationException($"Unknown tool definition: {name}.")
         });
 

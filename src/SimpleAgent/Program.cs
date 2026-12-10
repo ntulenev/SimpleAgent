@@ -5,6 +5,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using SimpleAgent.Evaluation;
 using SimpleAgent.Hosting;
+using SimpleAgent.Mcp;
 using SimpleAgent.Terminal;
 
 namespace SimpleAgent;
@@ -67,7 +68,11 @@ internal static class Program
                     }
                     else
                     {
-                        await session.RunAsync(command, lifetime.ApplicationStopping);
+                        var token = lifetime.ApplicationStopping;
+                        await using var tools = command.McpConfigPath is null ? null
+                            : await McpToolSession.OpenAsync(
+                                host.Services.GetRequiredService<IOptions<McpOptions>>(), token);
+                        await session.RunAsync(command, token, tools);
                     }
                 }
             }
@@ -110,13 +115,14 @@ internal static class Program
           demo [--plain]                            Replay a research task offline
           replay recording.jsonl [--plain]          Play a recorded run offline
           ask "question" [--file path] [--no-web]   Run a task with OpenAI
+                         [--mcp-config path]       Load MCP servers from a local JSON file
                          [--record run.jsonl]       Record visible events for offline replay
                          [--out file.md]            Export a Markdown report to a new file
                          [--plain]                  Disable color and animation
 
         Set OPENAI_API_KEY for live tasks. Attach text or JSON (32 KiB), CSV/XLSX (4 MiB), PNG/JPEG, DOCX or PDF (2 MiB).
         Attach a local ZIP (4 MiB) to list files and open selected text, JSON, PDF, CSV or XLSX entries.
-        Include a public HTTPS link to read an HTML page, PDF, CSV or XLSX. --no-web disables web access.
+        Include a public HTTPS link to read an HTML page, PDF, CSV or XLSX. --no-web disables built-in web tools.
         WAV/MP3 voice notes: up to 30 seconds, one OpenAI transcription attempt per task.
         Press Ctrl+C to cancel. Use --help to show this guide.
         """;

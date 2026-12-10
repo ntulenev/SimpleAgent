@@ -105,6 +105,23 @@ public sealed class AgentTask
         Tools = tools.ToImmutable();
     }
 
+    /// <summary>Adds the external functions discovered for this run.</summary>
+    /// <param name="definitions">The external functions and their input schemas.</param>
+    public AgentTask WithExternalTools(IEnumerable<ExternalToolDefinition> definitions)
+    {
+        ArgumentNullException.ThrowIfNull(definitions);
+        var external = definitions.ToImmutableDictionary(tool => tool.Name, StringComparer.Ordinal);
+        if (external.Keys.Any(Tools.Contains))
+        {
+            throw new ArgumentException("External tools must have unique function names.", nameof(definitions));
+        }
+
+        var task = (AgentTask)MemberwiseClone();
+        task.ExternalTools = task.ExternalTools.AddRange(external);
+        task.Tools = Tools.AddRange(external.Keys.Order(StringComparer.Ordinal));
+        return task;
+    }
+
     /// <summary>Builds the next model turn with the readers for all opened documents.</summary>
     /// <param name="documents">The current task's document handles.</param>
     public AgentTask WithDocuments(DocumentCatalog documents)
@@ -153,6 +170,10 @@ public sealed class AgentTask
         turn.Tools = tools.ToImmutable();
         return turn;
     }
+
+    /// <summary>Gets the external functions available to the current model turn.</summary>
+    public ImmutableDictionary<string, ExternalToolDefinition> ExternalTools { get; private set; } =
+        ImmutableDictionary<string, ExternalToolDefinition>.Empty;
 
     /// <summary>Gets the catalog available to the current model turn.</summary>
     public DocumentCatalog? Documents { get; private set; }

@@ -39,7 +39,13 @@ public sealed class AgentRunner
     /// <summary>Runs a task and returns the final answer and its observed evidence.</summary>
     /// <param name="task">The user's question and available tools.</param>
     /// <param name="token">Cancels model requests and pending local work.</param>
-    public async Task<RunResult> RunAsync(AgentTask task, CancellationToken token)
+    public Task<RunResult> RunAsync(AgentTask task, CancellationToken token) => RunAsync(task, token, null);
+
+    /// <summary>Runs a task with its optional external tool session.</summary>
+    /// <param name="task">The user's question and available tools.</param>
+    /// <param name="token">Cancels model requests and pending tool calls.</param>
+    /// <param name="externalTools">The connected session for the task's external tools.</param>
+    public async Task<RunResult> RunAsync(AgentTask task, CancellationToken token, IExternalTools? externalTools)
     {
         ArgumentNullException.ThrowIfNull(task);
         var allowance = new AttachmentAllowance(task.Tools.Contains(ToolNames.OPEN_DOCUMENT));
@@ -73,7 +79,9 @@ public sealed class AgentRunner
             {
                 token.ThrowIfCancellationRequested();
                 _observer.ToolStarted(call);
-                var execution = await _tools.ExecuteAsync(call, task.Attachment, allowance, token, webSession);
+                var execution = task.ExternalTools.ContainsKey(call.Name) && externalTools is not null
+                    ? await externalTools.ExecuteAsync(call, token)
+                    : await _tools.ExecuteAsync(call, task.Attachment, allowance, token, webSession);
                 var result = allowance.Admit(execution);
                 _observer.ToolFinished(result);
                 if (result.Checkpoint is { } check)

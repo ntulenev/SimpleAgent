@@ -34,6 +34,38 @@ public sealed class CliTests
         Assert.Equal(2, await RunAsync(["unknown"]));
     }
 
+    [Fact]
+    public async Task MissingAndInvalidMcpConfigsReturnSetupExitCodeAsync()
+    {
+        string missing = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Assert.Equal(2, await RunAsync(["ask", "Hello", "--mcp-config", missing]));
+        Assert.Equal(2, await RunAsync(["ask", "Hello", "--mcp-config"]));
+
+        string path = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(path, """{"mcpServers":{"bad":{"url":"file:///tmp/server"}}}""");
+            Assert.Equal(2, await RunAsync(["ask", "Hello", "--mcp-config", path]));
+            await File.WriteAllTextAsync(path, """
+                {
+                  "mcpServers": {
+                    "bad": {
+                      "url": "https://example.com",
+                      "headers": {"Authorization": "Bearer ${UNSET_MCP_TOKEN}"}
+                    }
+                  }
+                }
+                """);
+            Assert.Equal(2, await RunAsync(["ask", "Hello", "--mcp-config", path]));
+            await File.WriteAllTextAsync(path, "{");
+            Assert.Equal(2, await RunAsync(["ask", "Hello", "--mcp-config", path]));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     private static Task<int> RunAsync(string[] arguments, string? key = "fixture",
         string? turns = null, string? timeout = null)
     {
