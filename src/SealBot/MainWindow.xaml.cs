@@ -214,9 +214,8 @@ internal partial class MainWindow : Window
         UpdateComposer();
         UpdateConversationLayout();
         bool thinking = busy && !_connecting && !waiting && !stopping;
-        string state = thinking ? (SystemParameters.ClientAreaAnimation ? nameof(Thinking) : nameof(ThinkingStill))
-            : nameof(Resting);
-        VisualStateManager.GoToElementState(Mascot, state, false);
+        HeaderSeal.SetThinking(thinking);
+        ComposerSeal.SetThinking(thinking);
     }
 
     private void ComposerChanged(object sender, TextChangedEventArgs e)
