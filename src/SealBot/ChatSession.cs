@@ -28,6 +28,13 @@ internal sealed class ChatSession : IAsyncDisposable, IRunObserver, IResponsePro
 
     internal IReadOnlyDictionary<string, string[]>? Servers => _mcp?.ConnectedServers;
 
+    internal void ResetConversation()
+    {
+        _previous = null;
+        _files = [];
+        _runTokens = 0;
+    }
+
     internal async Task ConnectAsync(string path, CancellationToken token)
     {
         Trace("MCP discovery", $"Opening configuration {Path.GetFileName(path)}");

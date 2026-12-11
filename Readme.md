@@ -14,7 +14,9 @@ in memory. Closing it clears the local chat.
 
 Use the sun or moon button in the title bar to switch between light and dark themes. SealBot remembers the choice.
 Enter sends a message and Shift+Enter inserts a line break. Use **Attach** to attach documents. A follow-up
-can refer to the last set of attachments. During a run, the seal animates and **Stop** cancels the request.
+can refer to the last set of attachments. The seal stays beside the composer throughout the conversation.
+It moves and glows while working, with a steady glow when Windows animations are off. **Stop** cancels the request.
+After a run, select **New chat** beside the seal to clear the conversation and attachments. MCP connections stay open.
 When the agent asks for clarification, type your reply in the same box. **Answer** shows the conversation.
 **Activity** adds short updates and is selected by default. **Trace** shows a selectable timeline with
 elapsed times, request settings, response and tool call IDs, full text tool arguments and results,

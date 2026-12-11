@@ -9,4 +9,5 @@
     <SolidColorBrush x:Key="Hover" Color="#E0EBE5"/>
     <SolidColorBrush x:Key="Accent" Color="#176858"/>
     <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF"/>
+    <Color x:Key="MascotGlowColor">#009977</Color>
 </ResourceDictionary>

@@ -74,13 +74,61 @@
             <StackPanel x:Name="Transcript" MaxWidth="800" Margin="28,20"/>
         </ScrollViewer>
         <StackPanel Grid.Row="2" MaxWidth="856" Margin="26,0,26,15">
-            <StackPanel x:Name="Activity" Orientation="Horizontal" Visibility="Collapsed" Margin="6,0,0,6">
-                <Image x:Name="ThinkingSeal" Source="Assets/SealBot.png" Width="40" Height="40"
-                       RenderTransformOrigin=".5,.75">
-                    <Image.RenderTransform><RotateTransform/></Image.RenderTransform>
-                </Image>
-                <TextBlock x:Name="StatusLabel" VerticalAlignment="Center" Margin="9,0" Foreground="{DynamicResource Muted}"/>
-            </StackPanel>
+            <Grid x:Name="Activity" Visibility="Collapsed" Margin="0,0,0,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid x:Name="Mascot" Width="84" Height="80">
+                    <Grid.Resources>
+                        <SineEase x:Key="BreathingEase" EasingMode="EaseInOut"/>
+                    </Grid.Resources>
+                    <VisualStateManager.VisualStateGroups>
+                        <VisualStateGroup x:Name="MascotStates">
+                            <VisualState x:Name="Resting"/>
+                            <VisualState x:Name="Thinking">
+                                <Storyboard AutoReverse="True" RepeatBehavior="Forever">
+                                    <DoubleAnimation Storyboard.TargetName="SealLift" Storyboard.TargetProperty="Y"
+                                        From="1" To="-4" Duration="0:0:1" EasingFunction="{StaticResource BreathingEase}"/>
+                                    <DoubleAnimation Storyboard.TargetName="SealTilt" Storyboard.TargetProperty="Angle"
+                                        From="-3" To="3" Duration="0:0:1" EasingFunction="{StaticResource BreathingEase}"/>
+                                    <DoubleAnimation Storyboard.TargetName="SealGlow" Storyboard.TargetProperty="Opacity"
+                                        From=".3" To=".78" Duration="0:0:1" EasingFunction="{StaticResource BreathingEase}"/>
+                                </Storyboard>
+                            </VisualState>
+                            <VisualState x:Name="ThinkingStill">
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="SealGlow" Storyboard.TargetProperty="Opacity"
+                                                     To=".65" Duration="0"/>
+                                </Storyboard>
+                            </VisualState>
+                        </VisualStateGroup>
+                    </VisualStateManager.VisualStateGroups>
+                    <Ellipse x:Name="SealGlow" Height="76" Opacity="0" IsHitTestVisible="False">
+                        <Ellipse.Fill>
+                            <RadialGradientBrush>
+                                <GradientStop Color="{DynamicResource MascotGlowColor}" Offset=".48"/>
+                                <GradientStop Color="#0017B995" Offset="1"/>
+                            </RadialGradientBrush>
+                        </Ellipse.Fill>
+                    </Ellipse>
+                    <Image x:Name="ThinkingSeal" Source="Assets/SealBot.png" Width="64" Height="64"
+                           RenderTransformOrigin=".5,.75" RenderOptions.BitmapScalingMode="HighQuality"
+                           AutomationProperties.Name="SealBot mascot">
+                        <Image.RenderTransform>
+                            <TransformGroup><RotateTransform x:Name="SealTilt"/><TranslateTransform x:Name="SealLift"/></TransformGroup>
+                        </Image.RenderTransform>
+                    </Image>
+                </Grid>
+                <TextBlock Grid.Column="1" x:Name="StatusLabel" VerticalAlignment="Center" Margin="2,0,8,0"
+                           Foreground="{DynamicResource Muted}"/>
+                <Button Grid.Column="2" x:Name="NewChat" Click="StartNewChat" VerticalAlignment="Center"
+                        ToolTip="Start a new conversation" AutomationProperties.Name="New chat">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center"/>
+                        <TextBlock Text="New chat" Margin="6,0,0,0"/>
+                    </StackPanel>
+                </Button>
+            </Grid>
             <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="21" Padding="14,12">
                 <StackPanel>
                     <WrapPanel x:Name="Files"/>

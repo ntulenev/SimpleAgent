@@ -6,7 +6,6 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using Microsoft.Win32;
 
 namespace SealBot;
@@ -28,6 +27,29 @@ internal partial class MainWindow : Window
     }
 
     private async void SendClick(object sender, RoutedEventArgs e) => await SubmitAsync();
+
+    private void StartNewChat(object sender, RoutedEventArgs e)
+    {
+        if (_operation is not null || _closing)
+        {
+            return;
+        }
+
+        _chat.ResetConversation();
+        _log = null;
+        _logGroups.Clear();
+        Transcript.Children.Clear();
+        TranscriptScroll.ScrollToTop();
+        _hasMessages = false;
+        _paths.Clear();
+        ShowFiles();
+        Composer.IsUndoEnabled = false;
+        Composer.Clear();
+        Composer.IsUndoEnabled = true;
+        Connections.Visibility = Visibility.Collapsed;
+        RefreshInput();
+        Composer.Focus();
+    }
 
     private void SwitchTheme(object sender, RoutedEventArgs e)
     {
@@ -185,19 +207,16 @@ internal partial class MainWindow : Window
         Send.Content = waiting ? "Reply ↑" : "Send ↑";
         Stop.Visibility = Visible(busy);
         Stop.IsEnabled = !stopping;
-        Activity.Visibility = Visible(busy);
+        NewChat.IsEnabled = !busy && !_closing;
         StatusLabel.Text = stopping ? "Stopping…" : waiting ? "Waiting for your reply" :
-            _connecting ? "Connecting to MCP…" : "SealBot is working…";
+            _connecting ? "Connecting to MCP…" : busy ? "SealBot is thinking…" : "Ready";
         Placeholder.Text = waiting ? "Type your reply…" : busy ? "Request in progress…" : "Message SealBot…";
         UpdateComposer();
-        var turn = (RotateTransform)ThinkingSeal.RenderTransform;
-        DoubleAnimation? animation = busy && !waiting && !stopping && SystemParameters.ClientAreaAnimation
-            ? new DoubleAnimation(-6, 6, TimeSpan.FromMilliseconds(850))
-            {
-                AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever,
-                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
-            } : null;
-        turn.BeginAnimation(RotateTransform.AngleProperty, animation);
+        UpdateConversationLayout();
+        bool thinking = busy && !_connecting && !waiting && !stopping;
+        string state = thinking ? (SystemParameters.ClientAreaAnimation ? nameof(Thinking) : nameof(ThinkingStill))
+            : nameof(Resting);
+        VisualStateManager.GoToElementState(Mascot, state, false);
     }
 
     private void ComposerChanged(object sender, TextChangedEventArgs e)
@@ -288,7 +307,7 @@ internal partial class MainWindow : Window
     private void AddMessage(string author, string message, bool user)
     {
         _hasMessages = true;
-        Welcome.Visibility = Visibility.Collapsed;
+        UpdateConversationLayout();
         var block = new StackPanel();
         block.Children.Add(Label(author, user ? "Muted" : "Accent", true));
         block.Children.Add(new TextBox
@@ -325,7 +344,7 @@ internal partial class MainWindow : Window
         _log.Show(ActivityMode.IsChecked == true, TraceMode.IsChecked == true);
         if (_log.Visibility == Visibility.Visible)
         {
-            Welcome.Visibility = Visibility.Collapsed;
+            UpdateConversationLayout();
             TranscriptScroll.ScrollToEnd();
         }
     }
@@ -340,7 +359,15 @@ internal partial class MainWindow : Window
         {
             group.Show(ActivityMode.IsChecked == true, TraceMode.IsChecked == true);
         }
-        Welcome.Visibility = Visible(!_hasMessages && !_logGroups.Any(group => group.Visibility == Visibility.Visible));
+        UpdateConversationLayout();
+    }
+
+    private void UpdateConversationLayout()
+    {
+        bool welcome = _operation is null && !_hasMessages && !_logGroups.Any(group =>
+            group.Visibility == Visibility.Visible);
+        Welcome.Visibility = Visible(welcome);
+        Activity.Visibility = Visible(!welcome);
     }
 
     private static TextBlock Label(string text, string color, bool bold = false)
