@@ -86,6 +86,12 @@ public sealed class Toolbox : ILocalTools
         task.Tools.Where(name => includeSearch || name != ToolNames.WEB).Select<string, object>(name =>
         name switch
         {
+            ToolNames.ASK_USER => Function(name,
+                "Ask the user one focused question when a choice or missing requirement materially changes the " +
+                "answer and available evidence cannot resolve it. Mention known options when useful. " +
+                "Call this tool alone, then use the user's reply to continue the original task. " +
+                "If the user does not answer, explain what remains ambiguous. Never ask for secrets.",
+                new { question = new { type = "string" } }, ["question"]),
             ToolNames.TABLE_LIST or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY => TableFunctions.Definition(name,
                 task.Documents?.HandlesFor(name, task.Attachment)),
             ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE => PdfFunctions.Definition(name,

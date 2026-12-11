@@ -54,6 +54,21 @@ echo
 export OPENAI_API_KEY
 ```
 
+### Let the agent ask for clarification
+
+Pass `--clarify` to let the agent ask one focused question if a missing choice changes the answer.
+The terminal shows the question and reads one line from stdin. The next model turn receives your reply
+and continues the original task with the evidence it already collected.
+
+```powershell
+dotnet run --project src/SimpleAgent -- ask --no-web --clarify "I need one net sales figure from the annual report for my form. The 2023 report lists 180 and the 2024 report lists 240. I can tell you which year the form requires."
+```
+
+Reply `2024` to select the second report and get `240`. Press Enter to skip, or Ctrl+C to cancel. A skipped reply or
+closed stdin is reported to the model as unavailable input. The option applies to `ask` and uses the
+same model-turn budget. Recordings show the question and whether a reply was received. The final answer
+can include information from your reply.
+
 ## Connect MCP tools
 
 Pass a local JSON file with `--mcp-config` on an `ask` run. Keep the file outside the repository. The CLI
@@ -905,6 +920,7 @@ Playback reads only the recording and renders the events in order. It works offl
 | --- | --- |
 | `demo` | Runs the fixed offline example through the same HTTP response parser, tool dispatcher and terminal renderer as a live task. |
 | `ask "question"` | Starts a fresh live session. OpenAI chooses among the tools advertised for this run. |
+| `--clarify` | Lets the model ask one question and read the user's reply from stdin during `ask`. |
 | `--out file.md` | Enables `write_report` for this live task and selects the output filename. |
 | `--record run.jsonl` | Saves the visible trace of a completed live task. |
 | `replay run.jsonl [--plain]` | Plays a saved trace offline without a key. |
@@ -984,7 +1000,7 @@ Queries support joins, ordinary common table expressions, aggregates, date funct
 
 `Available tools` lists the tools enabled at the start of the task. After a successful download, the model receives the PDF or table functions for the parsed format. For a supplied page or supported document link, the initial turn offers the local readers. Hosted search is also omitted from the turn immediately after a successful page read or document open. Below `Model answer`, each `Calculator` row shows an operation the local calculator actually executed, such as `4 × 2 = 8`, or a failed attempt. `Calculator  Not called` means the model returned its answer without invoking the local calculator, even if its answer contains an equation.
 
-The left column measures seconds from the start of the trace. A diamond opens a model turn or local function. Indented rows show the observed events, arguments and results. Model rows carry response IDs and request durations. Function rows carry call IDs so a result can be matched to the request that produced it. The terminal keeps completed rows visible while a spinner marks the active request.
+The left column measures seconds from the start of the trace. A diamond opens a model turn or local function. Indented rows show the observed events, arguments and results. Model rows carry response IDs and request durations. Function rows carry call IDs so a result can be matched to the request that produced it. The terminal keeps completed rows visible while a spinner marks the active request. With `--clarify`, the trace stays static so you can type a reply.
 
 One task can span several model turns. On each turn the client posts to `https://api.openai.com/v1/responses` with streaming enabled. It reads server-sent events until a terminal event arrives. For a completed response containing local function calls, it executes each call and posts the outputs together with their original `call_id` values and `previous_response_id`. When the response contains an answer and no pending calls, the run ends. [Function calling](https://developers.openai.com/api/docs/guides/function-calling) · [Streaming events](https://developers.openai.com/api/docs/guides/streaming-responses)
 
@@ -1110,6 +1126,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.33.0** lets the agent ask one clarification question and continue the same task with the user's reply. [Clarification example](#let-the-agent-ask-for-clarification)
 
 **v0.32.0** adds optional MCP tools over stdio and Streamable HTTP, with two research servers and five example tools. [MCP configuration and examples](#connect-mcp-tools)
 

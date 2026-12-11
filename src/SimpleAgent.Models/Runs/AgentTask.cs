@@ -111,7 +111,7 @@ public sealed class AgentTask
     {
         ArgumentNullException.ThrowIfNull(definitions);
         var external = definitions.ToImmutableDictionary(tool => tool.Name, StringComparer.Ordinal);
-        if (external.Keys.Any(Tools.Contains))
+        if (external.Keys.Any(name => name == ToolNames.ASK_USER || Tools.Contains(name)))
         {
             throw new ArgumentException("External tools must have unique function names.", nameof(definitions));
         }
@@ -120,6 +120,20 @@ public sealed class AgentTask
         task.ExternalTools = task.ExternalTools.AddRange(external);
         task.Tools = Tools.AddRange(external.Keys.Order(StringComparer.Ordinal));
         return task;
+    }
+
+    /// <summary>Sets whether the current model turn can ask the user a clarification question.</summary>
+    /// <param name="enabled">Whether the run has a clarification channel and time for a reply.</param>
+    public AgentTask WithUserClarification(bool enabled)
+    {
+        if (Tools.Contains(ToolNames.ASK_USER) == enabled)
+        {
+            return this;
+        }
+
+        var turn = (AgentTask)MemberwiseClone();
+        turn.Tools = enabled ? Tools.Add(ToolNames.ASK_USER) : Tools.Remove(ToolNames.ASK_USER);
+        return turn;
     }
 
     /// <summary>Builds the next model turn with the readers for all opened documents.</summary>

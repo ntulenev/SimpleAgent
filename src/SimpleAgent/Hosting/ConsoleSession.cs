@@ -16,7 +16,9 @@ internal sealed class ConsoleSession
     /// <param name="runner">The model and tool coordinator.</param>
     /// <param name="trace">The current terminal timeline.</param>
     /// <param name="options">The live model configuration.</param>
-    public ConsoleSession(AgentRunner runner, RunTrace trace, IOptions<OpenAiOptions> options)
+    /// <param name="clarification">The terminal input channel when clarification was enabled.</param>
+    public ConsoleSession(AgentRunner runner, RunTrace trace, IOptions<OpenAiOptions> options,
+        IUserClarification? clarification = null)
     {
         ArgumentNullException.ThrowIfNull(runner);
         ArgumentNullException.ThrowIfNull(trace);
@@ -24,6 +26,7 @@ internal sealed class ConsoleSession
         _runner = runner;
         _trace = trace;
         _model = options.Value.Model;
+        _clarification = clarification;
     }
 
     internal async Task<RunResult> RunAsync(Command command, CancellationToken token,
@@ -37,8 +40,11 @@ internal sealed class ConsoleSession
             task = task.WithExternalTools(externalTools.Definitions);
         }
 
+        var clarification = command.Clarify ? _clarification : null;
         _trace.Begin(command, task, _model);
-        var result = await _trace.WaitAsync(() => _runner.RunAsync(task, token, externalTools));
+        var result = clarification is null
+            ? await _trace.WaitAsync(() => _runner.RunAsync(task, token, externalTools))
+            : await _runner.RunAsync(task, token, externalTools, clarification);
         if (command.Report is not null &&
             !result.Executions.Any(execution => execution.Call.Name == ToolNames.WRITE_REPORT && execution.Error is null))
         {
@@ -52,4 +58,5 @@ internal sealed class ConsoleSession
     private readonly AgentRunner _runner;
     private readonly RunTrace _trace;
     private readonly string _model;
+    private readonly IUserClarification? _clarification;
 }

@@ -115,6 +115,7 @@ internal static class Program
           demo [--plain]                            Replay a research task offline
           replay recording.jsonl [--plain]          Play a recorded run offline
           ask "question" [--file path] [--no-web]   Run a task with OpenAI
+                         [--clarify]                Allow one question and read the reply from stdin
                          [--mcp-config path]       Load MCP servers from a local JSON file
                          [--record run.jsonl]       Record visible events for offline replay
                          [--out file.md]            Export a Markdown report to a new file

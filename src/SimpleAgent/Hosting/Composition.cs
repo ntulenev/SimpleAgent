@@ -120,6 +120,11 @@ internal static class Composition
                 sp.GetRequiredService<IWorksheetQueryReader>(),
                 reader is null ? null : sp.GetRequiredService<IEntityReader>());
         });
+        if (command.Clarify)
+        {
+            builder.Services.AddSingleton<IUserClarification>(_ => new ConsoleClarification(Console.In, Console.Error));
+        }
+
         builder.Services.AddSingleton<ConsoleSession>();
         builder.Services.AddSingleton<AgentRunner>();
         return builder.Build();
