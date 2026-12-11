@@ -23,7 +23,11 @@ internal static class Composition
 {
     internal static IHost Build(Command command) => Build(command, new EnvironmentVariablesConfigurationSource());
 
-    internal static IHost Build(Command command, IConfigurationSource settings)
+    internal static IHost BuildDesktop(Command command, Action<IServiceCollection> configure) =>
+        Build(command, new EnvironmentVariablesConfigurationSource(), configure);
+
+    internal static IHost Build(Command command, IConfigurationSource settings,
+        Action<IServiceCollection>? configure = null)
     {
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
         builder.Configuration.Sources.Add(settings);
@@ -127,6 +131,7 @@ internal static class Composition
 
         builder.Services.AddSingleton<ConsoleSession>();
         builder.Services.AddSingleton<AgentRunner>();
+        configure?.Invoke(builder.Services);
         return builder.Build();
     }
 

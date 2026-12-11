@@ -65,8 +65,9 @@ public sealed class AgentRunner
         {
             token.ThrowIfCancellationRequested();
             _observer.ModelStarted(turn);
-            var turnTask = task.WithUserClarification(clarification is not null && turn < _maxTurns);
-            var response = await _client.SendAsync(allowance.PrepareTurn(turnTask), history.LastOrDefault(), token);
+            var availableTask = task.WithUserClarification(clarification is not null && turn < _maxTurns);
+            var turnTask = allowance.PrepareTurn(availableTask).WithRemainingTurns(_maxTurns - turn + 1);
+            var response = await _client.SendAsync(turnTask, history.LastOrDefault(), token);
             _observer.ModelFinished(response);
             if (response.Calls.IsEmpty)
             {
@@ -79,12 +80,13 @@ public sealed class AgentRunner
                 return new RunResult(response, history);
             }
 
-            if (turn == _maxTurns)
+            if (turnTask.IsFinalTurn)
             {
                 break;
             }
 
             List<ToolExecution> outputs = [];
+            var nextTask = task;
             foreach (var call in response.Calls)
             {
                 token.ThrowIfCancellationRequested();
@@ -102,6 +104,18 @@ public sealed class AgentRunner
                     execution = task.ExternalTools.ContainsKey(call.Name) && externalTools is not null
                         ? await externalTools.ExecuteAsync(call, token)
                         : await _tools.ExecuteAsync(call, task.Attachment, allowance, token, webSession);
+                }
+
+                if (execution.FileNumber is { } number)
+                {
+                    if (task.Files.Length > 1 && number > 0 && number <= task.Files.Length)
+                    {
+                        nextTask = task.SelectFile(number);
+                    }
+                    else
+                    {
+                        execution = ToolExecution.Failed(call, "Choose an attachment number offered for this message.");
+                    }
                 }
 
                 var result = allowance.Admit(execution);
@@ -124,6 +138,7 @@ public sealed class AgentRunner
             }
 
             history.Add(new ToolContinuation(response, outputs));
+            task = nextTask;
         }
 
         throw new TurnLimitExceededException(_maxTurns);

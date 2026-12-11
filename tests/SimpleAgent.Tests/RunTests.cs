@@ -57,11 +57,18 @@ public sealed partial class RunTests
                 Complete("first", Call("a", "read_file", "{}"), Call("b", "calculator", "{}")),
                 Complete("second", Call("c", "calculator", """{"operation":"multiply","left":18,"right":2}""")),
                 Complete("third", Message("36")));
-            using var session = new Session(transport);
+            using var session = new Session(transport, maxTurns: 3);
             var command = Command.Parse(["ask", "Use the file.", "--no-web", "--file", path]);
             await session.ConsoleSession.RunAsync(command, default);
 
+            Assert.Equal(3, transport.Requests.Count);
+            for (int i = 0; i < transport.Requests.Count; i++)
+            {
+                var instructions = transport.Requests[i].GetProperty("instructions").GetString();
+                Assert.Contains($"Model turns remaining (including this turn): {3 - i}.", instructions);
+            }
             var first = transport.Requests[0];
+            Assert.Contains("last turn is reserved", first.GetProperty("instructions").GetString());
             Assert.Equal("Use the file.", first.GetProperty("input").GetString());
             Assert.False(first.TryGetProperty("previous_response_id", out _));
             var tools = first.GetProperty("tools").EnumerateArray().ToArray();
@@ -74,8 +81,14 @@ public sealed partial class RunTests
             Assert.Equal(fileText, outputs[0].GetProperty("output").GetString());
             Assert.Equal("b", outputs[1].GetProperty("call_id").GetString());
             Assert.StartsWith("Tool error:", outputs[1].GetProperty("output").GetString());
-            Assert.Equal("second", transport.Requests[2].GetProperty("previous_response_id").GetString());
-            Assert.Equal("36", transport.Requests[2].GetProperty("input")[0].GetProperty("output").GetString());
+            Assert.NotEmpty(transport.Requests[1].GetProperty("tools").EnumerateArray());
+            var last = transport.Requests[2];
+            Assert.Empty(last.GetProperty("tools").EnumerateArray());
+            Assert.Equal("none", last.GetProperty("tool_choice").GetString());
+            Assert.Contains("Give the final answer now", last.GetProperty("instructions").GetString());
+            Assert.Equal("second", last.GetProperty("previous_response_id").GetString());
+            Assert.Equal("c", last.GetProperty("input")[0].GetProperty("call_id").GetString());
+            Assert.Equal("36", last.GetProperty("input")[0].GetProperty("output").GetString());
             Assert.Contains("21 tokens", session.Output.ToString());
             Assert.Contains("Calculator  Failed", session.Output.ToString());
             Assert.Contains("Calculator  18 × 2 = 36", session.Output.ToString());
@@ -85,6 +98,24 @@ public sealed partial class RunTests
         {
             File.Delete(path);
         }
+    }
+
+    [Fact]
+    public async Task SingleTurnReservesTheAnswerEvenForADirectDocumentUrlAsync()
+    {
+        const string question = "Which file is linked at https://example.org/report.pdf?";
+        var transport = new ScriptedHandler(Complete("answer", Message("report.pdf")));
+        using var session = new Session(transport, maxTurns: 1);
+        var result = await session.ConsoleSession.RunAsync(Command.Parse(["ask", question]), default);
+
+        var only = Assert.Single(transport.Requests);
+        Assert.Equal(question, only.GetProperty("input").GetString());
+        Assert.Empty(only.GetProperty("tools").EnumerateArray());
+        Assert.Equal("none", only.GetProperty("tool_choice").GetString());
+        var instructions = only.GetProperty("instructions").GetString();
+        Assert.Contains("Model turns remaining (including this turn): 1.", instructions);
+        Assert.Equal("report.pdf", result.Answer);
+        Assert.Empty(result.Executions);
     }
 
     [Fact]
@@ -577,11 +608,11 @@ public sealed partial class RunTests
             var runOptions = Options.Create(new RunOptions { MaxTurns = maxTurns });
             var trace = new RunTrace(console);
             Observer = new EvaluationObserver(trace);
-            var runner = new AgentRunner(new ResponsesClient(_client, options, trace),
+            Runner = new AgentRunner(new ResponsesClient(_client, options, trace),
                 new Toolbox(new TranscriptionClient(_client, options, trace), reports, documents, pages, ocr,
                     new ArchiveReader(), new SqliteWorksheetReader(), entities),
                 observeEvaluation ? Observer : trace, runOptions, Logger);
-            ConsoleSession = new ConsoleSession(runner, trace, options, clarification);
+            ConsoleSession = new ConsoleSession(Runner, trace, options, clarification);
         }
 
         public void Dispose()
@@ -592,6 +623,7 @@ public sealed partial class RunTests
 
         public StringWriter Output { get; } = new();
         public ConsoleSession ConsoleSession { get; }
+        public AgentRunner Runner { get; }
         public EvaluationObserver Observer { get; }
         public RecordingLogger<AgentRunner> Logger { get; } = new();
         private readonly HttpClient _client;

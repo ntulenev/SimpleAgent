@@ -35,7 +35,7 @@ internal static class ArchiveFunctions
             }
 
             var member = archive.Find(args.Required("path"));
-            var handle = catalog.FindMember(member);
+            var handle = catalog.FindMember(member, archive);
             if (handle is null)
             {
                 if (catalog.MemberCount >= DocumentCatalog.MAX_OPEN_MEMBERS)
@@ -49,7 +49,7 @@ internal static class ArchiveFunctions
                 }
 
                 var file = await reader.OpenAsync(archive, member, token);
-                handle = catalog.RegisterMember(member, file);
+                handle = catalog.RegisterMember(member, file, archive);
             }
 
             return ToolExecution.FromArchiveMember(call, handle, catalog.ResolveFile(handle));

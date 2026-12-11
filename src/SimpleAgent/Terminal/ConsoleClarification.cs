@@ -45,7 +45,7 @@ internal sealed class ConsoleClarification : IUserClarification
             : ToolExecution.Failed(call, $"The user reply exceeded {MAX_REPLY_LENGTH} characters.");
     }
 
-    private static string? ReadQuestion(string arguments)
+    internal static string? ReadQuestion(string arguments)
     {
         try
         {

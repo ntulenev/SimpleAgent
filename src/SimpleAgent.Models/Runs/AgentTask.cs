@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using SimpleAgent.Models.Documents;
 using SimpleAgent.Models.Tools;
+using SimpleAgent.Models.Turns;
 
 namespace SimpleAgent.Models.Runs;
 
@@ -102,8 +103,56 @@ public sealed class AgentTask
 
         tools.Add(ToolNames.UNIT_CONVERT);
         tools.Add(ToolNames.DATE_MATH);
-        Tools = tools.ToImmutable();
+        _tools = tools.ToImmutable();
     }
+
+    /// <summary>Prepares a task for one model request within the run's turn budget.</summary>
+    /// <param name="remainingTurns">The number of model requests available, including this one.</param>
+    public AgentTask WithRemainingTurns(int remainingTurns)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(remainingTurns, 1);
+        var turn = (AgentTask)MemberwiseClone();
+        turn.RemainingTurns = remainingTurns;
+        return turn;
+    }
+
+    /// <summary>Starts a desktop chat message with snapshots of its files and optional conversation context.</summary>
+    /// <param name="question">The new user message.</param>
+    /// <param name="files">The snapshots attached to this message.</param>
+    /// <param name="previous">The last completed response in this chat session.</param>
+    public static AgentTask ForChat(string question, IEnumerable<Attachment> files, ResponseId? previous)
+    {
+        var snapshots = files.ToImmutableArray();
+        return ChatTask(question, snapshots, snapshots.FirstOrDefault(), previous);
+    }
+
+    /// <summary>Changes the active attachment for the next turn while preserving the conversation and tools.</summary>
+    /// <param name="number">The one-based attachment number offered to the model.</param>
+    public AgentTask SelectFile(int number)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(number, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(number, Files.Length);
+        return ChatTask(Question, Files, Files[number - 1], PreviousResponse).WithExternalTools(ExternalTools.Values);
+    }
+
+    private static AgentTask ChatTask(string question, ImmutableArray<Attachment> files, Attachment? active,
+        ResponseId? previous)
+    {
+        var task = new AgentTask(question, true, active) { IsChat = true, Files = files, PreviousResponse = previous };
+        if (files.Length > 1)
+        {
+            task._tools = task._tools.Add(ToolNames.SELECT_ATTACHMENT);
+        }
+
+        return task;
+    }
+
+    /// <summary>Gets the attachments available to this chat message.</summary>
+    public ImmutableArray<Attachment> Files { get; private init; } = [];
+    /// <summary>Gets the last completed response for a follow-up chat message.</summary>
+    public ResponseId? PreviousResponse { get; private init; }
+    /// <summary>Gets whether this task is a conversational desktop message.</summary>
+    public bool IsChat { get; private init; }
 
     /// <summary>Adds the external functions discovered for this run.</summary>
     /// <param name="definitions">The external functions and their input schemas.</param>
@@ -118,7 +167,7 @@ public sealed class AgentTask
 
         var task = (AgentTask)MemberwiseClone();
         task.ExternalTools = task.ExternalTools.AddRange(external);
-        task.Tools = Tools.AddRange(external.Keys.Order(StringComparer.Ordinal));
+        task._tools = _tools.AddRange(external.Keys.Order(StringComparer.Ordinal));
         return task;
     }
 
@@ -126,13 +175,13 @@ public sealed class AgentTask
     /// <param name="enabled">Whether the run has a clarification channel and time for a reply.</param>
     public AgentTask WithUserClarification(bool enabled)
     {
-        if (Tools.Contains(ToolNames.ASK_USER) == enabled)
+        if (_tools.Contains(ToolNames.ASK_USER) == enabled)
         {
             return this;
         }
 
         var turn = (AgentTask)MemberwiseClone();
-        turn.Tools = enabled ? Tools.Add(ToolNames.ASK_USER) : Tools.Remove(ToolNames.ASK_USER);
+        turn._tools = enabled ? _tools.Add(ToolNames.ASK_USER) : _tools.Remove(ToolNames.ASK_USER);
         return turn;
     }
 
@@ -141,7 +190,7 @@ public sealed class AgentTask
     public AgentTask WithDocuments(DocumentCatalog documents)
     {
         ArgumentNullException.ThrowIfNull(documents);
-        if ((documents.Count == 0 || !Tools.Contains(ToolNames.OPEN_DOCUMENT)) &&
+        if (!documents.HasAttachedTables && (documents.Count == 0 || !Tools.Contains(ToolNames.OPEN_DOCUMENT)) &&
             (documents.MemberCount == 0 || Attachment?.Archive is null))
         {
             return this;
@@ -181,7 +230,7 @@ public sealed class AgentTask
             tools.Add(ToolNames.READ_FILE);
         }
 
-        turn.Tools = tools.ToImmutable();
+        turn._tools = tools.ToImmutable();
         return turn;
     }
 
@@ -192,6 +241,12 @@ public sealed class AgentTask
     /// <summary>Gets the catalog available to the current model turn.</summary>
     public DocumentCatalog? Documents { get; private set; }
 
+    /// <summary>Gets the remaining model requests including this one, once the runner assigns a budget.</summary>
+    public int? RemainingTurns { get; private set; }
+
+    /// <summary>Gets whether this request is reserved for the final answer.</summary>
+    public bool IsFinalTurn => RemainingTurns == 1;
+
     /// <summary>Gets whether the provider must return just the requested answer.</summary>
     public bool AnswerOnly { get; }
 
@@ -200,5 +255,7 @@ public sealed class AgentTask
     /// <summary>Gets the one document the user supplied.</summary>
     public Attachment? Attachment { get; }
     /// <summary>Gets the tool names used by both the provider and the trace.</summary>
-    public ImmutableArray<string> Tools { get; private set; }
+    public ImmutableArray<string> Tools => IsFinalTurn ? [] : _tools;
+
+    private ImmutableArray<string> _tools;
 }

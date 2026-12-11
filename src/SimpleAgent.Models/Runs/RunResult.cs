@@ -45,6 +45,7 @@ public sealed class RunResult
 
         sources.UnionWith(final.Sources);
         Answer = final.Answer;
+        FinalResponse = final.Id;
         Turns = turns;
         Executions = executions.ToImmutable();
         Sources = [.. sources];
@@ -53,6 +54,8 @@ public sealed class RunResult
 
     /// <summary>Gets the final visible answer.</summary>
     public string Answer { get; }
+    /// <summary>Gets the final response identifier for continuing a chat session.</summary>
+    public ResponseId FinalResponse { get; }
     /// <summary>Gets the number of completed requests.</summary>
     public int Turns { get; }
     /// <summary>Gets the ordered local tool attempts.</summary>

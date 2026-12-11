@@ -27,6 +27,7 @@
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <PackageReference Include="Spectre.Console" />
     <InternalsVisibleTo Include="SimpleAgent.Tests" />
+    <InternalsVisibleTo Include="SealBot" />
     <None Update="Evaluation/gaia_bridge.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <EmbeddedResource Include="Demo/*.sse" />
   </ItemGroup>

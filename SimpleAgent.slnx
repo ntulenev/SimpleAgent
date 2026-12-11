@@ -3,6 +3,7 @@
     <Project Path="build/AgentRules/AgentRules.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/SealBot/SealBot.csproj" />
     <Project Path="src/ResearchMcp/ResearchMcp.csproj" />
     <Project Path="src/ResearchMcp.Http/ResearchMcp.Http.csproj" />
     <Project Path="src/SimpleAgent.Abstractions/SimpleAgent.Abstractions.csproj" />

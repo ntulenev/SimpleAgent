@@ -26,6 +26,17 @@ public sealed record DocumentHandle
     /// <summary>Gets whether this handle identifies a member of the local ZIP.</summary>
     public bool IsArchiveMember => Value.StartsWith(ZIP_PREFIX, StringComparison.Ordinal);
 
+    /// <summary>Creates a stable handle for a file attached to a chat message.</summary>
+    /// <param name="number">The one-based position in the attachment list.</param>
+    public static DocumentHandle ForAttachment(int number)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(number);
+        return new DocumentHandle(ATTACHMENT_PREFIX + number.ToString(CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>Gets whether this handle identifies a numbered chat attachment.</summary>
+    public bool IsAttachment => Value.StartsWith(ATTACHMENT_PREFIX, StringComparison.Ordinal);
+
     /// <summary>Reads a canonical document handle supplied by the caller.</summary>
     /// <param name="value">The local handle or a numbered handle such as web1 or zip1.</param>
     public static DocumentHandle Parse(string value)
@@ -35,8 +46,8 @@ public sealed record DocumentHandle
             return Local;
         }
 
-        bool archive = value?.StartsWith(ZIP_PREFIX, StringComparison.Ordinal) == true;
-        string prefix = archive ? ZIP_PREFIX : WEB_PREFIX;
+        string prefix = value?.StartsWith(ZIP_PREFIX, StringComparison.Ordinal) == true ? ZIP_PREFIX :
+            value?.StartsWith(ATTACHMENT_PREFIX, StringComparison.Ordinal) == true ? ATTACHMENT_PREFIX : WEB_PREFIX;
         if (value is null || !value.StartsWith(prefix, StringComparison.Ordinal) ||
             !int.TryParse(value.AsSpan(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture,
                 out int number) || number < 1)
@@ -44,7 +55,7 @@ public sealed record DocumentHandle
             throw new FormatException("Unknown web document handle.");
         }
 
-        var handle = archive ? ForArchiveMember(number) : ForWebDocument(number);
+        var handle = new DocumentHandle(prefix + number.ToString(CultureInfo.InvariantCulture));
         return handle.Value == value ? handle : throw new FormatException("Unknown web document handle.");
     }
 
@@ -58,4 +69,5 @@ public sealed record DocumentHandle
     public const string LOCAL_NAME = "local";
     private const string WEB_PREFIX = "web";
     private const string ZIP_PREFIX = "zip";
+    private const string ATTACHMENT_PREFIX = "file";
 }

@@ -1,0 +1,84 @@
+<UserControl x:Class="SealBot.SealMascot" x:ClassModifier="internal"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Focusable="False" IsHitTestVisible="False">
+    <UserControl.Resources>
+        <!-- Artwork and clip coordinates use the original 512-pixel illustration. -->
+        <Geometry x:Key="VisorGlass">M202,165 C204,130 219,105 248,96
+            C265,90 283,94 299,87 L350,75 C360,73 366,63 378,68
+            C411,77 440,115 449,157 L450,184 Q446,194 443,196
+            Q429,187 413,181 C402,158 377,151 351,160
+            C329,168 317,180 310,200 C306,220 290,235 272,240
+            C241,249 219,231 209,210 Q198,189 202,165 Z</Geometry>
+        <!-- Large counters and flat strokes keep both digits legible in the small portrait. -->
+        <Geometry x:Key="ZeroDigit">F0 M9,5 H25 L31,11 V36 L25,42 H9 L3,36 V11 Z
+            M12,12 L10,14 V33 L12,35 H22 L24,33 V14 L22,12 Z</Geometry>
+        <Geometry x:Key="OneDigit">M6,14 L17,5 H24 V35 H31 V42 H5 V35 H16 V15 L9,20 Z</Geometry>
+        <DrawingBrush x:Key="BinaryTrail" TileMode="Tile" ViewboxUnits="Absolute" ViewportUnits="Absolute"
+                      Viewbox="0,0,36,192" Viewport="0,0,36,192">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="#A9FFCE" Geometry="{StaticResource ZeroDigit}"/>
+                    <DrawingGroup Transform="1,0,0,1,0,48">
+                        <GeometryDrawing Brush="#3AAB75" Geometry="{StaticResource OneDigit}"/>
+                    </DrawingGroup>
+                    <DrawingGroup Transform="1,0,0,1,0,96">
+                        <GeometryDrawing Brush="#43DF8F" Geometry="{StaticResource ZeroDigit}"/>
+                    </DrawingGroup>
+                    <DrawingGroup Transform="1,0,0,1,0,144">
+                        <GeometryDrawing Brush="#73F7AC" Geometry="{StaticResource OneDigit}"/>
+                    </DrawingGroup>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+    </UserControl.Resources>
+    <Viewbox Stretch="Uniform">
+        <Grid x:Name="Artwork" Width="512" Height="512">
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="DisplayStates">
+                    <VisualState x:Name="Resting"/>
+                    <VisualState x:Name="Thinking">
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetName="Display" Storyboard.TargetProperty="Opacity"
+                                             To="1" Duration="0"/>
+                            <!-- One tile per lap keeps the trails continuous across the loop boundary. -->
+                            <DoubleAnimation Storyboard.TargetName="FastTrails" Storyboard.TargetProperty="Y"
+                                             From="0" To="192" Duration="0:0:1.55" RepeatBehavior="Forever"/>
+                            <DoubleAnimation Storyboard.TargetName="SlowTrails" Storyboard.TargetProperty="Y"
+                                             From="0" To="192" Duration="0:0:2.35" RepeatBehavior="Forever"/>
+                        </Storyboard>
+                    </VisualState>
+                    <VisualState x:Name="ThinkingStill">
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetName="Display" Storyboard.TargetProperty="Opacity"
+                                             To="1" Duration="0"/>
+                        </Storyboard>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+            <Image Source="Assets/SealBot.png" RenderOptions.BitmapScalingMode="HighQuality"/>
+            <Canvas x:Name="Display" Clip="{StaticResource VisorGlass}" Opacity="0">
+                <Rectangle Width="512" Height="512">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint=".35,.12" EndPoint=".6,.48">
+                            <GradientStop Color="#22454A" Offset="0"/>
+                            <GradientStop Color="#071D22" Offset=".55"/>
+                            <GradientStop Color="#103137" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <Canvas>
+                    <Canvas.RenderTransform><TranslateTransform x:Name="FastTrails"/></Canvas.RenderTransform>
+                    <Rectangle Canvas.Left="210" Canvas.Top="-191" Width="36" Height="480" Fill="{StaticResource BinaryTrail}"/>
+                    <Rectangle Canvas.Left="306" Canvas.Top="-154" Width="36" Height="480" Fill="{StaticResource BinaryTrail}"/>
+                    <Rectangle Canvas.Left="402" Canvas.Top="-184" Width="36" Height="480" Fill="{StaticResource BinaryTrail}"/>
+                </Canvas>
+                <Canvas>
+                    <Canvas.RenderTransform><TranslateTransform x:Name="SlowTrails"/></Canvas.RenderTransform>
+                    <Rectangle Canvas.Left="258" Canvas.Top="-133" Width="36" Height="480" Fill="{StaticResource BinaryTrail}"/>
+                    <Rectangle Canvas.Left="354" Canvas.Top="-168" Width="36" Height="480" Fill="{StaticResource BinaryTrail}"/>
+                </Canvas>
+            </Canvas>
+        </Grid>
+    </Viewbox>
+</UserControl>

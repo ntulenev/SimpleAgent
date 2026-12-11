@@ -86,6 +86,11 @@ public sealed class Toolbox : ILocalTools
         task.Tools.Where(name => includeSearch || name != ToolNames.WEB).Select<string, object>(name =>
         name switch
         {
+            ToolNames.SELECT_ATTACHMENT => Function(name,
+                $"Current file: {task.Attachment!.Name}. Select a file for readers that lack a document argument. " +
+                "For table tools use the file handles directly; table_list calls can be batched. " +
+                string.Join(", ", task.Files.Select((file, index) => $"{index + 1}: {file.Name}")),
+                new { number = new { type = "integer" } }, ["number"]),
             ToolNames.ASK_USER => Function(name,
                 "Ask the user one focused question when a choice or missing requirement materially changes the " +
                 "answer and available evidence cannot resolve it. Mention known options when useful. " +
@@ -102,7 +107,7 @@ public sealed class Toolbox : ILocalTools
                 "data_query and range=null for all records. Use table_read for sample values or further headers.",
                 new { }, [], task.Documents?.HandlesFor(name, task.Attachment) ?? [DocumentHandle.Local]),
             ToolNames.DATA_QUERY => DataQueryFunction.Definition(
-                task.Documents?.HandlesFor(name, task.Attachment) ?? [DocumentHandle.Local]),
+                task.Documents?.HandlesFor(name, task.Attachment) ?? [DocumentHandle.Local], task.Documents),
             ToolNames.TABLE_JOIN => TableJoinFunction.Definition(
                 task.Documents?.HandlesFor(name, task.Attachment) ?? [DocumentHandle.Local]),
             ToolNames.TABLE_COMPARE => TableComparisonFunction.Definition(
@@ -320,6 +325,26 @@ public sealed class Toolbox : ILocalTools
         if (call.Name is ToolNames.ARCHIVE_LIST or ToolNames.ARCHIVE_OPEN)
         {
             return await ArchiveFunctions.ExecuteAsync(call, attachment?.Archive, _archives, allowance.Documents, token);
+        }
+
+        if (call.Name == ToolNames.SELECT_ATTACHMENT)
+        {
+            try
+            {
+                using var args = JsonDocument.Parse(call.Arguments);
+                var root = args.RootElement;
+                if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("number", out var number)
+                    && number.ValueKind == JsonValueKind.Number && number.TryGetInt32(out int index))
+                {
+                    return ToolExecution.FromFileSelection(call, index);
+                }
+            }
+            catch (JsonException)
+            {
+                return ToolExecution.Failed(call, "Invalid JSON attachment selection.");
+            }
+
+            return ToolExecution.Failed(call, "Expected a file number.");
         }
 
         if (call.Name == ToolNames.INTERACT_WEB_PAGE)

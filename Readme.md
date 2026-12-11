@@ -1,14 +1,44 @@
 # SimpleAgent
 
-SimpleAgent is an educational .NET 10 console application that shows how an AI agent uses the OpenAI API and tools to answer questions. It can solve tasks modeled on GAIA Level 1, such as finding the last Sunday train to York in an interactive timetable or identifying the region with the highest sales in an Excel workbook.
+Use **SealBot**, the Windows desktop chat, or run the same .NET 10 agent from the **SimpleAgent CLI**. Both use the OpenAI Responses API and tools to answer questions about files and the web.
 
-The live console trace shows each model request, which tool the agent calls and what evidence the tool returns. Each run ends with the answer, cited sources, elapsed time and reported token usage.
+![SealBot joins a duty roster to an employee directory and finds that Customer Support covered four weekend shifts.](docs/sealbot-desktop.gif)
 
-The project is under active development. Future work will focus on more reliable tool selection and testing the agent on a wider range of GAIA tasks.
+To try the demo, attach both CSVs in SealBot and ask “Which department covered the most weekend shifts in December 2026?” The **Activity** view shows the agent matching employees across the two files. [Duty roster](examples/malta-duty-dec-2026/duty-roster.csv) · [Employee directory](examples/malta-duty-dec-2026/employees.csv)
+
+## Run the desktop app or CLI
+
+Install the .NET 10 SDK and run either command from the repository root. Set `OPENAI_API_KEY` for live questions in either interface. [API key setup](#ask-a-live-question)
+
+| Interface | Command | What opens |
+| --- | --- | --- |
+| **SealBot UI** (Windows) | `dotnet run --project src/SealBot` | A WPF chat with file attachments, MCP connections and a live view of each step. |
+| **SimpleAgent CLI** | `dotnet run --project src/SimpleAgent -- demo` | An offline terminal demo. Use `ask "your question"` in place of `demo` for a live run. |
+
+## SealBot desktop chat
+
+You can also start the **SealBot** project in Visual Studio.
+It uses the same `SimpleAgent__*` settings as the CLI. The window keeps one conversation
+in memory. Closing it clears the local chat.
+
+Use the sun or moon button in the title bar to switch between light and dark themes. SealBot remembers the choice.
+Enter sends a message and Shift+Enter inserts a line break. Use **Attach** to attach documents. A follow-up
+can refer to the last set of attachments. The seal stays beside the composer throughout the conversation.
+While SealBot works, green zeros and ones scroll down the visor on both the mascot and its title-bar portrait.
+With Windows animations off, the visor shows a still pattern. **Stop** cancels the request.
+After a run, select **New chat** beside the seal to clear the conversation and attachments. MCP connections stay open.
+When the agent asks for clarification, type your reply in the same box. **Answer** shows the conversation.
+**Activity** adds short updates and is selected by default. **Trace** shows a selectable timeline with
+elapsed times, request settings, response and tool call IDs, full text tool arguments and results,
+checkpoints, errors and cancellation. Each model response shows input, output and total tokens as reported by
+the API, including cached input and reasoning-token counts when available. Model turns also show the running
+total for the current message. Missing usage is marked as unreported. Switch views during or after a run.
+Open **MCP** to select a local JSON configuration and inspect the servers
+and tools discovered on its live connections. [MCP configuration examples](#connect-mcp-tools)
 
 ## Agent tools
 
-The model chooses tools for each step based on the question, the available files and the run options.
+SimpleAgent is an educational project with examples modeled on GAIA Level 1, from finding the last Sunday train to York to identifying the region with the highest sales in a workbook. The model chooses tools for each step based on the question, the available files and the run options.
 
 | Task | Source | Tools and capabilities |
 | --- | --- | --- |
@@ -27,6 +57,8 @@ The model chooses tools for each step based on the question, the available files
 ![Animated terminal recording of the offline demo, from a Mars moons search through a calculator call to the answer of 24 prints.](docs/run-inspector.gif)
 
 ## Try the inspector
+
+The live CLI trace shows each model request, the tools it calls and the evidence they return. Each run ends with the answer, cited sources, elapsed time and reported token usage.
 
 Install the .NET 10 SDK and run these commands from the repository root. The first run restores packages from NuGet.
 
@@ -1013,10 +1045,12 @@ Live requests set `store: true` so OpenAI can continue the previous response. Th
 | `OPENAI_API_KEY` | Required for `ask` | OpenAI project key. The demo uses an in-memory replay transport. |
 | `SimpleAgent__Model` | `gpt-5.4-mini` | Responses model ID. Live runs need function calling, image input for pictures and hosted web search when enabled. |
 | `SimpleAgent__TranscriptionModel` | `gpt-transcribe` | Audio model for a voice note. Uses the same project key. |
-| `SimpleAgent__MaxTurns` | `6` | Maximum model requests per task, from 1 to 20. The last response must contain the answer. |
+| `SimpleAgent__MaxTurns` | `6` | Maximum model requests per task, from 1 to 20. The last request is reserved for the answer. |
 | `SimpleAgent__TimeoutSeconds` | `120` | Deadline for each Responses or transcription request, including the response body, from 1 to 600 seconds. |
 
-Each Responses API request allows up to 1,024 output tokens and one hosted tool call. The turn limit counts requests that return local functions as well as requests that return answers. The footer sums Responses API token usage. Audio transcription is billed separately. Hosted tool fees can apply separately. [Default model capabilities](https://developers.openai.com/api/docs/models/gpt-5.4-mini) · [OpenAI API pricing](https://developers.openai.com/api/docs/pricing)
+The model sees how many turns remain, including the current request, and can answer early. On the final turn it receives the preceding tool results and answers with all tools disabled. With `SimpleAgent__MaxTurns=1`, it answers the original question directly. The GAIA batch request cap is separate.
+
+Each Responses API request allows up to 1,024 output tokens. Earlier turns allow one hosted tool call per request. The footer sums Responses API token usage. Audio transcription is billed separately. Hosted tool fees can apply separately. [Default model capabilities](https://developers.openai.com/api/docs/models/gpt-5.4-mini) · [OpenAI API pricing](https://developers.openai.com/api/docs/pricing)
 
 | Exit code | Meaning |
 | --- | --- |
@@ -1126,6 +1160,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.34.0** introduces SealBot for Windows. The desktop chat can join data across attachments, connect to MCP servers and show a timed trace with token usage. Both interfaces reserve the final model turn for the answer. [SealBot desktop chat](#sealbot-desktop-chat)
 
 **v0.33.0** lets the agent ask one clarification question and continue the same task with the user's reply. [Clarification example](#let-the-agent-ask-for-clarification)
 
