@@ -53,7 +53,7 @@ internal sealed class ChatSession : IAsyncDisposable, IRunObserver, IResponsePro
         {
             token.ThrowIfCancellationRequested();
             files.Add(await AttachmentReader.LoadAsync(path, token));
-            Detail("Файл", Path.GetFileName(path));
+            Detail("File", Path.GetFileName(path));
         }
 
         var task = AgentTask.ForChat(text, paths.Length == 0 ? _files : files, _previous);
@@ -91,11 +91,11 @@ internal sealed class ChatSession : IAsyncDisposable, IRunObserver, IResponsePro
     public void Detail(string name, string detail) => _detail(name, RunTrace.Clean(detail));
 
     /// <inheritdoc/>
-    public void ModelStarted(int turn) => Detail("Модель", $"Шаг {turn}");
+    public void ModelStarted(int turn) => Detail("Model", $"Turn {turn}");
 
     /// <inheritdoc/>
-    public void ModelFinished(ModelTurn response) => Detail("Ответ модели",
-        response.Calls.IsEmpty ? "Готово" : $"Вызовов инструментов: {response.Calls.Length}");
+    public void ModelFinished(ModelTurn response) => Detail("Model response",
+        response.Calls.IsEmpty ? "Complete" : $"Tool calls: {response.Calls.Length}");
 
     /// <inheritdoc/>
     public void ToolStarted(FunctionCall call) => Detail(call.Name, Preview(call.Arguments));
@@ -103,7 +103,7 @@ internal sealed class ChatSession : IAsyncDisposable, IRunObserver, IResponsePro
     /// <inheritdoc/>
     public void ToolFinished(ToolExecution result) =>
         Detail(result.Call.Name, result.Call.Name == ToolNames.ASK_USER && result.Error is null
-            ? "Уточнение получено" : Preview(result.Error ?? result.Output));
+            ? "Clarification received" : Preview(result.Error ?? result.Output));
 
     /// <inheritdoc/>
     public void CheckpointObserved(TaskCheckpoint checkpoint, int remainingTurns) =>

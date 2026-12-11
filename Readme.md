@@ -12,9 +12,10 @@ On Windows, start the **SealBot** WPF project in Visual Studio or run `dotnet ru
 It uses the same `OPENAI_API_KEY` and `SimpleAgent__*` settings as the CLI. The window keeps one conversation
 in memory. Closing it clears the local chat.
 
-Enter sends a message and Shift+Enter inserts a line break. Use **Файлы** to attach documents. A follow-up
-can refer to the last set of attachments. During a run, the seal animates and **Остановить** cancels the request.
-When the agent asks for clarification, type your reply in the same box. **Ход работы** shows or hides tool
+Use the sun or moon button in the title bar to switch between light and dark themes. SealBot remembers the choice.
+Enter sends a message and Shift+Enter inserts a line break. Use **Attach** to attach documents. A follow-up
+can refer to the last set of attachments. During a run, the seal animates and **Stop** cancels the request.
+When the agent asks for clarification, type your reply in the same box. **Activity** shows or hides tool
 and model events and starts enabled. Open **MCP** to select a local JSON configuration and inspect the servers
 and tools discovered on its live connections. [MCP configuration examples](#connect-mcp-tools)
 
