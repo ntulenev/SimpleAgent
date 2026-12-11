@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace SimpleAgent.Models.Turns;
 
-/// <summary>A completed provider turn containing an answer or distinctly identified pending calls.</summary>
+/// <summary>A completed provider turn with an answer, pending calls or a reported search failure.</summary>
 public sealed class ModelTurn
 {
     /// <summary>Validates the turn and snapshots its pending work and citations.</summary>
@@ -45,9 +45,10 @@ public sealed class ModelTurn
 
         Id = id;
         Calls = [.. calls];
-        if (Calls.IsEmpty && string.IsNullOrWhiteSpace(answer))
+        if (Calls.IsEmpty && string.IsNullOrWhiteSpace(answer) && !AllSearchesFailed)
         {
-            throw new ArgumentException("The response contained no answer or local tool call.", nameof(answer));
+            throw new ArgumentException("The response contained no answer, local tool call or search failure.",
+                nameof(answer));
         }
 
         var ids = new HashSet<ToolCallId>();
@@ -76,6 +77,9 @@ public sealed class ModelTurn
     public ImmutableArray<SourceCitation> Sources { get; }
     /// <summary>Gets the statuses of hosted searches reported in this completed response.</summary>
     public ImmutableArray<string> SearchStatuses { get; }
+    /// <summary>Gets whether every reported hosted search failed or was incomplete.</summary>
+    public bool AllSearchesFailed => !SearchStatuses.IsEmpty
+        && SearchStatuses.All(status => status is "failed" or "incomplete");
     /// <summary>Gets the reported token count.</summary>
     public int? Tokens { get; }
 }

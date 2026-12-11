@@ -9,7 +9,7 @@ public sealed class RunResult
 {
     /// <summary>Snapshots a finished run once the model has no pending work.</summary>
     /// <param name="final">The terminal model turn.</param>
-    /// <param name="history">Each earlier tool-requesting turn together with its complete outputs.</param>
+    /// <param name="history">Each earlier turn continued with tool results or a search retry.</param>
     public RunResult(ModelTurn final, IEnumerable<ToolContinuation> history)
     {
         ArgumentNullException.ThrowIfNull(final);
@@ -17,6 +17,11 @@ public sealed class RunResult
         if (!final.Calls.IsEmpty)
         {
             throw new ArgumentException("A finished run cannot have pending calls.", nameof(final));
+        }
+
+        if (string.IsNullOrWhiteSpace(final.Answer))
+        {
+            throw new ArgumentException("A finished run requires an answer.", nameof(final));
         }
 
         var executions = ImmutableArray.CreateBuilder<ToolExecution>();
