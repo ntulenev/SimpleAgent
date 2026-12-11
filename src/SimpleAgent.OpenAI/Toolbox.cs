@@ -92,10 +92,11 @@ public sealed class Toolbox : ILocalTools
                 string.Join(", ", task.Files.Select((file, index) => $"{index + 1}: {file.Name}")),
                 new { number = new { type = "integer" } }, ["number"]),
             ToolNames.ASK_USER => Function(name,
-                "Ask the user one focused question when a choice or missing requirement materially changes the " +
-                "answer and available evidence cannot resolve it. Mention known options when useful. " +
-                "Call this tool alone, then use the user's reply to continue the original task. " +
-                "If the user does not answer, explain what remains ambiguous. Never ask for secrets.",
+                "Ask the user one focused question when a choice or missing evidence blocks the task. " +
+                "Ask for the specific source, URL or data if available tools could not find it. Mention known " +
+                "options when useful. Return this as the only pending function call, then use the reply to " +
+                "continue the original task. If the user skips it, explain what remains unresolved. Never ask " +
+                "for secrets.",
                 new { question = new { type = "string" } }, ["question"]),
             ToolNames.TABLE_LIST or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY => TableFunctions.Definition(name,
                 task.Documents?.HandlesFor(name, task.Attachment)),

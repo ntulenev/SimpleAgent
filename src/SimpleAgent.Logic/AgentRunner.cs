@@ -61,6 +61,7 @@ public sealed class AgentRunner
         await using var webSession = allowance.WebDocumentsEnabled ? _tools.StartWebSession() : null;
         List<ToolContinuation> history = [];
         HashSet<string> unresolved = new(StringComparer.OrdinalIgnoreCase);
+        bool retriedSearch = false;
         for (int turn = 1; turn <= _maxTurns; turn++)
         {
             token.ThrowIfCancellationRequested();
@@ -71,9 +72,22 @@ public sealed class AgentRunner
             _observer.ModelFinished(response);
             if (response.Calls.IsEmpty)
             {
+                if (!retriedSearch && response.AllSearchesFailed && string.IsNullOrWhiteSpace(response.Answer)
+                    && turnTask.Tools.Contains(ToolNames.WEB) && turn + 1 < _maxTurns)
+                {
+                    history.Add(ToolContinuation.RetrySearch(response));
+                    retriedSearch = true;
+                    continue;
+                }
+
                 if (unresolved.Count != 0)
                 {
                     throw new InvalidDataException("Unresolved task checkpoints: " + string.Join(", ", unresolved));
+                }
+
+                if (string.IsNullOrWhiteSpace(response.Answer))
+                {
+                    throw new InvalidDataException("Web search failed and the model returned no answer.");
                 }
 
                 _logger.LogDebug("Run completed after {TurnCount} model turns", turn);

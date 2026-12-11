@@ -88,7 +88,7 @@ export OPENAI_API_KEY
 
 ### Let the agent ask for clarification
 
-Pass `--clarify` to let the agent ask one focused question if a missing choice changes the answer.
+Pass `--clarify` to let the agent ask one focused question if it needs a decision or a source it could not find.
 The terminal shows the question and reads one line from stdin. The next model turn receives your reply
 and continues the original task with the evidence it already collected.
 
@@ -962,7 +962,7 @@ Playback reads only the recording and renders the events in order. It works offl
 | `--help` | Prints usage and exits. Running without arguments also shows help. |
 | `Ctrl+C` | Cancels the active run and its in-flight request. |
 
-**Web search** runs on OpenAI. The timeline shows the provider's start, search and completion events, followed by the search action when supplied. The answer preserves inline citations and lists the source titles and URLs returned by the API. [OpenAI web search](https://developers.openai.com/api/docs/guides/tools-web-search)
+**Web search** runs on OpenAI. Each search-enabled model turn allows up to three hosted calls so the agent can change its query or consult another source. If the provider reports only failed or incomplete searches and returns no answer or local call, the runner retries once when another tool-enabled turn is available. The timeline shows the provider's search events and the retry. The answer preserves inline citations and lists the sources returned by the API. [OpenAI web search](https://developers.openai.com/api/docs/guides/tools-web-search)
 
 **Interactive page reader** opens public HTTPS pages in a fresh browser session for each task. A call can inspect the page or supply an ordered batch of clicks and selections. A successful or failed attempt consumes one of three actions for that page. Reading evidence costs zero actions. Batches that exceed the remaining allowance fail before the first action. Fragment changes and redirect aliases share page state. Query variants of the same final path share its action allowance. The reader retains at most three pages per task and returns up to 2,048 characters of controls, visible passages, matching table rows and link destinations per call.
 

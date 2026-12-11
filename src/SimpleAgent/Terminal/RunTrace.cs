@@ -93,7 +93,7 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
     /// <inheritdoc/>
     public void ModelStarted(int turn)
     {
-        Stage($"Model turn {turn}", turn == 1 ? "submit task" : "return tool outputs");
+        Stage($"Model turn {turn}", turn == 1 ? "submit task" : "continue task");
         _status?.Status(Escape(_waiting));
         _stage.Restart();
     }
