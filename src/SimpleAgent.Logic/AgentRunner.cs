@@ -65,8 +65,9 @@ public sealed class AgentRunner
         {
             token.ThrowIfCancellationRequested();
             _observer.ModelStarted(turn);
-            var turnTask = task.WithUserClarification(clarification is not null && turn < _maxTurns);
-            var response = await _client.SendAsync(allowance.PrepareTurn(turnTask), history.LastOrDefault(), token);
+            var availableTask = task.WithUserClarification(clarification is not null && turn < _maxTurns);
+            var turnTask = allowance.PrepareTurn(availableTask).WithRemainingTurns(_maxTurns - turn + 1);
+            var response = await _client.SendAsync(turnTask, history.LastOrDefault(), token);
             _observer.ModelFinished(response);
             if (response.Calls.IsEmpty)
             {
@@ -79,7 +80,7 @@ public sealed class AgentRunner
                 return new RunResult(response, history);
             }
 
-            if (turn == _maxTurns)
+            if (turnTask.IsFinalTurn)
             {
                 break;
             }

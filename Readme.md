@@ -1034,10 +1034,12 @@ Live requests set `store: true` so OpenAI can continue the previous response. Th
 | `OPENAI_API_KEY` | Required for `ask` | OpenAI project key. The demo uses an in-memory replay transport. |
 | `SimpleAgent__Model` | `gpt-5.4-mini` | Responses model ID. Live runs need function calling, image input for pictures and hosted web search when enabled. |
 | `SimpleAgent__TranscriptionModel` | `gpt-transcribe` | Audio model for a voice note. Uses the same project key. |
-| `SimpleAgent__MaxTurns` | `6` | Maximum model requests per task, from 1 to 20. The last response must contain the answer. |
+| `SimpleAgent__MaxTurns` | `6` | Maximum model requests per task, from 1 to 20. The last request is reserved for the answer. |
 | `SimpleAgent__TimeoutSeconds` | `120` | Deadline for each Responses or transcription request, including the response body, from 1 to 600 seconds. |
 
-Each Responses API request allows up to 1,024 output tokens and one hosted tool call. The turn limit counts requests that return local functions as well as requests that return answers. The footer sums Responses API token usage. Audio transcription is billed separately. Hosted tool fees can apply separately. [Default model capabilities](https://developers.openai.com/api/docs/models/gpt-5.4-mini) · [OpenAI API pricing](https://developers.openai.com/api/docs/pricing)
+The model sees how many turns remain, including the current request, and can answer early. On the final turn it receives the preceding tool results and answers with all tools disabled. With `SimpleAgent__MaxTurns=1`, it answers the original question directly. The GAIA batch request cap is separate.
+
+Each Responses API request allows up to 1,024 output tokens. Earlier turns allow one hosted tool call per request. The footer sums Responses API token usage. Audio transcription is billed separately. Hosted tool fees can apply separately. [Default model capabilities](https://developers.openai.com/api/docs/models/gpt-5.4-mini) · [OpenAI API pricing](https://developers.openai.com/api/docs/pricing)
 
 | Exit code | Meaning |
 | --- | --- |

@@ -103,7 +103,17 @@ public sealed class AgentTask
 
         tools.Add(ToolNames.UNIT_CONVERT);
         tools.Add(ToolNames.DATE_MATH);
-        Tools = tools.ToImmutable();
+        _tools = tools.ToImmutable();
+    }
+
+    /// <summary>Prepares a task for one model request within the run's turn budget.</summary>
+    /// <param name="remainingTurns">The number of model requests available, including this one.</param>
+    public AgentTask WithRemainingTurns(int remainingTurns)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(remainingTurns, 1);
+        var turn = (AgentTask)MemberwiseClone();
+        turn.RemainingTurns = remainingTurns;
+        return turn;
     }
 
     /// <summary>Starts a desktop chat message with snapshots of its files and optional conversation context.</summary>
@@ -131,7 +141,7 @@ public sealed class AgentTask
         var task = new AgentTask(question, true, active) { IsChat = true, Files = files, PreviousResponse = previous };
         if (files.Length > 1)
         {
-            task.Tools = task.Tools.Add(ToolNames.SELECT_ATTACHMENT);
+            task._tools = task._tools.Add(ToolNames.SELECT_ATTACHMENT);
         }
 
         return task;
@@ -157,7 +167,7 @@ public sealed class AgentTask
 
         var task = (AgentTask)MemberwiseClone();
         task.ExternalTools = task.ExternalTools.AddRange(external);
-        task.Tools = Tools.AddRange(external.Keys.Order(StringComparer.Ordinal));
+        task._tools = _tools.AddRange(external.Keys.Order(StringComparer.Ordinal));
         return task;
     }
 
@@ -165,13 +175,13 @@ public sealed class AgentTask
     /// <param name="enabled">Whether the run has a clarification channel and time for a reply.</param>
     public AgentTask WithUserClarification(bool enabled)
     {
-        if (Tools.Contains(ToolNames.ASK_USER) == enabled)
+        if (_tools.Contains(ToolNames.ASK_USER) == enabled)
         {
             return this;
         }
 
         var turn = (AgentTask)MemberwiseClone();
-        turn.Tools = enabled ? Tools.Add(ToolNames.ASK_USER) : Tools.Remove(ToolNames.ASK_USER);
+        turn._tools = enabled ? _tools.Add(ToolNames.ASK_USER) : _tools.Remove(ToolNames.ASK_USER);
         return turn;
     }
 
@@ -220,7 +230,7 @@ public sealed class AgentTask
             tools.Add(ToolNames.READ_FILE);
         }
 
-        turn.Tools = tools.ToImmutable();
+        turn._tools = tools.ToImmutable();
         return turn;
     }
 
@@ -231,6 +241,12 @@ public sealed class AgentTask
     /// <summary>Gets the catalog available to the current model turn.</summary>
     public DocumentCatalog? Documents { get; private set; }
 
+    /// <summary>Gets the remaining model requests including this one, once the runner assigns a budget.</summary>
+    public int? RemainingTurns { get; private set; }
+
+    /// <summary>Gets whether this request is reserved for the final answer.</summary>
+    public bool IsFinalTurn => RemainingTurns == 1;
+
     /// <summary>Gets whether the provider must return just the requested answer.</summary>
     public bool AnswerOnly { get; }
 
@@ -239,5 +255,7 @@ public sealed class AgentTask
     /// <summary>Gets the one document the user supplied.</summary>
     public Attachment? Attachment { get; }
     /// <summary>Gets the tool names used by both the provider and the trace.</summary>
-    public ImmutableArray<string> Tools { get; private set; }
+    public ImmutableArray<string> Tools => IsFinalTurn ? [] : _tools;
+
+    private ImmutableArray<string> _tools;
 }
