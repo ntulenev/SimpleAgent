@@ -87,7 +87,8 @@ public sealed class Toolbox : ILocalTools
         name switch
         {
             ToolNames.SELECT_ATTACHMENT => Function(name,
-                $"Current file: {task.Attachment!.Name}. Select a file for the next turn, then use its readers. " +
+                $"Current file: {task.Attachment!.Name}. Select a file for readers that lack a document argument. " +
+                "For table tools use the file handles directly; table_list calls can be batched. " +
                 string.Join(", ", task.Files.Select((file, index) => $"{index + 1}: {file.Name}")),
                 new { number = new { type = "integer" } }, ["number"]),
             ToolNames.ASK_USER => Function(name,
@@ -106,7 +107,7 @@ public sealed class Toolbox : ILocalTools
                 "data_query and range=null for all records. Use table_read for sample values or further headers.",
                 new { }, [], task.Documents?.HandlesFor(name, task.Attachment) ?? [DocumentHandle.Local]),
             ToolNames.DATA_QUERY => DataQueryFunction.Definition(
-                task.Documents?.HandlesFor(name, task.Attachment) ?? [DocumentHandle.Local]),
+                task.Documents?.HandlesFor(name, task.Attachment) ?? [DocumentHandle.Local], task.Documents),
             ToolNames.TABLE_JOIN => TableJoinFunction.Definition(
                 task.Documents?.HandlesFor(name, task.Attachment) ?? [DocumentHandle.Local]),
             ToolNames.TABLE_COMPARE => TableComparisonFunction.Definition(

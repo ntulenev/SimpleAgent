@@ -180,7 +180,7 @@ public sealed class AgentTask
     public AgentTask WithDocuments(DocumentCatalog documents)
     {
         ArgumentNullException.ThrowIfNull(documents);
-        if ((documents.Count == 0 || !Tools.Contains(ToolNames.OPEN_DOCUMENT)) &&
+        if (!documents.HasAttachedTables && (documents.Count == 0 || !Tools.Contains(ToolNames.OPEN_DOCUMENT)) &&
             (documents.MemberCount == 0 || Attachment?.Archive is null))
         {
             return this;

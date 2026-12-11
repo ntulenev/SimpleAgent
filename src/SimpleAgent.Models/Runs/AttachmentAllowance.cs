@@ -27,7 +27,7 @@ public sealed class AttachmentAllowance
     {
         ArgumentNullException.ThrowIfNull(task);
         _currentFile = task.Attachment;
-        _turnDocuments = Documents.Snapshot();
+        _turnDocuments = Documents.Snapshot(task.Files);
         return task.WithDocuments(_turnDocuments);
     }
 

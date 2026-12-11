@@ -11,8 +11,12 @@ namespace SimpleAgent.OpenAI;
 /// <summary>Exposes read-only worksheet SQL through the model's strict function contract.</summary>
 internal static class DataQueryFunction
 {
-    internal static object Definition(DocumentHandle[] handles)
+    internal static object Definition(DocumentHandle[] handles, DocumentCatalog? catalog)
     {
+        var attached = handles.Where(handle => handle.IsAttachment)
+            .Select(handle => $"{handle.Value} = {catalog!.ResolveFile(handle).Name}").ToArray();
+        string files = attached.Length == 0 ? string.Empty : " For cross-file analysis, pass each attachment " +
+            $"as a separate source in the same query. Attached tables: {string.Join(", ", attached)}.";
         var source = new
         {
             type = "object",
@@ -28,7 +32,7 @@ internal static class DataQueryFunction
             "Pass sources in order as t1, t2, t3. Null range uses the whole sheet. First row supplies column " +
             "names. All input values are TEXT; blanks are NULL. CAST numbers for numeric comparisons. " +
             "List spreadsheet headers with table_list or JSON array paths and fields with json_list. " +
-            "For JSON use the exact path as sheet. Use table_read for sample values. At most 25 result rows.",
+            "For JSON use the exact path as sheet. Use table_read for sample values. At most 25 result rows." + files,
             new { sources = new { type = "array", items = source, minItems = 1, maxItems = WorksheetQuery.MAX_SOURCES },
                 sql = new { type = "string" } }, ["sources", "sql"]);
     }

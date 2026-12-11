@@ -20,7 +20,21 @@ public sealed class DocumentCatalog
         _memberKeys = memberKeys;
     }
 
-    internal DocumentCatalog Snapshot() => new(new(_files), new(_handles), new(_members), new(_memberKeys));
+    internal DocumentCatalog Snapshot(IReadOnlyList<Attachment> attachments)
+    {
+        var snapshot = new DocumentCatalog(new(_files), new(_handles), new(_members), new(_memberKeys));
+        if (attachments.Count > 1)
+        {
+            for (int index = 0; index < attachments.Count; index++)
+            {
+                if (!attachments[index].Sheets.IsEmpty)
+                {
+                    snapshot._attachedTables.Add(DocumentHandle.ForAttachment(index + 1), attachments[index]);
+                }
+            }
+        }
+        return snapshot;
+    }
 
     /// <summary>Finds a previously downloaded document by its requested or final URL.</summary>
     /// <param name="url">The address without a fragment.</param>
@@ -144,6 +158,10 @@ public sealed class DocumentCatalog
     public Attachment ResolveFile(DocumentHandle handle)
     {
         ArgumentNullException.ThrowIfNull(handle);
+        if (handle.IsAttachment)
+        {
+            return _attachedTables.GetValueOrDefault(handle) ?? throw new FormatException("Unknown attachment handle.");
+        }
         return handle.IsArchiveMember
             ? _members.GetValueOrDefault(handle) ?? throw new FormatException("Unknown ZIP member handle.")
             : Resolve(handle).File;
@@ -181,6 +199,10 @@ public sealed class DocumentCatalog
         var members = _members.Where(pair => Matches(pair.Value) ||
             name == ToolNames.READ_FILE && pair.Value is { HasText: true } &&
             (pair.Value.Sheets.IsEmpty || pair.Value.Json is not null)).Select(p => p.Key);
+        if (table && HasAttachedTables)
+        {
+            return [.. _attachedTables.Keys, .. web, .. members];
+        }
         return Matches(local) || name == ToolNames.READ_FILE && local?.HasText == true
             ? [DocumentHandle.Local, .. web, .. members] : [.. web, .. members];
     }
@@ -189,6 +211,7 @@ public sealed class DocumentCatalog
     public int Count => _files.Count;
     /// <summary>Gets the number of opened ZIP members.</summary>
     public int MemberCount => _members.Count;
+    internal bool HasAttachedTables => _attachedTables.Count > 0;
     /// <summary>The maximum number of distinct ZIP members retained by one task.</summary>
     public const int MAX_OPEN_MEMBERS = 6;
     /// <summary>Maximum distinct web documents retained during one task.</summary>
@@ -198,5 +221,6 @@ public sealed class DocumentCatalog
     private readonly Dictionary<DocumentHandle, WebDocument> _files;
     private readonly Dictionary<Uri, DocumentHandle> _handles;
     private readonly Dictionary<DocumentHandle, Attachment> _members;
+    private readonly Dictionary<DocumentHandle, Attachment> _attachedTables = [];
     private readonly Dictionary<(ArchiveBundle?, string), DocumentHandle> _memberKeys;
 }

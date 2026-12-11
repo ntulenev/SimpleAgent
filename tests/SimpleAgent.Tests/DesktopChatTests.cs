@@ -1,11 +1,34 @@
 using SimpleAgent.Models.Documents;
 using SimpleAgent.Models.Runs;
+using SimpleAgent.Models.Tables;
+using SimpleAgent.Models.Tools;
 using Xunit;
 
 namespace SimpleAgent.Tests;
 
 public sealed partial class RunTests
 {
+    [Fact]
+    public async Task JoinsTwoAttachedCsvSheetsEvenAfterSwitchingTheActiveFileAsync()
+    {
+        var duties = Attachment.FromSheets("duties.csv", [new TableSheet("CSV", [["Day", "Name"], ["Sat", "Ada"]])]);
+        var staff = Attachment.FromSheets("staff.csv", [new TableSheet("CSV", [["Name", "Team"], ["Ada", "Support"]])]);
+        const string join = """
+            {"sources":[{"document":"file1","sheet":"CSV","range":null},{"document":"file2","sheet":"CSV","range":null}],
+             "sql":"SELECT Team, COUNT(*) FROM t1 JOIN t2 USING(Name) WHERE Day='Sat' GROUP BY Team"}
+            """;
+        var transport = new ScriptedHandler(Complete("switch", Call("a", ToolNames.SELECT_ATTACHMENT, """{"number":2}""")),
+            Complete("join", Call("b", ToolNames.DATA_QUERY, join)), Complete("answer", Message("Support")));
+        using var session = new Session(transport);
+        var result = await session.Runner.RunAsync(AgentTask.ForChat("Count shifts by team", [duties, staff], null),
+            default);
+        Assert.Equal<string?>(["Support", "1"], Assert.Single(result.Executions[^1].QueryResult!.Rows));
+        var schema = transport.Requests[0].GetProperty("tools").EnumerateArray()
+            .Single(tool => tool.TryGetProperty("name", out var name) && name.GetString() == ToolNames.DATA_QUERY);
+        Assert.Contains("file1 = duties.csv", schema.GetProperty("description").GetString());
+        Assert.Contains("file2 = staff.csv", schema.GetProperty("description").GetString());
+    }
+
     [Fact]
     public async Task DesktopChatReadsSelectedFilesAndContinuesFromItsLastAnswerAsync()
     {
