@@ -72,6 +72,18 @@ public sealed class ResponsesClient : IModelClient
             }
         }
 
+        if (_trace is IResponseDiagnostics diagnostics)
+        {
+            var advertised = task.Tools.Where(name => name != ToolNames.WEB ||
+                !(directDocument || linkedPage || readingDocument));
+            var choice = JsonSerializer.Serialize(payload.GetValueOrDefault("tool_choice", "auto"));
+            int outputs = continuation?.Outputs.Length ?? 0;
+            diagnostics.Trace("HTTP request", $"POST {_endpoint}\nModel: {_options.Model} · " +
+                $"timeout: {_options.TimeoutSeconds}s · output limit: {MAX_OUTPUT_TOKENS} tokens\n" +
+                $"Previous response: {payload.GetValueOrDefault("previous_response_id", "none")} · " +
+                $"tool results submitted: {outputs}\nTool choice: {choice}\nTools: {string.Join(", ", advertised)}");
+        }
+
         using var request = new HttpRequestMessage(HttpMethod.Post, _endpoint);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.ApiKey);
         request.Content = JsonContent.Create(payload);
@@ -81,6 +93,12 @@ public sealed class ResponsesClient : IModelClient
         {
             using var response = await _http.SendAsync(request,
                 HttpCompletionOption.ResponseHeadersRead, deadline.Token);
+            if (_trace is IResponseDiagnostics httpTrace)
+            {
+                string requestId = response.Headers.TryGetValues("x-request-id", out var ids)
+                    ? string.Join(", ", ids) : "unreported";
+                httpTrace.Trace("HTTP response", $"{(int)response.StatusCode} {response.StatusCode} · {requestId}");
+            }
             if (!response.IsSuccessStatusCode)
             {
                 string hint = (int)response.StatusCode switch
@@ -122,6 +140,8 @@ public sealed class ResponsesClient : IModelClient
 
     private async Task<ModelTurn> ReadStreamAsync(Stream stream, CancellationToken token)
     {
+        var diagnostics = _trace as IResponseDiagnostics;
+        var frames = diagnostics is null ? null : new Dictionary<string, int>();
         await foreach (var frame in SseParser.Create(stream).EnumerateAsync(token))
         {
             if (frame.Data == "[DONE]")
@@ -131,7 +151,20 @@ public sealed class ResponsesClient : IModelClient
 
             using var document = JsonDocument.Parse(frame.Data);
             JsonElement data = document.RootElement;
-            switch (data.Required("type"))
+            string kind = data.Required("type");
+            if (frames is not null)
+            {
+                frames[kind] = frames.GetValueOrDefault(kind) + 1;
+            }
+            if (diagnostics is not null && frames is not null &&
+                kind is "response.completed" or "response.incomplete" or "response.failed" or "error")
+            {
+                diagnostics.Trace("Stream events", string.Join("\n", frames.Select(pair =>
+                    $"{pair.Key} × {pair.Value}")));
+                data.TryGetProperty("response", out var terminal);
+                diagnostics.Trace("Token usage", DescribeUsage(terminal));
+            }
+            switch (kind)
             {
                 case "response.created":
                     _trace.Detail("Model", "Response opened");
@@ -160,6 +193,31 @@ public sealed class ResponsesClient : IModelClient
         }
 
         throw new EndOfStreamException("The stream ended before a completed response arrived.");
+    }
+
+    private static string DescribeUsage(JsonElement response)
+    {
+        if (response.ValueKind != JsonValueKind.Object || !response.TryGetProperty("usage", out var usage) ||
+            usage.ValueKind != JsonValueKind.Object)
+        {
+            return "Usage unreported by provider.";
+        }
+
+        static string Count(JsonElement source, string field) =>
+            source.TryGetProperty(field, out var value) && value.ValueKind == JsonValueKind.Number &&
+            value.TryGetInt64(out long count) ? count.ToString("N0") : "unreported";
+
+        string text = $"Input: {Count(usage, "input_tokens")} · Output: {Count(usage, "output_tokens")} · " +
+            $"Total: {Count(usage, "total_tokens")}";
+        if (usage.TryGetProperty("input_tokens_details", out var input) && input.ValueKind == JsonValueKind.Object)
+        {
+            text += $"\nCached input: {Count(input, "cached_tokens")}";
+        }
+        if (usage.TryGetProperty("output_tokens_details", out var output) && output.ValueKind == JsonValueKind.Object)
+        {
+            text += $"\nReasoning tokens in output: {Count(output, "reasoning_tokens")}";
+        }
+        return text;
     }
 
     private void DescribeSearch(JsonElement item)

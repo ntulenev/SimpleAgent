@@ -15,8 +15,13 @@ in memory. Closing it clears the local chat.
 Use the sun or moon button in the title bar to switch between light and dark themes. SealBot remembers the choice.
 Enter sends a message and Shift+Enter inserts a line break. Use **Attach** to attach documents. A follow-up
 can refer to the last set of attachments. During a run, the seal animates and **Stop** cancels the request.
-When the agent asks for clarification, type your reply in the same box. **Activity** shows or hides tool
-and model events and starts enabled. Open **MCP** to select a local JSON configuration and inspect the servers
+When the agent asks for clarification, type your reply in the same box. **Answer** shows the conversation.
+**Activity** adds short updates and is selected by default. **Trace** shows a selectable timeline with
+elapsed times, request settings, response and tool call IDs, full text tool arguments and results,
+checkpoints, errors and cancellation. Each model response shows input, output and total tokens as reported by
+the API, including cached input and reasoning-token counts when available. Model turns also show the running
+total for the current message. Missing usage is marked as unreported. Switch views during or after a run.
+Open **MCP** to select a local JSON configuration and inspect the servers
 and tools discovered on its live connections. [MCP configuration examples](#connect-mcp-tools)
 
 ## Agent tools

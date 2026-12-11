@@ -43,8 +43,9 @@ internal static class ResponseParser
             }
         }
 
-        int? tokens = response.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object
-            ? usage.GetProperty("total_tokens").GetInt32() : null;
+        int? tokens = response.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object &&
+            usage.TryGetProperty("total_tokens", out var total) && total.ValueKind == JsonValueKind.Number &&
+            total.TryGetInt32(out int count) ? count : null;
         return new(new ResponseId(response.Required("id")), calls, string.Join("\n", parts), sources, tokens, searches);
     }
 

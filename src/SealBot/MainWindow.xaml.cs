@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Automation;
@@ -17,7 +18,8 @@ internal partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        _chat = new ChatSession((label, value) => Dispatcher.Invoke(() => AddDetail(label, value)), AskAsync);
+        _chat = new ChatSession((label, summary, trace) => Dispatcher.Invoke(() => AddDetail(label, summary, trace)),
+            AskAsync);
         ShowServers();
         UpdateThemeButton();
         StateChanged += (_, _) => UpdateWindowButtons();
@@ -101,7 +103,6 @@ internal partial class MainWindow : Window
         Composer.Clear();
         _paths.Clear();
         ShowFiles();
-        _log = null;
         await RunOperationAsync(async token =>
         {
             var answer = await Task.Run(() => _chat.SendAsync(text, paths, token), token);
@@ -129,17 +130,22 @@ internal partial class MainWindow : Window
     {
         using var cancel = new CancellationTokenSource();
         _operation = cancel;
+        _log = null;
+        _runClock.Restart();
         RefreshInput();
         try
         {
             await action(cancel.Token);
+            AddDetail("Execution completed", null, "Operation finished.");
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
+            AddDetail("Execution cancelled", null, "Cancellation observed by the active operation.");
             AddMessage("SealBot", "Run stopped.", false);
         }
         catch (Exception ex)
         {
+            AddDetail("Execution failed", null, $"{ex.GetType().Name}: {ex.GetBaseException().Message}");
             AddMessage("Error", ex.GetBaseException().Message, false);
         }
         finally
@@ -161,6 +167,7 @@ internal partial class MainWindow : Window
 
     private void CancelRun(object sender, RoutedEventArgs e)
     {
+        AddDetail("Cancellation requested", null, "Stop selected.");
         _operation?.Cancel();
         RefreshInput();
     }
@@ -280,6 +287,7 @@ internal partial class MainWindow : Window
 
     private void AddMessage(string author, string message, bool user)
     {
+        _hasMessages = true;
         Welcome.Visibility = Visibility.Collapsed;
         var block = new StackPanel();
         block.Children.Add(Label(author, user ? "Muted" : "Accent", true));
@@ -304,26 +312,35 @@ internal partial class MainWindow : Window
         TranscriptScroll.ScrollToEnd();
     }
 
-    private void AddDetail(string label, string value)
+    private void AddDetail(string label, string? summary, string description)
     {
         if (_log is null)
         {
-            _log = new StackPanel { Margin = _logMargin };
+            _log = new RunLogBlock { Margin = _logMargin };
             _logGroups.Add(_log);
-            _log.Visibility = Visible(Details.IsChecked == true);
             Transcript.Children.Add(_log);
         }
 
-        _log.Children.Add(Label(label + "  ·  " + value, "Muted"));
-        TranscriptScroll.ScrollToEnd();
+        _log.Append(_runClock.Elapsed, label, summary, description);
+        _log.Show(ActivityMode.IsChecked == true, TraceMode.IsChecked == true);
+        if (_log.Visibility == Visibility.Visible)
+        {
+            Welcome.Visibility = Visibility.Collapsed;
+            TranscriptScroll.ScrollToEnd();
+        }
     }
 
-    private void ToggleDetails(object sender, RoutedEventArgs e)
+    private void DisplayChanged(object sender, RoutedEventArgs e)
     {
+        if (!IsInitialized)
+        {
+            return;
+        }
         foreach (var group in _logGroups)
         {
-            group.Visibility = Visible(Details.IsChecked == true);
+            group.Show(ActivityMode.IsChecked == true, TraceMode.IsChecked == true);
         }
+        Welcome.Visibility = Visible(!_hasMessages && !_logGroups.Any(group => group.Visibility == Visibility.Visible));
     }
 
     private static TextBlock Label(string text, string color, bool bold = false)
@@ -387,9 +404,11 @@ internal partial class MainWindow : Window
     private static readonly Thickness _labelMargin = new(0, 3, 0, 4);
     private static readonly Thickness _logMargin = new(14, 0, 14, 10);
     private readonly List<string> _paths = [];
-    private readonly List<StackPanel> _logGroups = [];
+    private readonly List<RunLogBlock> _logGroups = [];
+    private readonly Stopwatch _runClock = new();
     private readonly ChatSession _chat;
-    private StackPanel? _log;
+    private RunLogBlock? _log;
+    private bool _hasMessages;
     private TaskCompletionSource<string>? _reply;
     private CancellationTokenSource? _operation;
     private bool _connecting;

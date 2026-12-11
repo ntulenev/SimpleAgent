@@ -16,35 +16,34 @@
                 BorderThickness="0,0,0,1" Padding="18,0,7,0">
             <DockPanel LastChildFill="False">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Image Source="Assets/SealBot.png" Width="31" Height="31"/>
+                    <Viewbox Width="28" Height="28" AutomationProperties.Name="SealBot logo">
+                        <Canvas Width="32" Height="32">
+                            <Path Fill="{DynamicResource Accent}" Data="M3,20 C3,10 8,3 16,3 C24,3 29,10 29,20 C29,26 24,29 16,29 C8,29 3,26 3,20 Z"/>
+                            <Rectangle Canvas.Left="6" Canvas.Top="10" Width="20" Height="8" RadiusX="4" RadiusY="4" Fill="{DynamicResource Paper}"/>
+                            <Path Fill="{DynamicResource Accent}" Data="M10,13 h3 v3 h-3 Z M19,13 h3 v3 h-3 Z"/>
+                            <Path Fill="{DynamicResource Paper}" Data="M12,20 Q16,18.5 20,20 Q19,23 16,24 Q13,23 12,20 Z"/>
+                            <Path Stroke="{DynamicResource Ink}" StrokeThickness="1.8" StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round" Data="M1,19 L8,21 M1,24 L8,23 M24,21 L31,19 M24,23 L31,24"/>
+                        </Canvas>
+                    </Viewbox>
                     <TextBlock Text="SealBot" FontSize="19" FontWeight="SemiBold"
                                VerticalAlignment="Center" Margin="8,0,0,0"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center"
                             WindowChrome.IsHitTestVisibleInChrome="True">
-                    <ToggleButton x:Name="Details" IsChecked="True" Click="ToggleDetails"
-                                  AutomationProperties.Name="Show activity" ToolTip="Show or hide run activity">
-                        <ToggleButton.Template>
-                            <ControlTemplate TargetType="ToggleButton">
-                                <Border x:Name="Pill" CornerRadius="14" Padding="11,6" Background="Transparent">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Ellipse x:Name="Lamp" Width="6" Height="6" Fill="{DynamicResource Muted}" Margin="0,0,7,0"/>
-                                        <TextBlock Text="Activity" Foreground="{DynamicResource Ink}"/>
-                                    </StackPanel>
-                                </Border>
-                                <ControlTemplate.Triggers>
-                                    <Trigger Property="IsChecked" Value="True">
-                                        <Setter TargetName="Pill" Property="Background" Value="{DynamicResource Tint}"/>
-                                        <Setter TargetName="Lamp" Property="Fill" Value="{DynamicResource Accent}"/>
-                                    </Trigger>
-                                    <Trigger Property="IsKeyboardFocused" Value="True">
-                                        <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource Accent}"/>
-                                        <Setter TargetName="Pill" Property="BorderThickness" Value="1"/>
-                                    </Trigger>
-                                </ControlTemplate.Triggers>
-                            </ControlTemplate>
-                        </ToggleButton.Template>
-                    </ToggleButton>
+                    <Border Background="{DynamicResource Tint}" CornerRadius="15" Padding="2" Margin="0,0,4,0">
+                        <StackPanel Orientation="Horizontal" AutomationProperties.Name="Run display">
+                            <RadioButton x:Name="AnswerMode" Content="Answer" GroupName="RunDisplay"
+                                         Checked="DisplayChanged" Style="{StaticResource DisplayOption}"
+                                         ToolTip="Show the conversation only"/>
+                            <RadioButton x:Name="ActivityMode" Content="Activity" GroupName="RunDisplay"
+                                         IsChecked="True" Checked="DisplayChanged" Style="{StaticResource DisplayOption}"
+                                         ToolTip="Show a summary of each step"/>
+                            <RadioButton x:Name="TraceMode" Content="Trace" GroupName="RunDisplay"
+                                         Checked="DisplayChanged" Style="{StaticResource DisplayOption}"
+                                         ToolTip="Inspect timed requests, tool calls and results"/>
+                        </StackPanel>
+                    </Border>
                     <Button Click="ToggleConnections" AutomationProperties.Name="MCP connections" Padding="10,6"
                             ToolTip="MCP connections">
                         <StackPanel Orientation="Horizontal">
