@@ -1,15 +1,24 @@
 # SimpleAgent
 
-SimpleAgent is an educational .NET 10 console application that shows how an AI agent uses the OpenAI API and tools to answer questions. It can solve tasks modeled on GAIA Level 1, such as finding the last Sunday train to York in an interactive timetable or identifying the region with the highest sales in an Excel workbook.
+Use **SealBot**, the Windows desktop chat, or run the same .NET 10 agent from the **SimpleAgent CLI**. Both use the OpenAI Responses API and tools to answer questions about files and the web.
 
-The live console trace shows each model request, which tool the agent calls and what evidence the tool returns. Each run ends with the answer, cited sources, elapsed time and reported token usage.
+![SealBot joins a duty roster to an employee directory and finds that Customer Support covered four weekend shifts.](docs/sealbot-desktop.gif)
 
-The project is under active development. Future work will focus on more reliable tool selection and testing the agent on a wider range of GAIA tasks.
+To try the demo, attach both CSVs in SealBot and ask “Which department covered the most weekend shifts in December 2026?” The **Activity** view shows the agent matching employees across the two files. [Duty roster](examples/malta-duty-dec-2026/duty-roster.csv) · [Employee directory](examples/malta-duty-dec-2026/employees.csv)
+
+## Run the desktop app or CLI
+
+Install the .NET 10 SDK and run either command from the repository root. Set `OPENAI_API_KEY` for live questions in either interface. [API key setup](#ask-a-live-question)
+
+| Interface | Command | What opens |
+| --- | --- | --- |
+| **SealBot UI** (Windows) | `dotnet run --project src/SealBot` | A WPF chat with file attachments, MCP connections and a live view of each step. |
+| **SimpleAgent CLI** | `dotnet run --project src/SimpleAgent -- demo` | An offline terminal demo. Use `ask "your question"` in place of `demo` for a live run. |
 
 ## SealBot desktop chat
 
-On Windows, start the **SealBot** WPF project in Visual Studio or run `dotnet run --project src/SealBot`.
-It uses the same `OPENAI_API_KEY` and `SimpleAgent__*` settings as the CLI. The window keeps one conversation
+You can also start the **SealBot** project in Visual Studio.
+It uses the same `SimpleAgent__*` settings as the CLI. The window keeps one conversation
 in memory. Closing it clears the local chat.
 
 Use the sun or moon button in the title bar to switch between light and dark themes. SealBot remembers the choice.
@@ -29,7 +38,7 @@ and tools discovered on its live connections. [MCP configuration examples](#conn
 
 ## Agent tools
 
-The model chooses tools for each step based on the question, the available files and the run options.
+SimpleAgent is an educational project with examples modeled on GAIA Level 1, from finding the last Sunday train to York to identifying the region with the highest sales in a workbook. The model chooses tools for each step based on the question, the available files and the run options.
 
 | Task | Source | Tools and capabilities |
 | --- | --- | --- |
@@ -48,6 +57,8 @@ The model chooses tools for each step based on the question, the available files
 ![Animated terminal recording of the offline demo, from a Mars moons search through a calculator call to the answer of 24 prints.](docs/run-inspector.gif)
 
 ## Try the inspector
+
+The live CLI trace shows each model request, the tools it calls and the evidence they return. Each run ends with the answer, cited sources, elapsed time and reported token usage.
 
 Install the .NET 10 SDK and run these commands from the repository root. The first run restores packages from NuGet.
 
@@ -1149,6 +1160,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.34.0** introduces SealBot for Windows. The desktop chat can join data across attachments, connect to MCP servers and show a timed trace with token usage. Both interfaces reserve the final model turn for the answer. [SealBot desktop chat](#sealbot-desktop-chat)
 
 **v0.33.0** lets the agent ask one clarification question and continue the same task with the user's reply. [Clarification example](#let-the-agent-ask-for-clarification)
 
