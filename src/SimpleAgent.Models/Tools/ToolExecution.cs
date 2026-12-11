@@ -165,6 +165,15 @@ public sealed class ToolExecution
     /// <param name="output">The tool result to pass back to the model.</param>
     public static ToolExecution FromExternalTool(FunctionCall call, string output) => new(call, output, null, null);
 
+    /// <summary>Records the local file requested for the following model turn.</summary>
+    /// <param name="call">The attachment selection call.</param>
+    /// <param name="number">The one-based file number.</param>
+    public static ToolExecution FromFileSelection(FunctionCall call, int number) =>
+        new(call, $"File {number} selected for the next turn.", null, null) { FileNumber = number };
+
+    /// <summary>Gets the requested attachment number.</summary>
+    public int? FileNumber { get; private init; }
+
     /// <summary>Records the user's clarification for the current model exchange.</summary>
     /// <param name="call">The originating clarification call.</param>
     /// <param name="reply">The user's reply.</param>

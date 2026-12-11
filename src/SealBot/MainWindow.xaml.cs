@@ -1,0 +1,343 @@
+using System.ComponentModel;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using Microsoft.Win32;
+
+namespace SealBot;
+
+/// <summary>Hosts the live conversation, its attachments, progress and clarification input.</summary>
+internal partial class MainWindow : Window
+{
+    /// <summary>Creates the chat window and connects its input to the agent.</summary>
+    public MainWindow()
+    {
+        InitializeComponent();
+        _chat = new ChatSession((label, value) => Dispatcher.Invoke(() => AddDetail(label, value)), AskAsync);
+        ShowServers();
+        RefreshInput();
+        Loaded += (_, _) => Composer.Focus();
+    }
+
+    private async void SendClick(object sender, RoutedEventArgs e) => await SubmitAsync();
+
+    private async void ComposerKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            e.Handled = true;
+            await SubmitAsync();
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        string text = Composer.Text.Trim();
+        if (_reply is not null && text.Length != 0 && _operation?.IsCancellationRequested == false)
+        {
+            AddMessage("Вы", text, true);
+            var pending = _reply;
+            _reply = null;
+            Composer.Clear();
+            RefreshInput();
+            pending.TrySetResult(text);
+            return;
+        }
+
+        if (_operation is not null || text.Length == 0 || _closing)
+        {
+            return;
+        }
+
+        string[] paths = [.. _paths];
+        string names = string.Join(" · ", paths.Select(Path.GetFileName));
+        AddMessage("Вы", names.Length == 0 ? text : text + "\n\n📎 " + names, true);
+        Composer.Clear();
+        _paths.Clear();
+        ShowFiles();
+        _log = null;
+        await RunOperationAsync(async token =>
+        {
+            var answer = await Task.Run(() => _chat.SendAsync(text, paths, token), token);
+            AddMessage("SealBot", answer, false);
+        });
+    }
+
+    private async Task<string> AskAsync(string question, CancellationToken token)
+    {
+        var pending = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await Dispatcher.InvokeAsync(() =>
+        {
+            token.ThrowIfCancellationRequested();
+            AddMessage("Уточнение SealBot", question, false);
+            _log = null;
+            _reply = pending;
+            RefreshInput();
+            Connections.Visibility = Visibility.Collapsed;
+            Composer.Focus();
+        });
+        return await pending.Task.WaitAsync(token);
+    }
+
+    private async Task RunOperationAsync(Func<CancellationToken, Task> action)
+    {
+        using var cancel = new CancellationTokenSource();
+        _operation = cancel;
+        RefreshInput();
+        try
+        {
+            await action(cancel.Token);
+        }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+        {
+            AddMessage("SealBot", "Выполнение остановлено.", false);
+        }
+        catch (Exception ex)
+        {
+            AddMessage("Ошибка", ex.GetBaseException().Message, false);
+        }
+        finally
+        {
+            _reply = null;
+            _operation = null;
+            _connecting = false;
+            RefreshInput();
+            if (_closing)
+            {
+                Close();
+            }
+            else
+            {
+                Composer.Focus();
+            }
+        }
+    }
+
+    private void CancelRun(object sender, RoutedEventArgs e)
+    {
+        _operation?.Cancel();
+        RefreshInput();
+    }
+
+    private void RefreshInput()
+    {
+        bool busy = _operation is not null;
+        bool stopping = _operation?.IsCancellationRequested == true;
+        bool waiting = _reply is not null && !stopping;
+        Composer.IsReadOnly = busy && !waiting;
+        Attach.IsEnabled = !busy;
+        Files.IsEnabled = !busy;
+        LoadMcp.IsEnabled = !busy;
+        Send.Visibility = Visible(!busy || waiting);
+        Send.Content = waiting ? "Ответить ↑" : "Отправить ↑";
+        Stop.Visibility = Visible(busy);
+        Stop.IsEnabled = !stopping;
+        Activity.Visibility = Visible(busy);
+        StatusLabel.Text = stopping ? "Останавливаю…" : waiting ? "Жду вашего ответа" :
+            _connecting ? "Подключаю MCP…" : "SealBot работает…";
+        Placeholder.Text = waiting ? "Ответ на уточнение…" : busy ? "Выполняется запрос…" : "Напишите сообщение…";
+        UpdateComposer();
+        var turn = (RotateTransform)ThinkingSeal.RenderTransform;
+        DoubleAnimation? animation = busy && !waiting && !stopping && SystemParameters.ClientAreaAnimation
+            ? new DoubleAnimation(-6, 6, TimeSpan.FromMilliseconds(850))
+            {
+                AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever,
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+            } : null;
+        turn.BeginAnimation(RotateTransform.AngleProperty, animation);
+    }
+
+    private void ComposerChanged(object sender, TextChangedEventArgs e)
+    {
+        if (IsInitialized)
+        {
+            UpdateComposer();
+        }
+    }
+
+    private void UpdateComposer()
+    {
+        bool empty = string.IsNullOrWhiteSpace(Composer.Text);
+        Send.IsEnabled = !empty && !Composer.IsReadOnly;
+        Placeholder.Visibility = Visible(Composer.Text.Length == 0);
+    }
+
+    private void PickFiles(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Прикрепить файлы", Multiselect = true,
+            Filter = "Файлы агента|*.txt;*.md;*.csv;*.xlsx;*.json;*.pdf;*.docx;*.zip;*.png;*.jpg;*.jpeg;*.mp3;*.wav"
+        };
+        if (dialog.ShowDialog(this) == true)
+        {
+            _paths.AddRange(dialog.FileNames.Except(_paths, StringComparer.OrdinalIgnoreCase));
+            ShowFiles();
+            Composer.Focus();
+        }
+    }
+
+    private void ShowFiles()
+    {
+        Files.Children.Clear();
+        foreach (string path in _paths)
+        {
+            var chip = new Button
+            {
+                Content = Path.GetFileName(path) + "   ×", ToolTip = "Убрать " + path,
+                Margin = new Thickness(0, 0, 5, 6), Background = Brush("Paper")
+            };
+            chip.Click += (_, _) => { _paths.Remove(path); ShowFiles(); };
+            Files.Children.Add(chip);
+        }
+    }
+
+    private void ToggleConnections(object sender, RoutedEventArgs e) =>
+        Connections.Visibility = Visible(Connections.Visibility != Visibility.Visible);
+
+    private async void PickMcp(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Title = "Подключить MCP", Filter = "Конфигурация MCP|*.json" };
+        if (_operation is not null || dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        Connections.Visibility = Visibility.Collapsed;
+        _connecting = true;
+        await RunOperationAsync(async token =>
+        {
+            await Task.Run(() => _chat.ConnectAsync(dialog.FileName, token), token);
+            ShowServers();
+            Connections.Visibility = Visibility.Visible;
+        });
+    }
+
+    private void ShowServers()
+    {
+        Servers.Children.Clear();
+        var connected = _chat.Servers;
+        McpCount.Text = $"MCP · {connected?.Count ?? 0}";
+        if (connected is null || connected.Count == 0)
+        {
+            Servers.Children.Add(Label("Серверы пока не подключены.", "Muted"));
+            return;
+        }
+
+        foreach (var (name, tools) in connected)
+        {
+            Servers.Children.Add(Label(name, "Accent", true));
+            Servers.Children.Add(Label(tools.Length == 0 ? "Нет инструментов" : string.Join("\n", tools), "Ink"));
+        }
+    }
+
+    private void AddMessage(string author, string message, bool user)
+    {
+        Welcome.Visibility = Visibility.Collapsed;
+        var block = new StackPanel();
+        block.Children.Add(Label(author, user ? "Muted" : "Accent", true));
+        block.Children.Add(new TextBox
+        {
+            Text = message, IsReadOnly = true, IsUndoEnabled = false, TextWrapping = TextWrapping.Wrap,
+            BorderThickness = new Thickness(0), Background = Brushes.Transparent, Foreground = Brush("Ink"),
+            Padding = new Thickness(0), FontSize = 16
+        });
+        Transcript.Children.Add(new Border
+        {
+            Child = block, HorizontalAlignment = user ? HorizontalAlignment.Right : HorizontalAlignment.Stretch,
+            Background = user ? Brush("Line") : Brushes.Transparent, CornerRadius = _messageRadius,
+            MaxWidth = user ? MAX_BUBBLE_WIDTH : double.PositiveInfinity, Padding = _messagePadding,
+            Margin = _messageMargin
+        });
+        TranscriptScroll.ScrollToEnd();
+    }
+
+    private void AddDetail(string label, string value)
+    {
+        if (_log is null)
+        {
+            _log = new StackPanel { Margin = _logMargin };
+            _logGroups.Add(_log);
+            _log.Visibility = Visible(Details.IsChecked == true);
+            Transcript.Children.Add(_log);
+        }
+
+        _log.Children.Add(Label(label + "  ·  " + value, "Muted"));
+        TranscriptScroll.ScrollToEnd();
+    }
+
+    private void ToggleDetails(object sender, RoutedEventArgs e)
+    {
+        foreach (var group in _logGroups)
+        {
+            group.Visibility = Visible(Details.IsChecked == true);
+        }
+    }
+
+    private TextBlock Label(string text, string color, bool bold = false) => new()
+    {
+        Text = text, Foreground = Brush(color), FontSize = 13, TextWrapping = TextWrapping.Wrap,
+        Margin = _labelMargin, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal
+    };
+
+    private Brush Brush(string key) => (Brush)FindResource(key);
+
+    private static Visibility Visible(bool show) => show ? Visibility.Visible : Visibility.Collapsed;
+
+    private async void WindowClosing(object? sender, CancelEventArgs e)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        e.Cancel = true;
+        _closing = true;
+        if (_operation is not null)
+        {
+            _operation.Cancel();
+            return;
+        }
+
+        if (_disposing)
+        {
+            return;
+        }
+
+        _disposing = true;
+        IsEnabled = false;
+        try
+        {
+            await _chat.DisposeAsync();
+        }
+        catch (InvalidOperationException ex)
+        {
+            MessageBox.Show(this, ex.Message, "Закрытие MCP", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _disposed = true;
+            _ = Dispatcher.BeginInvoke(new Action(Close));
+        }
+    }
+
+    private const double MAX_BUBBLE_WIDTH = 620;
+    private static readonly CornerRadius _messageRadius = new(14);
+    private static readonly Thickness _messagePadding = new(14, 8, 14, 12);
+    private static readonly Thickness _messageMargin = new(0, 3, 0, 9);
+    private static readonly Thickness _labelMargin = new(0, 3, 0, 4);
+    private static readonly Thickness _logMargin = new(14, 0, 14, 10);
+    private readonly List<string> _paths = [];
+    private readonly List<StackPanel> _logGroups = [];
+    private readonly ChatSession _chat;
+    private StackPanel? _log;
+    private TaskCompletionSource<string>? _reply;
+    private CancellationTokenSource? _operation;
+    private bool _connecting;
+    private bool _closing;
+    private bool _disposing;
+    private bool _disposed;
+}

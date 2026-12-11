@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using SimpleAgent.Models.Documents;
 using SimpleAgent.Models.Tools;
+using SimpleAgent.Models.Turns;
 
 namespace SimpleAgent.Models.Runs;
 
@@ -104,6 +105,44 @@ public sealed class AgentTask
         tools.Add(ToolNames.DATE_MATH);
         Tools = tools.ToImmutable();
     }
+
+    /// <summary>Starts a desktop chat message with snapshots of its files and optional conversation context.</summary>
+    /// <param name="question">The new user message.</param>
+    /// <param name="files">The snapshots attached to this message.</param>
+    /// <param name="previous">The last completed response in this chat session.</param>
+    public static AgentTask ForChat(string question, IEnumerable<Attachment> files, ResponseId? previous)
+    {
+        var snapshots = files.ToImmutableArray();
+        return ChatTask(question, snapshots, snapshots.FirstOrDefault(), previous);
+    }
+
+    /// <summary>Changes the active attachment for the next turn while preserving the conversation and tools.</summary>
+    /// <param name="number">The one-based attachment number offered to the model.</param>
+    public AgentTask SelectFile(int number)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(number, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(number, Files.Length);
+        return ChatTask(Question, Files, Files[number - 1], PreviousResponse).WithExternalTools(ExternalTools.Values);
+    }
+
+    private static AgentTask ChatTask(string question, ImmutableArray<Attachment> files, Attachment? active,
+        ResponseId? previous)
+    {
+        var task = new AgentTask(question, true, active) { IsChat = true, Files = files, PreviousResponse = previous };
+        if (files.Length > 1)
+        {
+            task.Tools = task.Tools.Add(ToolNames.SELECT_ATTACHMENT);
+        }
+
+        return task;
+    }
+
+    /// <summary>Gets the attachments available to this chat message.</summary>
+    public ImmutableArray<Attachment> Files { get; private init; } = [];
+    /// <summary>Gets the last completed response for a follow-up chat message.</summary>
+    public ResponseId? PreviousResponse { get; private init; }
+    /// <summary>Gets whether this task is a conversational desktop message.</summary>
+    public bool IsChat { get; private init; }
 
     /// <summary>Adds the external functions discovered for this run.</summary>
     /// <param name="definitions">The external functions and their input schemas.</param>

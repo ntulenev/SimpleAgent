@@ -577,11 +577,11 @@ public sealed partial class RunTests
             var runOptions = Options.Create(new RunOptions { MaxTurns = maxTurns });
             var trace = new RunTrace(console);
             Observer = new EvaluationObserver(trace);
-            var runner = new AgentRunner(new ResponsesClient(_client, options, trace),
+            Runner = new AgentRunner(new ResponsesClient(_client, options, trace),
                 new Toolbox(new TranscriptionClient(_client, options, trace), reports, documents, pages, ocr,
                     new ArchiveReader(), new SqliteWorksheetReader(), entities),
                 observeEvaluation ? Observer : trace, runOptions, Logger);
-            ConsoleSession = new ConsoleSession(runner, trace, options, clarification);
+            ConsoleSession = new ConsoleSession(Runner, trace, options, clarification);
         }
 
         public void Dispose()
@@ -592,6 +592,7 @@ public sealed partial class RunTests
 
         public StringWriter Output { get; } = new();
         public ConsoleSession ConsoleSession { get; }
+        public AgentRunner Runner { get; }
         public EvaluationObserver Observer { get; }
         public RecordingLogger<AgentRunner> Logger { get; } = new();
         private readonly HttpClient _client;

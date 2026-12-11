@@ -41,6 +41,8 @@ internal sealed class McpToolSession : IExternalTools, IAsyncDisposable
     /// <inheritdoc />
     public IReadOnlyList<ExternalToolDefinition> Definitions => _definitions;
 
+    internal IReadOnlyDictionary<string, string[]> ConnectedServers => _servers;
+
     /// <inheritdoc />
     public async Task<ToolExecution> ExecuteAsync(FunctionCall call, CancellationToken token)
     {
@@ -162,6 +164,9 @@ internal sealed class McpToolSession : IExternalTools, IAsyncDisposable
                 tool.ProtocolTool.InputSchema.GetRawText()));
             _tools.Add(alias, new ConnectedTool(client, tool.Name));
         }
+
+        _servers.Add(name, _tools.Values.Where(tool => ReferenceEquals(tool.Client, client))
+            .Select(tool => tool.Name).ToArray());
     }
 
     private IClientTransport CreateTransport(string name, McpServerOptions config)
@@ -219,6 +224,7 @@ internal sealed class McpToolSession : IExternalTools, IAsyncDisposable
     private static readonly Regex _invalidFunctionName = new("[^A-Za-z0-9_-]",
         RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
     private readonly List<McpClient> _clients = [];
+    private readonly Dictionary<string, string[]> _servers = [];
     private readonly List<ExternalToolDefinition> _definitions = [];
     private readonly Dictionary<string, ConnectedTool> _tools = new(StringComparer.Ordinal);
     private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });

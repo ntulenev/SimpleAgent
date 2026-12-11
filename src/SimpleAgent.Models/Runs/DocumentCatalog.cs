@@ -7,19 +7,20 @@ namespace SimpleAgent.Models.Runs;
 public sealed class DocumentCatalog
 {
     /// <summary>Creates an empty task-local document catalog.</summary>
-    public DocumentCatalog() : this([], [], [])
+    public DocumentCatalog() : this([], [], [], [])
     {
     }
 
     private DocumentCatalog(Dictionary<DocumentHandle, WebDocument> files, Dictionary<Uri, DocumentHandle> handles,
-        Dictionary<DocumentHandle, Attachment> members)
+        Dictionary<DocumentHandle, Attachment> members, Dictionary<(ArchiveBundle?, string), DocumentHandle> memberKeys)
     {
         _files = files;
         _handles = handles;
         _members = members;
+        _memberKeys = memberKeys;
     }
 
-    internal DocumentCatalog Snapshot() => new(new(_files), new(_handles), new(_members));
+    internal DocumentCatalog Snapshot() => new(new(_files), new(_handles), new(_members), new(_memberKeys));
 
     /// <summary>Finds a previously downloaded document by its requested or final URL.</summary>
     /// <param name="url">The address without a fragment.</param>
@@ -82,15 +83,30 @@ public sealed class DocumentCatalog
     /// <summary>Finds the stable handle of an already decoded archive member.</summary>
     /// <param name="member">The selected directory entry.</param>
     public DocumentHandle? FindMember(ArchiveMember member)
+        => FindMember(member, null);
+
+    /// <summary>Finds an entry within the archive that owns it.</summary>
+    /// <param name="member">The selected directory entry.</param>
+    /// <param name="archive">The archive snapshot when multiple attachments are available.</param>
+    public DocumentHandle? FindMember(ArchiveMember member, ArchiveBundle? archive)
     {
         ArgumentNullException.ThrowIfNull(member);
-        return _members.FirstOrDefault(pair => pair.Value.Name == member.Path).Key;
+        return archive is null
+            ? _members.FirstOrDefault(pair => pair.Value.Name == member.Path).Key
+            : _memberKeys.GetValueOrDefault((archive, member.Path));
     }
 
     /// <summary>Retains the decoded archive member and assigns it a task-local handle.</summary>
     /// <param name="member">The source directory entry.</param>
     /// <param name="file">The decoded member with its exact archive path.</param>
     public DocumentHandle RegisterMember(ArchiveMember member, Attachment file)
+        => RegisterMember(member, file, null);
+
+    /// <summary>Assigns a handle to an entry scoped to its source archive.</summary>
+    /// <param name="member">The selected directory entry.</param>
+    /// <param name="file">The decoded member.</param>
+    /// <param name="archive">The source archive snapshot.</param>
+    public DocumentHandle RegisterMember(ArchiveMember member, Attachment file, ArchiveBundle? archive)
     {
         ArgumentNullException.ThrowIfNull(member);
         ArgumentNullException.ThrowIfNull(file);
@@ -107,7 +123,7 @@ public sealed class DocumentCatalog
             throw new ArgumentException("Expected a readable attachment for the selected ZIP member.");
         }
 
-        if (FindMember(member) is { } existing)
+        if (FindMember(member, archive) is { } existing)
         {
             return existing;
         }
@@ -119,6 +135,7 @@ public sealed class DocumentCatalog
 
         var handle = DocumentHandle.ForArchiveMember(MemberCount + 1);
         _members.Add(handle, file);
+        _memberKeys.Add((archive, member.Path), handle);
         return handle;
     }
 
@@ -181,4 +198,5 @@ public sealed class DocumentCatalog
     private readonly Dictionary<DocumentHandle, WebDocument> _files;
     private readonly Dictionary<Uri, DocumentHandle> _handles;
     private readonly Dictionary<DocumentHandle, Attachment> _members;
+    private readonly Dictionary<(ArchiveBundle?, string), DocumentHandle> _memberKeys;
 }

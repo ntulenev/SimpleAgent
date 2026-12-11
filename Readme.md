@@ -6,6 +6,18 @@ The live console trace shows each model request, which tool the agent calls and 
 
 The project is under active development. Future work will focus on more reliable tool selection and testing the agent on a wider range of GAIA tasks.
 
+## SealBot desktop chat
+
+On Windows, start the **SealBot** WPF project in Visual Studio or run `dotnet run --project src/SealBot`.
+It uses the same `OPENAI_API_KEY` and `SimpleAgent__*` settings as the CLI. The window keeps one conversation
+in memory. Closing it clears the local chat.
+
+Enter sends a message and Shift+Enter inserts a line break. Use **Файлы** to attach documents. A follow-up
+can refer to the last set of attachments. During a run, the seal animates and **Остановить** cancels the request.
+When the agent asks for clarification, type your reply in the same box. **Ход работы** shows or hides tool
+and model events and starts enabled. Open **MCP** to select a local JSON configuration and inspect the servers
+and tools discovered on its live connections. [MCP configuration examples](#connect-mcp-tools)
+
 ## Agent tools
 
 The model chooses tools for each step based on the question, the available files and the run options.

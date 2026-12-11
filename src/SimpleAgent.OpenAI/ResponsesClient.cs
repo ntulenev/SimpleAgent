@@ -61,6 +61,17 @@ public sealed class ResponsesClient : IModelClient
             payload["previous_response_id"] = continuation.Origin.Id.Value;
         }
 
+        if (task.IsChat)
+        {
+            payload["instructions"] += "\nFor this desktop chat, write plain text in the user's language. " +
+                "When clarification is needed and ask_user is available, call it to wait for the user's reply. " +
+                "Only the files and tools available on the current turn can be used.";
+            if (continuation is null && task.PreviousResponse is { } previous)
+            {
+                payload["previous_response_id"] = previous.Value;
+            }
+        }
+
         using var request = new HttpRequestMessage(HttpMethod.Post, _endpoint);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.ApiKey);
         request.Content = JsonContent.Create(payload);

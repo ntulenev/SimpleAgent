@@ -1,0 +1,96 @@
+<Window x:Class="SealBot.MainWindow" x:ClassModifier="internal"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="SealBot" Icon="Assets/SealBot.ico" Width="1000" Height="760" MinWidth="650" MinHeight="480"
+    WindowStartupLocation="CenterScreen" Background="{StaticResource Paper}"
+    FontFamily="Segoe UI" FontSize="14" Foreground="{StaticResource Ink}"
+    TextOptions.TextFormattingMode="Display" Closing="WindowClosing">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="72"/><RowDefinition/><RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Border Background="#112E32" Padding="24,0">
+            <DockPanel LastChildFill="False">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Image Source="Assets/SealBot.png" Width="41" Height="41"/>
+                    <TextBlock Text="SealBot" FontSize="24" FontWeight="SemiBold" Foreground="White"
+                               VerticalAlignment="Center" Margin="9,0,0,0"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <CheckBox x:Name="Details" Content="Ход работы" IsChecked="True" Foreground="#E1F1ED"
+                              VerticalContentAlignment="Center" Click="ToggleDetails" Margin="0,0,19,0"/>
+                    <Button Click="ToggleConnections" Background="#28474A" Foreground="White"
+                            AutomationProperties.Name="Подключения MCP" Padding="14,8">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" Foreground="#8ED9CB"
+                                       VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock x:Name="McpCount" Text="MCP · 0" Foreground="White"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <StackPanel Grid.Row="1" x:Name="Welcome" VerticalAlignment="Center" HorizontalAlignment="Center">
+            <Image Source="Assets/SealBot.png" Width="174" Height="174"/>
+            <TextBlock Text="С чего начнём?" FontSize="38" FontWeight="SemiBold" HorizontalAlignment="Center"
+                       Margin="0,14,0,4"/>
+            <TextBlock Text="Задайте вопрос или прикрепите файлы." FontSize="16"
+                       Foreground="{StaticResource Muted}" HorizontalAlignment="Center"/>
+        </StackPanel>
+        <ScrollViewer Grid.Row="1" x:Name="TranscriptScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel x:Name="Transcript" MaxWidth="800" Margin="28,20"/>
+        </ScrollViewer>
+        <StackPanel Grid.Row="2" MaxWidth="856" Margin="26,0,26,15">
+            <StackPanel x:Name="Activity" Orientation="Horizontal" Visibility="Collapsed" Margin="6,0,0,6">
+                <Image x:Name="ThinkingSeal" Source="Assets/SealBot.png" Width="40" Height="40"
+                       RenderTransformOrigin=".5,.75">
+                    <Image.RenderTransform><RotateTransform/></Image.RenderTransform>
+                </Image>
+                <TextBlock x:Name="StatusLabel" VerticalAlignment="Center" Margin="9,0" Foreground="{StaticResource Muted}"/>
+            </StackPanel>
+            <Border Background="White" BorderBrush="#AFC9C4" BorderThickness="1" CornerRadius="17" Padding="14,12">
+                <StackPanel>
+                    <WrapPanel x:Name="Files"/>
+                    <Grid>
+                        <TextBox x:Name="Composer" MinHeight="39" MaxHeight="110" FontSize="16" Background="Transparent"
+                                 BorderThickness="0" Padding="3,3" AcceptsReturn="True" TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto" PreviewKeyDown="ComposerKeyDown"
+                                 AutomationProperties.Name="Сообщение" TextChanged="ComposerChanged"/>
+                        <TextBlock x:Name="Placeholder" Text="Напишите сообщение…" Margin="5,4"
+                                   Foreground="{StaticResource Muted}" FontSize="16" IsHitTestVisible="False"/>
+                    </Grid>
+                    <DockPanel LastChildFill="False">
+                        <Button x:Name="Attach" Click="PickFiles" Padding="7,8" AutomationProperties.Name="Прикрепить файлы">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE723;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center"/>
+                                <TextBlock Text="Файлы" Margin="7,0,0,0"/>
+                            </StackPanel>
+                        </Button>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button x:Name="Stop" Content="Остановить" Background="#E6EEEB"
+                                    Click="CancelRun" Visibility="Collapsed" Margin="0,0,8,0"/>
+                            <Button x:Name="Send" Content="Отправить ↑" Background="{StaticResource Accent}"
+                                    Foreground="White" FontWeight="SemiBold" Click="SendClick"/>
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+            <TextBlock Text="Enter — отправить     ·     Shift + Enter — новая строка" Foreground="{StaticResource Muted}"
+                       FontSize="11" Margin="4,7,0,0"/>
+        </StackPanel>
+        <Border Grid.Row="1" Grid.RowSpan="2" x:Name="Connections" Visibility="Collapsed"
+                Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0"
+                Width="354" HorizontalAlignment="Right" Padding="22">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,19">
+                    <Button DockPanel.Dock="Right" Content="✕" Click="ToggleConnections"
+                            AutomationProperties.Name="Закрыть подключения"/>
+                    <TextBlock Text="Подключения MCP" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </DockPanel>
+                <Button DockPanel.Dock="Bottom" x:Name="LoadMcp" Content="Выбрать JSON-конфигурацию"
+                        Background="#DCEFEA" Click="PickMcp" Margin="0,12,0,0"/>
+                <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Servers"/></ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

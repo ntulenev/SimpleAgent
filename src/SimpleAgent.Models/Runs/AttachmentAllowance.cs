@@ -1,3 +1,4 @@
+using SimpleAgent.Models.Documents;
 using SimpleAgent.Models.Tools;
 
 namespace SimpleAgent.Models.Runs;
@@ -25,6 +26,7 @@ public sealed class AttachmentAllowance
     public AgentTask PrepareTurn(AgentTask task)
     {
         ArgumentNullException.ThrowIfNull(task);
+        _currentFile = task.Attachment;
         _turnDocuments = Documents.Snapshot();
         return task.WithDocuments(_turnDocuments);
     }
@@ -38,22 +40,23 @@ public sealed class AttachmentAllowance
     /// <summary>Reserves one HTML fetch before sending the request.</summary>
     public bool TryReadPage() => WebDocumentsEnabled && Interlocked.Increment(ref _pageReads) <= MAX_PAGE_READS;
 
-    /// <summary>Reserves the only transcription attempt for this task before a request can be sent.</summary>
-    public bool TryStartTranscription() => Interlocked.Exchange(ref _transcriptionStarted, 1) == 0;
+    /// <summary>Reserves a single transcription attempt per selected audio file.</summary>
+    public bool TryStartTranscription()
+    {
+        lock (_transcribed)
+        {
+            return _transcribed.Add(_currentFile);
+        }
+    }
 
     /// <summary>Checks an observed result against the remaining allowance before returning it to the model.</summary>
     /// <param name="result">The local function result.</param>
     public ToolExecution Admit(ToolExecution result)
     {
         ArgumentNullException.ThrowIfNull(result);
-        if (result.Image is not null)
+        if (result.Image is not null && !_previewed.Add(_currentFile))
         {
-            if (_imageUsed)
-            {
-                return ToolExecution.Failed(result.Call, "The preview was already supplied. Use the earlier image.");
-            }
-
-            _imageUsed = true;
+            return ToolExecution.Failed(result.Call, "The preview was already supplied. Use the earlier image.");
         }
 
         if (result.Error is null && result.Call.Name == ToolNames.DOCX_FIND)
@@ -90,6 +93,7 @@ public sealed class AttachmentAllowance
     private DocumentCatalog? _turnDocuments;
     private int _pageReads;
     private int _remainingPdfCharacters = MAX_PDF_CHARACTERS;
-    private bool _imageUsed;
-    private int _transcriptionStarted;
+    private Attachment? _currentFile;
+    private readonly HashSet<Attachment?> _previewed = [];
+    private readonly HashSet<Attachment?> _transcribed = [];
 }
