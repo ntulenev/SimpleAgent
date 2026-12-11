@@ -1161,6 +1161,8 @@ Additional diagnostics check raw configuration access, logger dependencies and g
 
 ## Release history
 
+**v0.35.0** lets the agent try another web query or source, retry a failed hosted search, and ask for a missing source before continuing with the user's reply. [Clarification example](#let-the-agent-ask-for-clarification)
+
 **v0.34.0** introduces SealBot for Windows. The desktop chat can join data across attachments, connect to MCP servers and show a timed trace with token usage. Both interfaces reserve the final model turn for the answer. [SealBot desktop chat](#sealbot-desktop-chat)
 
 **v0.33.0** lets the agent ask one clarification question and continue the same task with the user's reply. [Clarification example](#let-the-agent-ask-for-clarification)
