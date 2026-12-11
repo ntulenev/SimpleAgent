@@ -45,7 +45,16 @@ public sealed class AgentRunner
     /// <param name="task">The user's question and available tools.</param>
     /// <param name="token">Cancels model requests and pending tool calls.</param>
     /// <param name="externalTools">The connected session for the task's external tools.</param>
-    public async Task<RunResult> RunAsync(AgentTask task, CancellationToken token, IExternalTools? externalTools)
+    public Task<RunResult> RunAsync(AgentTask task, CancellationToken token, IExternalTools? externalTools) =>
+        RunAsync(task, token, externalTools, null);
+
+    /// <summary>Runs a task with its connected tools and optional user clarification channel.</summary>
+    /// <param name="task">The user's question and available tools.</param>
+    /// <param name="token">Cancels model, tool and user exchanges.</param>
+    /// <param name="externalTools">The connected session for the task's external tools.</param>
+    /// <param name="clarification">The channel for a user reply when a question blocks progress.</param>
+    public async Task<RunResult> RunAsync(AgentTask task, CancellationToken token, IExternalTools? externalTools,
+        IUserClarification? clarification)
     {
         ArgumentNullException.ThrowIfNull(task);
         var allowance = new AttachmentAllowance(task.Tools.Contains(ToolNames.OPEN_DOCUMENT));
@@ -56,7 +65,8 @@ public sealed class AgentRunner
         {
             token.ThrowIfCancellationRequested();
             _observer.ModelStarted(turn);
-            var response = await _client.SendAsync(allowance.PrepareTurn(task), history.LastOrDefault(), token);
+            var turnTask = task.WithUserClarification(clarification is not null && turn < _maxTurns);
+            var response = await _client.SendAsync(allowance.PrepareTurn(turnTask), history.LastOrDefault(), token);
             _observer.ModelFinished(response);
             if (response.Calls.IsEmpty)
             {
@@ -79,9 +89,21 @@ public sealed class AgentRunner
             {
                 token.ThrowIfCancellationRequested();
                 _observer.ToolStarted(call);
-                var execution = task.ExternalTools.ContainsKey(call.Name) && externalTools is not null
-                    ? await externalTools.ExecuteAsync(call, token)
-                    : await _tools.ExecuteAsync(call, task.Attachment, allowance, token, webSession);
+                ToolExecution execution;
+                if (call.Name == ToolNames.ASK_USER)
+                {
+                    execution = clarification is null
+                        ? ToolExecution.Failed(call, "User clarification is unavailable for this task.")
+                        : await clarification.AskAsync(call, token);
+                    clarification = null;
+                }
+                else
+                {
+                    execution = task.ExternalTools.ContainsKey(call.Name) && externalTools is not null
+                        ? await externalTools.ExecuteAsync(call, token)
+                        : await _tools.ExecuteAsync(call, task.Attachment, allowance, token, webSession);
+                }
+
                 var result = allowance.Admit(execution);
                 _observer.ToolFinished(result);
                 if (result.Checkpoint is { } check)

@@ -3,6 +3,8 @@ namespace SimpleAgent.Models.Tools;
 /// <summary>Identifies the tools advertised for an agent task.</summary>
 public static class ToolNames
 {
+    /// <summary>Asks the user to resolve ambiguity in the current task.</summary>
+    public const string ASK_USER = "ask_user";
     /// <summary>Lists the files indexed in the selected ZIP.</summary>
     public const string ARCHIVE_LIST = "archive_list";
     /// <summary>Opens one selected archive member and returns a reader handle.</summary>

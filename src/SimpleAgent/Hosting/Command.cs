@@ -16,6 +16,7 @@ internal sealed record Command(string Question, bool Demo, string? File, bool We
     internal OutputFile? Recording { get; init; }
     internal OutputFile? Report { get; init; }
     internal GaiaOptions? Evaluation { get; init; }
+    internal bool Clarify { get; init; }
 
     internal static Command Parse(string[] args)
     {
@@ -50,6 +51,7 @@ internal sealed record Command(string Question, bool Demo, string? File, bool We
         bool demo = args[0] == "demo";
         bool web = true;
         bool plain = false;
+        bool clarify = false;
         string? file = null;
         string? mcpConfigPath = null;
         OutputFile? report = null;
@@ -64,6 +66,9 @@ internal sealed record Command(string Question, bool Demo, string? File, bool We
                     break;
                 case "--no-web" when !demo:
                     web = false;
+                    break;
+                case "--clarify" when !demo:
+                    clarify = true;
                     break;
                 case "--mcp-config" when !demo && mcpConfigPath is null && i + 1 < args.Length
                     && !args[i + 1].StartsWith("--", StringComparison.Ordinal):
@@ -100,7 +105,10 @@ internal sealed record Command(string Question, bool Demo, string? File, bool We
             throw new ArgumentException("Supply a question after 'ask'.");
         }
 
-        return new(question, demo, file, web, plain) { Report = report, Recording = recording, McpConfigPath = mcpConfigPath };
+        return new(question, demo, file, web, plain)
+        {
+            Report = report, Recording = recording, McpConfigPath = mcpConfigPath, Clarify = clarify
+        };
     }
 
     private const string DEMO_QUESTION =

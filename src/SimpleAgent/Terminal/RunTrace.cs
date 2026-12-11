@@ -107,6 +107,7 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
     {
         string kind = call.Name switch
         {
+            ToolNames.ASK_USER => "user input",
             ToolNames.TRANSCRIBE_AUDIO => "audio tool",
             ToolNames.ENTITY_LOOKUP or ToolNames.ENTITY_PATH => "Wikidata API",
             _ => "local tool"
@@ -240,6 +241,10 @@ internal sealed class RunTrace : IRunObserver, IResponseProgress
             {
                 Detail("Evidence", line);
             }
+        }
+        else if (result.Call.Name == ToolNames.ASK_USER && result.Error is null)
+        {
+            Detail("Result", "User reply received");
         }
         else if (result.Resolution is null || result.Error is not null)
         {

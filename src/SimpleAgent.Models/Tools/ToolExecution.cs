@@ -165,6 +165,16 @@ public sealed class ToolExecution
     /// <param name="output">The tool result to pass back to the model.</param>
     public static ToolExecution FromExternalTool(FunctionCall call, string output) => new(call, output, null, null);
 
+    /// <summary>Records the user's clarification for the current model exchange.</summary>
+    /// <param name="call">The originating clarification call.</param>
+    /// <param name="reply">The user's reply.</param>
+    public static ToolExecution FromClarification(FunctionCall call, string reply)
+    {
+        RequireTool(call, ToolNames.ASK_USER);
+        ArgumentException.ThrowIfNullOrWhiteSpace(reply);
+        return new(call, reply, null, null);
+    }
+
     /// <summary>Records the full text returned by the document reader.</summary>
     /// <param name="call">The originating function call.</param>
     /// <param name="text">The tool's full text result, including empty documents.</param>

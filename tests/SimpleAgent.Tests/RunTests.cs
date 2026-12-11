@@ -562,7 +562,8 @@ public sealed partial class RunTests
     {
         public Session(HttpMessageHandler handler, int maxTurns = 6, int timeoutSeconds = 120, bool interactive = false,
             IReportWriter? reports = null, IWebDocumentReader? documents = null, IWebPageReader? pages = null,
-            IOcrReader? ocr = null, bool observeEvaluation = false, IEntityReader? entities = null)
+            IOcrReader? ocr = null, bool observeEvaluation = false, IEntityReader? entities = null,
+            IUserClarification? clarification = null)
         {
             var console = AnsiConsole.Create(new AnsiConsoleSettings
             {
@@ -580,7 +581,7 @@ public sealed partial class RunTests
                 new Toolbox(new TranscriptionClient(_client, options, trace), reports, documents, pages, ocr,
                     new ArchiveReader(), new SqliteWorksheetReader(), entities),
                 observeEvaluation ? Observer : trace, runOptions, Logger);
-            ConsoleSession = new ConsoleSession(runner, trace, options);
+            ConsoleSession = new ConsoleSession(runner, trace, options, clarification);
         }
 
         public void Dispose()
