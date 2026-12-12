@@ -22,6 +22,7 @@ internal static class AnswerWidget
                 "result" when Read<Calculation>(content) is { IsValid: true } result => new NumericCard(result),
                 "bars" when Read<Comparison>(content) is { IsValid: true } chart => new NumericCard(chart),
                 "unsolved" when Read<Unsolved>(content) is { IsValid: true } issue => new UnsolvedCard(issue),
+                "timeline" when Read<Timeline>(content) is { IsValid: true } timeline => new TimelineCard(timeline),
                 _ => null
             };
         }

@@ -406,6 +406,8 @@ public sealed class ResponsesClient : IModelClient
         Include the common unit in the title. For signed data or mixed units use a Markdown table instead.
         For a comparison and a total together, always send two blocks: bars for the categories, then result
         for the total. Use these blocks in place of a bullet list or a prose summary.
+        For a chronological schedule, history or itinerary use ```timeline with 2–12 events in order.
+        Shape: {"title":"…","events":[{"when":"09:00","label":"…","details":"…"}, …]}. Details are optional.
         Close each block with ``` on its own line. Never use a widget for a strict text, code or number-only request.
         When clarification is needed and ask_user is available, call it to wait for the user's reply.
         Only the files and tools available on the current turn can be used.
