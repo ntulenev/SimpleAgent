@@ -328,7 +328,7 @@ internal partial class MainWindow : Window
         var block = new StackPanel();
         if (kind is MessageKind.Answer or MessageKind.Error)
         {
-            string copyText = message;
+            Func<string> copyText = () => message;
             FrameworkElement view = kind == MessageKind.Error
                 ? new UnsolvedCard(new Unsolved(_connecting ? "Couldn't connect to MCP" : "Couldn't complete the task",
                     message, null))
@@ -372,7 +372,7 @@ internal partial class MainWindow : Window
         TranscriptScroll.ScrollToEnd();
     }
 
-    private static Button CopyButton(string text)
+    private static Button CopyButton(Func<string> getText)
     {
         var button = new Button
         {
@@ -385,7 +385,7 @@ internal partial class MainWindow : Window
         {
             try
             {
-                Clipboard.SetText(text);
+                Clipboard.SetText(getText());
                 button.Content = COPIED_GLYPH;
                 await Task.Delay(_copyFeedback);
                 button.Content = COPY_GLYPH;

@@ -20,15 +20,22 @@ internal static class AnswerView
 {
     internal static RichTextBox Create(string answer) => Create(answer, out _);
 
-    internal static RichTextBox Create(string answer, out string copyText)
+    internal static RichTextBox Create(string answer, out Func<string> copyText)
     {
         var document = new FlowDocument { PagePadding = default };
-        copyText = answer;
+        copyText = () => answer;
         try
         {
             var markdown = Markdown.Parse(answer, _pipeline);
             AppendBlocks(document.Blocks, markdown);
-            copyText = CopyText(answer, markdown, document);
+            var widgets = markdown.Zip(document.Blocks)
+                .Where(pair => pair.Second is BlockUIContainer)
+                .Select(pair => (pair.First.Span, ((BlockUIContainer)pair.Second).Child))
+                .Reverse().ToArray();
+            if (widgets.Length != 0)
+            {
+                copyText = () => CopyText(answer, widgets);
+            }
             if (document.Blocks.Count == 0)
             {
                 document.Blocks.Add(new Paragraph(new Run(answer)));
@@ -51,17 +58,14 @@ internal static class AnswerView
         return view;
     }
 
-    private static string CopyText(string original, MarkdownDocument markdown, FlowDocument document)
+    private static string CopyText(string original, (SourceSpan Span, UIElement Widget)[] widgets)
     {
         // Keep links, source code and table syntax intact. Only replace rendered data blocks.
         var text = new StringBuilder(original);
-        foreach (var (source, block) in markdown.Zip(document.Blocks).Reverse())
+        foreach (var (span, widget) in widgets)
         {
-            if (block is BlockUIContainer widget)
-            {
-                text.Remove(source.Span.Start, source.Span.Length);
-                text.Insert(source.Span.Start, AutomationProperties.GetName(widget.Child));
-            }
+            text.Remove(span.Start, span.Length);
+            text.Insert(span.Start, AutomationProperties.GetName(widget));
         }
         return text.ToString();
     }
