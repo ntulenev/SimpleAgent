@@ -19,6 +19,8 @@ internal static class AnswerWidget
             return kind?.ToLowerInvariant() switch
             {
                 "weather" when Read<Weather>(content) is { IsValid: true } weather => new WeatherCard(weather),
+                "result" when Read<Calculation>(content) is { IsValid: true } result => new NumericCard(result),
+                "bars" when Read<Comparison>(content) is { IsValid: true } chart => new NumericCard(chart),
                 _ => null
             };
         }
