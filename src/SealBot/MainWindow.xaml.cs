@@ -117,7 +117,7 @@ internal partial class MainWindow : Window
         string text = Composer.Text.Trim();
         if (_reply is not null && text.Length != 0 && _operation?.IsCancellationRequested == false)
         {
-            AddMessage("You", text, true);
+            AddMessage("You", text, MessageKind.User);
             var pending = _reply;
             _reply = null;
             Composer.Clear();
@@ -133,14 +133,14 @@ internal partial class MainWindow : Window
 
         string[] paths = [.. _paths];
         string names = string.Join(" · ", paths.Select(Path.GetFileName));
-        AddMessage("You", names.Length == 0 ? text : text + "\n\n📎 " + names, true);
+        AddMessage("You", names.Length == 0 ? text : text + "\n\n📎 " + names, MessageKind.User);
         Composer.Clear();
         _paths.Clear();
         ShowFiles();
         await RunOperationAsync(async token =>
         {
             var answer = await Task.Run(() => _chat.SendAsync(text, paths, token), token);
-            AddMessage("SealBot", answer, false, formatted: true);
+            AddMessage("SealBot", answer, MessageKind.Answer);
         });
     }
 
@@ -150,7 +150,7 @@ internal partial class MainWindow : Window
         await Dispatcher.InvokeAsync(() =>
         {
             token.ThrowIfCancellationRequested();
-            AddMessage("SealBot · Clarification", question, false);
+            AddMessage("SealBot · Clarification", question);
             _log = null;
             _reply = pending;
             RefreshInput();
@@ -175,12 +175,12 @@ internal partial class MainWindow : Window
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
             AddDetail("Execution cancelled", null, "Cancellation observed by the active operation.");
-            AddMessage("SealBot", "Run stopped.", false);
+            AddMessage("SealBot", "Run stopped.");
         }
         catch (Exception ex)
         {
             AddDetail("Execution failed", null, $"{ex.GetType().Name}: {ex.GetBaseException().Message}");
-            AddMessage("Error", ex.GetBaseException().Message, false);
+            AddMessage("SealBot", ex.GetBaseException().Message, MessageKind.Error);
         }
         finally
         {
@@ -320,14 +320,19 @@ internal partial class MainWindow : Window
         }
     }
 
-    private void AddMessage(string author, string message, bool user, bool formatted = false)
+    private void AddMessage(string author, string message, MessageKind kind = MessageKind.Notice)
     {
         _hasMessages = true;
         UpdateConversationLayout();
+        bool user = kind == MessageKind.User;
         var block = new StackPanel();
-        if (formatted)
+        if (kind is MessageKind.Answer or MessageKind.Error)
         {
-            var view = AnswerView.Create(message, out string copyText);
+            string copyText = message;
+            FrameworkElement view = kind == MessageKind.Error
+                ? new UnsolvedCard(new Unsolved(_connecting ? "Couldn't connect to MCP" : "Couldn't complete the task",
+                    message, null))
+                : AnswerView.Create(message, out copyText);
             var header = new DockPanel();
             var copy = CopyButton(copyText);
             DockPanel.SetDock(copy, Dock.Right);
@@ -340,7 +345,7 @@ internal partial class MainWindow : Window
         {
             if (!user)
             {
-                block.Children.Add(Label(author, author == "Error" ? "Error" : "Accent", true));
+                block.Children.Add(Label(author, "Accent", true));
             }
             block.Children.Add(new TextBox
             {
@@ -491,6 +496,9 @@ internal partial class MainWindow : Window
             _ = Dispatcher.BeginInvoke(new Action(Close));
         }
     }
+
+    /// <summary>Keeps user text, notices and execution failures separate from model-supplied Markdown.</summary>
+    private enum MessageKind { User, Answer, Notice, Error }
 
     private const double MAX_BUBBLE_WIDTH = 570;
     private const double MAX_CHIP_WIDTH = 260;
