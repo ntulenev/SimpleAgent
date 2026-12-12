@@ -19,6 +19,7 @@ internal static class AnswerWidget
             return kind?.ToLowerInvariant() switch
             {
                 "weather" when Read<Weather>(content) is { IsValid: true } weather => new WeatherCard(weather),
+                "sports" when Read<SportsBrief>(content) is { IsValid: true } sports => new SportsCard(sports),
                 "result" when Read<Calculation>(content) is { IsValid: true } result => new NumericCard(result),
                 "bars" when Read<Comparison>(content) is { IsValid: true } chart => new NumericCard(chart),
                 "unsolved" when Read<Unsolved>(content) is { IsValid: true } issue => new UnsolvedCard(issue),
@@ -36,8 +37,10 @@ internal static class AnswerWidget
         }
     }
 
-    internal static bool IsLabel(string? text) => !string.IsNullOrWhiteSpace(text) &&
-        text.Length <= MAX_LABEL_LENGTH && !text.Any(char.IsControl);
+    internal static bool IsLabel(string? text) => IsSingleLine(text, MAX_LABEL_LENGTH);
+
+    internal static bool IsSingleLine(string? text, int limit) => !string.IsNullOrWhiteSpace(text) &&
+        text.Length <= limit && !text.Any(char.IsControl);
 
     private static T? Read<T>(string content) => JsonSerializer.Deserialize<T>(content, _json);
 

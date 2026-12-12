@@ -8,6 +8,24 @@ namespace SimpleAgent.Tests;
 
 public sealed partial class RunTests
 {
+    [Theory]
+    [InlineData("Кто выиграл чемпионат мира по футболу?", true)]
+    [InlineData("Explain tennis scoring", true)]
+    [InlineData("Транспорт в Таллине", false)]
+    [InlineData("Check the weather", false)]
+    public async Task ReinforcesSportsFormatOnlyForRelevantChatQuestionsAsync(string question, bool sports)
+    {
+        var transport = new ScriptedHandler(Complete("chat", Message("Answer")), Complete("cli", Message("Answer")));
+        using var session = new Session(transport);
+        await session.Runner.RunAsync(AgentTask.ForChat(question, [], null), default);
+        await session.Runner.RunAsync(new AgentTask(question, false, null), default);
+
+        const string reminder = "For this request use the desktop sports card";
+        string desktop = transport.Requests[0].GetProperty("instructions").GetString()!;
+        Assert.Equal(sports, desktop.Contains(reminder, StringComparison.Ordinal));
+        Assert.DoesNotContain("```sports", transport.Requests[1].GetProperty("instructions").GetString());
+    }
+
     [Fact]
     public async Task ResolvedConversionPrioritizesClocksOverAnEventTimelineAsync()
     {
@@ -35,6 +53,7 @@ public sealed partial class RunTests
         string desktop = transport.Requests[0].GetProperty("instructions").GetString()!;
         Assert.Contains("Markdown", desktop);
         Assert.Contains("```weather", desktop);
+        Assert.Contains("```sports", desktop);
         Assert.Contains("```result", desktop);
         Assert.Contains("```bars", desktop);
         Assert.Contains("```unsolved", desktop);
@@ -54,6 +73,7 @@ public sealed partial class RunTests
         Assert.DoesNotContain("```tradeoffs", terminal);
         Assert.DoesNotContain("Markdown", terminal);
         Assert.DoesNotContain("```weather", terminal);
+        Assert.DoesNotContain("```sports", terminal);
         Assert.DoesNotContain("```unsolved", terminal);
     }
 

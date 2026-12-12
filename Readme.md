@@ -47,6 +47,7 @@ Start with an [example on the welcome screen](docs/sealbot-welcome.png) or write
 | Try asking | What SealBot can show |
 | --- | --- |
 | What’s the forecast for Berlin this weekend? | The weather presenter with a location, period, temperature, conditions and up to seven more periods. |
+| Summarize our football cup final. Harbor FC beat Northside 3–2 after extra time. It was 1–1 at half-time and 2–2 after 90 minutes. The winning goal came in the 113th minute. | A [sports card](docs/sealbot-sports.png) with SealBot in athletic kit, the score and key moments from this sample match. |
 | Convert 72 °F to Celsius. | A calculation card with the result, units and optional working. |
 | Show a bar chart of orders by branch. Berlin 42, Dresden 27, Hamburg 20. | A horizontal chart for two to ten nonnegative quantities in the same unit. |
 | Compare train and air travel in a table. | A Markdown table, also useful for mixed units or signed data. |
@@ -64,7 +65,9 @@ SealBot also renders headings, emphasis, lists, quotes, inline and fenced code, 
 
 When the main task remains unsolved, SealBot can show a [disappointed seal](docs/sealbot-unsolved.png) with the reason and a suggested next step. Partial findings stay in the answer. Execution errors also show this card. A clarification leaves the conversation open for your reply, and pressing **Stop** shows a cancellation message.
 
-The model chooses the format. A combined question can yield only a total or a text summary. Ask explicitly for a chart or table when the format matters. Desktop instructions request fenced JSON blocks tagged `weather`, `result`, `bars`, `unsolved`, `timeline`, `checklist`, `clocks`, `trend` or `tradeoffs`. SealBot checks the shape of each block and shows unsupported or incomplete data as code. The widgets display the agent’s results without making additional network requests. The CLI and exact-answer evaluations retain their own formats.
+Sports cards also cover rules, athletes and fixtures. A card can show up to six supporting facts. The score or key number is optional, so a scheduled match can show its date and venue without a result.
+
+The model chooses the format. A combined question can yield only a total or a text summary. Ask explicitly for a chart or table when the format matters. Desktop instructions request fenced JSON blocks tagged `weather`, `sports`, `result`, `bars`, `unsolved`, `timeline`, `checklist`, `clocks`, `trend` or `tradeoffs`. SealBot checks the shape of each block and shows unsupported or incomplete data as code. The widgets display the agent’s results without making additional network requests. The CLI and exact-answer evaluations retain their own formats.
 
 ## Agent tools
 
@@ -1190,6 +1193,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.38.0** adds a [sports card](docs/sealbot-sports.png) for scores, schedules, rules and athlete profiles in SealBot.
 
 **v0.37.1** adds a [CSV chart example](docs/sealbot-csv-chart.png) to the README with the source file and the exact prompt.
 
