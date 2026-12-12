@@ -2,9 +2,13 @@
 
 Use **SealBot**, the Windows desktop chat, or run the same .NET 10 agent from the **SimpleAgent CLI**. Both use the OpenAI Responses API and tools to answer questions about files and the web.
 
+![SealBot with one MCP server connected plots monthly order counts from the attached orders.csv file.](docs/sealbot-csv-chart.png)
+
+Attach [orders.csv](examples/data-query/orders.csv) and ask “Plot monthly order counts from January to July 2024 as a line chart.” The **MCP · 1** indicator shows that [ResearchMcp](#run-the-stdio-example) is connected. The chart uses the attached CSV and works without MCP too.
+
 ![SealBot presents a sample Berlin forecast with its weather reporter.](docs/sealbot-weather.png)
 
-The screenshot uses sample weather data. For a [file analysis demo in the earlier UI](docs/sealbot-desktop.gif), attach both CSVs in SealBot and ask “Which department covered the most weekend shifts in December 2026?” The **Activity** view shows the agent matching employees across the two files. [Duty roster](examples/malta-duty-dec-2026/duty-roster.csv) · [Employee directory](examples/malta-duty-dec-2026/employees.csv)
+The forecast uses sample weather data. For a [file analysis demo in the earlier UI](docs/sealbot-desktop.gif), attach both CSVs in SealBot and ask “Which department covered the most weekend shifts in December 2026?” The **Activity** view shows the agent matching employees across the two files. [Duty roster](examples/malta-duty-dec-2026/duty-roster.csv) · [Employee directory](examples/malta-duty-dec-2026/employees.csv)
 
 ## Run the desktop app or CLI
 
@@ -1186,6 +1190,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.37.1** adds a [CSV chart example](docs/sealbot-csv-chart.png) to the README with the source file and the exact prompt.
 
 **v0.37.0** adds timelines, interactive checklists, city clocks, line charts and pros and cons to desktop answers. [Try the five formats](#formatted-answers)
 
