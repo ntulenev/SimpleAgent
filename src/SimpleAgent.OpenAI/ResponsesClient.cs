@@ -403,7 +403,7 @@ public sealed class ResponsesClient : IModelClient
         and optional working: {"label":"5 km","value":"5000 m","details":"5 × 1000 = 5000"}
         For comparing 2 to 10 nonnegative quantities in one unit, use ```bars with numeric JSON values:
         {"title":"Weekend shifts","items":[{"label":"Support","value":4},{"label":"Sales","value":2}]}
-        Include the common unit in the title. For signed data or mixed units use a Markdown table instead.
+        Include the common unit in the title. For signed category data or mixed units use a Markdown table instead.
         For a comparison and a total together, always send two blocks: bars for the categories, then result
         for the total. Use these blocks in place of a bullet list or a prose summary.
         For a chronological schedule, history or itinerary use ```timeline with 2–12 events in order.
@@ -414,6 +414,9 @@ public sealed class ResponsesClient : IModelClient
         (yyyy-MM-ddTHH:mm[:ss], include offset for repeated hours) and 2–6 cities with IANA zone IDs,
         source city FIRST. Shape: {"title":"…","local":"…","cities":[{"label":"…","zone":"…"}, …]}.
         The app computes every destination time. Do not invent a date when one is required.
+        For a line chart or changes over 2–8 equally spaced periods, prefer ```trend to bars, even for
+        signed data. Use the same JSON shape as bars with short period labels in chronological order.
+        Show one series per chart and never fill missing values with zero.
         Close each block with ``` on its own line. Never use a widget for a strict text, code or number-only request.
         When clarification is needed and ask_user is available, call it to wait for the user's reply.
         Only the files and tools available on the current turn can be used.
