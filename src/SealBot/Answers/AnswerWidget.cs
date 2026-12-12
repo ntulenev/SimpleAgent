@@ -1,0 +1,43 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Windows;
+
+namespace SealBot.Answers;
+
+/// <summary>Accepts a small set of typed data blocks. Unknown or invalid blocks stay readable as code.</summary>
+internal static class AnswerWidget
+{
+    internal static FrameworkElement? Parse(string? kind, string content)
+    {
+        if (content.Length > MAX_WIDGET_LENGTH)
+        {
+            return null;
+        }
+
+        try
+        {
+            return kind?.ToLowerInvariant() switch
+            {
+                "weather" when Read<Weather>(content) is { IsValid: true } weather => new WeatherCard(weather),
+                _ => null
+            };
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    internal static bool IsLabel(string? text) => !string.IsNullOrWhiteSpace(text) &&
+        text.Length <= MAX_LABEL_LENGTH && !text.Any(char.IsControl);
+
+    private static T? Read<T>(string content) => JsonSerializer.Deserialize<T>(content, _json);
+
+    private const int MAX_WIDGET_LENGTH = 4096;
+    private const int MAX_LABEL_LENGTH = 120;
+    private static readonly JsonSerializerOptions _json = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase, MaxDepth = 5, AllowDuplicateProperties = false,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
+    };
+}
