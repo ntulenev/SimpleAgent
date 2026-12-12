@@ -157,23 +157,45 @@ public sealed class ResponsesClient : IModelClient
                 : "The last turn is reserved for the final answer. Answer earlier if you have sufficient evidence.";
         }
 
-        if (task.IsChat && continuation?.Outputs.Any(item => item.Time?.IsConversion == true) == true)
+        if (!task.IsChat)
+        {
+            return instructions + (task.AnswerOnly ? EVALUATION_FORMAT : DISPLAY_FORMAT);
+        }
+
+        var today = DateTimeOffset.Now;
+        instructions += FormattableString.Invariant($"\nLocal date: {today:yyyy-MM-dd}.");
+        if (continuation?.Outputs.Any(item => item.Time?.IsConversion == true) == true)
         {
             return instructions + CHAT_FORMAT + CLOCK_CONVERSION_FORMAT;
         }
 
-        if (task.IsChat && _sportsTopic.IsMatch(task.Question))
+        string reminder = DesktopTopics.Detect(task.Question) switch
         {
-            return instructions + CHAT_FORMAT + SPORTS_REMINDER;
-        }
-
-        return instructions + (task.AnswerOnly ? EVALUATION_FORMAT : task.IsChat ? CHAT_FORMAT : DISPLAY_FORMAT);
+            DesktopTopic.Weather => WEATHER_REMINDER,
+            DesktopTopic.Sports => SPORTS_REMINDER,
+            _ => string.Empty
+        };
+        return instructions + CHAT_FORMAT + reminder;
     }
 
     private static object TurnInput(AgentTask task, ToolContinuation? continuation)
     {
         if (continuation is null)
         {
+            if (task.IsChat && _lastYear.IsMatch(task.Question))
+            {
+                int lastYear = DateTimeOffset.Now.Year - 1;
+                string context = FormattableString.Invariant($"""
+                    Last year means {lastYear}. Include {lastYear} in searches for last year's results.
+                    Verify that the dates refer to {lastYear}. If no data is available for {lastYear},
+                    explain the gap instead of presenting results from another year.
+                    """);
+                return new[]
+                {
+                    new { role = "user", content = task.Question },
+                    new { role = "developer", content = context }
+                };
+            }
             return task.Question;
         }
 
@@ -314,10 +336,8 @@ public sealed class ResponsesClient : IModelClient
     private static readonly Regex _documentLink = new(
         """https://[^/\s<>"']+/[^\s<>"'?#]*\.(?:pdf|csv|xlsx)(?=[?#\s)\]>"',;!]|\.(?:\s|$)|$)""",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex _sportsTopic = new(
-        @"\b(?:sports?|football|soccer|tennis|hockey|basketball|volleyball|baseball|rugby|cricket|boxing|olympics|" +
-        @"nba|nhl|fifa|uefa|нхл|нба|фифа|уефа|(?:спорт|футбол|теннис|хокке|баскетбол|волейбол|биатлон|офсайд|" +
-        @"олимпиад|чемпионат|матч|турнир|марафон)\p{IsCyrillic}*)\b",
+    private static readonly Regex _lastYear = new(
+        @"\b(?:last year|прошл(?:ого года|ом году|ый год)|прошлогодн\p{IsCyrillic}*)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
     private const string TERMINAL_LANGUAGE = "Answer the user's task concisely in English ";
     private const string CHAT_LANGUAGE = "Answer concisely in the user's language ";
@@ -409,10 +429,13 @@ public sealed class ResponsesClient : IModelClient
         Write a fenced Markdown block with the given language tag and one JSON object. Use exact keys,
         localized values and only supported facts. Keep citations and any extra advice outside the block.
         For current weather or a forecast, verify the location and period using web search or supplied data.
-        Use ```weather with this shape (replace every example value, omit unavailable optional details/days):
+        Start a successful weather answer with the following fenced widget, even after web search.
+        Replace the example values. Use explicit °C or °F for every temperature. Omit unknown details/days.
+        ```weather
         {"location":"Paris","period":"Monday, 1 June","temperature":"18 °C","condition":"Cloudy",
          "details":"Wind 9 km/h","days":[{"period":"Tue","temperature":"12–19 °C","condition":"Rain"}]}
-        Close with ``` on its own line. Include up to seven additional periods. Do not repeat the widget as prose.
+        ```
+        Include up to seven additional periods. Keep links outside. Do not repeat the widget as prose.
         If the data is missing, explain the gap or ask for clarification instead of making up values.
         For a single calculation or unit conversion, use ```result with a short input label, result with units
         and optional working: {"label":"5 km","value":"5000 m","details":"5 × 1000 = 5000"}
@@ -421,7 +444,7 @@ public sealed class ResponsesClient : IModelClient
         Include the common unit in the title. For signed category data or mixed units use a Markdown table instead.
         For a comparison and a total together, always send two blocks: bars for the categories, then result
         for the total. Use these blocks in place of a bullet list or a prose summary.
-        For 2–12 distinct events in chronological order use ```timeline. Each event needs when and label.
+        For 1–12 distinct events in chronological order use ```timeline. Each event needs when and label.
         Example: {"title":"…","events":[{"when":"09:00","label":"…","details":"…"},{"when":"10:00","label":"…"}]}
         For a to-do list, packing list or checklist, use ```checklist with 1–15 short, actionable strings
         without numbering or checkboxes. Shape: {"title":"…","items":["…","…"]}. Only include pending tasks.
@@ -447,9 +470,8 @@ public sealed class ResponsesClient : IModelClient
         Put verified partial findings and sources below it. Never use it for an interim error, an answer
         that resolves the question, or a request for clarification. Respect explicit output requirements.
 
-        Desktop sports format (all languages): if the topic is a sport, a team, an athlete, an event,
-        a rule or a record, the FIRST line of a successful answer must be ```sports. This takes priority
-        over other widgets and plain explanations. A request to be brief still requires a sports card.
+        Desktop sports format (all languages): for sports, teams, athletes, races, sports rules or records,
+        start a successful answer with ```sports by default, even for brief answers.
         Respect explicit requests for a different format. Verify current facts with web search or supplied
         evidence. Never invent results. Use the user's language for ALL field values, including sport.
         For a rule, definition or athlete profile, follow this example:
@@ -465,11 +487,22 @@ public sealed class ResponsesClient : IModelClient
         (32 characters max). The facts array is optional, up to 6 label/value pairs. Use single-line strings
         of at most 120 characters each (summary up to 480). Put sources and any further explanation below the card.
         """;
+    private const string WEATHER_REMINDER = """
+
+        For this weather request use the desktop weather card. Start with ```weather, including after search.
+        Write location, period, temperature with unit and condition as strings. Each optional day needs
+        period, temperature and condition. Use the user's language. Never invent missing weather data.
+        Respect explicit format requests, unrelated uses of weather terms and unresolved tasks.
+        """;
     private const string SPORTS_REMINDER = """
 
-        For this request use the desktop sports card. Start with ```sports and put the answer in its summary,
-        including after a web search. Keep citations outside the JSON. Honor a different explicit user format,
-        a non-sports use of a term, clarification or an unresolved task.
+        For this request use the desktop sports card. Start with ```sports and put the answer in its summary.
+        If the user asks for a race timeline and split times are available, use ```timeline instead.
+        Map verified elapsed times to when, lap counts to label and distances to details.
+        If only the finish is known, use ```sports with the actual result and mention missing splits in summary.
+        Never invent splits, use a missing-data message as an event or silently substitute another year.
+        Keep citations outside the JSON. Honor other explicit formats, unrelated uses of sports terms,
+        requests for clarification and unresolved tasks.
         """;
     private const string CLOCK_CONVERSION_FORMAT = """
 

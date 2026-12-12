@@ -2,39 +2,59 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Focusable="False">
     <Border Style="{DynamicResource AnswerPanel}">
-        <StackPanel>
-            <TextBlock Text="{Binding Title}" Style="{DynamicResource AnswerHeading}"/>
-            <ItemsControl ItemsSource="{Binding Events}" Foreground="{DynamicResource Ink}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="1.1*"/><ColumnDefinition Width="36"/>
-                                <ColumnDefinition Width="4*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{Binding When}" TextWrapping="Wrap" Foreground="{DynamicResource Accent}"
-                                       FontWeight="SemiBold" Margin="0,6,0,10"/>
-                            <Rectangle Grid.Column="1" Width="2" Fill="{DynamicResource Outline}"/>
-                            <Ellipse Grid.Column="1" Width="14" Height="14" VerticalAlignment="Top" Margin="0,10,0,0"
-                                     Stroke="{DynamicResource Surface}" StrokeThickness="3" Fill="{DynamicResource Accent}"/>
-                            <StackPanel Grid.Column="2" Margin="0,6,0,10">
-                                <TextBlock Text="{Binding Label}" TextWrapping="Wrap" FontWeight="SemiBold"/>
-                                <TextBlock Text="{Binding Details}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding Details}" Value="{x:Null}">
-                                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                            </StackPanel>
-                        </Grid>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </StackPanel>
+        <DockPanel>
+            <Image x:Name="Athlete" DockPanel.Dock="Right" Width="115" Height="115" Margin="12,0,0,0"
+                   Visibility="Collapsed" VerticalAlignment="Top" RenderOptions.BitmapScalingMode="HighQuality"
+                   AutomationProperties.Name="SealBot athlete">
+                <Image.Source>
+                    <BitmapImage UriSource="/SealBot;component/Assets/SportsSeal.png" DecodePixelWidth="345"/>
+                </Image.Source>
+            </Image>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding Title}" Style="{DynamicResource AnswerHeading}"/>
+                <ItemsControl ItemsSource="{Binding Events}" Foreground="{DynamicResource Ink}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.6*"/><ColumnDefinition Width="36"/>
+                                    <ColumnDefinition Width="4*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding When}" TextWrapping="Wrap" Foreground="{DynamicResource Accent}"
+                                           FontWeight="SemiBold" Margin="0,6,0,10"/>
+                                <Rectangle Grid.Column="1" Width="2" Fill="{DynamicResource Outline}"/>
+                                <Ellipse Grid.Column="1" Width="14" Height="14" VerticalAlignment="Top" Margin="0,10,0,0"
+                                         Stroke="{DynamicResource Surface}" StrokeThickness="3" Fill="{DynamicResource Accent}"/>
+                                <StackPanel Grid.Column="2" Margin="0,6,0,10">
+                                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding Details}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Details}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding Note}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Note}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </DockPanel>
     </Border>
 </UserControl>

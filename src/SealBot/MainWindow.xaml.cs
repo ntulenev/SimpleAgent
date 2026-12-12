@@ -140,7 +140,7 @@ internal partial class MainWindow : Window
         await RunOperationAsync(async token =>
         {
             var answer = await Task.Run(() => _chat.SendAsync(text, paths, token), token);
-            AddMessage("SealBot", answer, MessageKind.Answer);
+            AddMessage("SealBot", answer, MessageKind.Answer, text);
         });
     }
 
@@ -320,7 +320,7 @@ internal partial class MainWindow : Window
         }
     }
 
-    private void AddMessage(string author, string message, MessageKind kind = MessageKind.Notice)
+    private void AddMessage(string author, string message, MessageKind kind = MessageKind.Notice, string question = "")
     {
         _hasMessages = true;
         UpdateConversationLayout();
@@ -332,7 +332,7 @@ internal partial class MainWindow : Window
             FrameworkElement view = kind == MessageKind.Error
                 ? new UnsolvedCard(new Unsolved(_connecting ? "Couldn't connect to MCP" : "Couldn't complete the task",
                     message, null))
-                : AnswerView.Create(message, out copyText);
+                : AnswerView.CreateForChat(message, question, out copyText);
             var header = new DockPanel();
             var copy = CopyButton(copyText);
             DockPanel.SetDock(copy, Dock.Right);

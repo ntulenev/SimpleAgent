@@ -11,6 +11,7 @@ public sealed partial class RunTests
     [Theory]
     [InlineData("Кто выиграл чемпионат мира по футболу?", true)]
     [InlineData("Explain tennis scoring", true)]
+    [InlineData("На Мальте щас проходит Backyard Ultra. Найди таймлайн прошлого года", true)]
     [InlineData("Транспорт в Таллине", false)]
     [InlineData("Check the weather", false)]
     public async Task ReinforcesSportsFormatOnlyForRelevantChatQuestionsAsync(string question, bool sports)
@@ -24,6 +25,38 @@ public sealed partial class RunTests
         string desktop = transport.Requests[0].GetProperty("instructions").GetString()!;
         Assert.Equal(sports, desktop.Contains(reminder, StringComparison.Ordinal));
         Assert.DoesNotContain("```sports", transport.Requests[1].GetProperty("instructions").GetString());
+    }
+
+    [Theory]
+    [InlineData("Мальта Backyard Ultra, таймлайн прошлого года")]
+    [InlineData("Who won the marathon last year?")]
+    public async Task AnchorsLastYearToLocalDateInChatAsync(string question)
+    {
+        var transport = new ScriptedHandler(Complete("chat", Message("Answer")));
+        using var session = new Session(transport);
+        await session.Runner.RunAsync(AgentTask.ForChat(question, [], null), default);
+        var input = transport.Requests[0].GetProperty("input");
+        Assert.Equal("user", input[0].GetProperty("role").GetString());
+        Assert.Equal(question, input[0].GetProperty("content").GetString());
+        Assert.Equal("developer", input[1].GetProperty("role").GetString());
+        Assert.Contains($"Last year means {DateTimeOffset.Now.Year - 1}.", input[1].GetProperty("content").GetString());
+    }
+
+    [Fact]
+    public async Task WeatherHintAndRelativeDatesSurviveToolCallsAsync()
+    {
+        var transport = new ScriptedHandler(Complete("tool", Call("a", ToolNames.CALCULATOR,
+            """{"operation":"multiply","left":1,"right":2}""")), Complete("answer", Message("Done")));
+        using var session = new Session(transport);
+        await session.Runner.RunAsync(AgentTask.ForChat("Какая погода в Таллине?", [], null), default);
+
+        Assert.Equal(2, transport.Requests.Count);
+        Assert.All(transport.Requests, request =>
+        {
+            string instructions = request.GetProperty("instructions").GetString()!;
+            Assert.Contains("For this weather request", instructions);
+            Assert.Contains("Local date:", instructions);
+        });
     }
 
     [Fact]
