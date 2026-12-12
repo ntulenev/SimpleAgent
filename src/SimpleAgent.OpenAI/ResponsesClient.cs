@@ -408,6 +408,8 @@ public sealed class ResponsesClient : IModelClient
         for the total. Use these blocks in place of a bullet list or a prose summary.
         For a chronological schedule, history or itinerary use ```timeline with 2–12 events in order.
         Shape: {"title":"…","events":[{"when":"09:00","label":"…","details":"…"}, …]}. Details are optional.
+        For a to-do list, packing list or checklist, use ```checklist with 1–15 short, actionable strings
+        without numbering or checkboxes. Shape: {"title":"…","items":["…","…"]}. Only include pending tasks.
         Close each block with ``` on its own line. Never use a widget for a strict text, code or number-only request.
         When clarification is needed and ask_user is available, call it to wait for the user's reply.
         Only the files and tools available on the current turn can be used.

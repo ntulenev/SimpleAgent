@@ -26,7 +26,7 @@ public sealed class AnswerViewTests
 
             [Источник](https://example.org)
             """;
-        AnswerView.Create(answer.ReplaceLineEndings("\r\n"), out string copy);
+        AnswerView.Create(answer.ReplaceLineEndings("\r\n"), out var copy);
         Assert.Equal("""
             **Данные**
 
@@ -40,7 +40,7 @@ public sealed class AnswerViewTests
             Всего → 6
 
             [Источник](https://example.org)
-            """.ReplaceLineEndings(), copy.ReplaceLineEndings());
+            """.ReplaceLineEndings(), copy().ReplaceLineEndings());
     });
 
     [Fact]

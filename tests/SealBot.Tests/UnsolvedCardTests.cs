@@ -17,7 +17,8 @@ public sealed class UnsolvedCardTests
             ```
 
             Найдено **42 заказа**.
-            """, out string text);
+            """, out var copy);
+        string text = copy();
         var block = Assert.IsType<BlockUIContainer>(answer.Document.Blocks.FirstBlock);
         var card = Assert.IsType<UnsolvedCard>(block.Child);
         Assert.Equal(Visibility.Visible, card.NextStep.Visibility);
