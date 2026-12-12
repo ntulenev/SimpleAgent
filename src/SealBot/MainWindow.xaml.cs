@@ -26,6 +26,16 @@ internal partial class MainWindow : Window
         Loaded += (_, _) => Composer.Focus();
     }
 
+    private void UseExample(object sender, RoutedEventArgs e)
+    {
+        if (Composer.Text.Length == 0 && sender is Button { Tag: string question })
+        {
+            Composer.Text = question;
+            Composer.SelectAll();
+            Composer.Focus();
+        }
+    }
+
     private async void SendClick(object sender, RoutedEventArgs e) => await SubmitAsync();
 
     private void StartNewChat(object sender, RoutedEventArgs e)
@@ -204,7 +214,9 @@ internal partial class MainWindow : Window
         Files.IsEnabled = !busy;
         LoadMcp.IsEnabled = !busy;
         Send.Visibility = Visible(!busy || waiting);
-        Send.Content = waiting ? "Reply ↑" : "Send ↑";
+        string action = waiting ? "Reply" : "Send";
+        Send.ToolTip = action + " (Enter)";
+        AutomationProperties.SetName(Send, action);
         Stop.Visibility = Visible(busy);
         Stop.IsEnabled = !stopping;
         NewChat.IsEnabled = !busy && !_closing;
@@ -231,6 +243,7 @@ internal partial class MainWindow : Window
         bool empty = string.IsNullOrWhiteSpace(Composer.Text);
         Send.IsEnabled = !empty && !Composer.IsReadOnly;
         Placeholder.Visibility = Visible(Composer.Text.Length == 0);
+        UpdateHints();
     }
 
     private void PickFiles(object sender, RoutedEventArgs e)
@@ -250,12 +263,14 @@ internal partial class MainWindow : Window
 
     private void ShowFiles()
     {
+        UpdateComposer();
         Files.Children.Clear();
         foreach (string path in _paths)
         {
             var chip = new Button
             {
-                Content = Path.GetFileName(path) + "   ×", ToolTip = "Remove " + path,
+                Content = new TextBlock { Text = Path.GetFileName(path) + "   ×", TextTrimming = TextTrimming.CharacterEllipsis },
+                MaxWidth = MAX_CHIP_WIDTH, ToolTip = "Remove " + path,
                 Margin = new Thickness(0, 0, 5, 6)
             };
             chip.SetResourceReference(BackgroundProperty, "Tint");
@@ -308,7 +323,10 @@ internal partial class MainWindow : Window
         _hasMessages = true;
         UpdateConversationLayout();
         var block = new StackPanel();
-        block.Children.Add(Label(author, user ? "Muted" : "Accent", true));
+        if (!user)
+        {
+            block.Children.Add(Label(author, author == "Error" ? "Error" : "Accent", true));
+        }
         block.Children.Add(new TextBox
         {
             Text = message, IsReadOnly = true, IsUndoEnabled = false, TextWrapping = TextWrapping.Wrap,
@@ -319,7 +337,7 @@ internal partial class MainWindow : Window
         {
             Child = block, HorizontalAlignment = user ? HorizontalAlignment.Right : HorizontalAlignment.Stretch,
             CornerRadius = _messageRadius,
-            MaxWidth = user ? MAX_BUBBLE_WIDTH : double.PositiveInfinity, Padding = _messagePadding,
+            MaxWidth = user ? MAX_BUBBLE_WIDTH : double.PositiveInfinity, Padding = user ? _messagePadding : default,
             Margin = _messageMargin
         };
         if (user)
@@ -327,6 +345,10 @@ internal partial class MainWindow : Window
             bubble.SetResourceReference(Border.BackgroundProperty, "Tint");
         }
         Transcript.Children.Add(bubble);
+        if (SystemParameters.ClientAreaAnimation && IsLoaded)
+        {
+            bubble.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, _fadeTime));
+        }
         TranscriptScroll.ScrollToEnd();
     }
 
@@ -367,6 +389,16 @@ internal partial class MainWindow : Window
             group.Visibility == Visibility.Visible);
         Welcome.Visibility = Visible(welcome);
         Activity.Visibility = Visible(!welcome);
+        WelcomeSpace.Height = welcome ? _welcomeSpace : new GridLength(0);
+        UpdateHints();
+    }
+
+    private void UpdateHints()
+    {
+        bool suggest = Welcome.Visibility == Visibility.Visible && Composer.Text.Length == 0 && _paths.Count == 0;
+        Examples.Visibility = Visible(suggest);
+        DraftHint.Visibility = Visible(!suggest && Welcome.Visibility == Visibility.Visible);
+        Shortcuts.Visibility = Visible(Welcome.Visibility != Visibility.Visible);
     }
 
     private static TextBlock Label(string text, string color, bool bold = false)
@@ -419,16 +451,19 @@ internal partial class MainWindow : Window
         }
     }
 
-    private const double MAX_BUBBLE_WIDTH = 620;
+    private const double MAX_BUBBLE_WIDTH = 570;
+    private const double MAX_CHIP_WIDTH = 260;
+    private static readonly Duration _fadeTime = TimeSpan.FromMilliseconds(160);
+    private static readonly GridLength _welcomeSpace = new(0.65, GridUnitType.Star);
     private const string SUN_GLYPH = "\uE706";
     private const string MOON_GLYPH = "\uE708";
     private const string MAXIMIZE_GLYPH = "\uE922";
     private const string RESTORE_GLYPH = "\uE923";
-    private static readonly CornerRadius _messageRadius = new(14);
-    private static readonly Thickness _messagePadding = new(14, 8, 14, 12);
-    private static readonly Thickness _messageMargin = new(0, 3, 0, 9);
+    private static readonly CornerRadius _messageRadius = new(17, 17, 5, 17);
+    private static readonly Thickness _messagePadding = new(16, 11, 16, 12);
+    private static readonly Thickness _messageMargin = new(0, 4, 0, 20);
     private static readonly Thickness _labelMargin = new(0, 3, 0, 4);
-    private static readonly Thickness _logMargin = new(14, 0, 14, 10);
+    private static readonly Thickness _logMargin = new(0, 0, 0, 12);
     private readonly List<string> _paths = [];
     private readonly List<RunLogBlock> _logGroups = [];
     private readonly Stopwatch _runClock = new();

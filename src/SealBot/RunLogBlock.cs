@@ -12,7 +12,9 @@ internal sealed class RunLogBlock : StackPanel
     {
         _trace.SetResourceReference(Control.BackgroundProperty, "Tint");
         _trace.SetResourceReference(Control.ForegroundProperty, "Ink");
-        Children.Add(_activity);
+        _timeline.SetResourceReference(Border.BorderBrushProperty, "Line");
+        _timeline.Child = _activity;
+        Children.Add(_timeline);
         Children.Add(_trace);
     }
 
@@ -22,8 +24,10 @@ internal sealed class RunLogBlock : StackPanel
         {
             var line = new TextBlock
             {
-                Text = RunTrace.Clean($"{label}  ·  {summary}"), TextWrapping = TextWrapping.Wrap, Margin = _lineMargin
+                FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = _lineMargin
             };
+            line.Inlines.Add(new System.Windows.Documents.Run(RunTrace.Clean(label)) { FontWeight = FontWeights.SemiBold });
+            line.Inlines.Add("   " + RunTrace.Clean(summary));
             line.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             _activity.Children.Add(line);
         }
@@ -38,12 +42,16 @@ internal sealed class RunLogBlock : StackPanel
 
     internal void Show(bool activity, bool trace)
     {
-        _activity.Visibility = activity ? Visibility.Visible : Visibility.Collapsed;
+        _timeline.Visibility = activity ? Visibility.Visible : Visibility.Collapsed;
         _trace.Visibility = trace ? Visibility.Visible : Visibility.Collapsed;
         Visibility = trace || (activity && _activity.Children.Count != 0) ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static readonly Thickness _lineMargin = new(0, 3, 0, 4);
+    private readonly Border _timeline = new()
+    {
+        BorderThickness = new Thickness(2, 0, 0, 0), Padding = new Thickness(14, 0, 0, 0)
+    };
     private readonly StackPanel _activity = new();
     private readonly TextBox _trace = new()
     {
