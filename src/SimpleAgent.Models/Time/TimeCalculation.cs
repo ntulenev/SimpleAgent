@@ -63,6 +63,9 @@ public sealed class TimeCalculation
         }
     }
 
+    /// <summary>Gets whether this calculation converts one instant between time zones.</summary>
+    public bool IsConversion => _elapsed is null;
+
     private readonly ZonedMoment _start;
     private readonly ZonedMoment _end;
     private readonly TimeSpan? _elapsed;
