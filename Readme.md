@@ -49,7 +49,9 @@ Start with an [example on the welcome screen](docs/sealbot-welcome.png) or write
 
 SealBot also renders headings, emphasis, lists, quotes, inline and fenced code, and HTTPS links. **Copy answer** keeps Markdown and replaces widgets with readable text. HTML stays inert and remote images are never fetched by the renderer.
 
-The model chooses the format. A combined question can yield only a total or a text summary. Ask explicitly for a chart or table when the format matters. Desktop instructions request fenced JSON blocks tagged `weather`, `result` or `bars`. SealBot checks the shape of each block and shows unsupported or incomplete data as code. The widgets display the agent’s results without making additional network requests. The CLI and exact-answer evaluations retain their own formats.
+When the main task remains unsolved, SealBot can show a [disappointed seal](docs/sealbot-unsolved.png) with the reason and a suggested next step. Partial findings stay in the answer. Execution errors also show this card. A clarification leaves the conversation open for your reply, and pressing **Stop** shows a cancellation message.
+
+The model chooses the format. A combined question can yield only a total or a text summary. Ask explicitly for a chart or table when the format matters. Desktop instructions request fenced JSON blocks tagged `weather`, `result`, `bars` or `unsolved`. SealBot checks the shape of each block and shows unsupported or incomplete data as code. The widgets display the agent’s results without making additional network requests. The CLI and exact-answer evaluations retain their own formats.
 
 ## Agent tools
 
@@ -1176,7 +1178,7 @@ Additional diagnostics check raw configuration access, logger dependencies and g
 
 ## Release history
 
-**v0.36.0** refreshes SealBot's light and dark themes, conversation layout and composer. Desktop answers support Markdown, weather forecasts with the seal presenter, calculations, unit conversions, comparison charts and copying. [Formatted answers](#formatted-answers)
+**v0.36.0** refreshes SealBot's light and dark themes, conversation layout and composer. Desktop answers support Markdown, forecasts with the seal presenter, calculations, unit conversions, comparison charts, unresolved task cards and copying. [Formatted answers](#formatted-answers)
 
 **v0.35.0** lets the agent try another web query or source, retry a failed hosted search, and ask for a missing source before continuing with the user's reply. [Clarification example](#let-the-agent-ask-for-clarification)
 
