@@ -409,6 +409,12 @@ public sealed class ResponsesClient : IModelClient
         Close each block with ``` on its own line. Never use a widget for a strict text, code or number-only request.
         When clarification is needed and ask_user is available, call it to wait for the user's reply.
         Only the files and tools available on the current turn can be used.
+        If the main task remains unsolved after available attempts and clarification, start the final answer
+        with a fenced ```unsolved block. Localize this JSON shape and describe the actual blocker:
+        {"title":"I couldn't verify the total","reason":"The file lacks prices.","next":"Attach the price list."}
+        Use a short title, a specific reason and an optional next step. Close with ``` on its own line.
+        Put verified partial findings and sources below it. Never use it for an interim error, an answer
+        that resolves the question, or a request for clarification. Respect explicit output requirements.
         """;
     private const string DISPLAY_FORMAT = " Use plain terminal text, with source URLs near the claims they support.";
     private const string EVALUATION_FORMAT =
