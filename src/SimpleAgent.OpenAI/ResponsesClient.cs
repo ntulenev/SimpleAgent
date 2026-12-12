@@ -157,7 +157,7 @@ public sealed class ResponsesClient : IModelClient
                 : "The last turn is reserved for the final answer. Answer earlier if you have sufficient evidence.";
         }
 
-        if (task.IsChat && continuation?.Outputs.Any(item => item.Time is { Elapsed: null }) == true)
+        if (task.IsChat && continuation?.Outputs.Any(item => item.Time?.IsConversion == true) == true)
         {
             return instructions + CHAT_FORMAT + CLOCK_CONVERSION_FORMAT;
         }
