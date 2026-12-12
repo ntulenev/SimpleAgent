@@ -410,9 +410,9 @@ public sealed class ResponsesClient : IModelClient
         When clarification is needed and ask_user is available, call it to wait for the user's reply.
         Only the files and tools available on the current turn can be used.
         If the main task remains unsolved after available attempts and clarification, start the final answer
-        with a fenced ```unsolved block. Localize this JSON shape and describe the actual blocker:
-        {"title":"I couldn't verify the total","reason":"The file lacks prices.","next":"Attach the price list."}
-        Use a short title, a specific reason and an optional next step. Close with ``` on its own line.
+        with a fenced ```unsolved block. JSON keys: "title" (short summary of what could not be done),
+        "reason" (specific blocker), "next" (optional actionable next step). Write every value, including
+        the title, in the user's language. Close with ``` on its own line.
         Put verified partial findings and sources below it. Never use it for an interim error, an answer
         that resolves the question, or a request for clarification. Respect explicit output requirements.
         """;

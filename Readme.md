@@ -2,9 +2,9 @@
 
 Use **SealBot**, the Windows desktop chat, or run the same .NET 10 agent from the **SimpleAgent CLI**. Both use the OpenAI Responses API and tools to answer questions about files and the web.
 
-![SealBot joins a duty roster to an employee directory and finds that Customer Support covered four weekend shifts.](docs/sealbot-desktop.gif)
+![SealBot presents a sample Berlin forecast with its weather reporter.](docs/sealbot-weather.png)
 
-To try the demo, attach both CSVs in SealBot and ask “Which department covered the most weekend shifts in December 2026?” The **Activity** view shows the agent matching employees across the two files. [Duty roster](examples/malta-duty-dec-2026/duty-roster.csv) · [Employee directory](examples/malta-duty-dec-2026/employees.csv)
+The screenshot uses sample weather data. For a [file analysis demo in the earlier UI](docs/sealbot-desktop.gif), attach both CSVs in SealBot and ask “Which department covered the most weekend shifts in December 2026?” The **Activity** view shows the agent matching employees across the two files. [Duty roster](examples/malta-duty-dec-2026/duty-roster.csv) · [Employee directory](examples/malta-duty-dec-2026/employees.csv)
 
 ## Run the desktop app or CLI
 
@@ -35,6 +35,23 @@ the API, including cached input and reasoning-token counts when available. Model
 total for the current message. Missing usage is marked as unreported. Switch views during or after a run.
 Open **MCP** to select a local JSON configuration and inspect the servers
 and tools discovered on its live connections. [MCP configuration examples](#connect-mcp-tools)
+
+### Formatted answers
+
+Start with an [example on the welcome screen](docs/sealbot-welcome.png) or write your own question. Selecting an example fills the composer so you can edit it before sending. You can ask in your own language.
+
+| Try asking | What SealBot can show |
+| --- | --- |
+| What’s the forecast for Berlin this weekend? | The weather presenter with a location, period, temperature, conditions and up to seven more periods. |
+| Convert 72 °F to Celsius. | A calculation card with the result, units and optional working. |
+| Show a bar chart of orders by branch. Berlin 42, Dresden 27, Hamburg 20. | A horizontal chart for two to ten nonnegative quantities in the same unit. |
+| Compare train and air travel in a table. | A Markdown table, also useful for mixed units or signed data. |
+
+SealBot also renders headings, emphasis, lists, quotes, inline and fenced code, and HTTPS links. **Copy answer** keeps Markdown and replaces widgets with readable text. HTML stays inert and remote images are never fetched by the renderer.
+
+When the main task remains unsolved, SealBot can show a [disappointed seal](docs/sealbot-unsolved.png) with the reason and a suggested next step. Partial findings stay in the answer. Execution errors also show this card. A clarification leaves the conversation open for your reply, and pressing **Stop** shows a cancellation message.
+
+The model chooses the format. A combined question can yield only a total or a text summary. Ask explicitly for a chart or table when the format matters. Desktop instructions request fenced JSON blocks tagged `weather`, `result`, `bars` or `unsolved`. SealBot checks the shape of each block and shows unsupported or incomplete data as code. The widgets display the agent’s results without making additional network requests. The CLI and exact-answer evaluations retain their own formats.
 
 ## Agent tools
 
@@ -1160,6 +1177,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.36.0** refreshes SealBot's light and dark themes, conversation layout and composer. Desktop answers support Markdown, forecasts with the seal presenter, calculations, unit conversions, comparison charts, unresolved task cards and copying. [Formatted answers](#formatted-answers)
 
 **v0.35.0** lets the agent try another web query or source, retry a failed hosted search, and ask for a missing source before continuing with the user's reply. [Clarification example](#let-the-agent-ask-for-clarification)
 
