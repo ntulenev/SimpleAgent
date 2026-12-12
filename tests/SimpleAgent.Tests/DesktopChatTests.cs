@@ -20,6 +20,8 @@ public sealed partial class RunTests
         string desktop = transport.Requests[0].GetProperty("instructions").GetString()!;
         Assert.Contains("Markdown", desktop);
         Assert.Contains("```weather", desktop);
+        Assert.Contains("```result", desktop);
+        Assert.Contains("```bars", desktop);
         Assert.DoesNotContain("plain terminal", desktop);
         Assert.DoesNotContain("in English", desktop);
         string terminal = transport.Requests[1].GetProperty("instructions").GetString()!;
