@@ -7,6 +7,43 @@ namespace SealBot.Tests;
 public sealed class AnswerViewTests
 {
     [Fact]
+    public Task CopiesReadableWidgetValuesAlongsideOriginalMarkdown() => OnDesktop(() =>
+    {
+        const string answer = """
+            **Данные**
+
+            ```weather
+            {"location":"Берлин","period":"Сегодня","temperature":"4 °C","condition":"Облачно"}
+            ```
+
+            ```bars
+            {"title":"Заказы","items":[{"label":"A","value":2},{"label":"B","value":4}]}
+            ```
+
+            ```result
+            {"label":"Всего","value":"6"}
+            ```
+
+            [Источник](https://example.org)
+            """;
+        AnswerView.Create(answer.ReplaceLineEndings("\r\n"), out string copy);
+        Assert.Equal("""
+            **Данные**
+
+            Берлин
+            Сегодня · 4 °C · Облачно
+
+            Заказы
+            A · 2
+            B · 4
+
+            Всего → 6
+
+            [Источник](https://example.org)
+            """.ReplaceLineEndings(), copy.ReplaceLineEndings());
+    });
+
+    [Fact]
     public Task DisplaysSelectableMarkdownUsingNativeDocumentElements() => OnDesktop(() =>
     {
         var view = AnswerView.Create("""
