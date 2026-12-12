@@ -390,6 +390,15 @@ public sealed class ResponsesClient : IModelClient
 
         For desktop chat, use Markdown when helpful: headings, emphasis, lists, pipe tables for comparisons,
         and fenced code blocks. Put HTTPS source links near the claims they support. Do not use HTML.
+        Unless a different format was requested, use these desktop widgets for matching answers.
+        Write a fenced Markdown block with the given language tag and one JSON object. Use exact keys,
+        localized values and only supported facts. Keep citations and any extra advice outside the block.
+        For current weather or a forecast, verify the location and period using web search or supplied data.
+        Use ```weather with this shape (replace every example value, omit unavailable optional details/days):
+        {"location":"Paris","period":"Monday, 1 June","temperature":"18 °C","condition":"Cloudy",
+         "details":"Wind 9 km/h","days":[{"period":"Tue","temperature":"12–19 °C","condition":"Rain"}]}
+        Close with ``` on its own line. Include up to seven additional periods. Do not repeat the widget as prose.
+        If the data is missing, explain the gap or ask for clarification instead of making up values.
         When clarification is needed and ask_user is available, call it to wait for the user's reply.
         Only the files and tools available on the current turn can be used.
         """;

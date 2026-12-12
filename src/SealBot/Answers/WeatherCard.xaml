@@ -1,0 +1,66 @@
+<UserControl x:Class="SealBot.Answers.WeatherCard" x:ClassModifier="internal"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Focusable="False"
+    Foreground="{DynamicResource Ink}" AutomationProperties.Name="{Binding Location}">
+    <UserControl.Resources>
+        <Style TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="Detail" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Margin" Value="0,4,0,0"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Details}" Value="{x:Null}">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+    <Border CornerRadius="18" Background="{DynamicResource Tint}" Padding="24,16,24,16">
+        <StackPanel>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,4,12,4">
+                    <TextBlock Text="{Binding Location}" FontSize="21" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding Period}" FontSize="14" Foreground="{DynamicResource Muted}"/>
+                    <TextBlock Text="{Binding Temperature}" FontSize="42" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                    <TextBlock Text="{Binding Condition}" FontSize="17" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding Details}" Style="{StaticResource Detail}"/>
+                </StackPanel>
+                <Image Grid.Column="1" Width="154" Height="154" RenderOptions.BitmapScalingMode="HighQuality"
+                       AutomationProperties.Name="SealBot weather presenter">
+                    <Image.Source>
+                        <BitmapImage UriSource="/SealBot;component/Assets/WeatherSeal.png" DecodePixelWidth="462"/>
+                    </Image.Source>
+                </Image>
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Days}" FontSize="15" Foreground="{DynamicResource Ink}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border BorderBrush="{DynamicResource Outline}" BorderThickness="0,1,0,0" Margin="0,10,0,0"
+                                Padding="0,10,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.1*"/><ColumnDefinition Width="2*"/>
+                                    <ColumnDefinition Width="1.1*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Period}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="1" Margin="10,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Condition}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Details}" Style="{StaticResource Detail}"/>
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="{Binding Temperature}" FontWeight="SemiBold"
+                                           TextAlignment="Right" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </Border>
+</UserControl>

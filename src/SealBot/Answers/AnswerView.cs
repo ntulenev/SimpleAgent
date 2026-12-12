@@ -80,7 +80,14 @@ internal static class AnswerView
 
     private static Block Code(CodeBlock code)
     {
-        var text = new Paragraph(new Run(code.Lines.ToString()))
+        string content = code.Lines.ToString();
+        if (code is FencedCodeBlock { ClosingFencedCharCount: > 0 } fence &&
+            AnswerWidget.Parse(fence.Info, content) is { } widget)
+        {
+            return new BlockUIContainer(widget);
+        }
+
+        var text = new Paragraph(new Run(content))
         {
             FontFamily = _mono, FontSize = CODE_SIZE, Padding = _codePadding
         };
