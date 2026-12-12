@@ -10,5 +10,6 @@
     <InternalsVisibleTo Include="SealBot.Tests" />
     <ProjectReference Include="../SimpleAgent/SimpleAgent.csproj" />
     <Resource Include="Assets/SealBot.png;Assets/SealBot.ico;Assets/WeatherSeal.png;Assets/SadSeal.png" />
+    <Resource Include="Assets/SportsSeal.png" />
   </ItemGroup>
 </Project>

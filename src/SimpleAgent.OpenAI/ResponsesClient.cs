@@ -162,6 +162,11 @@ public sealed class ResponsesClient : IModelClient
             return instructions + CHAT_FORMAT + CLOCK_CONVERSION_FORMAT;
         }
 
+        if (task.IsChat && _sportsTopic.IsMatch(task.Question))
+        {
+            return instructions + CHAT_FORMAT + SPORTS_REMINDER;
+        }
+
         return instructions + (task.AnswerOnly ? EVALUATION_FORMAT : task.IsChat ? CHAT_FORMAT : DISPLAY_FORMAT);
     }
 
@@ -309,6 +314,11 @@ public sealed class ResponsesClient : IModelClient
     private static readonly Regex _documentLink = new(
         """https://[^/\s<>"']+/[^\s<>"'?#]*\.(?:pdf|csv|xlsx)(?=[?#\s)\]>"',;!]|\.(?:\s|$)|$)""",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex _sportsTopic = new(
+        @"\b(?:sports?|football|soccer|tennis|hockey|basketball|volleyball|baseball|rugby|cricket|boxing|olympics|" +
+        @"nba|nhl|fifa|uefa|нхл|нба|фифа|уефа|(?:спорт|футбол|теннис|хокке|баскетбол|волейбол|биатлон|офсайд|" +
+        @"олимпиад|чемпионат|матч|турнир|марафон)\p{IsCyrillic}*)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
     private const string TERMINAL_LANGUAGE = "Answer the user's task concisely in English ";
     private const string CHAT_LANGUAGE = "Answer concisely in the user's language ";
     private const string ANSWER_INSTRUCTIONS = """
@@ -436,6 +446,30 @@ public sealed class ResponsesClient : IModelClient
         the title, in the user's language. Close with ``` on its own line.
         Put verified partial findings and sources below it. Never use it for an interim error, an answer
         that resolves the question, or a request for clarification. Respect explicit output requirements.
+
+        Desktop sports format (all languages): if the topic is a sport, a team, an athlete, an event,
+        a rule or a record, the FIRST line of a successful answer must be ```sports. This takes priority
+        over other widgets and plain explanations. A request to be brief still requires a sports card.
+        Respect explicit requests for a different format. Verify current facts with web search or supplied
+        evidence. Never invent results. Use the user's language for ALL field values, including sport.
+        For a rule, definition or athlete profile, follow this example:
+        ```sports
+        {"sport":"Теннис","title":"Счёт в гейме","summary":"За первые три выигранных очка дают 15, 30 и 40."}
+        ```
+        For matches, fixtures and statistics include the date and status where relevant. Example:
+        ```sports
+        {"sport":"Football","title":"North vs South","result":"2 : 1","summary":"Cup final, 12 May 2025",
+         "facts":[{"label":"Half-time","value":"1 : 1"}]}
+        ```
+        Require sport, title and summary. Omit result unless there is a known score, time or key figure
+        (32 characters max). The facts array is optional, up to 6 label/value pairs. Use single-line strings
+        of at most 120 characters each (summary up to 480). Put sources and any further explanation below the card.
+        """;
+    private const string SPORTS_REMINDER = """
+
+        For this request use the desktop sports card. Start with ```sports and put the answer in its summary,
+        including after a web search. Keep citations outside the JSON. Honor a different explicit user format,
+        a non-sports use of a term, clarification or an unresolved task.
         """;
     private const string CLOCK_CONVERSION_FORMAT = """
 
