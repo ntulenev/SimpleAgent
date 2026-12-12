@@ -13,6 +13,7 @@
     <Project Path="src/SimpleAgent/SimpleAgent.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/SealBot.Tests/SealBot.Tests.csproj" />
     <Project Path="tests/SimpleAgent.Tests/SimpleAgent.Tests.csproj" />
   </Folder>
 </Solution>

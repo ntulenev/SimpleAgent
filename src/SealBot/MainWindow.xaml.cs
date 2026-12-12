@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
+using SealBot.Answers;
 
 namespace SealBot;
 
@@ -138,7 +139,7 @@ internal partial class MainWindow : Window
         await RunOperationAsync(async token =>
         {
             var answer = await Task.Run(() => _chat.SendAsync(text, paths, token), token);
-            AddMessage("SealBot", answer, false);
+            AddMessage("SealBot", answer, false, formatted: true);
         });
     }
 
@@ -318,7 +319,7 @@ internal partial class MainWindow : Window
         }
     }
 
-    private void AddMessage(string author, string message, bool user)
+    private void AddMessage(string author, string message, bool user, bool formatted = false)
     {
         _hasMessages = true;
         UpdateConversationLayout();
@@ -327,7 +328,7 @@ internal partial class MainWindow : Window
         {
             block.Children.Add(Label(author, author == "Error" ? "Error" : "Accent", true));
         }
-        block.Children.Add(new TextBox
+        block.Children.Add(formatted ? AnswerView.Create(message) : new TextBox
         {
             Text = message, IsReadOnly = true, IsUndoEnabled = false, TextWrapping = TextWrapping.Wrap,
             BorderThickness = new Thickness(0), Background = Brushes.Transparent,

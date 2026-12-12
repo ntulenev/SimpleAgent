@@ -9,6 +9,24 @@ namespace SimpleAgent.Tests;
 public sealed partial class RunTests
 {
     [Fact]
+    public async Task OnlyDesktopRequestsUseRichAnswersAsync()
+    {
+        var transport = new ScriptedHandler(Complete("chat", Message("**42**")), Complete("cli", Message("42")));
+        using var session = new Session(transport);
+        var result = await session.Runner.RunAsync(AgentTask.ForChat("Result?", [], null), default);
+        await session.Runner.RunAsync(new AgentTask("Result?", false, null), default);
+
+        Assert.Equal("**42**", result.Answer);
+        string desktop = transport.Requests[0].GetProperty("instructions").GetString()!;
+        Assert.Contains("Markdown", desktop);
+        Assert.DoesNotContain("plain terminal", desktop);
+        Assert.DoesNotContain("in English", desktop);
+        string terminal = transport.Requests[1].GetProperty("instructions").GetString()!;
+        Assert.Contains("plain terminal", terminal);
+        Assert.DoesNotContain("Markdown", terminal);
+    }
+
+    [Fact]
     public async Task JoinsTwoAttachedCsvSheetsEvenAfterSwitchingTheActiveFileAsync()
     {
         var duties = Attachment.FromSheets("duties.csv", [new TableSheet("CSV", [["Day", "Name"], ["Sat", "Ada"]])]);
