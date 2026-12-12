@@ -417,6 +417,9 @@ public sealed class ResponsesClient : IModelClient
         For a line chart or changes over 2–8 equally spaced periods, prefer ```trend to bars, even for
         signed data. Use the same JSON shape as bars with short period labels in chronological order.
         Show one series per chart and never fill missing values with zero.
+        For pros and cons of one option use ```tradeoffs. Localize both column headings. Use 1–6 concise
+        strings per side. Shape: {"title":"…","prosTitle":"…","pros":["…"],"consTitle":"…","cons":["…"]}.
+        When only one side is known, use prose instead of inventing arguments.
         Close each block with ``` on its own line. Never use a widget for a strict text, code or number-only request.
         When clarification is needed and ask_user is available, call it to wait for the user's reply.
         Only the files and tools available on the current turn can be used.

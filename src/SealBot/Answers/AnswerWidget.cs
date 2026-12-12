@@ -26,6 +26,7 @@ internal static class AnswerWidget
                 "checklist" when Read<Checklist>(content) is { IsValid: true } checklist => new ChecklistCard(checklist),
                 "clocks" when Read<Clocks>(content) is { IsValid: true } clocks => ClocksCard.Create(clocks),
                 "trend" when Read<Trend>(content) is { IsValid: true } trend => new TrendCard(trend),
+                "tradeoffs" when Read<Tradeoffs>(content) is { IsValid: true } tradeoffs => new TradeoffsCard(tradeoffs),
                 _ => null
             };
         }
