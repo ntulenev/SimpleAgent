@@ -24,6 +24,7 @@ internal static class AnswerWidget
                 "unsolved" when Read<Unsolved>(content) is { IsValid: true } issue => new UnsolvedCard(issue),
                 "timeline" when Read<Timeline>(content) is { IsValid: true } timeline => new TimelineCard(timeline),
                 "checklist" when Read<Checklist>(content) is { IsValid: true } checklist => new ChecklistCard(checklist),
+                "clocks" when Read<Clocks>(content) is { IsValid: true } clocks => ClocksCard.Create(clocks),
                 _ => null
             };
         }
