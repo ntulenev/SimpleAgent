@@ -51,7 +51,7 @@ Start with an [example on the welcome screen](docs/sealbot-welcome.png) or write
 | Convert 72 °F to Celsius. | A calculation card with the result, units and optional working. |
 | Show a bar chart of orders by branch. Berlin 42, Dresden 27, Hamburg 20. | A horizontal chart for two to ten nonnegative quantities in the same unit. |
 | Compare train and air travel in a table. | A Markdown table, also useful for mixed units or signed data. |
-| Arrange breakfast at 9, a team meeting at 10 and a walk at 14 in a timeline. | A [timeline](docs/sealbot-timeline.png) with 2–12 events and optional notes. |
+| Arrange breakfast at 9, a team meeting at 10 and a walk at 14 in a timeline. | A [timeline](docs/sealbot-timeline.png) with 1–12 events and optional notes. |
 | Make a checklist for a day trip. | A [checklist](docs/sealbot-checklist.png) with up to 15 tasks and a progress indicator. |
 | At 20:30 in Berlin on 12 December 2026, what time is it in Tokyo and New York? | [City clocks](docs/sealbot-clocks.png) showing one instant in 2–6 places, including each local date and UTC offset. |
 | Plot the monthly balance in euros from January to June. −340, 70, 260, 150, 505, 720. | A [line chart](docs/sealbot-trend.png) with exact values for 2–8 equally spaced periods, including negative values. |
@@ -66,6 +66,8 @@ SealBot also renders headings, emphasis, lists, quotes, inline and fenced code, 
 When the main task remains unsolved, SealBot can show a [disappointed seal](docs/sealbot-unsolved.png) with the reason and a suggested next step. Partial findings stay in the answer. Execution errors also show this card. A clarification leaves the conversation open for your reply, and pressing **Stop** shows a cancellation message.
 
 Sports cards also cover rules, athletes and fixtures. A card can show up to six supporting facts. The score or key number is optional, so a scheduled match can show its date and venue without a result.
+
+SealBot recognizes common English and Russian sports and weather questions. A race timeline can show just the finish if no other splits are available. When the model replies in prose, SealBot keeps the text and links beside the athlete or weather presenter. Ask for plain text to skip this layout.
 
 The model chooses the format. A combined question can yield only a total or a text summary. Ask explicitly for a chart or table when the format matters. Desktop instructions request fenced JSON blocks tagged `weather`, `sports`, `result`, `bars`, `unsolved`, `timeline`, `checklist`, `clocks`, `trend` or `tradeoffs`. SealBot checks the shape of each block and shows unsupported or incomplete data as code. The widgets display the agent’s results without making additional network requests. The CLI and exact-answer evaluations retain their own formats.
 
@@ -1193,6 +1195,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.38.1** improves automatic sports and weather cards and displays single-event race timelines in SealBot.
 
 **v0.38.0** adds a [sports card](docs/sealbot-sports.png) for scores, schedules, rules and athlete profiles in SealBot.
 

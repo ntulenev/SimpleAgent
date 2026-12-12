@@ -1,13 +1,14 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Windows;
+using SimpleAgent.Models.Runs;
 
 namespace SealBot.Answers;
 
 /// <summary>Accepts a small set of typed data blocks. Unknown or invalid blocks stay readable as code.</summary>
 internal static class AnswerWidget
 {
-    internal static FrameworkElement? Parse(string? kind, string content)
+    internal static FrameworkElement? Parse(string? kind, string content, DesktopTopic topic = DesktopTopic.Default)
     {
         if (content.Length > MAX_WIDGET_LENGTH)
         {
@@ -16,7 +17,16 @@ internal static class AnswerWidget
 
         try
         {
-            return kind?.ToLowerInvariant() switch
+            string? tag = kind?.Trim().ToLowerInvariant();
+            if (topic != DesktopTopic.Default && tag is null or "" or "json")
+            {
+                tag = topic == DesktopTopic.Weather ? "weather" : "sports";
+            }
+            if (tag == "sports")
+            {
+                tag = SportsTag(content);
+            }
+            return tag switch
             {
                 "weather" when Read<Weather>(content) is { IsValid: true } weather => new WeatherCard(weather),
                 "sports" when Read<SportsBrief>(content) is { IsValid: true } sports => new SportsCard(sports),
@@ -35,6 +45,13 @@ internal static class AnswerWidget
         {
             return null;
         }
+    }
+
+    private static string SportsTag(string content)
+    {
+        using var document = JsonDocument.Parse(content);
+        return document.RootElement.ValueKind == JsonValueKind.Object &&
+            document.RootElement.TryGetProperty("events", out _) ? "timeline" : "sports";
     }
 
     internal static bool IsLabel(string? text) => IsSingleLine(text, MAX_LABEL_LENGTH);

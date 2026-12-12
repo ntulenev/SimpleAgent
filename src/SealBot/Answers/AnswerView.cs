@@ -9,6 +9,7 @@ using System.Windows.Media;
 using Markdig;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
+using SimpleAgent.Models.Runs;
 using Md = Markdig.Extensions.Tables;
 using Block = System.Windows.Documents.Block;
 using Inline = System.Windows.Documents.Inline;
@@ -20,14 +21,29 @@ internal static class AnswerView
 {
     internal static RichTextBox Create(string answer) => Create(answer, out _);
 
-    internal static RichTextBox Create(string answer, out Func<string> copyText)
+    internal static RichTextBox Create(string answer, out Func<string> copyText) =>
+        Render(answer, DesktopTopic.Default, out copyText, out _);
+
+    /// <summary>Keeps the original Markdown when the model gives prose instead of a structured card.</summary>
+    /// <param name="answer">The model's complete answer.</param>
+    /// <param name="question">The message that prompted the answer.</param>
+    /// <param name="copyText">Returns plain widget values and preserves surrounding Markdown.</param>
+    internal static FrameworkElement CreateForChat(string answer, string question, out Func<string> copyText)
+    {
+        var topic = DesktopTopics.Detect(question);
+        var view = Render(answer, topic, out copyText, out bool decorate);
+        return decorate ? new TopicCard(topic, view) : view;
+    }
+
+    private static RichTextBox Render(string answer, DesktopTopic topic, out Func<string> copyText, out bool decorate)
     {
         var document = new FlowDocument { PagePadding = default };
         copyText = () => answer;
+        decorate = false;
         try
         {
             var markdown = Markdown.Parse(answer, _pipeline);
-            AppendBlocks(document.Blocks, markdown);
+            AppendBlocks(document.Blocks, markdown, topic);
             var widgets = markdown.Zip(document.Blocks)
                 .Where(pair => pair.Second is BlockUIContainer)
                 .Select(pair => (pair.First.Span, ((BlockUIContainer)pair.Second).Child))
@@ -39,6 +55,12 @@ internal static class AnswerView
             if (document.Blocks.Count == 0)
             {
                 document.Blocks.Add(new Paragraph(new Run(answer)));
+            }
+            decorate = topic != DesktopTopic.Default && widgets.Length == 0 && markdown.Count > 0
+                && !markdown.Any(block => block is CodeBlock or Md.Table);
+            if (topic == DesktopTopic.Sports && widgets is [(_, TimelineCard timeline)])
+            {
+                timeline.ShowAthlete();
             }
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or FormatException)
@@ -70,13 +92,14 @@ internal static class AnswerView
         return text.ToString();
     }
 
-    private static void AppendBlocks(BlockCollection blocks, ContainerBlock container)
+    private static void AppendBlocks(BlockCollection blocks, ContainerBlock container,
+        DesktopTopic topic = DesktopTopic.Default)
     {
         foreach (var source in container)
         {
             Block block = source switch
             {
-                CodeBlock code => Code(code),
+                CodeBlock code => Code(code, topic),
                 ListBlock list => List(list),
                 Md.Table table => Table(table),
                 QuoteBlock quote => Quote(quote),
@@ -104,11 +127,11 @@ internal static class AnswerView
         return paragraph;
     }
 
-    private static Block Code(CodeBlock code)
+    private static Block Code(CodeBlock code, DesktopTopic topic)
     {
         string content = code.Lines.ToString();
         if (code is FencedCodeBlock { Parent: MarkdownDocument, ClosingFencedCharCount: > 0 } fence &&
-            AnswerWidget.Parse(fence.Info, content) is { } widget)
+            AnswerWidget.Parse(fence.Info, content, topic) is { } widget)
         {
             return new BlockUIContainer(widget);
         }

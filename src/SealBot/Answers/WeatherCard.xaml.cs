@@ -23,8 +23,8 @@ internal class Forecast
 {
     internal bool IsComplete => AnswerWidget.IsLabel(Period) && AnswerWidget.IsLabel(Condition)
         && AnswerWidget.IsLabel(Temperature) && Temperature.Any(char.IsDigit)
-        && Temperature.TrimEnd()[^1] is 'C' or 'F' or 'c' or 'f'
-        && (Details is null || AnswerWidget.IsLabel(Details));
+        && Temperature.TrimEnd()[^1] is 'C' or 'F' or 'c' or 'f' or 'С' or 'с'
+        && (Details is null || AnswerWidget.IsSingleLine(Details, MAX_DETAILS_LENGTH));
 
     /// <summary>Gets the local date or time represented by this reading.</summary>
     public required string Period { get; init; }
@@ -34,6 +34,8 @@ internal class Forecast
     public required string Condition { get; init; }
     /// <summary>Gets supporting observations such as wind or precipitation.</summary>
     public string? Details { get; init; }
+
+    private const int MAX_DETAILS_LENGTH = 240;
 }
 
 /// <summary>Weather for a named location with optional details and later periods.</summary>
