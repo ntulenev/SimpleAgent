@@ -46,12 +46,21 @@ Start with an [example on the welcome screen](docs/sealbot-welcome.png) or write
 | Convert 72 °F to Celsius. | A calculation card with the result, units and optional working. |
 | Show a bar chart of orders by branch. Berlin 42, Dresden 27, Hamburg 20. | A horizontal chart for two to ten nonnegative quantities in the same unit. |
 | Compare train and air travel in a table. | A Markdown table, also useful for mixed units or signed data. |
+| Arrange breakfast at 9, a team meeting at 10 and a walk at 14 in a timeline. | A [timeline](docs/sealbot-timeline.png) with 2–12 events and optional notes. |
+| Make a checklist for a day trip. | A [checklist](docs/sealbot-checklist.png) with up to 15 tasks and a progress indicator. |
+| At 20:30 in Berlin on 12 December 2026, what time is it in Tokyo and New York? | [City clocks](docs/sealbot-clocks.png) showing one instant in 2–6 places, including each local date and UTC offset. |
+| Plot the monthly balance in euros from January to June. −340, 70, 260, 150, 505, 720. | A [line chart](docs/sealbot-trend.png) with exact values for 2–8 equally spaced periods, including negative values. |
+| What are the pros and cons of working from home? | A [side-by-side comparison](docs/sealbot-tradeoffs.png) with up to six points on each side. |
+
+Tick items in the conversation as you finish them. The progress bar and **Copy answer** reflect the current selections. Checkmarks stay in the local conversation until you clear it or close SealBot. They do not send a new request to the model.
+
+The city clocks show the requested instant. SealBot calculates all destinations from the first city's timestamp and the system time-zone rules. When a local hour repeats at the end of daylight saving time, specify the UTC offset to disambiguate it.
 
 SealBot also renders headings, emphasis, lists, quotes, inline and fenced code, and HTTPS links. **Copy answer** keeps Markdown and replaces widgets with readable text. HTML stays inert and remote images are never fetched by the renderer.
 
 When the main task remains unsolved, SealBot can show a [disappointed seal](docs/sealbot-unsolved.png) with the reason and a suggested next step. Partial findings stay in the answer. Execution errors also show this card. A clarification leaves the conversation open for your reply, and pressing **Stop** shows a cancellation message.
 
-The model chooses the format. A combined question can yield only a total or a text summary. Ask explicitly for a chart or table when the format matters. Desktop instructions request fenced JSON blocks tagged `weather`, `result`, `bars` or `unsolved`. SealBot checks the shape of each block and shows unsupported or incomplete data as code. The widgets display the agent’s results without making additional network requests. The CLI and exact-answer evaluations retain their own formats.
+The model chooses the format. A combined question can yield only a total or a text summary. Ask explicitly for a chart or table when the format matters. Desktop instructions request fenced JSON blocks tagged `weather`, `result`, `bars`, `unsolved`, `timeline`, `checklist`, `clocks`, `trend` or `tradeoffs`. SealBot checks the shape of each block and shows unsupported or incomplete data as code. The widgets display the agent’s results without making additional network requests. The CLI and exact-answer evaluations retain their own formats.
 
 ## Agent tools
 
@@ -1177,6 +1186,8 @@ Shared MSBuild imports enable XML documentation and attach error-level Roslyn ch
 Additional diagnostics check raw configuration access, logger dependencies and guards, method and field order, and unnamed behavioral literals. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE`. Naming violations fail the build. The analyzer bootstraps itself so its own source receives the checks. The PowerShell verification script compiles temporary ordinary and test projects to exercise the actual build rules.
 
 ## Release history
+
+**v0.37.0** adds timelines, interactive checklists, city clocks, line charts and pros and cons to desktop answers. [Try the five formats](#formatted-answers)
 
 **v0.36.0** refreshes SealBot's light and dark themes, conversation layout and composer. Desktop answers support Markdown, forecasts with the seal presenter, calculations, unit conversions, comparison charts, unresolved task cards and copying. [Formatted answers](#formatted-answers)
 
