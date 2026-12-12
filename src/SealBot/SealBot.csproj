@@ -6,6 +6,8 @@
     <ApplicationIcon>Assets/SealBot.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Markdig" />
+    <InternalsVisibleTo Include="SealBot.Tests" />
     <ProjectReference Include="../SimpleAgent/SimpleAgent.csproj" />
     <Resource Include="Assets/SealBot.png;Assets/SealBot.ico" />
   </ItemGroup>
