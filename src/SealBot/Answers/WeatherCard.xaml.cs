@@ -1,3 +1,4 @@
+using System.Windows.Automation;
 using System.Windows.Controls;
 
 namespace SealBot.Answers;
@@ -9,6 +10,11 @@ internal partial class WeatherCard : UserControl
     {
         InitializeComponent();
         DataContext = weather;
+        var periods = new Forecast[] { weather }.Concat(weather.Days ?? []);
+        AutomationProperties.SetName(this, weather.Location + Environment.NewLine +
+            string.Join(Environment.NewLine, periods.Select(day =>
+                $"{day.Period} · {day.Temperature} · {day.Condition}" +
+                (day.Details is null ? string.Empty : $" · {day.Details}"))));
     }
 }
 

@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Text;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
@@ -16,12 +18,17 @@ namespace SealBot.Answers;
 /// <summary>Renders assistant Markdown as a selectable document using only native, known WPF elements.</summary>
 internal static class AnswerView
 {
-    internal static RichTextBox Create(string answer)
+    internal static RichTextBox Create(string answer) => Create(answer, out _);
+
+    internal static RichTextBox Create(string answer, out string copyText)
     {
         var document = new FlowDocument { PagePadding = default };
+        copyText = answer;
         try
         {
-            AppendBlocks(document.Blocks, Markdown.Parse(answer, _pipeline));
+            var markdown = Markdown.Parse(answer, _pipeline);
+            AppendBlocks(document.Blocks, markdown);
+            copyText = CopyText(answer, markdown, document);
             if (document.Blocks.Count == 0)
             {
                 document.Blocks.Add(new Paragraph(new Run(answer)));
@@ -42,6 +49,21 @@ internal static class AnswerView
         view.SetResourceReference(Control.ForegroundProperty, "Ink");
         view.SetResourceReference(RichTextBox.SelectionBrushProperty, "Accent");
         return view;
+    }
+
+    private static string CopyText(string original, MarkdownDocument markdown, FlowDocument document)
+    {
+        // Keep links, source code and table syntax intact. Only replace rendered data blocks.
+        var text = new StringBuilder(original);
+        foreach (var (source, block) in markdown.Zip(document.Blocks).Reverse())
+        {
+            if (block is BlockUIContainer widget)
+            {
+                text.Remove(source.Span.Start, source.Span.Length);
+                text.Insert(source.Span.Start, AutomationProperties.GetName(widget.Child));
+            }
+        }
+        return text.ToString();
     }
 
     private static void AppendBlocks(BlockCollection blocks, ContainerBlock container)
@@ -81,7 +103,7 @@ internal static class AnswerView
     private static Block Code(CodeBlock code)
     {
         string content = code.Lines.ToString();
-        if (code is FencedCodeBlock { ClosingFencedCharCount: > 0 } fence &&
+        if (code is FencedCodeBlock { Parent: MarkdownDocument, ClosingFencedCharCount: > 0 } fence &&
             AnswerWidget.Parse(fence.Info, content) is { } widget)
         {
             return new BlockUIContainer(widget);

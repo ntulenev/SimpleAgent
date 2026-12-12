@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -324,16 +325,29 @@ internal partial class MainWindow : Window
         _hasMessages = true;
         UpdateConversationLayout();
         var block = new StackPanel();
-        if (!user)
+        if (formatted)
         {
-            block.Children.Add(Label(author, author == "Error" ? "Error" : "Accent", true));
+            var view = AnswerView.Create(message, out string copyText);
+            var header = new DockPanel();
+            var copy = CopyButton(copyText);
+            DockPanel.SetDock(copy, Dock.Right);
+            header.Children.Add(copy);
+            header.Children.Add(Label(author, "Accent", true));
+            block.Children.Add(header);
+            block.Children.Add(view);
         }
-        block.Children.Add(formatted ? AnswerView.Create(message) : new TextBox
+        else
         {
-            Text = message, IsReadOnly = true, IsUndoEnabled = false, TextWrapping = TextWrapping.Wrap,
-            BorderThickness = new Thickness(0), Background = Brushes.Transparent,
-            Padding = new Thickness(0), FontSize = 16
-        });
+            if (!user)
+            {
+                block.Children.Add(Label(author, author == "Error" ? "Error" : "Accent", true));
+            }
+            block.Children.Add(new TextBox
+            {
+                Text = message, IsReadOnly = true, IsUndoEnabled = false, TextWrapping = TextWrapping.Wrap,
+                BorderThickness = default, Background = Brushes.Transparent, Padding = default, FontSize = 16
+            });
+        }
         var bubble = new Border
         {
             Child = block, HorizontalAlignment = user ? HorizontalAlignment.Right : HorizontalAlignment.Stretch,
@@ -351,6 +365,32 @@ internal partial class MainWindow : Window
             bubble.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, _fadeTime));
         }
         TranscriptScroll.ScrollToEnd();
+    }
+
+    private static Button CopyButton(string text)
+    {
+        var button = new Button
+        {
+            Content = COPY_GLYPH, FontFamily = new FontFamily("Segoe MDL2 Assets"),
+            Padding = _copyPadding, ToolTip = "Copy answer"
+        };
+        AutomationProperties.SetName(button, "Copy answer");
+        button.SetResourceReference(ForegroundProperty, "Muted");
+        button.Click += async (_, _) =>
+        {
+            try
+            {
+                Clipboard.SetText(text);
+                button.Content = COPIED_GLYPH;
+                await Task.Delay(_copyFeedback);
+                button.Content = COPY_GLYPH;
+            }
+            catch (ExternalException ex)
+            {
+                MessageBox.Show(ex.Message, "Copy answer", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        };
+        return button;
     }
 
     private void AddDetail(string label, string? summary, string description)
@@ -454,6 +494,10 @@ internal partial class MainWindow : Window
 
     private const double MAX_BUBBLE_WIDTH = 570;
     private const double MAX_CHIP_WIDTH = 260;
+    private const string COPY_GLYPH = "\uE8C8";
+    private const string COPIED_GLYPH = "\uE73E";
+    private static readonly Thickness _copyPadding = new(7, 5, 7, 5);
+    private static readonly TimeSpan _copyFeedback = TimeSpan.FromSeconds(1.5);
     private static readonly Duration _fadeTime = TimeSpan.FromMilliseconds(160);
     private static readonly GridLength _welcomeSpace = new(0.65, GridUnitType.Star);
     private const string SUN_GLYPH = "\uE706";

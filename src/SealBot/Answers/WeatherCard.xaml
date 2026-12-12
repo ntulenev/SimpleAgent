@@ -1,7 +1,7 @@
 <UserControl x:Class="SealBot.Answers.WeatherCard" x:ClassModifier="internal"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Focusable="False"
-    Foreground="{DynamicResource Ink}" AutomationProperties.Name="{Binding Location}">
+    Foreground="{DynamicResource Ink}">
     <UserControl.Resources>
         <Style TargetType="TextBlock">
             <Setter Property="TextWrapping" Value="Wrap"/>
