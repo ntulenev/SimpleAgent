@@ -9,6 +9,21 @@ namespace SimpleAgent.Tests;
 public sealed partial class RunTests
 {
     [Fact]
+    public async Task ResolvedConversionPrioritizesClocksOverAnEventTimelineAsync()
+    {
+        const string args = """
+            {"operation":"convert","start":"2026-12-12T20:30","start_zone":"Europe/Berlin",
+             "end":null,"end_zone":"Asia/Tokyo"}
+            """;
+        var transport = new ScriptedHandler(Complete("convert", Call("time", ToolNames.DATE_MATH, args)),
+            Complete("answer", Message("04:30")));
+        using var session = new Session(transport);
+        await session.Runner.RunAsync(AgentTask.ForChat("What time in Tokyo?", [], null), default);
+        Assert.DoesNotContain("never timeline", transport.Requests[0].GetProperty("instructions").GetString());
+        Assert.Contains("never timeline", transport.Requests[1].GetProperty("instructions").GetString());
+    }
+
+    [Fact]
     public async Task OnlyDesktopRequestsUseRichAnswersAsync()
     {
         var transport = new ScriptedHandler(Complete("chat", Message("**42**")), Complete("cli", Message("42")));

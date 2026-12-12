@@ -157,6 +157,11 @@ public sealed class ResponsesClient : IModelClient
                 : "The last turn is reserved for the final answer. Answer earlier if you have sufficient evidence.";
         }
 
+        if (task.IsChat && continuation?.Outputs.Any(item => item.Time is { Elapsed: null }) == true)
+        {
+            return instructions + CHAT_FORMAT + CLOCK_CONVERSION_FORMAT;
+        }
+
         return instructions + (task.AnswerOnly ? EVALUATION_FORMAT : task.IsChat ? CHAT_FORMAT : DISPLAY_FORMAT);
     }
 
@@ -406,13 +411,15 @@ public sealed class ResponsesClient : IModelClient
         Include the common unit in the title. For signed category data or mixed units use a Markdown table instead.
         For a comparison and a total together, always send two blocks: bars for the categories, then result
         for the total. Use these blocks in place of a bullet list or a prose summary.
-        For a chronological schedule, history or itinerary use ```timeline with 2–12 events in order.
-        Shape: {"title":"…","events":[{"when":"09:00","label":"…","details":"…"}, …]}. Details are optional.
+        For 2–12 distinct events in chronological order use ```timeline. Each event needs when and label.
+        Example: {"title":"…","events":[{"when":"09:00","label":"…","details":"…"},{"when":"10:00","label":"…"}]}
         For a to-do list, packing list or checklist, use ```checklist with 1–15 short, actionable strings
         without numbering or checkboxes. Shape: {"title":"…","items":["…","…"]}. Only include pending tasks.
         For a time-zone conversion use ```clocks after date_math. Supply the source local ISO timestamp
         (yyyy-MM-ddTHH:mm[:ss], include offset for repeated hours) and 2–6 cities with IANA zone IDs,
-        source city FIRST. Shape: {"title":"…","local":"…","cities":[{"label":"…","zone":"…"}, …]}.
+        source city FIRST. Each city has keys "label" (localized name) and "zone" (IANA time-zone ID).
+        Example: {"title":"…","local":"2026-07-12T10:00","cities":[{"label":"…","zone":"Europe/London"},
+        {"label":"…","zone":"Asia/Tokyo"}]}. Replace all example values with the actual conversion.
         The app computes every destination time. Do not invent a date when one is required.
         For a line chart or changes over 2–8 equally spaced periods, prefer ```trend to bars, even for
         signed data. Use the same JSON shape as bars with short period labels in chronological order.
@@ -429,6 +436,12 @@ public sealed class ResponsesClient : IModelClient
         the title, in the user's language. Close with ``` on its own line.
         Put verified partial findings and sources below it. Never use it for an interim error, an answer
         that resolves the question, or a request for clarification. Respect explicit output requirements.
+        """;
+    private const string CLOCK_CONVERSION_FORMAT = """
+
+        The tool converted a time zone. When showing the same instant across cities, use the ```clocks widget,
+        never timeline. Use the original local timestamp and put the source city first. Include all requested
+        destinations. Honor any explicit user format.
         """;
     private const string DISPLAY_FORMAT = " Use plain terminal text, with source URLs near the claims they support.";
     private const string EVALUATION_FORMAT =
