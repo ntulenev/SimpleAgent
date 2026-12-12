@@ -410,6 +410,10 @@ public sealed class ResponsesClient : IModelClient
         Shape: {"title":"…","events":[{"when":"09:00","label":"…","details":"…"}, …]}. Details are optional.
         For a to-do list, packing list or checklist, use ```checklist with 1–15 short, actionable strings
         without numbering or checkboxes. Shape: {"title":"…","items":["…","…"]}. Only include pending tasks.
+        For a time-zone conversion use ```clocks after date_math. Supply the source local ISO timestamp
+        (yyyy-MM-ddTHH:mm[:ss], include offset for repeated hours) and 2–6 cities with IANA zone IDs,
+        source city FIRST. Shape: {"title":"…","local":"…","cities":[{"label":"…","zone":"…"}, …]}.
+        The app computes every destination time. Do not invent a date when one is required.
         Close each block with ``` on its own line. Never use a widget for a strict text, code or number-only request.
         When clarification is needed and ask_user is available, call it to wait for the user's reply.
         Only the files and tools available on the current turn can be used.

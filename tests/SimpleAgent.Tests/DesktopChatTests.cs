@@ -25,12 +25,14 @@ public sealed partial class RunTests
         Assert.Contains("```unsolved", desktop);
         Assert.Contains("```timeline", desktop);
         Assert.Contains("```checklist", desktop);
+        Assert.Contains("```clocks", desktop);
         Assert.DoesNotContain("plain terminal", desktop);
         Assert.DoesNotContain("in English", desktop);
         string terminal = transport.Requests[1].GetProperty("instructions").GetString()!;
         Assert.Contains("plain terminal", terminal);
         Assert.DoesNotContain("```timeline", terminal);
         Assert.DoesNotContain("```checklist", terminal);
+        Assert.DoesNotContain("```clocks", terminal);
         Assert.DoesNotContain("Markdown", terminal);
         Assert.DoesNotContain("```weather", terminal);
         Assert.DoesNotContain("```unsolved", terminal);
