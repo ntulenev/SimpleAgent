@@ -43,6 +43,6 @@ internal sealed record ProviderIdentity(string Provider, string Model, string? A
     };
 
     private const string RESPONSES = "responses";
-    private const string CODEX = "codex";
+    internal const string CODEX = "codex";
     private const string CODEX_DEFAULT = "codex-default";
 }

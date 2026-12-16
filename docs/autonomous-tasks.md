@@ -680,6 +680,17 @@ the reported token budget. Completed branches are checkpointed independently, th
 order. Editing, replanning or answering a blocking question may invalidate pending work.
 MCP-enabled tasks stay sequential. Ordinary tasks remain sequential unless explicitly enabled.
 
+## Codex task ownership
+
+Codex tasks store a hash of the verified account. Resume, retry and replan require the original
+account and model. The worker checks sign-in before claiming a matching run. Other accounts leave
+the schedule and its reservation untouched. Restart the worker after switching accounts.
+
+For a task created before 3.1.6, review its contents locally and verify the selected ChatGPT account.
+Only if the task belongs to that account, select its original model and run
+`SimpleAgent chatgpt task bind-account NAME --confirm`. This binds the task once without executing it.
+Old scheduled snapshots remain blocked. Review the bound template and replace its schedule explicitly.
+
 ## Schedule worker
 
 The CLI hosts a separate .NET BackgroundService that can run with SealBot closed. Create a paused

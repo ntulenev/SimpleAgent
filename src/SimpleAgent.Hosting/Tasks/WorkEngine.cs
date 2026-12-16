@@ -75,6 +75,7 @@ internal sealed class WorkEngine : IWorkEngine
         }
         RequireFileAccess(files.Length);
         using var lease = _store.Acquire(name);
+        var identity = await ResolveOwnerAsync(token);
         var inputs = ImmutableArray.CreateBuilder<WorkFile>();
         foreach (var path in files)
         {
@@ -94,10 +95,10 @@ internal sealed class WorkEngine : IWorkEngine
             memory.SelectProfile(profile);
             notes = memory.Recall(goal);
         }
-        var identity = Identity;
         var item = _store.Create(new WorkItem
         {
-            Name = name, Goal = goal, Model = identity.Model, Provider = identity.Provider, Limits = _limits,
+            Name = name, Goal = goal, Model = identity.Model, Provider = identity.Provider,
+            AccountId = identity.AccountId, Limits = _limits,
             Route = route, Parallel = setup.Parallel && !setup.Mcp || route?.Strategy == WorkStrategy.CheckedParallel,
             Validate = setup.Validate || route?.Strategy is WorkStrategy.CheckedSequential or WorkStrategy.CheckedParallel,
             UseWorkflow = _run.UseWorkflow, ReviewPlan = setup.PlanOnly,
@@ -120,6 +121,17 @@ internal sealed class WorkEngine : IWorkEngine
         CancellationToken token)
     {
         using var lease = _store.Acquire(name);
+        var snapshot = _store.Get(name);
+        var target = Identity;
+        if (snapshot.Model != target.Model || snapshot.Provider != target.Provider)
+        {
+            throw new InvalidOperationException("Restore the original task provider and model.");
+        }
+        if (snapshot.Provider == ProviderIdentity.CODEX && snapshot.AccountId is null)
+        {
+            throw new InvalidOperationException("Review this legacy task and use chatgpt task bind-account NAME --confirm.");
+        }
+        var identity = await ResolveOwnerAsync(token);
         var item = _store.Change(name, saved =>
         {
             if (saved.State == WorkState.WaitingForInput)
@@ -131,10 +143,9 @@ internal sealed class WorkEngine : IWorkEngine
             {
                 throw new InvalidOperationException("Use retry for a failed task or resume for an unfinished task.");
             }
-            var identity = Identity;
-            if (saved.Model != identity.Model || saved.Provider != identity.Provider)
+            if (saved.AccountId != identity.AccountId)
             {
-                throw new InvalidOperationException("Restore the original task provider and model.");
+                throw new InvalidOperationException("Restore the original task account.");
             }
             if (saved.Validate && !WorkValidation.HasBudget(saved))
             {
@@ -511,13 +522,30 @@ internal sealed class WorkEngine : IWorkEngine
     }
 
     private ProviderIdentity Identity => ProviderIdentity.From(_provider, _model.Value);
-    (string Provider, string Model)? IWorkEngine.ScheduleTarget
+    private async ValueTask<ProviderIdentity> ResolveOwnerAsync(CancellationToken token) =>
+        _provider.GetService<CodexProvider>() is { } codex ? await codex.ResolveIdentityAsync(token) : Identity;
+
+    async ValueTask<ProviderIdentity?> IWorkEngine.ScheduleTargetAsync(DateTimeOffset now, CancellationToken token)
     {
-        get
+        var target = Identity;
+        if (_provider.GetService<CodexProvider>() is not { } codex)
         {
-            var identity = Identity;
-            return (identity.Provider, identity.Model);
+            return target;
         }
+        return _store.HasDue(now, target) ? await codex.CheckWorkerAccountAsync(token) : null;
+    }
+
+    async Task<WorkItem> IWorkEngine.BindAccountAsync(string name, CancellationToken token)
+    {
+        using var lease = _store.Acquire(name);
+        var saved = _store.Get(name);
+        if (saved.Provider != ProviderIdentity.CODEX || saved.AccountId is not null
+            || Identity.Provider != saved.Provider || Identity.Model != saved.Model)
+        {
+            throw new InvalidOperationException("Select an unbound Codex task and its original model.");
+        }
+        var owner = await ResolveOwnerAsync(token);
+        return _store.Change(name, item => item with { AccountId = owner.AccountId });
     }
 
     internal const int MAX_RESULT = 16_000;

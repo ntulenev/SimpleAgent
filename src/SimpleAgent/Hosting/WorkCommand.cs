@@ -68,6 +68,7 @@ internal sealed record WorkCommand(string Action, string Name, string[] Values)
         }
         return (action, values.Length) switch
         {
+            (BIND_ACCOUNT, 1) when values[0] == "--confirm" => new(action, name, values),
             ("schedule", SCHEDULE_ARGUMENTS) or ("unschedule", 0) => new(action, name, values),
             ("show" or "evidence" or "stats" or "pause" or "cancel" or "resume" or "retry" or "replan", 0) or ("edit", > 0) or ("export" or "answer" or "approve" or "deny", 1)
                 => new(action, name, values),
@@ -130,6 +131,7 @@ internal sealed record WorkCommand(string Action, string Name, string[] Values)
         }
         var item = Action switch
         {
+            BIND_ACCOUNT => await engine!.BindAccountAsync(Name, token),
             "start" => await engine!.CreateAsync(Name, Values.Single(), Setup, Observe, token),
             "resume" or "retry" => await engine!.ContinueAsync(Name, Action == "retry", Observe, token),
             "replan" => await engine!.ReplanAsync(Name, Observe, token),
@@ -216,8 +218,9 @@ internal sealed record WorkCommand(string Action, string Name, string[] Values)
         $"{item.Name} · {item.State} · {item.Results.Length}/{item.Steps.Length} steps · " +
         $"{item.Requests} requests · {item.Tools} tools · {item.Tokens} tokens · {item.Error}"));
 
-    internal bool Live => Action is "worker" or "start" or "resume" or "retry" or "replan";
+    internal bool Live => Action is BIND_ACCOUNT or "worker" or "start" or "resume" or "retry" or "replan";
     private WorkSetup Setup { get; init; } = new();
+    private const string BIND_ACCOUNT = "bind-account";
     private const int SCHEDULE_ARGUMENTS = 3;
     private const int PRIORITY_INDEX = SCHEDULE_ARGUMENTS - 1;
     private const string UTC_FORMAT = "yyyy-MM-dd'T'HH:mm'Z'";
