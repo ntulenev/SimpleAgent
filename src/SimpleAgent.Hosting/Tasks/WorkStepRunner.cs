@@ -1,0 +1,87 @@
+using Microsoft.Extensions.Options;
+using SimpleAgent.Abstractions;
+using SimpleAgent.Logic;
+using SimpleAgent.Models.Documents;
+using SimpleAgent.Models.Runs;
+
+namespace SimpleAgent.Hosting;
+
+/// <summary>Applies the saved policy, selects inputs and runs an isolated agent for one step.</summary>
+internal sealed class WorkStepRunner : IWorkStepRunner
+{
+    internal WorkStepRunner(IWorkStore store, IOptions<RunOptions> run,
+        Func<IRunObserver, IOptions<RunOptions>, IAgentRunner> createRunner)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(createRunner);
+        _store = store;
+        _run = run.Value;
+        _createRunner = createRunner;
+    }
+
+    /// <inheritdoc/>
+    public async Task<(string Answer, WorkEvidence Evidence)> RunAsync(WorkExecution work,
+        List<Attachment> files, CancellationToken token)
+    {
+        var item = work.Item;
+        var budget = item.Budget;
+        if (budget.Requests <= 0 || budget.Tokens <= 0)
+        {
+            throw new InvalidOperationException("Task budget exhausted.");
+        }
+        int index = work.Number is { } number ? number - 1 : item.Results.Length;
+        int tools = work.ToolAllowance ?? budget.Tools;
+        var options = item.Policy!.ForStep(budget, _run.MaxTurns, tools, work.External is not null, item.Web);
+        var runner = _createRunner(work, Options.Create(options));
+        string step = item.Steps[index];
+        string? bound = WorkDocuments.Binding(item, step);
+        string? selected = bound ?? WorkDocuments.Preferred(item, step);
+        var available = bound is null ? files : files.Where(file => file.Name == bound).ToList();
+        bool extract = item.Validate && bound is not null && index + 1 < item.Steps.Length;
+        bool direct = item.Route?.Strategy == WorkStrategy.Single;
+        string question = direct ? item.Goal : extract ? WorkFact.Question(item, step, bound!)
+            : WorkPromptBuilder.Build(item, index, step, selected ?? available.FirstOrDefault()?.Name, bound);
+        var task = extract ? AgentTask.ForExtraction(question, available.Single())
+            : available.Count == 0 ? new AgentTask(question, item.Web, null)
+            : AgentTask.ForChat(question, available, null);
+        if (bound is null && selected is not null)
+        {
+            task = task.SelectFile(available.FindIndex(file => file.Name == selected) + 1);
+        }
+        if (!extract && work.Library is { } library)
+        {
+            task = task.WithKnowledge(library, token);
+        }
+        if (!extract && item.Skill is { } skill)
+        {
+            task = task.WithSkill(skill);
+        }
+        WorkConsent? consent = null;
+        if (!extract && work.External is { } connected && tools > 0)
+        {
+            var definitions = connected.Definitions.Where(tool => !tool.Destructive).ToArray();
+            task = task.WithExternalTools(definitions);
+            consent = new WorkConsent(work, _store, definitions);
+        }
+        if (tools == 0)
+        {
+            task = task.RestrictTools(_ => false, 0);
+        }
+        if (item.Validate)
+        {
+            task = task.WithHostValidation();
+        }
+        var mode = !extract && item.UseWorkflow ? ResearchMode.Workflow : ResearchMode.Single;
+        var result = await runner.RunAsync(task.ForBackgroundStep().WithMode(mode), token, work.External, consent);
+        if (result.Answer.Length > WorkItem.MAX_RESULT)
+        {
+            throw new InvalidDataException("The step result exceeded the saved answer limit.");
+        }
+        return WorkEvidence.Collect(item, result, work.Number);
+    }
+
+    private readonly IWorkStore _store;
+    private readonly RunOptions _run;
+    private readonly Func<IRunObserver, IOptions<RunOptions>, IAgentRunner> _createRunner;
+}

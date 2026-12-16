@@ -53,6 +53,13 @@ public static class AgentHost
         RegisterMemory(builder);
         RegisterTasks(builder);
         builder.Services.AddTransient<IWorkEngine, WorkEngine>();
+        builder.Services.AddTransient<IWorkStepRunner>(sp => new WorkStepRunner(
+            sp.GetRequiredService<IWorkStore>(), sp.GetRequiredService<IOptions<RunOptions>>(),
+            (observer, options) => new AgentRunner(
+                new ResponsesClient(sp.GetRequiredService<Microsoft.Extensions.AI.IChatClient>(),
+                    sp.GetRequiredService<IOptions<OpenAiOptions>>(), sp.GetRequiredService<IResponseProgress>(),
+                    timeProvider),
+                sp.GetRequiredService<ILocalTools>(), observer, options, sp.GetRequiredService<ILogger<AgentRunner>>())));
         var taskConfig = builder.Configuration.GetSection(TASK_SECTION)[TASK_MCP_CONFIG];
         builder.Services.AddOptions<WorkConnections>().Configure(options =>
         {

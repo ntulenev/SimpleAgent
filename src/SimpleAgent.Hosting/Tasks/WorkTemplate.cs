@@ -56,7 +56,7 @@ internal static class WorkTemplate
 
     private static WorkDraft? RecoverRows(WorkItem item, string template, WorkEvidence evidence)
     {
-        if (template.Length > WorkEngine.MAX_RESULT)
+        if (template.Length > WorkItem.MAX_RESULT)
         {
             return null;
         }
@@ -135,7 +135,7 @@ internal static class WorkTemplate
             claims.Add(new WorkClaim(fact.Quote, fact.Quote, source.Id));
             answer.AppendLine().Append(fact.Quote);
         }
-        return answer.Length > WorkEngine.MAX_RESULT ? null : new WorkDraft(answer.ToString(), evidence with
+        return answer.Length > WorkItem.MAX_RESULT ? null : new WorkDraft(answer.ToString(), evidence with
         {
             Structured = true, Fulfilled = true, Claims = [.. claims]
         }, string.Empty);
@@ -163,7 +163,7 @@ internal static class WorkTemplate
             start = match.Index + match.Length;
         }
         string tail = template[start..];
-        if (claims.Count == 0 || Invalid(tail) || answer.Length + tail.Length > WorkEngine.MAX_RESULT)
+        if (claims.Count == 0 || Invalid(tail) || answer.Length + tail.Length > WorkItem.MAX_RESULT)
         {
             return null;
         }

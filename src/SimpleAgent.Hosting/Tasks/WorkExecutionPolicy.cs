@@ -26,6 +26,23 @@ internal sealed class WorkExecutionPolicy
         };
     }
 
+    internal RunOptions ForStep(WorkBudget budget, int maxTurns, int tools, bool external, bool web)
+    {
+        return new RunOptions
+        {
+            MaxExternalTools = MaxExternalTools,
+            MaxTurns = Math.Min(budget.Requests, maxTurns), MaxTokens = budget.Tokens,
+            AgentPolicies = new AgentPolicies
+            {
+                FileRead = Permissions.FileRead, FileWrite = ToolPermission.Deny,
+                ExternalMcp = !external ? ToolPermission.Deny : Permissions.ExternalMcp,
+                WebSearch = web ? Permissions.WebSearch : ToolPermission.Deny,
+                WebRead = web ? Permissions.WebRead : ToolPermission.Deny,
+                MaxToolCalls = Math.Max(1, tools)
+            }
+        };
+    }
+
     private static ToolPermission Strictest(ToolPermission current, ToolPermission? prior) => (current, prior) switch
     {
         (ToolPermission.Deny, _) or (_, ToolPermission.Deny) => ToolPermission.Deny,
