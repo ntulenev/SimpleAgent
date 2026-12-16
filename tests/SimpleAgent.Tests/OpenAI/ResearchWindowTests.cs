@@ -104,7 +104,11 @@ public sealed class ResearchWindowTests
     {
         using var host = Composition.Build(Command.Parse(["ask", "Hello"]), new MemoryConfigurationSource
         {
-            InitialData = new Dictionary<string, string?> { ["OPENAI_API_KEY"] = "unused", ["SimpleAgent:" + key] = value }
+            InitialData = new Dictionary<string, string?>
+            {
+                ["OPENAI_API_KEY"] = "unused",
+                ["SimpleAgent:" + key] = value
+            }
         });
         await Assert.ThrowsAsync<OptionsValidationException>(() => host.StartAsync());
     }
@@ -113,7 +117,9 @@ public sealed class ResearchWindowTests
     public async Task UnselectedExternalFunctionsCannotExecuteAsync()
     {
         var remote = new RecordingExternalTools("hidden");
-        var selected = new ExternalToolDefinition("find_invoice", "Retrieve invoices", "{}") { RequiresApproval = true };
+        var selected = new ExternalToolDefinition("find_invoice", "Retrieve invoices",
+            "{}")
+        { RequiresApproval = true };
         var task = new AgentTask("Find invoice", false, null).WithExternalTools([.. remote.Definitions, selected]);
         var call = new FunctionCall(new("hidden"), "hidden", "{}");
         var scenario = new Scenario(new ModelTurn(new("a"), [call], "", [], 1));

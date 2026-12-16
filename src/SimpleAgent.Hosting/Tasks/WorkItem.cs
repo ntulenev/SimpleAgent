@@ -132,7 +132,9 @@ public sealed record WorkItem
     internal object History() => Steps.Zip(Results, (step, result) => new { step, result })
         .Select((entry, index) => new
         {
-            entry.step, entry.result, findings = Evidence.FirstOrDefault(evidence => evidence.Step == index + 1)
+            entry.step,
+            entry.result,
+            findings = Evidence.FirstOrDefault(evidence => evidence.Step == index + 1)
         });
 
     /// <summary>Gets the current lifecycle state.</summary>

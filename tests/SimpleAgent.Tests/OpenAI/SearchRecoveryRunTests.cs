@@ -37,7 +37,8 @@ public sealed class SearchRecoveryRunTests
         try
         {
             string roster = Path.Combine(directory.FullName, "roster.csv");
-            await File.WriteAllTextAsync(roster, "Duty Date,Employee Name\n2026-12-24,Other\n2026-12-25,Elena Morozova");
+            await File.WriteAllTextAsync(roster,
+                "Duty Date,Employee Name\n2026-12-24,Other\n2026-12-25,Elena Morozova");
             var result = await session.ConsoleSession.RunAsync(
                 Command.Parse(["ask", task, "--file", roster, "--clarify"]), default);
 

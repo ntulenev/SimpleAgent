@@ -44,7 +44,8 @@ internal sealed class ConsoleClarification : IUserClarification, IToolApproval
         string? question = InteractionText.ReadQuestion(call.Arguments);
         if (question is null)
         {
-            return ToolExecution.Failed(call, $"Expected a one-line question of up to {InteractionText.MAX_QUESTION_LENGTH} characters.");
+            return ToolExecution.Failed(call,
+                $"Expected a one-line question of up to {InteractionText.MAX_QUESTION_LENGTH} characters.");
         }
 
         await _output.WriteLineAsync($"Clarification · {question}");

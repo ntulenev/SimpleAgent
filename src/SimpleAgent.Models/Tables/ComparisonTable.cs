@@ -20,7 +20,8 @@ public sealed class ComparisonTable
     }
 
     internal decimal ReadNumber(int row) => TableFilter.TryNumber(Sheet.At(row, ValueColumn), out decimal value)
-        ? value : throw new FormatException($"Expected a number at {Sheet.Name}!{CellRange.Address(row, ValueColumn)}.");
+        ? value : throw new FormatException(
+            $"Expected a number at {Sheet.Name}!{CellRange.Address(row, ValueColumn)}.");
 
     /// <summary>Gets the worksheet selected for this input.</summary>
     public TableSheet Sheet { get; }

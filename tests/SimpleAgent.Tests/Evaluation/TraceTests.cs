@@ -143,9 +143,11 @@ public sealed class TraceTests : IDisposable
     }
 
     [Theory]
-    [InlineData("data: {\"type\":\"response.output_item.done\"}\n\ndata: {\"type\":\"error\",\"error\":{\"code\":\"server_is_overloaded\"}}\n\n")]
+    [InlineData("data: {\"type\":\"response.output_item.done\"}\n\ndata: {\"type\":\"error\"," +
+        "\"error\":{\"code\":\"server_is_overloaded\"}}\n\n")]
     [InlineData("data: {\"type\":\"error\",\"error\":{\"code\":\"expired_secret_key\"}}\n\n")]
-    [InlineData("data: {\"type\":\"error\",\"error\":{\"code\":\"server_is_overloaded\",\"headers\":{\"retry-after\":\"90\"}}}\n\n")]
+    [InlineData("data: {\"type\":\"error\"," +
+        "\"error\":{\"code\":\"server_is_overloaded\",\"headers\":{\"retry-after\":\"90\"}}}\n\n")]
     public async Task RefusesToRetryPartialOutputOrOtherFailuresAsync(string body)
     {
         var sender = new ScriptedHandler(body);

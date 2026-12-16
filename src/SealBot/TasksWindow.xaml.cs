@@ -42,7 +42,8 @@ internal partial class TasksWindow : Window
         {
             var picker = new OpenFileDialog
             {
-                Title = "Research files", Multiselect = true,
+                Title = "Research files",
+                Multiselect = true,
                 Filter = "Documents and tables|*.txt;*.md;*.csv;*.json;*.pdf;*.xlsx;*.docx"
             };
             return picker.ShowDialog(this) == true ? picker.FileNames : [];

@@ -146,7 +146,8 @@ public sealed class SubscriptionTests
                 feedback => new ChatSession(feedback, AgentHost.ConnectAsync, services =>
                     services.AddSingleton(Options.Create(new SessionOptions
                     {
-                        SessionName = name, DirectoryPath = folder.FullName
+                        SessionName = name,
+                        DirectoryPath = folder.FullName
                     }))), new DesktopFixture(), new SynchronizationContext(), folder.FullName,
                 () => ChatServer(email, thread, output));
             static async Task Send(ConversationViewModel model)
@@ -202,8 +203,10 @@ public sealed class SubscriptionTests
         string[] lines =
         [
             """{"id":1,"result":{}}""",
-            JsonSerializer.Serialize(new { id = 2, result = new { account = new { type = "chatgpt", email, planType = "plus" } } }),
-            JsonSerializer.Serialize(new { id = 3, result = new { thread = new { id = thread }, data = Array.Empty<object>() } }),
+            JsonSerializer.Serialize(new { id = 2, result = new { account = new { type = "chatgpt",
+                email, planType = "plus" } } }),
+            JsonSerializer.Serialize(new { id = 3, result = new { thread = new { id = thread },
+                data = Array.Empty<object>() } }),
             """{"id":4,"result":{"rateLimits":{}}}""",
             JsonSerializer.Serialize(new
             {

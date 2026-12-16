@@ -68,7 +68,8 @@ internal sealed class SemanticIndex
     {
         var result = await _generator.GenerateAsync(inputs, cancellationToken: token);
         if (result.Count != inputs.Length || result.Any(item => item.Vector.Length is 0 or > MAX_DIMENSIONS
-            || !float.IsFinite(TensorPrimitives.Norm(item.Vector.Span)) || TensorPrimitives.Norm(item.Vector.Span) == 0))
+            || !float.IsFinite(TensorPrimitives.Norm(item.Vector.Span))
+                || TensorPrimitives.Norm(item.Vector.Span) == 0))
         {
             throw new InvalidDataException("Invalid local embedding response.");
         }

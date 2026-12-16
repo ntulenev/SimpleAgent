@@ -76,8 +76,11 @@ public sealed class JsonRecordReaderTests
         string manyArrays = JsonSerializer.Serialize(Enumerable.Range(0, 17)
             .ToDictionary(i => $"a{i}", _ => new[] { new { id = 1 } }));
         string deep = new string('[', 34) + "0" + new string(']', 34);
-        string longPath = JsonSerializer.Serialize(new Dictionary<string, object> { [new string('a', 130)] =
-            new[] { new { id = 1 } } });
+        string longPath = JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            [new string('a', 130)] =
+            new[] { new { id = 1 } }
+        });
         var wide = Enumerable.Range(0, 65).ToDictionary(i => $"c{i}", i => i);
         var sparse = Enumerable.Range(0, 500).Select(i => new Dictionary<string, int> { [$"c{i % 50}"] = i });
         foreach (string input in new[] { manyArrays, deep, longPath, JsonSerializer.Serialize(new[] { wide }),

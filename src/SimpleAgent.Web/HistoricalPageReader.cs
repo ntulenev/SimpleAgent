@@ -142,7 +142,8 @@ internal static class HistoricalPageReader
 
         var header = table[0];
         if (header.ValueKind != JsonValueKind.Array || !header.EnumerateArray()
-            .Select(field => field.ValueKind == JsonValueKind.String ? field.GetString() : null).SequenceEqual(_columns))
+            .Select(field => field.ValueKind == JsonValueKind.String ? field.GetString()
+                : null).SequenceEqual(_columns))
         {
             throw new InvalidDataException("Unexpected Wayback CDX column order.");
         }
@@ -169,7 +170,8 @@ internal static class HistoricalPageReader
     private static readonly string[] _columns = ["timestamp", "original", "statuscode", "mimetype"];
     private static readonly ArchiveService[] _services =
     [
-        new(new("https://arquivo.pt/wayback/cdx"), new("https://arquivo.pt/noFrame/replay/"), "filter=status:200", true),
+        new(new("https://arquivo.pt/wayback/cdx"), new("https://arquivo.pt/noFrame/replay/"),
+            "filter=status:200", true),
         new(new("https://web.archive.org/cdx/search/cdx"), new("https://web.archive.org/web/"),
             "filter=statuscode:200&fl=" + string.Join(",", _columns), false)
     ];

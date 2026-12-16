@@ -144,7 +144,10 @@ internal sealed record Case(string Id, string Question, string West, string East
         string first, string second, ArithmeticOperation? operation = null) =>
         new(id, question, first, second, expected, first, second)
         {
-            WestName = west, EastName = east, Operation = operation, FixtureFiles = true
+            WestName = west,
+            EastName = east,
+            Operation = operation,
+            FixtureFiles = true
         };
 
     private const char FIELD = '|';

@@ -57,7 +57,8 @@ public sealed class WebDocumentTests
     {
         var http = new DocumentHandler(_ => Redirect(location));
         using var reader = new WebDocumentReader(new DownloadDecoder(), http);
-        await Assert.ThrowsAsync<InvalidDataException>(() => reader.ReadAsync(new Uri("https://example.org/a.pdf"), default));
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            reader.ReadAsync(new Uri("https://example.org/a.pdf"), default));
         Assert.Equal(requests, http.Urls.Count);
     }
 
@@ -73,7 +74,8 @@ public sealed class WebDocumentTests
             HttpContent content = knownLength ? new StreamContent(stream) : new StreamContent(new NonSeekable(stream));
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
         }));
-        await Assert.ThrowsAsync<InvalidDataException>(() => reader.ReadAsync(new Uri("https://example.org/" + name), default));
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            reader.ReadAsync(new Uri("https://example.org/" + name), default));
         Assert.False(stream.CanRead);
     }
 
@@ -85,8 +87,10 @@ public sealed class WebDocumentTests
     [InlineData("bad.xlsx", "application/octet-stream", "broken archive")]
     public async Task RejectsUnsupportedOrInvalidContentAsync(string name, string mediaType, string body)
     {
-        using var reader = new WebDocumentReader(new DownloadDecoder(), new DocumentHandler(_ => Body(Encoding.UTF8.GetBytes(body), mediaType)));
-        await Assert.ThrowsAsync<InvalidDataException>(() => reader.ReadAsync(new Uri("https://example.org/" + name), default));
+        using var reader = new WebDocumentReader(new DownloadDecoder(),
+            new DocumentHandler(_ => Body(Encoding.UTF8.GetBytes(body), mediaType)));
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            reader.ReadAsync(new Uri("https://example.org/" + name), default));
     }
 
     [Fact]
@@ -135,12 +139,15 @@ public sealed class WebDocumentTests
         string tool, string arguments, string expected)
     {
         byte[] bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, folder, file));
-        using var reader = new WebDocumentReader(new DownloadDecoder(), new DocumentHandler(_ => Body(bytes, mediaType)));
-        var responses = new ScriptedHandler(Complete("a", Call("open", "open_document", """{"url":"https://example.org/doc"}""")),
+        using var reader = new WebDocumentReader(new DownloadDecoder(),
+            new DocumentHandler(_ => Body(bytes, mediaType)));
+        var responses = new ScriptedHandler(Complete("a", Call("open", "open_document",
+            """{"url":"https://example.org/doc"}""")),
             Complete("b", Call("read", tool, arguments), Call("unknown", tool, arguments.Replace("web1", "web9"))),
             Complete("c", Message("Done.")));
         using var session = new Session(responses, documents: reader);
-        var result = await session.ConsoleSession.RunAsync(Command.Parse(["ask", "Read https://example.org/doc"]), default);
+        var result = await session.ConsoleSession.RunAsync(Command.Parse(["ask",
+            "Read https://example.org/doc"]), default);
         Assert.Contains(expected, result.Executions[1].Output);
         Assert.Contains("Unknown", result.Executions[2].Error);
         Assert.False(responses.Requests[0].TryGetProperty("tool_choice", out _));
@@ -151,10 +158,12 @@ public sealed class WebDocumentTests
     {
         var http = new DocumentHandler(_ => throw new InvalidOperationException());
         using var reader = new WebDocumentReader(new DownloadDecoder(), http);
-        var responses = new ScriptedHandler(Complete("a", Call("try", "open_document", """{"url":"https://example.org/a.csv"}""")),
+        var responses = new ScriptedHandler(Complete("a", Call("try", "open_document",
+            """{"url":"https://example.org/a.csv"}""")),
             Complete("end", Message("Unavailable.")));
         using var session = new Session(responses, documents: reader);
-        var result = await session.ConsoleSession.RunAsync(Command.Parse(["ask", "https://example.org/a.csv", "--no-web"]), default);
+        var result = await session.ConsoleSession.RunAsync(Command.Parse(["ask",
+            "https://example.org/a.csv", "--no-web"]), default);
         Assert.Empty(http.Urls);
         Assert.False(responses.Requests[0].TryGetProperty("tool_choice", out _));
         Assert.Contains("disabled", Assert.Single(result.Executions).Error);
@@ -164,7 +173,8 @@ public sealed class WebDocumentTests
     public async Task CapsDistinctDocumentsPerTaskAndReportsRecoverableErrorsAsync()
     {
         var calls = Enumerable.Range(1, DocumentCatalog.MAX_DOCUMENTS + 1).Select(i =>
-            Call($"open{i}", ToolNames.OPEN_DOCUMENT, JsonSerializer.Serialize(new { url = $"https://example.org/{i}.csv" })));
+            Call($"open{i}", ToolNames.OPEN_DOCUMENT,
+                JsonSerializer.Serialize(new { url = $"https://example.org/{i}.csv" })));
         var responses = new ScriptedHandler(Complete("a", Call("bad", ToolNames.OPEN_DOCUMENT, "{}")),
             Complete("b", calls.ToArray()), Complete("c", Message("Done.")));
         var http = new DocumentHandler(_ => Body("N\n3"u8.ToArray(), "text/plain"));
@@ -198,13 +208,16 @@ public sealed class WebDocumentTests
     {
         var file = Path.Combine(AppContext.BaseDirectory, "media", "dispatch-note.pdf");
         byte[] bytes = await File.ReadAllBytesAsync(file);
-        using var reader = new WebDocumentReader(new DownloadDecoder(), new DocumentHandler(_ => Body(bytes, "application/pdf")));
+        using var reader = new WebDocumentReader(new DownloadDecoder(),
+            new DocumentHandler(_ => Body(bytes, "application/pdf")));
         var calls = Enumerable.Range(0, 40).Select(i => Call($"page{i}", ToolNames.PDF_READ_PAGE,
             JsonSerializer.Serialize(new { document = i % 2 == 0 ? "local" : "web1", page = 2, offset = 0 })));
         var responses = new ScriptedHandler(Complete("a", Call("open", ToolNames.OPEN_DOCUMENT,
-            """{"url":"https://example.org/table.pdf"}""")), Complete("b", calls.ToArray()), Complete("c", Message("Done.")));
+            """{"url":"https://example.org/table.pdf"}""")), Complete("b", calls.ToArray()),
+                Complete("c", Message("Done.")));
         using var session = new Session(responses, documents: reader);
-        var result = await session.ConsoleSession.RunAsync(Command.Parse(["ask", "Read both PDFs.", "--file", file]), default);
+        var result = await session.ConsoleSession.RunAsync(Command.Parse(["ask",
+            "Read both PDFs.", "--file", file]), default);
         var pages = result.Executions.Skip(1).ToArray();
         Assert.Equal(pages[0].Output, pages[1].Output);
         Assert.Contains("budget exceeded", pages[^1].Error);

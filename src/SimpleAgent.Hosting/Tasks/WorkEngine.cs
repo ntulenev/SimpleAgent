@@ -64,7 +64,8 @@ internal sealed class WorkEngine : IWorkEngine
         if (goal.Length > WorkItem.MAX_GOAL_LENGTH || files.Length > MAX_FILES
             || files.DistinctBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase).Count() != files.Length)
         {
-            throw new ArgumentException($"Use up to {MAX_FILES} distinct filenames and a goal of up to 4000 characters.");
+            throw new ArgumentException(
+                $"Use up to {MAX_FILES} distinct filenames and a goal of up to 4000 characters.");
         }
         RequireFileAccess(files.Length, _run.AgentPolicies);
         using var lease = _store.Acquire(name);
@@ -90,14 +91,27 @@ internal sealed class WorkEngine : IWorkEngine
         }
         var item = _store.Create(new WorkItem
         {
-            Name = name, Goal = goal, Model = identity.Model, Provider = identity.Provider,
-            AccountId = identity.AccountId, Limits = _limits, Policy = WorkExecutionPolicy.Capture(_run),
-            Route = route, Parallel = setup.Parallel && !setup.Mcp || route?.Strategy == WorkStrategy.CheckedParallel,
-            Validate = setup.Validate || route?.Strategy is WorkStrategy.CheckedSequential or WorkStrategy.CheckedParallel,
-            UseWorkflow = _run.UseWorkflow, ReviewPlan = setup.PlanOnly,
-            Files = inputs.ToImmutable(), Web = setup.Web, KnowledgeCount = setup.Knowledge.Length,
-            Skill = skill, Notes = [.. notes], ConnectorId = setup.Mcp ? ConnectorId() : null,
-            State = WorkState.Planning, Updated = DateTimeOffset.UtcNow
+            Name = name,
+            Goal = goal,
+            Model = identity.Model,
+            Provider = identity.Provider,
+            AccountId = identity.AccountId,
+            Limits = _limits,
+            Policy = WorkExecutionPolicy.Capture(_run),
+            Route = route,
+            Parallel = setup.Parallel && !setup.Mcp || route?.Strategy == WorkStrategy.CheckedParallel,
+            Validate = setup.Validate
+                || route?.Strategy is WorkStrategy.CheckedSequential or WorkStrategy.CheckedParallel,
+            UseWorkflow = _run.UseWorkflow,
+            ReviewPlan = setup.PlanOnly,
+            Files = inputs.ToImmutable(),
+            Web = setup.Web,
+            KnowledgeCount = setup.Knowledge.Length,
+            Skill = skill,
+            Notes = [.. notes],
+            ConnectorId = setup.Mcp ? ConnectorId() : null,
+            State = WorkState.Planning,
+            Updated = DateTimeOffset.UtcNow
         });
         return await ExecuteAsync(item, setup.PlanOnly, progress, token);
     }
@@ -122,7 +136,8 @@ internal sealed class WorkEngine : IWorkEngine
         }
         if (snapshot.Provider == ProviderIdentity.CODEX && snapshot.AccountId is null)
         {
-            throw new InvalidOperationException("Review this legacy task and use chatgpt task bind-account NAME --confirm.");
+            throw new InvalidOperationException(
+                "Review this legacy task and use chatgpt task bind-account NAME --confirm.");
         }
         var identity = await ResolveOwnerAsync(token);
         var item = _store.Change(name, saved =>
@@ -154,7 +169,11 @@ internal sealed class WorkEngine : IWorkEngine
                 ? WorkState.Planning : WorkState.Running;
             return saved with
             {
-                Policy = policy, State = state, ReviewPlan = replan || saved.ReviewPlan, Error = null, Failure = null,
+                Policy = policy,
+                State = state,
+                ReviewPlan = replan || saved.ReviewPlan,
+                Error = null,
+                Failure = null,
                 Route = replan && saved.Route?.Strategy == WorkStrategy.Single ? null : saved.Route
             };
         });
@@ -228,7 +247,8 @@ internal sealed class WorkEngine : IWorkEngine
             {
                 work.Save(work.Item with
                 {
-                    Steps = [WorkRoute.DIRECT_STEP], ReviewPlan = false,
+                    Steps = [WorkRoute.DIRECT_STEP],
+                    ReviewPlan = false,
                     State = planOnly ? WorkState.Paused : WorkState.Running
                 }, boundary: true);
             }
@@ -239,9 +259,13 @@ internal sealed class WorkEngine : IWorkEngine
                     () => WorkPlanner.PlanAsync(planner, work, deadline.Token));
                 work.Save(work.Item with
                 {
-                    Steps = steps, ReviewPlan = false, FixedOperands = false,
+                    Steps = steps,
+                    ReviewPlan = false,
+                    FixedOperands = false,
                     State = planOnly ? WorkState.Paused : WorkState.Running,
-                    Replans = item.Replans + (item.Steps.IsEmpty ? 0 : 1), PendingDraft = null, Buffered = []
+                    Replans = item.Replans + (item.Steps.IsEmpty ? 0 : 1),
+                    PendingDraft = null,
+                    Buffered = []
                 }, boundary: true);
             }
             phase = WorkFailure.STEP;
@@ -270,7 +294,8 @@ internal sealed class WorkEngine : IWorkEngine
                 var buffered = work.Item.Buffered.FirstOrDefault(entry =>
                     entry.Evidence.Step == work.Item.Results.Length + 1);
                 var current = work.Item;
-                if (buffered is null && WorkFormula.Parse(current, current.Steps, current.Results.Length) is { } formula)
+                if (buffered is null && WorkFormula.Parse(current, current.Steps,
+                    current.Results.Length) is { } formula)
                 {
                     formula = formula.Bind(current);
                     if (!formula.MatchesMeasures(current))
@@ -322,7 +347,8 @@ internal sealed class WorkEngine : IWorkEngine
                 {
                     work.Save(work.Item with
                     {
-                        State = WorkState.WaitingForInput, Buffered = [],
+                        State = WorkState.WaitingForInput,
+                        Buffered = [],
                         PendingDraft = new WorkDraft(result.Answer, result.Evidence, "Answer required"),
                         Error = null
                     });
@@ -340,8 +366,11 @@ internal sealed class WorkEngine : IWorkEngine
                 var state = results.Length == work.Item.Steps.Length ? WorkState.Completed : WorkState.Running;
                 work.Save(work.Item with
                 {
-                    Results = results, Evidence = work.Item.Evidence.Add(result.Evidence), State = state,
-                    PendingDraft = null, Error = null,
+                    Results = results,
+                    Evidence = work.Item.Evidence.Add(result.Evidence),
+                    State = state,
+                    PendingDraft = null,
+                    Error = null,
                     Buffered = work.Item.Buffered.RemoveAll(entry => entry.Evidence.Step == results.Length)
                 }, boundary: true);
             }
@@ -360,7 +389,8 @@ internal sealed class WorkEngine : IWorkEngine
         {
             return work.Save(work.Item with
             {
-                State = WorkState.NeedsReview, Error = "Budget exhausted",
+                State = WorkState.NeedsReview,
+                Error = "Budget exhausted",
                 Failure = WorkFailure.Describe(ex, work.Item, phase, item.Requests)
             });
         }
@@ -401,7 +431,9 @@ internal sealed class WorkEngine : IWorkEngine
         }
         work.Save(item with
         {
-            PendingDraft = draft, Error = draft.Reason, Rejections = item.Rejections + 1,
+            PendingDraft = draft,
+            Error = draft.Reason,
+            Rejections = item.Rejections + 1,
             Buffered = replan ? [] : item.Buffered.RemoveAll(entry => entry.Evidence.Step == evidence.Step),
             Repairs = item.Repairs + (repair ? 1 : 0),
             State = repair ? WorkState.Running : replan ? WorkState.Planning : WorkState.NeedsReview
@@ -413,7 +445,9 @@ internal sealed class WorkEngine : IWorkEngine
                 () => WorkPlanner.PlanAsync(planner, work, token));
             work.Save(work.Item with
             {
-                Steps = revised, State = WorkState.NeedsReview, Replans = item.Replans + 1
+                Steps = revised,
+                State = WorkState.NeedsReview,
+                Replans = item.Replans + 1
             });
         }
         return false;

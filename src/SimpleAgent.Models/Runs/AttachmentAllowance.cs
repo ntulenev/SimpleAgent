@@ -80,7 +80,8 @@ public sealed class AttachmentAllowance
         {
             if (result.Output.Length > _remainingWordCharacters)
             {
-                return ToolExecution.Failed(result.Call, "DOCX text budget exceeded. Use the excerpts already returned.");
+                return ToolExecution.Failed(result.Call,
+                    "DOCX text budget exceeded. Use the excerpts already returned.");
             }
 
             _remainingWordCharacters -= result.Output.Length;

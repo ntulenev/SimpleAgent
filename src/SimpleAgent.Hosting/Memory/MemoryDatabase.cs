@@ -10,7 +10,8 @@ internal static class MemoryDatabase
         Directory.CreateDirectory(settings.Root);
         var connection = new SqliteConnectionStringBuilder
         {
-            DataSource = Path.Combine(settings.Root, DATABASE), Pooling = false
+            DataSource = Path.Combine(settings.Root, DATABASE),
+            Pooling = false
         };
         try
         {

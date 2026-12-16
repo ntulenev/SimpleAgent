@@ -78,7 +78,8 @@ internal static class RequestedLines
     private const char TAB = '\t';
     private const RegexOptions OPTIONS = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
         | RegexOptions.NonBacktracking;
-    private static readonly Regex _allowsMissing = new(@"\b(or unknown|или неизвестно|or ambiguous|или неоднозначно)\b", OPTIONS);
+    private static readonly Regex _allowsMissing = new(@"\b(or unknown|или неизвестно|or ambiguous|или неоднозначно)\b",
+        OPTIONS);
     private static readonly Regex _headerRequest = new(@"\b(headers?|заголов\w*)\b", OPTIONS);
     private static readonly Regex _column = new(
         @"(?:^|\s)name$|^(?:measure|record|название|имя|наименование|показатель)(?:\s|$)", OPTIONS);

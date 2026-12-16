@@ -195,7 +195,8 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
             _feedback.Report("Review", outcome, $"{outcome} · {review.Reason}");
         }
         string summary = response.Calls.IsEmpty ? "Complete" : $"Tool calls: {response.Calls.Length}";
-        _feedback.Report("Model response", summary, $"{response.Id.Value} · {_modelTimer.Elapsed.TotalMilliseconds:N0} ms\n" +
+        _feedback.Report("Model response", summary,
+            $"{response.Id.Value} · {_modelTimer.Elapsed.TotalMilliseconds:N0} ms\n" +
             $"{summary} · {response.Sources.Length} citations\n" +
             $"Responses tokens this turn: {response.Tokens?.ToString("N0") ?? "unreported"} · " +
             $"run to date: {_usage.Tokens?.ToString("N0") ?? "unreported"}");

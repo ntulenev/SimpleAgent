@@ -47,7 +47,9 @@ public sealed class TasksTests : IDisposable
         IWorkStore store = new WorkStore(Options.Create(new WorkOptions { Root = _root.FullName }));
         store.Create(Example() with { State = WorkState.Completed, Results = ["Receipt", "Final"] });
         string path = Path.Combine(_root.FullName, "answer.md");
-        var panel = new TasksViewModel(store, (_, _) => throw new InvalidOperationException()) { PickOutput = () => path };
+        var panel = new TasksViewModel(store, (_, _) =>
+            throw new InvalidOperationException())
+        { PickOutput = () => path };
         panel.Selected = Assert.Single(panel.Items);
         await panel.Export.ExecuteAsync();
         Assert.Equal("Final", File.ReadAllText(path));
@@ -114,7 +116,8 @@ public sealed class TasksTests : IDisposable
         IWorkStore store = new WorkStore(Options.Create(new WorkOptions { Root = _root.FullName }));
         store.Create(Example() with
         {
-            State = WorkState.Completed, Results = ["First", "Total 6"],
+            State = WorkState.Completed,
+            Results = ["First", "Total 6"],
             Evidence =
             [
                 new WorkEvidence
@@ -181,7 +184,11 @@ public sealed class TasksTests : IDisposable
         IWorkStore store = new WorkStore(Options.Create(new WorkOptions { Root = _root.FullName }));
         var panel = new TasksViewModel(store, (_, _) => throw new InvalidOperationException())
         {
-            Parallel = true, Web = true, Mcp = true, Profile = "notes", Validate = true,
+            Parallel = true,
+            Web = true,
+            Mcp = true,
+            Profile = "notes",
+            Validate = true,
             PickFiles = () => ["a.pdf", "b.txt"]
         };
         Assert.True(panel.ManualOptions);
@@ -207,7 +214,8 @@ public sealed class TasksTests : IDisposable
         IWorkStore store = new WorkStore(Options.Create(new WorkOptions { Root = _root.FullName }));
         store.Create(Example() with
         {
-            Validate = true, Route = new WorkRoute(WorkStrategy.CheckedSequential, "One worker.")
+            Validate = true,
+            Route = new WorkRoute(WorkStrategy.CheckedSequential, "One worker.")
         });
         var panel = new TasksViewModel(store, (_, _) => throw new InvalidOperationException());
         panel.Selected = Assert.Single(panel.Items);
@@ -223,8 +231,14 @@ public sealed class TasksTests : IDisposable
     private static WorkItem Example() => new()
     {
         Policy = WorkExecutionPolicy.Capture(new()),
-        Name = "sample", Goal = "Check", Model = "fixture", Provider = "responses", Limits = new WorkOptions(),
-        Steps = ["Read", "Summarize"], Results = ["Receipt"], State = WorkState.Paused
+        Name = "sample",
+        Goal = "Check",
+        Model = "fixture",
+        Provider = "responses",
+        Limits = new WorkOptions(),
+        Steps = ["Read", "Summarize"],
+        Results = ["Receipt"],
+        State = WorkState.Paused
     };
 
     public void Dispose() => _root.Delete(true);

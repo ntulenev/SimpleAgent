@@ -54,7 +54,8 @@ internal sealed class DocxReader : IAttachmentFormat
         }
     }
 
-    private static IEnumerable<WordPassage> Passages(Body body, Dictionary<string, Style> styles, CancellationToken token)
+    private static IEnumerable<WordPassage> Passages(Body body, Dictionary<string,
+        Style> styles, CancellationToken token)
     {
         string heading = "Document body";
         int paragraphNumber = 0;
@@ -124,7 +125,8 @@ internal sealed class DocxReader : IAttachmentFormat
             }
         }
 
-        return string.Join(WORD_SEPARATOR, builder.ToString().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return string.Join(WORD_SEPARATOR, builder.ToString().Split((char[]?)null,
+            StringSplitOptions.RemoveEmptyEntries));
     }
 
     private static bool IsHeading(Paragraph paragraph, Dictionary<string, Style> styles)

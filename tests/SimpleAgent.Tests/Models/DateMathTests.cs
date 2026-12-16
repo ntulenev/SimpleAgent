@@ -13,8 +13,14 @@ public sealed class DateMathTests
     [Fact]
     public async Task DisplaysWhyTheOvernightShiftLastsFiveHoursAsync()
     {
-        string args = JsonSerializer.Serialize(new { operation = "elapsed", start = "2024-03-30T22:30",
-            start_zone = "Europe/Berlin", end = "2024-03-31T04:30", end_zone = "Europe/Berlin" });
+        string args = JsonSerializer.Serialize(new
+        {
+            operation = "elapsed",
+            start = "2024-03-30T22:30",
+            start_zone = "Europe/Berlin",
+            end = "2024-03-31T04:30",
+            end_zone = "Europe/Berlin"
+        });
         var responses = new ScriptedHandler(Complete("a", Call("time", ToolNames.DATE_MATH, args)),
             Complete("b", Message("5")));
         using var session = new Session(responses);
@@ -75,7 +81,14 @@ public sealed class DateMathTests
 
     private static ToolExecution DateCall(string operation, string start, string startZone, string? end, string endZone)
     {
-        string args = JsonSerializer.Serialize(new { operation, start, start_zone = startZone, end, end_zone = endZone });
+        string args = JsonSerializer.Serialize(new
+        {
+            operation,
+            start,
+            start_zone = startZone,
+            end,
+            end_zone = endZone
+        });
         return new Toolbox().Execute(new(new("test"), ToolNames.DATE_MATH, args), null);
     }
 }

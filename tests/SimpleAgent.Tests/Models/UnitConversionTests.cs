@@ -71,8 +71,12 @@ public sealed class UnitConversionTests
     [InlineData("79228162514264337593543950335", "km", "m", "decimal range")]
     public void RejectsUnsupportedOrImpossibleQuantities(string amount, string from, string to, string error)
     {
-        string args = JsonSerializer.Serialize(new { value = decimal.Parse(amount, CultureInfo.InvariantCulture),
-            from, to });
+        string args = JsonSerializer.Serialize(new
+        {
+            value = decimal.Parse(amount, CultureInfo.InvariantCulture),
+            from,
+            to
+        });
         var result = new Toolbox().Execute(new(new("test"), ToolNames.UNIT_CONVERT, args), null);
         Assert.Null(result.Conversion);
         Assert.Contains(error, result.Error);

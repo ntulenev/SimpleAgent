@@ -32,7 +32,8 @@ public sealed class WorksheetQuery
             if (width > MAX_COLUMNS || range.Right > source.Sheet.Columns || range.Bottom > source.Sheet.Rows ||
                 cells > MAX_CELLS)
             {
-                throw new FormatException($"Select at most {MAX_COLUMNS} columns per source and {MAX_CELLS} cells total.");
+                throw new FormatException(
+                    $"Select at most {MAX_COLUMNS} columns per source and {MAX_CELLS} cells total.");
             }
         }
     }

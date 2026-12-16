@@ -218,8 +218,14 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
         // Keep the original API contract byte-for-byte. Legacy Codex fingerprints cannot prove model ownership.
         var contract = new
         {
-            task.Question, task.Tools, _options.Report, _options.Clarify, identity.Model,
-            _provider.ResearchContextTokens, _provider.MaxToolResultTokens, Limits = _run,
+            task.Question,
+            task.Tools,
+            _options.Report,
+            _options.Clarify,
+            identity.Model,
+            _provider.ResearchContextTokens,
+            _provider.MaxToolResultTokens,
+            Limits = _run,
             Servers = _options.McpConfig is { } path ? FileDigest(path) : null,
             External = task.ExternalTools.Values.OrderBy(tool => tool.Name, StringComparer.Ordinal)
         };

@@ -40,7 +40,9 @@ internal sealed class OverloadRetry : DelegatingHandler
         token.ThrowIfCancellationRequested();
         using var repeat = new HttpRequestMessage(request.Method, request.RequestUri)
         {
-            Content = new ByteArrayContent(body), Version = request.Version, VersionPolicy = request.VersionPolicy
+            Content = new ByteArrayContent(body),
+            Version = request.Version,
+            VersionPolicy = request.VersionPolicy
         };
         foreach (var header in request.Headers)
         {

@@ -73,7 +73,8 @@ public sealed class WebPageTests
         string prefix = new('a', 2500);
         string suffix = new('b', 2500);
         string html = $"<p>{prefix} target {suffix}<a href='https://example.org/{prefix}'>long link</a></p>";
-        using var reader = new WebDocumentReader(new DownloadDecoder(), new DocumentHandler(_ => Body(Encoding.UTF8.GetBytes(html), "text/html")));
+        using var reader = new WebDocumentReader(new DownloadDecoder(),
+            new DocumentHandler(_ => Body(Encoding.UTF8.GetBytes(html), "text/html")));
         var page = await reader.ReadPageAsync(_pageUrl, "target", default);
         Assert.Contains("target", page.Text);
         Assert.InRange(page.Text.Length, 1, WebPageExcerpt.MAX_CHARACTERS);
@@ -81,7 +82,8 @@ public sealed class WebPageTests
     }
 
     [Theory]
-    [InlineData("<a href='book.xlsx'><img alt='Quarterly report'></a>", "Quarterly report", "https://example.org/book.xlsx")]
+    [InlineData("<a href='book.xlsx'><img alt='Quarterly report'></a>", "Quarterly report",
+        "https://example.org/book.xlsx")]
     [InlineData("<h2>Transport</h2><dl><dt>Timetable</dt><dd>09:45</dd></dl>", "Timetable", "Timetable 09:45")]
     [InlineData("<table><tr><th colspan=2>Zones<tr><td>Green<td>East", "Green", "Green | East")]
     [InlineData("<h2>Downloads</h2><p><a href='book.xlsx'>Workbook</a></p>", ".xlsx", "https://example.org/book.xlsx")]
@@ -106,7 +108,8 @@ public sealed class WebPageTests
     [InlineData("application/pdf", "secret", "secret")]
     public async Task RejectsMissingStaticEvidenceAndBinaryInputsAsync(string mime, string body, string query)
     {
-        using var reader = new WebDocumentReader(new DownloadDecoder(), new DocumentHandler(_ => Body(Encoding.UTF8.GetBytes(body), mime)));
+        using var reader = new WebDocumentReader(new DownloadDecoder(),
+            new DocumentHandler(_ => Body(Encoding.UTF8.GetBytes(body), mime)));
         await Assert.ThrowsAsync<InvalidDataException>(() => reader.ReadPageAsync(_pageUrl, query, default));
     }
 
@@ -150,7 +153,11 @@ public sealed class WebPageTests
         using var reader = new WebDocumentReader(new DownloadDecoder(), http);
         Task<ToolExecution> Read(AttachmentAllowance budget, string suffix, string find) =>
             WebReadFunction.ExecuteAsync(new FunctionCall(new ToolCallId("read"), ToolNames.READ_WEB_PAGE,
-                JsonSerializer.Serialize(new { url = _pageUrl.AbsoluteUri + suffix, find })), budget, reader, null, default);
+                JsonSerializer.Serialize(new
+                {
+                    url = _pageUrl.AbsoluteUri + suffix,
+                    find
+                })), budget, reader, null, default);
         var run = new AttachmentAllowance(true);
         Assert.Contains("download limit", (await Read(run, "#first", "one")).Error);
         Assert.Contains("web search", (await Read(run, "#second", "two")).Error);
@@ -170,7 +177,8 @@ public sealed class WebPageTests
         var calls = Enumerable.Range(1, 4).Select(i => PageCall($"p{i}", "April")).ToArray();
         var responses = new ScriptedHandler(Complete("a", calls), Complete("end", Message("Done.")));
         using var session = new Session(responses, pages: reader);
-        var command = web ? Command.Parse(["ask", "Read the page"]) : Command.Parse(["ask", "Read the page", "--no-web"]);
+        var command = web ? Command.Parse(["ask", "Read the page"]) : Command.Parse(["ask",
+            "Read the page", "--no-web"]);
         var result = await session.ConsoleSession.RunAsync(command, default);
         Assert.Equal(expected, http.Urls.Count);
         Assert.Equal(expected, result.Executions.Count(execution => execution.Error is null));

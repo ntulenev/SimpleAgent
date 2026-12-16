@@ -51,7 +51,8 @@ public sealed class MemoryTests : IDisposable
         Assert.Equal("Alpha is green", Assert.Single(store.Notes()).Text);
         Assert.Throws<ArgumentException>(() => Command.Parse(["memory", "work", "edit", "-1", "invalid"]));
         await host.StopAsync();
-        foreach (var args in new[] { new[] { "demo" }, ["ask", "Hello"], ["eval", "gaia", "--dataset", "sample.jsonl"] })
+        foreach (var args in new[] { new[] { "demo" }, ["ask", "Hello"], ["eval",
+            "gaia", "--dataset", "sample.jsonl"] })
         {
             using var other = Composition.Build(Command.Parse(args), settings);
             Assert.Null(other.Services.GetRequiredService<IOptions<MemoryOptions>>().Value.MemoryProfile);
@@ -153,7 +154,9 @@ public sealed class MemoryTests : IDisposable
         using var generator = LocalEmbeddings.Create(http, endpoint, "fixture");
         var options = Options.Create(new MemoryOptions
         {
-            Root = _root.FullName, MemoryProfile = "work", MemoryEmbeddingEndpoint = endpoint,
+            Root = _root.FullName,
+            MemoryProfile = "work",
+            MemoryEmbeddingEndpoint = endpoint,
             MemoryEmbeddingModel = "fixture"
         });
         MemoryStore Open() => new(options, new SemanticIndex(options, generator));

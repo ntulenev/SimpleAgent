@@ -101,9 +101,14 @@ internal static class TableFunctions
 
     private static ToolExecution ListSheets(FunctionCall call, Attachment file)
     {
-        var listing = file.Sheets.Select(s => new { sheet = s.Name, rows = s.Rows, columns = s.Columns,
+        var listing = file.Sheets.Select(s => new
+        {
+            sheet = s.Name,
+            rows = s.Rows,
+            columns = s.Columns,
             range = s.Rows == 0 || s.Columns == 0 ? null : CellRange.Resolve(null, s.Rows, s.Columns).ToString(),
-            headers = new List<string>() }).ToArray();
+            headers = new List<string>()
+        }).ToArray();
         string summary = $"{file.Name} · {listing.Length} sheet(s)";
         int remaining = MAX_RESULT_CHARACTERS - JsonSerializer.Serialize(listing).Length;
         if (remaining < 0)
@@ -129,8 +134,13 @@ internal static class TableFunctions
             return ToolExecution.Failed(call, index.Error);
         }
 
-        var listing = index.Arrays.Select(sheet => new { path = sheet.Name, records = sheet.Rows - 1,
-            field_count = sheet.Columns, fields = new List<string>() }).ToArray();
+        var listing = index.Arrays.Select(sheet => new
+        {
+            path = sheet.Name,
+            records = sheet.Rows - 1,
+            field_count = sheet.Columns,
+            fields = new List<string>()
+        }).ToArray();
         int remaining = MAX_RESULT_CHARACTERS - JsonSerializer.Serialize(listing).Length;
         for (int i = 0; i < listing.Length; i++)
         {

@@ -57,7 +57,8 @@ internal sealed class MemoryStore : IMemoryWorkspace
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
         if (kind is not ("fact" or "episode") || text.Length > MemoryOptions.MAX_TEXT_LENGTH)
         {
-            throw new ArgumentException($"Choose fact or episode and supply at most {MemoryOptions.MAX_TEXT_LENGTH} characters.");
+            throw new ArgumentException(
+                $"Choose fact or episode and supply at most {MemoryOptions.MAX_TEXT_LENGTH} characters.");
         }
         return Execute(command =>
         {

@@ -21,7 +21,8 @@ public sealed class DurableRunTests : IDisposable
     public async Task CliResumesAtTheNextRequestAndChecksThePublishedFileAsync()
     {
         var path = Path.Combine(_root.FullName, "answer.md");
-        var first = new ScriptedHandler(Complete("original", Call("write", "write_report", """{"markdown":"hello"}""")));
+        var first = new ScriptedHandler(Complete("original", Call("write", "write_report",
+            """{"markdown":"hello"}""")));
         string[] initial = ["ask", "--no-web", "--checkpoint", "demo", "--out", path, "--pause-after", "1", "Write"];
         string[] resume = ["ask", "--no-web", "--resume", "demo", "--out", path, "Write"];
         Assert.Equal(3, await RunAsync(initial, first));
@@ -169,8 +170,11 @@ public sealed class DurableRunTests : IDisposable
     {
         var source = new MemoryConfigurationSource
         {
-            InitialData = new Dictionary<string, string?> { ["OPENAI_API_KEY"] = "private-test-key",
-                ["SimpleAgent:ChatEndpoint"] = local ? "http://localhost:11434/v1/" : null }
+            InitialData = new Dictionary<string, string?>
+            {
+                ["OPENAI_API_KEY"] = "private-test-key",
+                ["SimpleAgent:ChatEndpoint"] = local ? "http://localhost:11434/v1/" : null
+            }
         };
         return Program.RunAsync(args, command => Composition.Build(command, source, services =>
         {
@@ -180,7 +184,8 @@ public sealed class DurableRunTests : IDisposable
     }
 
     private static AgentRunner Runner(Scenario scenario, IRunJournal journal) =>
-        new(scenario, scenario, scenario, Options.Create(new RunOptions()), new RecordingLogger<AgentRunner>(), journal);
+        new(scenario, scenario, scenario, Options.Create(new RunOptions()),
+            new RecordingLogger<AgentRunner>(), journal);
 
     private FileRunJournal Journal(bool resume) =>
         new(Options.Create(new JournalOptions { Root = _root.FullName, Name = "work", Resume = resume }),

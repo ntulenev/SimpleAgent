@@ -137,7 +137,9 @@ internal static class WorkTemplate
         }
         return answer.Length > WorkItem.MAX_RESULT ? null : new WorkDraft(answer.ToString(), evidence with
         {
-            Structured = true, Fulfilled = true, Claims = [.. claims]
+            Structured = true,
+            Fulfilled = true,
+            Claims = [.. claims]
         }, string.Empty);
     }
 
@@ -169,7 +171,9 @@ internal static class WorkTemplate
         }
         return new WorkDraft(answer.Append(tail).ToString(), evidence with
         {
-            Structured = true, Fulfilled = true, Claims = [.. claims]
+            Structured = true,
+            Fulfilled = true,
+            Claims = [.. claims]
         }, string.Empty);
     }
 

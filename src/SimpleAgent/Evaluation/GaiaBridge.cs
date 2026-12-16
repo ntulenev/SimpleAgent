@@ -12,8 +12,12 @@ internal static class GaiaBridge
     {
         var info = new ProcessStartInfo("python")
         {
-            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true,
-            RedirectStandardInput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardInput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
             StandardInputEncoding = new UTF8Encoding(false)
         };
         info.Environment.Remove("OPENAI_API_KEY");

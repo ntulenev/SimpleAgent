@@ -19,7 +19,9 @@ internal partial class TrendCard : UserControl
         {
             var dot = new Ellipse
             {
-                Width = DIAMETER, Height = DIAMETER, StrokeThickness = MARKER_STROKE,
+                Width = DIAMETER,
+                Height = DIAMETER,
+                StrokeThickness = MARKER_STROKE,
                 ToolTip = $"{item.Label} · {item.Value}"
             };
             dot.SetResourceReference(Shape.FillProperty, "Accent");

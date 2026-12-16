@@ -52,7 +52,8 @@ internal static class WebReadFunction
 
                 if (call.Name == ToolNames.READ_ARCHIVED_PAGE)
                 {
-                    var period = ArchivePeriod.Parse(args.RootElement.Required("from"), args.RootElement.Required("to"));
+                    var period = ArchivePeriod.Parse(args.RootElement.Required("from"),
+                        args.RootElement.Required("to"));
                     var archived = await pages.ReadArchivedPageAsync(url, period, find, token);
                     return ToolExecution.FromArchivedPage(call, archived);
                 }
@@ -60,7 +61,8 @@ internal static class WebReadFunction
                 try
                 {
                     var page = await pages.ReadPageAsync(url, find, token);
-                    return LocalFunctionDispatcher.CheckText(ToolExecution.FromPage(call, page), args.RootElement, page.Source.Url);
+                    return LocalFunctionDispatcher.CheckText(ToolExecution.FromPage(call,
+                        page), args.RootElement, page.Source.Url);
                 }
                 catch (InvalidDataException ex) when (ex.Data[typeof(HttpContent)] is int)
                 {
@@ -89,7 +91,8 @@ internal static class WebReadFunction
             return ToolExecution.FromWebDocument(call, handle, catalog.Resolve(handle));
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or HttpRequestException or TimeoutException
-            or FormatException or JsonException or ArgumentException or InvalidOperationException or NotSupportedException
+            or FormatException or JsonException or ArgumentException or InvalidOperationException
+                or NotSupportedException
             or KeyNotFoundException)
         {
             return ToolExecution.Failed(call, ex.Message);

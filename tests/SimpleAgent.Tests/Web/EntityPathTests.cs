@@ -138,6 +138,11 @@ public sealed class EntityPathTests
     }
 
     private static object PathCall(bool compare = false) => Call("path", ToolNames.ENTITY_PATH,
-        System.Text.Json.JsonSerializer.Serialize(new { entity = "Q1", via = "child", property = "award_received",
-            include_root = compare }));
+        System.Text.Json.JsonSerializer.Serialize(new
+        {
+            entity = "Q1",
+            via = "child",
+            property = "award_received",
+            include_root = compare
+        }));
 }

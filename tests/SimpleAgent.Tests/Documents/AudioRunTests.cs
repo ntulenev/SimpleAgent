@@ -34,7 +34,8 @@ public sealed class AudioRunTests
             await session.ConsoleSession.RunAsync(command, default);
             Assert.Equal(task + 1, audio.Uploads);
             var initial = responses.Requests[task * 3];
-            Assert.Equal(["calculator", "transcribe_audio", "unit_convert", "date_math"], initial.GetProperty("tools").EnumerateArray()
+            Assert.Equal(["calculator", "transcribe_audio", "unit_convert", "date_math"],
+                initial.GetProperty("tools").EnumerateArray()
                 .Select(tool => tool.GetProperty("name").GetString()));
             Assert.Equal(command.Question, initial.GetProperty("input").GetString());
             var results = responses.Requests[task * 3 + 1].GetProperty("input");
@@ -65,7 +66,8 @@ public sealed class AudioRunTests
             string path = Path.Combine(dir.FullName, compressed ? "long.mp3" : "long.wav");
             if (compressed)
             {
-                byte[] sample = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "audio", "order-note.mp3"));
+                byte[] sample = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory,
+                    "audio", "order-note.mp3"));
                 await File.WriteAllBytesAsync(path, Enumerable.Repeat(sample, 6).SelectMany(part => part).ToArray());
             }
             else

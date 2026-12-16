@@ -98,7 +98,8 @@ internal static class ResponsesRequestBuilder
             var advertised = (chat.Tools ?? []).Select(tool => tool is HostedWebSearchTool ? ToolNames.WEB : tool.Name);
             string choice = task.IsFinalTurn ? "none" : directDocument ? ToolNames.OPEN_DOCUMENT : "auto";
             int outputs = continuation?.Outputs.Length ?? 0;
-            var endpoint = options.ChatEndpoint is { } uri ? new Uri(uri, "chat/completions") : ResponsesClient.Endpoint;
+            var endpoint = options.ChatEndpoint is { } uri ? new Uri(uri,
+                "chat/completions") : ResponsesClient.Endpoint;
             string target = options.UseCodex ? "Codex App Server" : $"POST {endpoint}\nModel: {options.Model}";
             diagnostics.Trace(options.UseCodex ? "ChatGPT request" : "HTTP request", $"{target} · " +
                 $"timeout: {options.TimeoutSeconds}s" +
@@ -140,10 +141,16 @@ internal static class ResponsesRequestBuilder
         }
         if (result.Checkpoint is { Verified: true } check)
         {
-            return JsonSerializer.Serialize(new { result = output, checkpoint = new
+            return JsonSerializer.Serialize(new
             {
-                requirement = check.Requirement, source = check.Source, evidence = check.Evidence
-            } });
+                result = output,
+                checkpoint = new
+                {
+                    requirement = check.Requirement,
+                    source = check.Source,
+                    evidence = check.Evidence
+                }
+            });
         }
 
         if (result.Image is not { } image)

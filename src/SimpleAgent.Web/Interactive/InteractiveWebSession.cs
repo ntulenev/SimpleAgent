@@ -59,7 +59,8 @@ internal sealed class InteractiveWebSession : IInteractiveWebSession
                 var main = await _transport.FetchResourceAsync(requested, deadline.Token);
                 if (!_pages.TryGetValue(main.Url, out page))
                 {
-                    if (main.ContentType.Split(MEDIA_PARAMETER_SEPARATOR)[0].Trim().ToLowerInvariant() is not ("text/html" or "application/xhtml+xml"))
+                    if (main.ContentType.Split(MEDIA_PARAMETER_SEPARATOR)[0].Trim()
+                        .ToLowerInvariant() is not ("text/html" or "application/xhtml+xml"))
                     {
                         throw new InvalidDataException("Interactive reading requires an HTML document.");
                     }
@@ -106,7 +107,9 @@ internal sealed class InteractiveWebSession : IInteractiveWebSession
             token.ThrowIfCancellationRequested();
             _browser = await _playwright.Chromium.LaunchAsync(new()
             {
-                Headless = true, ChromiumSandbox = true, Timeout = BROWSER_TIMEOUT_MS,
+                Headless = true,
+                ChromiumSandbox = true,
+                Timeout = BROWSER_TIMEOUT_MS,
                 Args = ["--disable-background-networking", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
                     "--proxy-bypass-list=<-loopback>"],
                 Proxy = new() { Server = "http://127.0.0.1:9", Bypass = "<-loopback>" }
@@ -114,7 +117,8 @@ internal sealed class InteractiveWebSession : IInteractiveWebSession
         }
         catch (PlaywrightException ex)
         {
-            throw new InvalidDataException("Interactive browser unavailable. Check the Chromium setup in the README.", ex);
+            throw new InvalidDataException("Interactive browser unavailable. Check the Chromium setup in the README.",
+                ex);
         }
 
         token.ThrowIfCancellationRequested();

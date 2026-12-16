@@ -80,7 +80,9 @@ internal static class WorkFinalizer
         string answer = RequestedResult.RenderReport(PREFIX, value, left.Quote, right.Quote);
         var draft = new WorkDraft(answer, evidence with
         {
-            Structured = true, Fulfilled = true, Claims = [.. claims]
+            Structured = true,
+            Fulfilled = true,
+            Claims = [.. claims]
         }, string.Empty);
         return WorkValidation.Check(item, draft) == WorkValidation.ACCEPT ? draft : null;
     }

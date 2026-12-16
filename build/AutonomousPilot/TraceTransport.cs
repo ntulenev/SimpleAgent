@@ -59,14 +59,16 @@ internal sealed class TraceTransport : HttpMessageHandler
             var delay = retry?.Delta ?? (retry?.Date - DateTimeOffset.UtcNow);
             if (delay is { } pause && pause >= TimeSpan.Zero && pause.TotalSeconds <= int.MaxValue)
             {
-                result.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(Math.Ceiling(pause.TotalSeconds)));
+                result.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan
+                    .FromSeconds(Math.Ceiling(pause.TotalSeconds)));
             }
             string media = result.Content.Headers.ContentType?.ToString() ?? JSON;
             lock (_frames)
             {
                 _frames.Add(slot, new TraceFrame(digest, media, body)
                 {
-                    Status = (int)result.StatusCode, RetryEnabled = true,
+                    Status = (int)result.StatusCode,
+                    RetryEnabled = true,
                     DelaySeconds = result.Headers.RetryAfter?.Delta?.TotalSeconds is double seconds
                         && seconds <= int.MaxValue ? (int)seconds : null
                 });
@@ -80,7 +82,8 @@ internal sealed class TraceTransport : HttpMessageHandler
             {
                 _frames.TryAdd(slot, new TraceFrame(digest, JSON, [])
                 {
-                    Status = TraceFrame.TRANSPORT_FAILURE, RetryEnabled = true
+                    Status = TraceFrame.TRANSPORT_FAILURE,
+                    RetryEnabled = true
                 });
             }
             throw;

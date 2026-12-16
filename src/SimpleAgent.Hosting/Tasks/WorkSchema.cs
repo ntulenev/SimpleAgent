@@ -41,7 +41,8 @@ internal sealed record WorkSchema(string Document, int? Pages, int? SignedPage, 
             var cells = Enumerable.Range(1, Math.Min(sheet.Rows, MAX_ROWS)).Skip(1)
                 .Select(row => sheet.At(row, index)).Where(value => !string.IsNullOrWhiteSpace(value)).ToArray();
             string type = cells.Length == 0 ? EMPTY : cells.All(value => decimal.TryParse(value, NUMBER,
-                CultureInfo.InvariantCulture, out _)) ? NUMERIC : cells.All(value => CodedRecord.Parse(value) is not null)
+                CultureInfo.InvariantCulture, out _)) ? NUMERIC : cells.All(value =>
+                    CodedRecord.Parse(value) is not null)
                 ? CODED : TEXT;
             return new(index, sheet.Rows == 0 ? null : Label(sheet.At(1, index)), type);
         }

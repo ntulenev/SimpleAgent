@@ -70,7 +70,8 @@ internal sealed class ResponsesStreamReader
                         if (kind == "response.incomplete")
                         {
                             var details = response.GetProperty("incomplete_details");
-                            throw new InvalidDataException($"Incomplete model response ({details.Required("reason")}).");
+                            throw new InvalidDataException(
+                                $"Incomplete model response ({details.Required("reason")}).");
                         }
                         throw new InvalidDataException("The API reported a failed response.");
                     }

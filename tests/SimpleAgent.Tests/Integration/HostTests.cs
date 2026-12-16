@@ -79,7 +79,8 @@ public sealed class HostTests
             var output = Path.Combine(directory.FullName, "answer.md");
             var model = new ScriptedHandler(Complete("tool", Call("a", "write_report", """{"markdown":"# OK"}""")),
                 Complete("finish", Message("Done")));
-            Assert.Equal(0, await RunAsync(["ask", "Save", "--plain", "--no-web", "--out", output, "--clarify"], model));
+            Assert.Equal(0, await RunAsync(["ask", "Save", "--plain", "--no-web",
+                "--out", output, "--clarify"], model));
             Assert.Equal("# OK", (await File.ReadAllTextAsync(output)).Trim());
             Assert.Equal(2, model.Requests.Count);
         }
@@ -109,7 +110,17 @@ public sealed class HostTests
         var file = Path.GetTempFileName();
         try
         {
-            var settings = new { mcpServers = new { orders = new { url = server.Url, tools = new[] { "echo.order" } } } };
+            var settings = new
+            {
+                mcpServers = new
+                {
+                    orders = new
+                    {
+                        url = server.Url,
+                        tools = new[] { "echo.order" }
+                    }
+                }
+            };
             await File.WriteAllTextAsync(file, JsonSerializer.Serialize(settings));
             await using var session = await AgentHost.ConnectAsync(file, default);
             Assert.Equal(["echo.order"], session.ConnectedServers["orders"]);

@@ -35,7 +35,9 @@ internal static class TableComparisonFunctionSchema
             "Unmatched keys and undefined rates are excluded. Descending ranks largest signed changes first.",
             new
             {
-                left = source, right = source, percentage = new { type = "boolean" },
+                left = source,
+                right = source,
+                percentage = new { type = "boolean" },
                 descending = new { type = "boolean" },
                 limit = new { type = "integer", minimum = 1, maximum = TableComparison.MAX_RESULTS }
             }, ["left", "right", "percentage", "descending", "limit"]);

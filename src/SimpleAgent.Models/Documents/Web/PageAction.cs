@@ -10,7 +10,8 @@ public sealed class PageAction
     public PageAction(string kind, string label, string value)
     {
         if (kind is not (CLICK or SELECT) || string.IsNullOrWhiteSpace(label) || label.Length > MAX_LABEL
-            || value is null || value.Length > MAX_LABEL || (kind == CLICK ? value.Length != 0 : string.IsNullOrWhiteSpace(value)))
+            || value is null || value.Length > MAX_LABEL
+                || (kind == CLICK ? value.Length != 0 : string.IsNullOrWhiteSpace(value)))
         {
             throw new FormatException("Choose click with an empty value, or select with a visible option and label.");
         }

@@ -31,7 +31,8 @@ public sealed class BindingTests
         Assert.Equal(commands, bindings);
         Assert.Equal(["CloseWindow", "MinimizeWindow", "ToggleMaximized"],
             buttons.Attributes("Click").Select(attr => attr.Value).Order());
-        Assert.All(buttons, button => Assert.True(button.Attribute("Command") != null || button.Attribute("Click") != null));
+        Assert.All(buttons, button => Assert.True(button.Attribute("Command") != null
+            || button.Attribute("Click") != null));
     }
 
     [Fact]

@@ -54,7 +54,8 @@ internal static class ToolSchemaMapper
                 "continue the original task. If the user skips it, explain what remains unresolved. Never ask " +
                 "for secrets.",
                 new { question = new { type = "string" } }, ["question"]),
-            ToolNames.TABLE_LIST or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY => TableFunctionsSchema.Definition(name,
+            ToolNames.TABLE_LIST or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY =>
+                TableFunctionsSchema.Definition(name,
                 task.Documents?.HandlesFor(name, task.Attachment)),
             ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE => PdfFunctionsSchema.Definition(name, task),
             ToolNames.JSON_LIST => Function(name,
@@ -95,7 +96,8 @@ internal static class ToolSchemaMapper
             ToolNames.DOCX_FIND => Function(name,
                 "Find a literal phrase in the attached Word document. Search for a heading, phrase or unique row " +
                 "label. Start with occurrence 1. Returns one paragraph or row, its section and match count.",
-                new { query = new { type = "string" }, occurrence = new { type = "integer" } }, ["query", "occurrence"]),
+                new { query = new { type = "string" }, occurrence = new { type = "integer" } },
+                    ["query", "occurrence"]),
             ToolNames.OCR_READ => OcrFunctionsSchema.Definition(task.Attachment!.Ocr!),
             ToolNames.TRANSCRIBE_AUDIO => Function(name,
                 "Transcribe the attached voice note once with OpenAI. Use the transcript for spoken facts.",
@@ -168,7 +170,10 @@ internal static class ToolSchemaMapper
 
         var schema = JsonSerializer.SerializeToElement(new
         {
-            type = "object", properties, required, additionalProperties = false
+            type = "object",
+            properties,
+            required,
+            additionalProperties = false
         });
         return AIFunctionFactory.CreateDeclaration(name, description, schema);
     }

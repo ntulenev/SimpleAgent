@@ -33,9 +33,12 @@ internal sealed class InteractiveFixtureSite : HttpMessageHandler
     private readonly string _root;
     private static readonly Dictionary<string, string> _files = new()
     {
-        ["departures.html"] = "text/html", ["reports.html"] = "text/html",
-        ["departures.js"] = "text/javascript", ["reports.js"] = "text/javascript",
-        ["catalog.json"] = "application/json", ["services.json"] = "application/json",
+        ["departures.html"] = "text/html",
+        ["reports.html"] = "text/html",
+        ["departures.js"] = "text/javascript",
+        ["reports.js"] = "text/javascript",
+        ["catalog.json"] = "application/json",
+        ["services.json"] = "application/json",
         ["annual-r7.xlsx"] = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     };
 }

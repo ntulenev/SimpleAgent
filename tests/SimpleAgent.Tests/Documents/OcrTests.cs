@@ -20,7 +20,8 @@ public sealed class OcrTests
     public async Task OcrReturnsPhysicalPageEvidenceAsTextAsync(string file, int page, string expected, string header)
     {
         using var host = Composition.Build(Command.Parse(["demo"]));
-        var responses = new ScriptedHandler(Complete("a", Call("scan", "ocr_read", $$"""{"page":{{page}},"region":null}""")),
+        var responses = new ScriptedHandler(Complete("a", Call("scan", "ocr_read",
+            $$"""{"page":{{page}},"region":null}""")),
             Complete("b", Message("done")));
         using var session = new Session(responses, ocr: host.Services.GetRequiredService<IOcrReader>());
         var path = Path.Combine(AppContext.BaseDirectory, "ocr", file);
@@ -42,11 +43,13 @@ public sealed class OcrTests
         using var host = Composition.Build(Command.Parse(["demo"]));
         var tools = host.Services.GetRequiredService<ILocalTools>();
         var allowance = new AttachmentAllowance();
-        var file = await AttachmentReader.LoadAsync(Path.Combine(AppContext.BaseDirectory, "ocr", "dispatch-scan.pdf"), default);
+        var file = await AttachmentReader.LoadAsync(Path.Combine(AppContext.BaseDirectory,
+            "ocr", "dispatch-scan.pdf"), default);
         Task<ToolExecution> Read(string args) => tools.ExecuteAsync(new FunctionCall(new ToolCallId("read"),
             ToolNames.OCR_READ, args), file, allowance, default);
         Assert.Contains("physical page", (await Read("""{"page":0,"region":null}""")).Error);
-        Assert.Contains("percentages", (await Read("""{"page":2,"region":{"left":90,"top":0,"width":20,"height":3}}""")).Error);
+        Assert.Contains("percentages",
+            (await Read("""{"page":2,"region":{"left":90,"top":0,"width":20,"height":3}}""")).Error);
         Assert.NotNull((await Read("{}")).Error);
         var result = await Read("""{"page":2,"region":{"left":0,"top":39,"width":98,"height":15}}""");
         Assert.Null(result.Error);

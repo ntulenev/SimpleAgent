@@ -25,7 +25,7 @@ public sealed class EntityLookupResult
         var choices = items.DistinctBy(item => item.Id).Take(MAX_CANDIDATES).ToImmutableArray();
         return new(choices.Select(item => ("Candidate", item.Details))
             .DefaultIfEmpty(("Search", "No candidates. Try a shorter name or add a year or type.")), null)
-            { Choices = choices };
+        { Choices = choices };
     }
 
     /// <summary>Records the selected item, the property read and its observed values.</summary>
@@ -57,7 +57,8 @@ public sealed class EntityLookupResult
         var source = new SourceCitation(item.Label, $"https://www.wikidata.org/wiki/{item.Id.Value}#{property.Code}");
         return new(rows, source)
         {
-            Selected = item, Property = property,
+            Selected = item,
+            Property = property,
             Destinations = [.. shownTargets.Select(target => target.Item).DistinctBy(target => target.Id)]
         };
     }

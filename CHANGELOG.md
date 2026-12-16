@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.11** normalizes C# whitespace and wraps lines to the repository's 120-character limit.
+
 **v3.1.10** checks options resolution through both generic and type-based DI calls.
 Tests now name cancellation deadlines as well as wait timeouts.
 

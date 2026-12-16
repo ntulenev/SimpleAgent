@@ -59,7 +59,8 @@ public static class AgentHost
                 new ResponsesClient(sp.GetRequiredService<Microsoft.Extensions.AI.IChatClient>(),
                     sp.GetRequiredService<IOptions<OpenAiOptions>>(), sp.GetRequiredService<IResponseProgress>(),
                     timeProvider),
-                sp.GetRequiredService<ILocalTools>(), observer, options, sp.GetRequiredService<ILogger<AgentRunner>>())));
+                sp.GetRequiredService<ILocalTools>(), observer, options,
+                    sp.GetRequiredService<ILogger<AgentRunner>>())));
         var taskConfig = builder.Configuration.GetSection(TASK_SECTION)[TASK_MCP_CONFIG];
         builder.Services.AddOptions<WorkConnections>().Configure(options =>
         {
@@ -74,7 +75,8 @@ public static class AgentHost
             .Validate(o => o.IsValid, "Use 1â€“64 ASCII letters, digits, hyphens or underscores for the session.")
             .ValidateOnStart();
         // Resetting the desktop conversation before host startup must not resolve live credentials.
-        bool localHistory = codex is null && !demo && !string.IsNullOrEmpty(section[nameof(OpenAiOptions.ChatEndpoint)]);
+        bool localHistory = codex is null && !demo
+            && !string.IsNullOrEmpty(section[nameof(OpenAiOptions.ChatEndpoint)]);
         builder.Services.AddSingleton<IConversationStore>(sp =>
         {
             var sessions = sp.GetRequiredService<IOptions<SessionOptions>>();
@@ -102,7 +104,8 @@ public static class AgentHost
                 {
                     o.ChatEndpoint = null;
                 }
-                o.ApiKey = demo ? "offline" : !o.UseCodex && o.ChatEndpoint is null ? apiKey ?? string.Empty : string.Empty;
+                o.ApiKey = demo ? "offline" : !o.UseCodex
+                    && o.ChatEndpoint is null ? apiKey ?? string.Empty : string.Empty;
             })
             .PostConfigure<IOptions<SessionOptions>>((o, sessions) =>
                 o.PersistCodex = o.UseCodex && (sessions.Value.SessionName is not null || checkpoint))
@@ -137,7 +140,8 @@ public static class AgentHost
         if (builder.Configuration[OTLP_ENDPOINT] is { Length: > 0 } address)
         {
             if (!Uri.TryCreate(address, UriKind.Absolute, out var endpoint) ||
-                (endpoint.Scheme != Uri.UriSchemeHttps && !(endpoint.Scheme == Uri.UriSchemeHttp && endpoint.IsLoopback))
+                (endpoint.Scheme != Uri.UriSchemeHttps && !(endpoint.Scheme == Uri.UriSchemeHttp
+                    && endpoint.IsLoopback))
                 || endpoint.UserInfo.Length != 0)
             {
                 throw new ArgumentException("Use an HTTPS or loopback HTTP endpoint for OTLP.");
@@ -358,7 +362,8 @@ public static class AgentHost
         {
             throw new ArgumentException("The MCP config must be valid JSON with recognized MCP settings.");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+            or NotSupportedException or ArgumentException)
         {
             throw new ArgumentException("The MCP config file could not be opened.");
         }

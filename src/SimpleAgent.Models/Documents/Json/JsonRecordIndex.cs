@@ -18,7 +18,8 @@ public sealed class JsonRecordIndex
     {
         ArgumentNullException.ThrowIfNull(arrays);
         var snapshot = arrays.ToImmutableArray();
-        if (snapshot.IsEmpty || snapshot.Any(array => array is null || array.Rows <= HEADER_ROWS || array.Columns == 0) ||
+        if (snapshot.IsEmpty || snapshot.Any(array => array is null || array.Rows <= HEADER_ROWS
+            || array.Columns == 0) ||
             snapshot.DistinctBy(array => array.Name, StringComparer.Ordinal).Count() != snapshot.Length)
         {
             throw new ArgumentException("Expected nonempty record arrays with distinct paths.", nameof(arrays));

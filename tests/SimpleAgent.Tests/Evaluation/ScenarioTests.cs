@@ -95,7 +95,8 @@ public sealed class ScenarioTests
     {
         using var session = new Session(new ScriptedHandler(), observeEvaluation: true);
         var observer = session.Observer;
-        observer.BeginTask(new("id", "q", null, "2", ExpectedArguments: [JsonSerializer.SerializeToElement(new { x = 1 })],
+        observer.BeginTask(new("id", "q", null, "2",
+            ExpectedArguments: [JsonSerializer.SerializeToElement(new { x = 1 })],
             ExpectedSources: ["https://example.org"]));
         observer.ToolStarted(new(new("x"), "calculator", """{"x":2}"""));
         var evaluator = new GaiaEvaluator(true, observer.Calls, ["calculator"], ["another"],

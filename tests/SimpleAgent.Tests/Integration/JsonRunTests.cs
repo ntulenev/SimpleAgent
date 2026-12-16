@@ -17,8 +17,12 @@ public sealed class JsonRunTests
             WHERE status='paid' AND date >= '2024-03-01' AND date < '2024-04-01'
             GROUP BY customer ORDER BY total DESC LIMIT 1
             """;
-        var args = JsonSerializer.Serialize(new { sources = new[] { new { document = "local",
-            sheet = "$/sales/orders", range = (string?)null } }, sql });
+        var args = JsonSerializer.Serialize(new
+        {
+            sources = new[] { new { document = "local",
+            sheet = "$/sales/orders", range = (string?)null } },
+            sql
+        });
         var responses = new ScriptedHandler(
             Complete("a", Call("list", ToolNames.JSON_LIST, """{"document":"local"}""")),
             Complete("b", Call("query", ToolNames.DATA_QUERY, args)), Complete("c", Message("Rowan, 572")));

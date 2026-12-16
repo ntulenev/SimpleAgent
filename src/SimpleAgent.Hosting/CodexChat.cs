@@ -285,7 +285,8 @@ internal sealed class CodexChat : IDisposable
             {
                 if (message.TryGetProperty(METHOD, out _))
                 {
-                    throw new InvalidOperationException("Unexpected Codex tool request. Only SimpleAgent may dispatch tools.");
+                    throw new InvalidOperationException(
+                        "Unexpected Codex tool request. Only SimpleAgent may dispatch tools.");
                 }
 
                 if (key.GetInt32() == id)

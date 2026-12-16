@@ -108,7 +108,9 @@ public sealed class AgentTask
         ArgumentNullException.ThrowIfNull(file);
         var task = new AgentTask(question, false, file, allowWebDocuments: false)
         {
-            IsChat = true, Files = [file], ExtractFacts = true
+            IsChat = true,
+            Files = [file],
+            ExtractFacts = true
         };
         return task.RestrictTools(name => name is not
             (ToolNames.CALCULATOR or ToolNames.UNIT_CONVERT or ToolNames.DATE_MATH), null);

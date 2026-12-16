@@ -84,7 +84,8 @@ internal static class EntityLookupFunction
         }
     }
 
-    private static async Task<EntityPathResult> FollowPathAsync(IEntityReader reader, EntityId root, EntityProperty first,
+    private static async Task<EntityPathResult> FollowPathAsync(IEntityReader reader,
+        EntityId root, EntityProperty first,
         EntityProperty second, bool includeRoot, AttachmentAllowance allowance, CancellationToken deadline,
         CancellationToken cancellation)
     {

@@ -43,7 +43,8 @@ public sealed class GaiaTests
             Assert.Equal("keep", File.ReadAllText(existing));
             Assert.Throws<ArgumentException>(() => GaiaOptions.Parse(["--dataset", "test.jsonl", "--report", fresh,
                 "--output", Path.Combine(dir.FullName, ".", "answers.jsonl")]));
-            Assert.Throws<ArgumentException>(() => GaiaOptions.Parse(["--dataset", "test.jsonl", "--report", "bad.md"]));
+            Assert.Throws<ArgumentException>(() => GaiaOptions.Parse(["--dataset",
+                "test.jsonl", "--report", "bad.md"]));
         }
         finally
         {

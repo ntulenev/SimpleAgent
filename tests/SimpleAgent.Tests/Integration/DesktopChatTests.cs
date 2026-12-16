@@ -169,10 +169,13 @@ public sealed class DesktopChatTests
         var duties = Attachment.FromSheets("duties.csv", [new TableSheet("CSV", [["Day", "Name"], ["Sat", "Ada"]])]);
         var staff = Attachment.FromSheets("staff.csv", [new TableSheet("CSV", [["Name", "Team"], ["Ada", "Support"]])]);
         const string join = """
-            {"sources":[{"document":"file1","sheet":"CSV","range":null},{"document":"file2","sheet":"CSV","range":null}],
+            {"sources":[{"document":"file1","sheet":"CSV","range":null},
+            """ + """
+            {"document":"file2","sheet":"CSV","range":null}],
              "sql":"SELECT Team, COUNT(*) FROM t1 JOIN t2 USING(Name) WHERE Day='Sat' GROUP BY Team"}
             """;
-        var transport = new ScriptedHandler(Complete("switch", Call("a", ToolNames.SELECT_ATTACHMENT, """{"number":2}""")),
+        var transport = new ScriptedHandler(Complete("switch", Call("a",
+            ToolNames.SELECT_ATTACHMENT, """{"number":2}""")),
             Complete("join", Call("b", ToolNames.DATA_QUERY, join)), Complete("answer", Message("Support")));
         using var session = new Session(transport);
         var result = await session.Runner.RunAsync(AgentTask.ForChat("Count shifts by team", [duties, staff], null),
@@ -436,7 +439,8 @@ public sealed class DesktopChatTests
     public async Task DesktopChatReadsSelectedFilesAndContinuesFromItsLastAnswerAsync()
     {
         var transport = new ScriptedHandler(
-            Complete("switch", Call("first", "read_file", "{}"), Call("select", "select_attachment", """{"number":2}""")),
+            Complete("switch", Call("first", "read_file", "{}"), Call("select",
+                "select_attachment", """{"number":2}""")),
             Complete("read", Call("second", "read_file", "{}")),
             Complete("answer", Message("42")),
             Complete("followup", Message("Forty-two.")));

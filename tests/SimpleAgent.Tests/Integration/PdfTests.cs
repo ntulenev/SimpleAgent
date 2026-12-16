@@ -12,7 +12,8 @@ public sealed class PdfTests
     [Fact]
     public void SearchNormalizesWhitespaceAndKeepsPhysicalPageNumbers()
     {
-        var pdf = new PdfTextDocument(["", "a\nDelivery  Window b", "delivery window", "Delivery window", "Delivery Window"]);
+        var pdf = new PdfTextDocument(["", "a\nDelivery  Window b", "delivery window",
+            "Delivery window", "Delivery Window"]);
         string hits = pdf.Search("  DELiVery\twindow ");
         Assert.StartsWith("Matched 4 of 5 pages · showing 3", hits);
         Assert.Contains("Page 2 · offset=0: a Delivery Window b", hits);

@@ -35,7 +35,8 @@ internal static class InteractiveFunctions
             return ToolExecution.FromPage(call, await session.ReadAsync(url, actions, find, token));
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or HttpRequestException or TimeoutException
-            or FormatException or JsonException or ArgumentException or InvalidOperationException or NotSupportedException
+            or FormatException or JsonException or ArgumentException or InvalidOperationException
+                or NotSupportedException
             or KeyNotFoundException)
         {
             return ToolExecution.Failed(call, ex.Message);

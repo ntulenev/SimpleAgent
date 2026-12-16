@@ -24,8 +24,14 @@ internal sealed class ChatTransport(string endpoint, string key) : HttpMessageHa
         object message = call ? new { role = "assistant", tool_calls = new[] { tool } }
             : new { role = "assistant", content = "Five" };
         var choice = new { index = 0, message, finish_reason = call ? "tool_calls" : "stop" };
-        var response = new { id = "repeated", @object = "chat.completion", created = 1700000000,
-            model = "fixture", choices = new[] { choice } };
+        var response = new
+        {
+            id = "repeated",
+            @object = "chat.completion",
+            created = 1700000000,
+            model = "fixture",
+            choices = new[] { choice }
+        };
         return new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent(JsonSerializer.Serialize(response), Encoding.UTF8, "application/json")

@@ -36,7 +36,9 @@ internal static class Program
         long composed = Stopwatch.GetTimestamp();
         var window = new MainWindow(model)
         {
-            ShowInTaskbar = false, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual
+            ShowInTaskbar = false,
+            ShowActivated = false,
+            WindowStartupLocation = WindowStartupLocation.Manual
         };
         long constructed = Stopwatch.GetTimestamp();
         window.Left = SystemParameters.VirtualScreenLeft - window.Width - 1;

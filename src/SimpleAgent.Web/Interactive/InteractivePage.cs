@@ -22,7 +22,9 @@ internal sealed class InteractivePage : IAsyncDisposable
     {
         var context = await browser.NewContextAsync(new()
         {
-            Offline = true, AcceptDownloads = false, ServiceWorkers = ServiceWorkerPolicy.Block
+            Offline = true,
+            AcceptDownloads = false,
+            ServiceWorkers = ServiceWorkerPolicy.Block
         });
         InteractivePage? reader = null;
         try
@@ -31,8 +33,11 @@ internal sealed class InteractivePage : IAsyncDisposable
             reader = new InteractivePage(context, page, transport, main, allowance);
             await context.RouteWebSocketAsync("**/*", socket => socket.CloseAsync());
             await context.RouteAsync("**/*", reader.RouteAsync);
-            await page.GotoAsync(main.Url.AbsoluteUri, new() { WaitUntil = WaitUntilState.DOMContentLoaded,
-                Timeout = NAVIGATION_TIMEOUT_MS }).WaitAsync(token);
+            await page.GotoAsync(main.Url.AbsoluteUri, new()
+            {
+                WaitUntil = WaitUntilState.DOMContentLoaded,
+                Timeout = NAVIGATION_TIMEOUT_MS
+            }).WaitAsync(token);
             return reader;
         }
         catch (Exception failure)
@@ -43,7 +48,8 @@ internal sealed class InteractivePage : IAsyncDisposable
         }
     }
 
-    internal async Task<WebPageExcerpt> ReadAsync(IReadOnlyList<PageAction> actions, string find, CancellationToken token)
+    internal async Task<WebPageExcerpt> ReadAsync(IReadOnlyList<PageAction> actions,
+        string find, CancellationToken token)
     {
         _allowance.CheckBatch(actions.Count);
         string[] before = actions.Count == 0 ? [] : await SnapshotAsync(find, token);
@@ -102,7 +108,8 @@ internal sealed class InteractivePage : IAsyncDisposable
             lines.Add(line);
         }
 
-        string title = await _page.EvaluateAsync<string>("limit => document.title.slice(0, limit)", MAX_TITLE).WaitAsync(token);
+        string title = await _page.EvaluateAsync<string>("limit => document.title.slice(0, limit)",
+            MAX_TITLE).WaitAsync(token);
         return new WebPageExcerpt(new SourceCitation(string.IsNullOrWhiteSpace(title) ? _main.Url.Host : title,
             _main.Url.AbsoluteUri), string.Join(Environment.NewLine, lines));
     }
@@ -168,8 +175,12 @@ internal sealed class InteractivePage : IAsyncDisposable
             }
 
             string policy = body.ContentPolicy.Length == 0 ? POLICY : body.ContentPolicy + ", " + POLICY;
-            await route.FulfillAsync(new() { BodyBytes = body.Bytes, ContentType = body.ContentType,
-                Headers = new Dictionary<string, string> { ["Content-Security-Policy"] = policy } });
+            await route.FulfillAsync(new()
+            {
+                BodyBytes = body.Bytes,
+                ContentType = body.ContentType,
+                Headers = new Dictionary<string, string> { ["Content-Security-Policy"] = policy }
+            });
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or HttpRequestException or TimeoutException
             or PlaywrightException or OperationCanceledException)
@@ -193,7 +204,8 @@ internal sealed class InteractivePage : IAsyncDisposable
     private static string LoadEvidenceScript()
     {
         using var stream = typeof(InteractivePage).Assembly.GetManifestResourceStream(
-            "SimpleAgent.Tools.Interactive.page-evidence.js") ?? throw new InvalidOperationException("Missing page reader.");
+            "SimpleAgent.Tools.Interactive.page-evidence.js") ?? throw new InvalidOperationException(
+                "Missing page reader.");
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }
@@ -240,7 +252,8 @@ internal sealed class InteractivePage : IAsyncDisposable
     private const int MAX_REQUESTS = 24;
     private const int MAX_TITLE = 128;
     private const int MAX_BYTES = 2 * 1024 * 1024;
-    private const string POLICY = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
+    private const string POLICY =
+        "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
         "connect-src 'self'; base-uri 'self'; form-action 'none'; frame-src 'none'; worker-src 'none'; " +
         "sandbox allow-scripts allow-same-origin";
     private static readonly Lazy<string> _evidenceScript = new(LoadEvidenceScript);

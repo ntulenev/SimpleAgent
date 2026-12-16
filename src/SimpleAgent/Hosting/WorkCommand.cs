@@ -61,8 +61,16 @@ internal sealed record WorkCommand(string Action, string Name, string[] Values)
             {
                 Setup = new WorkSetup
                 {
-                    Adaptive = adaptive, Files = [.. files], Knowledge = [.. knowledge], Skill = skill, Profile = profile,
-                    Web = web, PlanOnly = planOnly, Validate = validate, Mcp = mcp, Parallel = parallel
+                    Adaptive = adaptive,
+                    Files = [.. files],
+                    Knowledge = [.. knowledge],
+                    Skill = skill,
+                    Profile = profile,
+                    Web = web,
+                    PlanOnly = planOnly,
+                    Validate = validate,
+                    Mcp = mcp,
+                    Parallel = parallel
                 }
             };
         }
@@ -70,7 +78,8 @@ internal sealed record WorkCommand(string Action, string Name, string[] Values)
         {
             (BIND_ACCOUNT, 1) when values[0] == "--confirm" => new(action, name, values),
             ("schedule", SCHEDULE_ARGUMENTS) or ("unschedule", 0) => new(action, name, values),
-            ("show" or "evidence" or "stats" or "pause" or "cancel" or "resume" or "retry" or "replan", 0) or ("edit", > 0) or ("export" or "answer" or "approve" or "deny", 1)
+            ("show" or "evidence" or "stats" or "pause" or "cancel" or "resume" or "retry" or "replan",
+                0) or ("edit", > 0) or ("export" or "answer" or "approve" or "deny", 1)
                 => new(action, name, values),
             _ => throw new ArgumentException(USAGE)
         };
@@ -192,9 +201,14 @@ internal sealed record WorkCommand(string Action, string Name, string[] Values)
 
     internal static string Statistics(WorkItem item) => System.Text.Json.JsonSerializer.Serialize(new
     {
-        state = item.State.ToString(), failure = item.Failure,
-        strategy = item.Route?.Strategy.ToString(), route_reason = item.Route?.Reason,
-        validated_mode = item.Validate, rejections = item.Rejections, repairs = item.Repairs, replans = item.Replans,
+        state = item.State.ToString(),
+        failure = item.Failure,
+        strategy = item.Route?.Strategy.ToString(),
+        route_reason = item.Route?.Reason,
+        validated_mode = item.Validate,
+        rejections = item.Rejections,
+        repairs = item.Repairs,
+        replans = item.Replans,
         completed = item.Results.Length,
         steps = item.Steps.Length,
         requests = item.Requests,
@@ -206,10 +220,16 @@ internal sealed record WorkCommand(string Action, string Name, string[] Values)
         estimated_usd = item.EstimatedUsd,
         timeline = item.Timeline.Select(request => new
         {
-            plan_issue = request.PlanIssue, number = request.Number,
-            phase = request.Planning ? "planning" : "step", step = request.Step,
-            duration_ms = request.Duration?.TotalMilliseconds, input = request.Input, output = request.Output,
-            total = request.Total, tools = request.Tools, tool_errors = request.ToolErrors,
+            plan_issue = request.PlanIssue,
+            number = request.Number,
+            phase = request.Planning ? "planning" : "step",
+            step = request.Step,
+            duration_ms = request.Duration?.TotalMilliseconds,
+            input = request.Input,
+            output = request.Output,
+            total = request.Total,
+            tools = request.Tools,
+            tool_errors = request.ToolErrors,
             estimated_usd = request.EstimatedUsd
         })
     });
@@ -224,5 +244,6 @@ internal sealed record WorkCommand(string Action, string Name, string[] Values)
     private const int SCHEDULE_ARGUMENTS = 3;
     private const int PRIORITY_INDEX = SCHEDULE_ARGUMENTS - 1;
     private const string UTC_FORMAT = "yyyy-MM-dd'T'HH:mm'Z'";
-    private const string USAGE = "Use task start NAME [--adaptive] [--web] [--file path] [--plan-only] GOAL or task list. See --help.";
+    private const string USAGE =
+        "Use task start NAME [--adaptive] [--web] [--file path] [--plan-only] GOAL or task list. See --help.";
 }

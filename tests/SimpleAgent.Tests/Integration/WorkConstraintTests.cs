@@ -178,12 +178,16 @@ public sealed class WorkConstraintTests
     {
         var item = TaskFor("Which runner has a valid licence? Give the name.") with
         {
-            Steps = ["[file:a.txt] Read valid licence", "Report"], State = WorkState.Running,
-            Limits = new WorkOptions { MaxRequests = 10, MaxTools = 5 }, Requests = 10 - remaining, Tools = 5 - tools
+            Steps = ["[file:a.txt] Read valid licence", "Report"],
+            State = WorkState.Running,
+            Limits = new WorkOptions { MaxRequests = 10, MaxTools = 5 },
+            Requests = 10 - remaining,
+            Tools = 5 - tools
         };
         var evidence = new WorkEvidence
         {
-            Step = 1, Sources = [new WorkSource("S1.1", "read_file", "a.txt",
+            Step = 1,
+            Sources = [new WorkSource("S1.1", "read_file", "a.txt",
                 "A2 | licence | expired | Ava\nA3 | licence | valid | Yasmin", "", true)]
         };
         var draft = new WorkDraft("malformed", evidence, string.Empty);
@@ -238,12 +242,14 @@ public sealed class WorkConstraintTests
         const string second = "K2 | red | received | 19";
         var entry = new WorkEvidence
         {
-            Step = 1, Facts = [new WorkFact("F1.1", "S1.1", second)],
+            Step = 1,
+            Facts = [new WorkFact("F1.1", "S1.1", second)],
             Sources = [new("S1.1", "read_file", "a.txt", first + "\n" + second, "", true)]
         };
         var task = TaskFor("Read red received rows.") with
         {
-            Steps = ["[file:a.txt] Read", "Report"], Evidence = [entry]
+            Steps = ["[file:a.txt] Read", "Report"],
+            Evidence = [entry]
         };
         var loaded = JsonSerializer.Deserialize<WorkItem>(JsonSerializer.Serialize(task))!;
         var rows = WorkRow.Read(loaded, loaded.Evidence[0]).ToArray();
@@ -280,7 +286,8 @@ public sealed class WorkConstraintTests
         Assert.Equal(expected, SimpleAgent.Models.Tools.RequestedResult.CorrectComparison(goal, answer, rows));
         Assert.Equal(answer, SimpleAgent.Models.Tools.RequestedResult.CorrectComparison(goal, answer,
             rows.Reverse().ToArray()));
-        Assert.Equal(answer, SimpleAgent.Models.Tools.RequestedResult.CorrectComparison("Do not " + goal, answer, rows));
+        Assert.Equal(answer, SimpleAgent.Models.Tools.RequestedResult.CorrectComparison("Do not " + goal,
+            answer, rows));
     }
 
     [Theory]
@@ -387,7 +394,10 @@ public sealed class WorkConstraintTests
     public void ResolvesSwappedConditionsWithoutCrossingReadBoundaries(bool parallel)
     {
         var item = TaskFor("Does the programmed signal for tower B match its required signal? Give yes or no.\n" +
-            "Give three plain lines: Result: <answer>, exact row from a.txt and exact row from b.txt") with { Parallel = parallel };
+            "Give three plain lines: Result: <answer>, exact row from a.txt and exact row from b.txt") with
+        {
+            Parallel = parallel
+        };
         var first = Attachment.FromUtf8("a.txt", "G4 | tower B | programmed | steady"u8);
         var second = Attachment.FromUtf8("b.txt", "X3 | tower B | required | slow"u8);
         var schemas = WorkSchema.Discover(item, [first, second]);
@@ -395,7 +405,9 @@ public sealed class WorkConstraintTests
         Assert.NotNull(intent);
         string plan = $$"""
             {"steps":[{"kind":"read","file":"a.txt","instruction":"Find required","parallel":false},
-            {"kind":"read","file":"b.txt","instruction":"Find programmed","parallel":{{(parallel ? "true" : "false")}} },
+            {"kind":"read","file":"b.txt","instruction":"Find programmed",
+            """ + $$"""
+            "parallel":{{(parallel ? "true" : "false")}} },
             {"kind":"answer","instruction":"Compare"}]}
             """;
         var compiled = WorkPlanner.Parse(item, plan, intent);
@@ -437,7 +449,8 @@ public sealed class WorkConstraintTests
         const string document = "desks.pdf";
         var search = new WorkSource("S1.1", "pdf_search", document, quote, "", true);
         var page = new WorkSource("S1.2", "pdf_read_page", document,
-            "Page 1/2 · offset=0 · end of page\nCurrent - signed\n" + quote, "", true) { CurrentSignedPage = true };
+            "Page 1/2 · offset=0 · end of page\nCurrent - signed\n" + quote, "", true)
+        { CurrentSignedPage = true };
         var evidence = new WorkEvidence { Step = 1, Sources = [search, page] };
         var fact = Assert.Single(WorkFact.Extract(response, evidence, document, out _, out _, signedPage: true));
         Assert.Equal("S1.2", fact.SourceId);
@@ -468,7 +481,9 @@ public sealed class WorkConstraintTests
         var other = source with { Id = "S1.3", Excerpt = second, Cells = [second] };
         var entry = new WorkEvidence
         {
-            Step = 1, Sources = [source, copy, other], Facts = [new WorkFact("F1.1", copy.Id, first)]
+            Step = 1,
+            Sources = [source, copy, other],
+            Facts = [new WorkFact("F1.1", copy.Id, first)]
         };
         var rows = WorkRow.Read(task, entry).ToArray();
         Assert.Equal(2, rows.Length);
@@ -487,8 +502,13 @@ public sealed class WorkConstraintTests
             "Give three plain lines: Result: <answer>, exact row from a.txt and exact row from b.txt";
         var item = TaskFor(goal) with
         {
-            Route = new(WorkStrategy.Single, "initial"), State = WorkState.Running, Validate = false,
-            Steps = [WorkRoute.DIRECT_STEP], Requests = 3, Tokens = 121, Tools = 2
+            Route = new(WorkStrategy.Single, "initial"),
+            State = WorkState.Running,
+            Validate = false,
+            Steps = [WorkRoute.DIRECT_STEP],
+            Requests = 3,
+            Tokens = 121,
+            Tools = 2
         };
         var read = ToolExecution.FromText(new(new("call"), "read_file", "{}"), "A1 | gate | recorded | 6")
             .WithDocument("a.txt", "a.txt");
@@ -507,8 +527,11 @@ public sealed class WorkConstraintTests
         var sibling = Assert.Single(fallback.Buffered);
         var parallel = item with
         {
-            Route = new(WorkStrategy.CheckedParallel, "parallel"), Parallel = true, Validate = true,
-            Steps = ["[file:a.txt] Read", "+ [file:b.txt] Read", "Report"], Buffered = [sibling]
+            Route = new(WorkStrategy.CheckedParallel, "parallel"),
+            Parallel = true,
+            Validate = true,
+            Steps = ["[file:a.txt] Read", "+ [file:b.txt] Read", "Report"],
+            Buffered = [sibling]
         };
         var ordered = Assert.IsType<WorkItem>(WorkFallback.Sequential(parallel, 2));
         Assert.Equal(sibling, Assert.Single(ordered.Buffered));
@@ -522,7 +545,12 @@ public sealed class WorkConstraintTests
 
     private static WorkItem TaskFor(string goal) => new()
     {
-        Name = "typed", Goal = goal, Model = "m", Provider = "local", Limits = new WorkOptions(),
-        Files = [new("a.txt", "a"), new("b.txt", "b")], Validate = true
+        Name = "typed",
+        Goal = goal,
+        Model = "m",
+        Provider = "local",
+        Limits = new WorkOptions(),
+        Files = [new("a.txt", "a"), new("b.txt", "b")],
+        Validate = true
     };
 }

@@ -20,10 +20,12 @@ internal sealed class EmbeddingTransport : HttpMessageHandler
         }
         var result = new
         {
-            @object = "list", model = "fixture",
+            @object = "list",
+            model = "fixture",
             data = inputs.Select((text, index) => new
             {
-                index, @object = "embedding",
+                index,
+                @object = "embedding",
                 embedding = Vector(text is "railway" or "Take the train")
             }),
             usage = new { prompt_tokens = 1, total_tokens = 1 }

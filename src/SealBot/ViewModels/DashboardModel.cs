@@ -134,8 +134,10 @@ internal sealed class DashboardModel : INotifyPropertyChanged
     public string Frequency { get; set; } = WorkSchedule.DEFAULT_FREQUENCY;
     public string Priority { get; set; } = "5";
     public bool CanSchedule => _tasks.Idle && !_tasks.Editing && _tasks.Selected is
-        { State: WorkState.Paused, Results.IsEmpty: true, Steps.IsEmpty: false, ScheduledBy: null,
-            PendingDraft: null, Buffered.IsEmpty: true };
+    {
+        State: WorkState.Paused, Results.IsEmpty: true, Steps.IsEmpty: false, ScheduledBy: null,
+        PendingDraft: null, Buffered.IsEmpty: true
+    };
     public string Template => CanSchedule ? $"Schedule {_tasks.Selected!.Name}" :
         "Select a paused plan in Tasks before running its first step.";
     public IReadOnlyList<WorkSchedule> Schedules { get; private set; } = [];
@@ -157,11 +159,14 @@ internal sealed class DashboardModel : INotifyPropertyChanged
 
     private static string Count(long value, string label) => value == 1 ? $"1 {label}" : $"{value:N0} {label}s";
 
-    public string Totals => $"{Count(_items.Count, "task")}   ·   {Count(_items.Sum(i => (long)i.Requests), "request")}   ·   " +
+    public string Totals =>
+        $"{Count(_items.Count, "task")}   ·   {Count(_items.Sum(i => (long)i.Requests), "request")}   ·   " +
         $"{Count(_items.Sum(i => i.Tokens), "token")}   ·   {Cost}";
     public IEnumerable<object> Runs => _items.Select(item => new
     {
-        Item = item, item.Name, Status = item.State.ToString(),
+        Item = item,
+        item.Name,
+        Status = item.State.ToString(),
         Source = item.ScheduledBy is null ? "Manual" : $"Scheduled · {item.ScheduledBy}",
         Usage = $"{Count(item.Requests, "request")} · {Count(item.Tokens, "token")}",
         Price = item.EstimatedUsd is { } cost ? $"~USD {cost:F5}" : "Unknown"

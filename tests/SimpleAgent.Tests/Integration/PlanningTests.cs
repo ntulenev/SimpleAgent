@@ -76,7 +76,8 @@ public sealed class PlanningTests
         {
             var settings = Options.Create(new SessionOptions
             {
-                SessionName = command.SessionName, DirectoryPath = directory.FullName
+                SessionName = command.SessionName,
+                DirectoryPath = directory.FullName
             });
             using var first = new HttpClient(new ScriptedHandler(MODE_CALL, FINAL_ANSWER));
             await CreatePlanner(first, 3, settings).PlanAsync(command.Question, default);

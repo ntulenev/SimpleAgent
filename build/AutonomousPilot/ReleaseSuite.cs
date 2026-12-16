@@ -27,7 +27,8 @@ internal static class ReleaseSuite
             run = Guid.NewGuid(),
             build = typeof(ReleaseSuite).Module.ModuleVersionId,
             agent = typeof(AgentHost).Module.ModuleVersionId,
-            live, routes
+            live,
+            routes
         };
         await File.WriteAllTextAsync(Path.Combine(root, MANIFEST), System.Text.Json.JsonSerializer.Serialize(manifest));
     }

@@ -46,7 +46,8 @@ public sealed class InteractivePageTests
     [Fact]
     public async Task InteractiveWorkbookLinkFeedsTheExistingXlsxReaderAsync()
     {
-        using var reader = new WebDocumentReader(new DownloadDecoder(), new InteractiveFixtureSite(Path.Combine(AppContext.BaseDirectory,
+        using var reader = new WebDocumentReader(new DownloadDecoder(),
+            new InteractiveFixtureSite(Path.Combine(AppContext.BaseDirectory,
             "interactive-site")));
         await using var browser = reader.StartSession();
         var url = new Uri("https://north-quay.example.org/reports.html");
@@ -68,7 +69,9 @@ public sealed class InteractivePageTests
         const string html = """
             <title>Journey</title><button role="tab" onclick="showPanel()">Details</button>
             <p hidden id="detail">Garden platform</p>
-            <script>function showPanel(){setTimeout(()=>detail.hidden=false, 650); fetch('/mutate',{method:'POST'}).catch(()=>{});
+            <script>function showPanel(){
+            """ + """
+            setTimeout(()=>detail.hidden=false, 650); fetch('/mutate',{method:'POST'}).catch(()=>{});
                 fetch('https://127.0.0.1/private').catch(()=>{});}</script>
             """;
         var http = new DocumentHandler(_ => Body(Encoding.UTF8.GetBytes(html), "text/html"));
@@ -92,7 +95,8 @@ public sealed class InteractivePageTests
                 return Redirect("https://elsewhere.example.org/external.js");
             }
 
-            var response = Body("<script src='/local.js'></script><p>Visible</p><script>document.body.innerText='Changed'</script>"u8.ToArray(),
+            var response = Body(Encoding.UTF8.GetBytes("<script src='/local.js'></script><p>Visible</p>" +
+                "<script>document.body.innerText='Changed'</script>"),
                 "text/html");
             response.Headers.TryAddWithoutValidation("Content-Security-Policy", "script-src 'self'");
             return response;
@@ -108,12 +112,15 @@ public sealed class InteractivePageTests
     [Fact]
     public async Task InteractiveDispatchReturnsEvidenceAndRejectsMalformedRequestsAsync()
     {
-        const string args = """{"url":"https://north-quay.example.org/departures.html","actions":[{"kind":"select","label":"Day","value":"Sunday"}],"find":"York"}""";
+        const string args = """{"url":"https://north-quay.example.org/departures.html","actions":""" +
+            """[{"kind":"select","label":"Day","value":"Sunday"}],"find":"York"}""";
         var responses = new ScriptedHandler(Complete("a", Call("invalid", ToolNames.INTERACT_WEB_PAGE, "{}"),
             Call("read", ToolNames.INTERACT_WEB_PAGE, args)), Complete("b", Message("22:36")));
-        using var reader = new WebDocumentReader(new DownloadDecoder(), new InteractiveFixtureSite(Path.Combine(AppContext.BaseDirectory, "interactive-site")));
+        using var reader = new WebDocumentReader(new DownloadDecoder(),
+            new InteractiveFixtureSite(Path.Combine(AppContext.BaseDirectory, "interactive-site")));
         using var run = new Session(responses, pages: reader);
-        var result = await run.ConsoleSession.RunAsync(SimpleAgent.Hosting.Command.Parse(["ask", "Read the timetable"]), default);
+        var result = await run.ConsoleSession.RunAsync(SimpleAgent.Hosting.Command.Parse(["ask",
+            "Read the timetable"]), default);
         Assert.NotNull(result.Executions[0].Error);
         Assert.Contains("22:36 | York | 4", result.Executions[1].Output);
         Assert.Single(result.Sources);
@@ -149,13 +156,15 @@ public sealed class InteractivePageTests
         var http = new DocumentHandler(_ => throw new InvalidOperationException());
         using var reader = new WebDocumentReader(new DownloadDecoder(), http);
         await using var session = reader.StartSession();
-        await Assert.ThrowsAsync<InvalidDataException>(() => session.ReadAsync(new Uri("http://127.0.0.1"), [], "", default));
+        await Assert.ThrowsAsync<InvalidDataException>(() => session.ReadAsync(new Uri("http://127.0.0.1"),
+            [], "", default));
         var actions = Enumerable.Repeat(new PageAction("click", "Open", ""), PageAction.LIMIT + 1).ToArray();
         var error = await Assert.ThrowsAsync<FormatException>(() => session.ReadAsync(_pageUrl, actions, "", default));
         Assert.Contains($"at most {PageAction.LIMIT} actions", error.Message);
         Assert.Throws<FormatException>(() => new PageAction("select", "Day", ""));
         Assert.Throws<FormatException>(() => new PageAction("click", "Submit", "data"));
         Assert.Empty(http.Urls);
-        Assert.DoesNotContain(ToolNames.INTERACT_WEB_PAGE, new SimpleAgent.Models.Runs.AgentTask("Local", false, null).Tools);
+        Assert.DoesNotContain(ToolNames.INTERACT_WEB_PAGE, new SimpleAgent.Models.Runs.AgentTask("Local",
+            false, null).Tools);
     }
 }

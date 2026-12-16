@@ -45,10 +45,14 @@ internal static class RestartCheck
         {
             var plan = new WorkItem
             {
-                Name = TEMPLATE, Goal = "Produce a report", Provider = "responses", Model = Composition.MODEL,
+                Name = TEMPLATE,
+                Goal = "Produce a report",
+                Provider = "responses",
+                Model = Composition.MODEL,
                 Policy = WorkExecutionPolicy.Capture(new()),
                 Limits = new WorkOptions { MaxRequests = Composition.LIMIT },
-                State = WorkState.Paused, Steps = ["Gather", "Summarize"]
+                State = WorkState.Paused,
+                Steps = ["Gather", "Summarize"]
             };
             store.Create(plan);
             store.Create(plan with { Name = QUEUED, Steps = ["Summarize"] });
@@ -72,7 +76,7 @@ internal static class RestartCheck
         if (!await worker.DispatchAsync(token) || await worker.DispatchAsync(token)
             || store.Schedules().Count != 0 || transport.Calls != 1
             || store.List().Single(item => item.ScheduledBy == QUEUED) is not
-                { State: WorkState.Completed, Results: [RestartTransport.CATCH_UP], Requests: 1 }
+            { State: WorkState.Completed, Results: [RestartTransport.CATCH_UP], Requests: 1 }
             || store.Get(copy.Name).State != WorkState.Paused || store.Get(QUEUED).State != WorkState.Paused)
         {
             throw new InvalidDataException("A fresh worker must dispatch only the remaining schedule, once.");
@@ -96,7 +100,9 @@ internal static class RestartCheck
     {
         using var db = new SqliteConnection(new SqliteConnectionStringBuilder
         {
-            DataSource = Path.Combine(root, "tasks-v1.sqlite"), Mode = SqliteOpenMode.ReadOnly, Pooling = false
+            DataSource = Path.Combine(root, "tasks-v1.sqlite"),
+            Mode = SqliteOpenMode.ReadOnly,
+            Pooling = false
         }.ConnectionString);
         db.Open();
         using var command = db.CreateCommand();
@@ -112,7 +118,8 @@ internal static class RestartCheck
     {
         var start = new ProcessStartInfo("dotnet")
         {
-            UseShellExecute = false, CreateNoWindow = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
             ArgumentList = { typeof(RestartCheck).Assembly.Location, CHILD, root }
         };
         start.Environment.Remove("OPENAI_API_KEY");

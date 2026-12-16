@@ -24,7 +24,9 @@ internal static class ResearchTurn
             RawRepresentation = turn,
             Usage = turn.Tokens is { } count ? new UsageDetails
             {
-                TotalTokenCount = count, InputTokenCount = turn.InputTokens, OutputTokenCount = turn.OutputTokens
+                TotalTokenCount = count,
+                InputTokenCount = turn.InputTokens,
+                OutputTokenCount = turn.OutputTokens
             } : null,
             FinishReason = turn.Calls.IsEmpty ? ChatFinishReason.Stop : ChatFinishReason.ToolCalls
         };

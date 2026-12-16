@@ -76,7 +76,9 @@ internal sealed class WorkExecution : IRunObserver
         }
         var request = new WorkRequest
         {
-            Number = Item.Requests + 1, Step = Number ?? Item.Results.Length + 1, Planning = planning
+            Number = Item.Requests + 1,
+            Step = Number ?? Item.Results.Length + 1,
+            Planning = planning
         };
         Save(Item with { Requests = request.Number, Timeline = Item.Timeline.Add(request) });
         _position = Item.Timeline.Length - 1;
@@ -97,14 +99,21 @@ internal sealed class WorkExecution : IRunObserver
     {
         var request = Item.Timeline[_position] with
         {
-            Duration = Stopwatch.GetElapsedTime(_started), Input = input, Output = output, Total = tokens,
-            EstimatedUsd = Item.Limits.Estimate(input, output, tokens), Tools = searches, ToolErrors = errors
+            Duration = Stopwatch.GetElapsedTime(_started),
+            Input = input,
+            Output = output,
+            Total = tokens,
+            EstimatedUsd = Item.Limits.Estimate(input, output, tokens),
+            Tools = searches,
+            ToolErrors = errors
         };
         WorkTelemetry.Record(request);
         bool missing = tokens is null or < 0;
         Save(Update(request) with
         {
-            MissingUsage = Item.MissingUsage || missing, Tokens = missing ? Item.Tokens : checked(Item.Tokens + tokens!.Value),
+            MissingUsage = Item.MissingUsage
+                || missing,
+            Tokens = missing ? Item.Tokens : checked(Item.Tokens + tokens!.Value),
             Tools = checked(Item.Tools + searches)
         });
         if (missing && !failed)

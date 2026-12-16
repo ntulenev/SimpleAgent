@@ -75,8 +75,13 @@ public sealed class PolicyTests
         var tools = new RecordingExternalTools("publish");
         var task = new AgentTask("Read", true, Attachment.FromUtf8("sample.txt", "hello"u8))
             .WithExternalTools(tools.Definitions);
-        var policies = new AgentPolicies { WebSearch = ToolPermission.RequireApproval, WebRead = ToolPermission.Deny,
-            FileRead = ToolPermission.Deny, ExternalMcp = ToolPermission.Deny };
+        var policies = new AgentPolicies
+        {
+            WebSearch = ToolPermission.RequireApproval,
+            WebRead = ToolPermission.Deny,
+            FileRead = ToolPermission.Deny,
+            ExternalMcp = ToolPermission.Deny
+        };
         var scenario = Batch();
         await using var run = new RunContext(task, scenario, scenario, scenario, tools, null, 2, policies: policies);
         var (turn, _) = await run.RequestAsync(default);
