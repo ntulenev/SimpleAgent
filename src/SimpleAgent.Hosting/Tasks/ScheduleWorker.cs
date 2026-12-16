@@ -44,7 +44,10 @@ public sealed class ScheduleWorker : BackgroundService
     internal async Task<bool> DispatchAsync(CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var job = _store.Take(_clock.GetUtcNow(), _engine.ScheduleTarget);
+        var now = _clock.GetUtcNow();
+        var target = await _engine.ScheduleTargetAsync(now, token);
+        token.ThrowIfCancellationRequested();
+        var job = target is null ? null : _store.Take(now, target);
         if (job is null)
         {
             return false;

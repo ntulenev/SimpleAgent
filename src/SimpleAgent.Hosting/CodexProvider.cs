@@ -236,6 +236,19 @@ internal sealed class CodexProvider : IChatClient, ITranscriptionClient
         }
     }
 
+    internal async Task<ProviderIdentity?> CheckWorkerAccountAsync(CancellationToken token)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(Timeout);
+        using var chat = _create();
+        if (await chat.CheckAccountAsync(deadline.Token) is null)
+        {
+            return null;
+        }
+        BindAccount(chat.Account!);
+        return Identity;
+    }
+
     private CodexChat OpenChat()
     {
         if (RequestLimit is int limit && Interlocked.Increment(ref _requests) > limit)

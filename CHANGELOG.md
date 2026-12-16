@@ -2,6 +2,9 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.6** binds Codex tasks and scheduled runs to the verified account. Older tasks require
+[explicit owner confirmation](docs/autonomous-tasks.md#codex-task-ownership) before reuse.
+
 **v3.1.5** extends build checks for startup validation, option dependencies, member order,
 AI metadata keys, numeric initializers, index offsets and test deadlines.
 

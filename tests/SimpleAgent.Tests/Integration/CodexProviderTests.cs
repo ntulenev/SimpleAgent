@@ -573,7 +573,7 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
                 var resumed = await Run(host, e => e.ReplanAsync("codex", null, default));
                 Assert.Equal(WorkState.Paused, resumed.State);
             }
-            Assert.Equal(planned + 1, chats);
+            Assert.Equal(planned + 2, chats);
             Assert.Single(api.Requests);
         }
         finally
@@ -604,6 +604,37 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
     }
 
     [Fact]
+    public async Task LegacyTaskRequiresExplicitBindingAsync()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var output = new StringWriter();
+            using var provider = new CodexProvider(Defaults, () => Reply("", output));
+            using var host = WorkFixture.Create(root.FullName, new ScriptedHandler(), codex: provider);
+            await host.StartAsync();
+            var store = host.Services.GetRequiredService<IWorkStore>();
+            var engine = host.Services.GetRequiredService<IWorkEngine>();
+            store.Create(new WorkItem
+            {
+                Name = "old", Goal = "Private", Model = provider.Identity.Model, Provider = provider.Identity.Provider,
+                Limits = new WorkOptions(), Steps = ["Read"], State = WorkState.Paused
+            });
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                engine.ContinueAsync("old", false, null, default));
+            Assert.Throws<ArgumentException>(() => WorkCommand.Parse(["bind-account", "old"]));
+            await WorkCommand.Parse(["bind-account", "old", "--confirm"]).ExecuteAsync(host.Services, default);
+            Assert.Equal(ProviderIdentity.AccountKey("a@example.org"), store.Get("old").AccountId);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => engine.BindAccountAsync("old", default));
+            Assert.DoesNotContain("turn/start", output.ToString());
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task OnlyTheMatchingWorkerClaimsASubscriptionScheduleAsync()
     {
         var root = Directory.CreateTempSubdirectory();
@@ -614,7 +645,9 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
                 """{"steps":["Convert"]}""",
                 Decision("__final_answer__", "{}", "Finished")
             ]);
-            var provider = new CodexProvider(Defaults, () => Reply(replies.Dequeue(), output)) { Model = "other" };
+            int connections = 0;
+            var provider = new CodexProvider(Defaults,
+                () => Reply(++connections is 2 or 5 ? replies.Dequeue() : "", output)) { Model = "other" };
             using var subscription = WorkFixture.Create(root.FullName, new ScriptedHandler(), codex: provider);
             await subscription.StartAsync();
             var store = subscription.Services.GetRequiredService<IWorkStore>();
@@ -635,11 +668,29 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
             Assert.False(await otherWorker.DispatchAsync(default));
             Assert.Single(store.Schedules());
 
+            using var foreignOutput = new StringWriter();
+            using var foreign = WorkFixture.Create(root.FullName, new ScriptedHandler(), codex:
+                new CodexProvider(Defaults, () => Reply("", foreignOutput, email: "b@example.org")) { Model = "other" });
+            await foreign.StartAsync();
+            using var foreignWorker = ActivatorUtilities.CreateInstance<ScheduleWorker>(
+                foreign.Services, TimeProvider.System);
+            Assert.False(await foreignWorker.DispatchAsync(default));
+            Assert.Single(store.Schedules());
+            Assert.Single(store.List());
+            var foreignEngine = foreign.Services.GetRequiredService<IWorkEngine>();
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                foreignEngine.ContinueAsync("subscription", false, null, default));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                foreignEngine.ReplanAsync("subscription", null, default));
+            Assert.DoesNotContain("turn/start", foreignOutput.ToString());
+            Assert.DoesNotContain("Convert", foreignOutput.ToString());
+
             using var worker = ActivatorUtilities.CreateInstance<ScheduleWorker>(subscription.Services, TimeProvider.System);
             Assert.True(await worker.DispatchAsync(default));
             Assert.Empty(store.Schedules());
             var copy = Assert.Single(store.List(), entry => entry.ScheduledBy == "subscription");
             Assert.Equal(WorkState.Completed, copy.State);
+            Assert.Equal(ProviderIdentity.AccountKey("a@example.org"), copy.AccountId);
             Assert.Equal("Finished", Assert.Single(copy.Results));
             Assert.Empty(replies);
             await subscription.StopAsync();
