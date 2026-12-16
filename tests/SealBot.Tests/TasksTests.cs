@@ -222,6 +222,7 @@ public sealed class TasksTests : IDisposable
 
     private static WorkItem Example() => new()
     {
+        Policy = WorkExecutionPolicy.Capture(new()),
         Name = "sample", Goal = "Check", Model = "fixture", Provider = "responses", Limits = new WorkOptions(),
         Steps = ["Read", "Summarize"], Results = ["Receipt"], State = WorkState.Paused
     };

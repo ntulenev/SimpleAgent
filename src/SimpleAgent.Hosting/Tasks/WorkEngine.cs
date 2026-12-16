@@ -73,7 +73,7 @@ internal sealed class WorkEngine : IWorkEngine
         {
             throw new ArgumentException($"Use up to {MAX_FILES} distinct filenames and a goal of up to 4000 characters.");
         }
-        RequireFileAccess(files.Length);
+        RequireFileAccess(files.Length, _run.AgentPolicies);
         using var lease = _store.Acquire(name);
         var identity = await ResolveOwnerAsync(token);
         var inputs = ImmutableArray.CreateBuilder<WorkFile>();
@@ -84,7 +84,7 @@ internal sealed class WorkEngine : IWorkEngine
         string? skill = null;
         if (setup.Skill is { } directory)
         {
-            RequireFileAccess(1);
+            RequireFileAccess(1, _run.AgentPolicies);
             skill = await SelectedSkill.ResolveAsync(directory, setup.Preview ?? SelectedSkill.Preview(directory),
                 _provider, token);
         }
@@ -98,7 +98,7 @@ internal sealed class WorkEngine : IWorkEngine
         var item = _store.Create(new WorkItem
         {
             Name = name, Goal = goal, Model = identity.Model, Provider = identity.Provider,
-            AccountId = identity.AccountId, Limits = _limits,
+            AccountId = identity.AccountId, Limits = _limits, Policy = WorkExecutionPolicy.Capture(_run),
             Route = route, Parallel = setup.Parallel && !setup.Mcp || route?.Strategy == WorkStrategy.CheckedParallel,
             Validate = setup.Validate || route?.Strategy is WorkStrategy.CheckedSequential or WorkStrategy.CheckedParallel,
             UseWorkflow = _run.UseWorkflow, ReviewPlan = setup.PlanOnly,
@@ -151,12 +151,17 @@ internal sealed class WorkEngine : IWorkEngine
             {
                 throw new InvalidOperationException("The saved task has no remaining budget.");
             }
-            RequireFileAccess(saved.Files.Length);
+            var policy = WorkExecutionPolicy.Capture(_run, saved.Policy);
+            RequireFileAccess(saved.Files.Length, policy.Permissions);
+            if (saved.ConnectorId is not null && policy.Permissions.ExternalMcp == ToolPermission.Deny)
+            {
+                throw new InvalidOperationException("External tools are disabled for this task.");
+            }
             var state = replan || saved.ReviewPlan || saved.Steps.IsEmpty
                 ? WorkState.Planning : WorkState.Running;
             return saved with
             {
-                State = state, ReviewPlan = replan || saved.ReviewPlan, Error = null, Failure = null,
+                Policy = policy, State = state, ReviewPlan = replan || saved.ReviewPlan, Error = null, Failure = null,
                 Route = replan && saved.Route?.Strategy == WorkStrategy.Single ? null : saved.Route
             };
         });
@@ -176,9 +181,9 @@ internal sealed class WorkEngine : IWorkEngine
     private string ConnectorId() => Convert.ToHexString(
         System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(Connections())));
 
-    private void RequireFileAccess(int count)
+    private static void RequireFileAccess(int count, AgentPolicies permissions)
     {
-        if (count > 0 && _run.AgentPolicies.FileRead != ToolPermission.Allow)
+        if (count > 0 && permissions.FileRead != ToolPermission.Allow)
         {
             throw new InvalidOperationException("Autonomous document tasks require permitted file reads.");
         }
@@ -221,7 +226,7 @@ internal sealed class WorkEngine : IWorkEngine
             {
                 work.Library = new KnowledgeBase(files.TakeLast(item.KnowledgeCount));
             }
-            if (_run.AgentPolicies.FileRead == ToolPermission.Allow)
+            if (item.Policy!.Permissions.FileRead == ToolPermission.Allow)
             {
                 work.Schemas = WorkSchema.Discover(item, files);
             }
@@ -433,9 +438,10 @@ internal sealed class WorkEngine : IWorkEngine
         {
             throw new InvalidOperationException("Task budget exhausted.");
         }
-        var policy = _run.AgentPolicies;
+        var policy = item.Policy!.Permissions;
         var options = new RunOptions
         {
+            MaxExternalTools = item.Policy.MaxExternalTools,
             MaxTurns = Math.Min(requests, _run.MaxTurns), MaxTokens = Math.Min(tokens, _run.MaxTokens ?? tokens),
             AgentPolicies = new AgentPolicies
             {

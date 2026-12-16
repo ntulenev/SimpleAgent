@@ -2,6 +2,9 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.7** preserves tool permissions across task restarts and schedules and applies the configured
+MCP function limit on each step. [Review older schedules](docs/autonomous-tasks.md#schedule-worker) before replacing them.
+
 **v3.1.6** binds Codex tasks and scheduled runs to the verified account. Older tasks require
 [explicit owner confirmation](docs/autonomous-tasks.md#codex-task-ownership) before reuse.
 

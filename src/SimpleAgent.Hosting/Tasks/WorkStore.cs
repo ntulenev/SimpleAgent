@@ -206,6 +206,10 @@ internal sealed class WorkStore : IWorkStore
         {
             throw new InvalidOperationException("Bind the legacy Codex task to its owner before scheduling.");
         }
+        if (item.Policy is null)
+        {
+            throw new InvalidOperationException("Replan and review this legacy task before scheduling.");
+        }
         if (item.State != WorkState.Paused || item.Steps.IsEmpty || !item.Results.IsEmpty || !item.Buffered.IsEmpty
             || item.PendingDraft is not null || item.ScheduledBy is not null || item.MissingUsage)
         {
@@ -247,7 +251,8 @@ internal sealed class WorkStore : IWorkStore
     {
         command.CommandText = """
             SELECT 1 FROM schedules WHERE due <= $now AND json_extract(body,'$.Provider') = $provider
-            AND json_extract(body,'$.Model') = $model AND json_extract(body,'$.AccountId') IS NOT NULL LIMIT 1
+            AND json_extract(body,'$.Model') = $model AND json_extract(body,'$.AccountId') IS NOT NULL
+            AND json_type(body,'$.Policy') = 'object' LIMIT 1
             """;
         command.Parameters.AddWithValue("$now", now.UtcTicks);
         command.Parameters.AddWithValue("$provider", target.Provider);
@@ -274,6 +279,7 @@ internal sealed class WorkStore : IWorkStore
         command.CommandText = """
             SELECT * FROM schedules WHERE due <= $now AND json_extract(body,'$.Limits.MaxRequests') <= $available
             AND ($provider IS NULL OR (json_extract(body,'$.Provider') = $provider AND json_extract(body,'$.Model') = $model))
+            AND json_type(body,'$.Policy') = 'object'
             AND json_extract(body,'$.AccountId') IS $owner
             AND (json_extract(body,'$.Provider') <> $codex OR $owner IS NOT NULL)
             ORDER BY priority DESC,due,name LIMIT 1
