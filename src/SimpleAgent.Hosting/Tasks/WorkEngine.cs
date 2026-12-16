@@ -88,9 +88,10 @@ internal sealed class WorkEngine : IWorkEngine
             memory.SelectProfile(profile);
             notes = memory.Recall(goal);
         }
+        var identity = Identity;
         var item = _store.Create(new WorkItem
         {
-            Name = name, Goal = goal, Model = Model, Provider = Provider, Limits = _limits,
+            Name = name, Goal = goal, Model = identity.Model, Provider = identity.Provider, Limits = _limits,
             Route = route, Parallel = setup.Parallel && !setup.Mcp || route?.Strategy == WorkStrategy.CheckedParallel,
             Validate = setup.Validate || route?.Strategy is WorkStrategy.CheckedSequential or WorkStrategy.CheckedParallel,
             UseWorkflow = _run.UseWorkflow, ReviewPlan = setup.PlanOnly,
@@ -124,7 +125,8 @@ internal sealed class WorkEngine : IWorkEngine
             {
                 throw new InvalidOperationException("Use retry for a failed task or resume for an unfinished task.");
             }
-            if (saved.Model != Model || saved.Provider != Provider)
+            var identity = Identity;
+            if (saved.Model != identity.Model || saved.Provider != identity.Provider)
             {
                 throw new InvalidOperationException("Restore the original task provider and model.");
             }
@@ -502,14 +504,16 @@ internal sealed class WorkEngine : IWorkEngine
         return INSTRUCTIONS + format + "\n" + context;
     }
 
-    private string Provider => _provider.GetService<CodexProvider>() is not null ? CODEX
-        : _model.Value.ChatEndpoint?.AbsoluteUri ?? "responses";
-    // The subscription ignores the API model ID, so a task records the Codex selection it actually ran with.
-    private string Model => _provider.GetService<CodexProvider>() is { } codex ? codex.Model ?? CODEX_DEFAULT
-        : _model.Value.Model;
-    (string Provider, string Model)? IWorkEngine.ScheduleTarget => (Provider, Model);
-    private const string CODEX = "codex";
-    private const string CODEX_DEFAULT = "codex-default";
+    private ProviderIdentity Identity => ProviderIdentity.From(_provider, _model.Value);
+    (string Provider, string Model)? IWorkEngine.ScheduleTarget
+    {
+        get
+        {
+            var identity = Identity;
+            return (identity.Provider, identity.Model);
+        }
+    }
+
     internal const int MAX_RESULT = 16_000;
     private const int MAX_FILES = 8;
     private const string LOOKUP =

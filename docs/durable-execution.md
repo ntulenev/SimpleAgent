@@ -44,13 +44,20 @@ servers before comparing their exposed tool definitions. Checkpoints never store
 
 ## Scope and storage
 
-This initial mode supports CLI `ask` on the default Responses provider with hosted search, arithmetic,
+Checkpoints support CLI `ask` on the default Responses provider and `chatgpt` via Codex with hosted search, arithmetic,
 unit conversion, date math, clarification, MCP and Markdown report export. Local web readers, browser state,
 attachments, explicit memory, named research sessions and Chat Completions are outside this mode.
 Use ordinary `ask` for those features. `plan --session` has its own local storage.
 
-Each checkpoint is an unencrypted JSON file under the user's local application data directory at
-`SimpleAgent/runs/run-NAME.json`, limited to 8 MiB. Question and settings are fingerprinted. Tool
+Codex checks the signed-in account and model before replaying any saved turn, even for a completed run.
+If you omit `SimpleAgent__CodexModel`, the CLI looks up the default in the Codex model catalog and uses
+that model for the run. If the default changes, set the original model explicitly to resume.
+Changing `SimpleAgent__Model` only affects API checkpoints. Older Codex checkpoints lack a verified
+model and require a fresh run with a new name. Check for any previous external effects before restarting.
+
+Each checkpoint is an unencrypted JSON file under the user's local application data directory.
+Responses uses `SimpleAgent/runs/run-NAME.json` and Codex uses `SimpleAgent/runs/codex-NAME.json`.
+The limit is 8 MiB per file. Question and settings are fingerprinted. Tool
 arguments, results, model text and provider IDs can contain sensitive data. The checksum detects
 accidental changes and does not authenticate a file. Use only your own trusted checkpoints.
 After the process stops, remove the named file and its adjacent lock file when you no longer need them.

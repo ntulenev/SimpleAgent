@@ -13,7 +13,6 @@ internal sealed class RunContext : IAsyncDisposable
         int? maxExternalTools = null, AgentPolicies? policies = null, IRunJournal? journal = null)
     {
         _journal = journal;
-        _journal?.Open(task);
         _task = task;
         _client = client;
         _observer = observer;

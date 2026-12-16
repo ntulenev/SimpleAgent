@@ -17,7 +17,6 @@ internal sealed partial class ConversationViewModel : INotifyPropertyChanged, IC
         _providerFile = Path.Combine(_folder, "provider.txt");
         _preferences = ModelPreferences.Load(_preferencesPath);
         _createChat = createChat ?? (() => new CodexChat());
-        _codex = _createChat();
         _provider = new CodexProvider(_createChat);
         _desktop = desktop;
         _context = context;
@@ -103,7 +102,6 @@ internal sealed partial class ConversationViewModel : INotifyPropertyChanged, IC
         {
             _metadata?.Cancel();
             _metadata = null;
-            _codex.Dispose();
             await _session.DisposeAsync();
         }
     }
@@ -298,6 +296,16 @@ internal sealed partial class ConversationViewModel : INotifyPropertyChanged, IC
         {
             Transcript.Detail("Execution cancelled", null, "Cancellation observed by the active operation.");
             Transcript.Message("SealBot", "Run stopped.");
+        }
+        catch (Exception ex) when (ex.GetBaseException() is AccountChangedException)
+        {
+            if (Reset())
+            {
+                Account = Plan = null;
+                ConnectionHint = "Check ChatGPT sign-in";
+                ReloadCatalog();
+            }
+            Transcript.Message("SealBot", ex.GetBaseException().Message, MessageKind.Error);
         }
         catch (Exception ex)
         {

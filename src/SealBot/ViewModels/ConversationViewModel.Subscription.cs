@@ -56,7 +56,16 @@ internal sealed partial class ConversationViewModel
         {
             await _loading;
         }
-        return ApiMode ? null : new CodexProvider(_createChat) { Model = Model?.Id, Effort = Effort };
+        if (ApiMode)
+        {
+            return null;
+        }
+        var provider = new CodexProvider(_createChat) { Model = Model?.Id, Effort = Effort };
+        if (Account is { } account)
+        {
+            provider.BindAccount(account);
+        }
+        return provider;
     }
 
     private void RequestSwitch(bool api)
@@ -126,28 +135,21 @@ internal sealed partial class ConversationViewModel
 
         return RunAsync(async token =>
         {
-            try
+            using var client = _createChat();
+            if (Account is null)
             {
-                if (Account is null)
-                {
-                    await _codex.LoginAsync(token);
-                }
-                else
-                {
-                    await _codex.LogoutAsync(token);
-                    if (!ApiMode)
-                    {
-                        Reset();
-                    }
-                }
-                SetAccount(_codex);
-                ReloadCatalog();
+                await client.LoginAsync(token);
             }
-            catch
+            else
             {
-                _codex.Dispose();
-                throw;
+                await client.LogoutAsync(token);
+                if (!ApiMode)
+                {
+                    Reset();
+                }
             }
+            SetAccount(client);
+            ReloadCatalog();
         });
     }
 
@@ -162,21 +164,16 @@ internal sealed partial class ConversationViewModel
     {
         if (Account is null)
         {
-            try
-            {
-                await _codex.LoginAsync(token);
-                SetAccount(_codex);
-                ReloadCatalog();
-            }
-            finally
-            {
-                _codex.Dispose();
-            }
+            using var client = _createChat();
+            await client.LoginAsync(token);
+            SetAccount(client);
+            ReloadCatalog();
         }
         if (Model is null)
         {
             await _loading.WaitAsync(token);
         }
+        _provider.BindAccount(Account!);
         _provider.Model = Model?.Id;
         _provider.Effort = Effort;
     }
@@ -309,7 +306,6 @@ internal sealed partial class ConversationViewModel
     private const int CHECK_SECONDS = 10;
     private const int METADATA_SECONDS = 20;
     private readonly CodexProvider _provider;
-    private readonly CodexChat _codex;
     private readonly Func<CodexChat> _createChat;
     private bool _restoring;
     private readonly TaskCompletionSource _restored = new(TaskCreationOptions.RunContinuationsAsynchronously);

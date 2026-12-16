@@ -2,6 +2,11 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.0** adds [ChatGPT sign-in via Codex](docs/sealbot.md#chatgpt-via-codex) to SealBot and the CLI.
+SealBot blocks a pending message if the signed-in account changes. [Named plans](docs/running-tasks.md#plan-a-task)
+keep separate histories by provider and Codex account. [Codex checkpoints](docs/durable-execution.md#scope-and-storage)
+verify the account and model before replay. Older shared plan files stay on disk and require manual review before reuse.
+
 **v3.0.0** is the stable release of SimpleAgent and SealBot. Single remains the default. Both checked strategies passed 24/24 attempts in the [independent evaluation](docs/rc2-evaluation.md). Single passed 22/24. [Download the Windows packages](https://github.com/ntulenev/SimpleAgent/releases/tag/v3.0.0) or [review upgrade steps](docs/getting-started.md#windows-x64-download).
 
 **v3.0.0-rc.2** unifies report rendering and evidence checks on initial and repaired drafts. [RC2](docs/rc2.md) also verifies speculative PDF misses per source and freezes a fresh three-mode evaluation.

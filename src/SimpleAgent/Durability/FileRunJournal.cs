@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
+using SimpleAgent.Hosting;
 using SimpleAgent.Logic;
 using SimpleAgent.Models.Runs;
 using SimpleAgent.Models.Tools;
@@ -16,7 +18,9 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
     /// <param name="journal">The local checkpoint name and requested mode.</param>
     /// <param name="run">The immutable limits and permissions for the task.</param>
     /// <param name="provider">The provider settings. Credentials stay out of the checkpoint.</param>
-    public FileRunJournal(IOptions<JournalOptions> journal, IOptions<RunOptions> run, IOptions<OpenAiOptions> provider)
+    /// <param name="client">The active model connection for verifying Codex checkpoints.</param>
+    public FileRunJournal(IOptions<JournalOptions> journal, IOptions<RunOptions> run, IOptions<OpenAiOptions> provider,
+        IChatClient? client = null)
     {
         ArgumentNullException.ThrowIfNull(journal);
         ArgumentNullException.ThrowIfNull(run);
@@ -24,6 +28,11 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
         _options = journal.Value;
         _run = run.Value;
         _provider = provider.Value;
+        if (_provider.UseCodex)
+        {
+            _codex = client?.GetService<CodexProvider>()
+                ?? throw new InvalidOperationException("The Codex checkpoint client is unavailable.");
+        }
         if (!_options.IsValid || _provider.ChatEndpoint is not null)
         {
             throw new ArgumentException("Invalid checkpoint or provider.");
@@ -33,7 +42,24 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
     }
 
     /// <inheritdoc/>
+    public async ValueTask OpenAsync(AgentTask task, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var identity = _codex is null ? ProviderIdentity.Api(_provider) : await _codex.ResolveIdentityAsync(token);
+        Open(task, identity);
+    }
+
+    /// <inheritdoc/>
     public void Open(AgentTask task)
+    {
+        if (_codex is not null)
+        {
+            throw new InvalidOperationException("Open Codex checkpoints asynchronously to verify the account.");
+        }
+        Open(task, ProviderIdentity.Api(_provider));
+    }
+
+    private void Open(AgentTask task, ProviderIdentity identity)
     {
         if (_lease is not null)
         {
@@ -41,7 +67,7 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
         }
         Directory.CreateDirectory(_options.Root);
         _lease = new FileStream(_path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        string fingerprint = Fingerprint(task);
+        string fingerprint = Fingerprint(task, identity);
         if (!_options.Resume)
         {
             if (File.Exists(_path))
@@ -69,7 +95,7 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
         if (_state.Version != VERSION || _state.Fingerprint != fingerprint || _state.Turns is null
             || _state.Turns.Count > _run.MaxTurns)
         {
-            throw new InvalidDataException("Checkpoint version, question, model, tools or run settings differ.");
+            throw new InvalidDataException("Checkpoint version, question, account, model, tools or settings differ.");
         }
         EnsureSettled();
         Console.WriteLine($"Restoring {_state.Turns.Count} saved model turns and their completed tool receipts.");
@@ -187,16 +213,19 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
         }
     }
 
-    private string Fingerprint(AgentTask task)
+    private string Fingerprint(AgentTask task, ProviderIdentity identity)
     {
+        // Keep the original API contract byte-for-byte. Legacy Codex fingerprints cannot prove model ownership.
         var contract = new
         {
-            task.Question, task.Tools, _options.Report, _options.Clarify, _provider.Model,
+            task.Question, task.Tools, _options.Report, _options.Clarify, identity.Model,
             _provider.ResearchContextTokens, _provider.MaxToolResultTokens, Limits = _run,
             Servers = _options.McpConfig is { } path ? FileDigest(path) : null,
             External = task.ExternalTools.Values.OrderBy(tool => tool.Name, StringComparer.Ordinal)
         };
-        return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(contract)));
+        byte[] bytes = _codex is null ? JsonSerializer.SerializeToUtf8Bytes(contract)
+            : JsonSerializer.SerializeToUtf8Bytes(new { identity.Provider, identity.AccountId, contract });
+        return Convert.ToHexString(SHA256.HashData(bytes));
     }
 
     private static string FileDigest(string path)
@@ -250,6 +279,7 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
     private readonly JournalOptions _options;
     private readonly RunOptions _run;
     private readonly OpenAiOptions _provider;
+    private readonly CodexProvider? _codex;
     private readonly string _path;
     private FileStream? _lease;
     private RunSnapshot _state = null!;

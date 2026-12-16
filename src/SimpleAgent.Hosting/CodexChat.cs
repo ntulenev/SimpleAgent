@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
@@ -154,9 +153,10 @@ internal sealed class CodexChat : IDisposable
     internal async Task<string> SendAsync(string text, CancellationToken token, string? model = null,
         string? effort = null, string? instructions = null, object? schema = null,
         IReadOnlyList<object>? media = null, bool web = false, bool persist = false, string? previous = null,
-        bool checkpoint = false)
+        bool checkpoint = false, Action<string>? verifyAccount = null)
     {
         await LoginAsync(token);
+        verifyAccount?.Invoke(Account!);
         if (_thread is null)
         {
             string? resume = ResolveThread(previous, checkpoint);
@@ -371,8 +371,7 @@ internal sealed class CodexChat : IDisposable
 
     internal string? ThreadReference => _thread is { } id && Account is { } account ? BindThread(account, id) : null;
 
-    internal static string BindThread(string account, string id) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(account))) + ":" + id;
+    internal static string BindThread(string account, string id) => ProviderIdentity.AccountKey(account) + ":" + id;
 
     private string? ResolveThread(string? previous, bool checkpoint)
     {

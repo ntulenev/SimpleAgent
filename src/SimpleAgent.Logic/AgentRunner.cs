@@ -115,6 +115,10 @@ public sealed class AgentRunner : IAgentRunner
             task = task.WithDirectReport();
         }
         int workerTurns = review ? _maxTurns - 1 : _maxTurns;
+        if (_journal is not null)
+        {
+            await _journal.OpenAsync(task, token);
+        }
         await using var run = new RunContext(task, _client, _observer, _tools, externalTools, clarification,
             workerTurns, _maxTokens, _maxExternalTools, _policies, _journal);
         try
