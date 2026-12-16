@@ -24,12 +24,18 @@ internal sealed class WorkEngine : IWorkEngine
     /// <param name="provider">Shared model connection.</param>
     /// <param name="progress">Protocol diagnostics sink.</param>
     /// <param name="tools">Local research tools.</param>
+    /// <param name="memory">Storage settings for each task's own memory store.</param>
+    /// <param name="connections">Validated external tool allowlist for background tasks.</param>
     /// <param name="services">Host services providing the configured worker logger.</param>
     public WorkEngine(IWorkStore store, IOptions<WorkOptions> limits, IOptions<OpenAiOptions> model,
         IOptions<RunOptions> run, IChatClient provider, IResponseProgress progress, ILocalTools tools,
-        IServiceProvider services)
+        IOptions<MemoryOptions> memory, IOptions<WorkConnections> connections, IServiceProvider services)
     {
+        ArgumentNullException.ThrowIfNull(memory);
+        ArgumentNullException.ThrowIfNull(connections);
         ArgumentNullException.ThrowIfNull(services);
+        _memory = memory;
+        _connections = connections.Value;
         _services = services;
         _store = store;
         _model = model;
@@ -84,7 +90,7 @@ internal sealed class WorkEngine : IWorkEngine
         IReadOnlyList<string> notes = [];
         if (setup.Profile is { } profile)
         {
-            var memory = new MemoryStore(_services.GetRequiredService<IOptions<MemoryOptions>>());
+            var memory = new MemoryStore(_memory);
             memory.SelectProfile(profile);
             notes = memory.Recall(goal);
         }
@@ -152,7 +158,7 @@ internal sealed class WorkEngine : IWorkEngine
         {
             throw new InvalidOperationException("External tools are disabled by the host.");
         }
-        return _services.GetRequiredService<IOptions<WorkConnections>>().Value.Settings
+        return _connections.Settings
             ?? throw new InvalidOperationException("Set SimpleAgent__Tasks__McpConfig to a trusted allowlist.");
     }
 
@@ -537,6 +543,8 @@ internal sealed class WorkEngine : IWorkEngine
         "Use evidence from each requiredDocuments entry. Use prior source IDs when available. " +
         "Include sources and uncertainties. Keep intermediate results concise. " +
         "Only propose external changes explicitly requested in the goal through permitted MCP tools.\n";
+    private readonly IOptions<MemoryOptions> _memory;
+    private readonly WorkConnections _connections;
     private readonly IServiceProvider _services;
     private readonly IWorkStore _store;
     private readonly WorkOptions _limits;

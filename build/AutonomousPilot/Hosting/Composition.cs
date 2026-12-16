@@ -1,9 +1,12 @@
+using System.Globalization;
 using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using SimpleAgent.Evaluation;
 using SimpleAgent.Hosting;
+using SimpleAgent.Logic;
+using SimpleAgent.OpenAI;
 
 namespace AutonomousPilot;
 
@@ -20,13 +23,14 @@ internal static class Composition
         {
             InitialData = new Dictionary<string, string?>
             {
-                [KEY] = live ? Environment.GetEnvironmentVariable(KEY) : "offline",
-                ["SimpleAgent:Model"] = MODEL,
-                ["SimpleAgent:MaxTurns"] = LIMIT.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                ["SimpleAgent:AgentPolicies:WebSearch"] = "Deny",
-                ["SimpleAgent:AgentPolicies:WebRead"] = "Deny",
-                ["SimpleAgent:AgentPolicies:FileWrite"] = "Deny",
-                ["SimpleAgent:AgentPolicies:ExternalMcp"] = "Deny"
+                [AgentHost.API_KEY_VARIABLE] = live
+                    ? Environment.GetEnvironmentVariable(AgentHost.API_KEY_VARIABLE) : "offline",
+                [PREFIX + nameof(OpenAiOptions.Model)] = MODEL,
+                [PREFIX + nameof(RunOptions.MaxTurns)] = LIMIT.ToString(CultureInfo.InvariantCulture),
+                [POLICY + nameof(AgentPolicies.WebSearch)] = nameof(ToolPermission.Deny),
+                [POLICY + nameof(AgentPolicies.WebRead)] = nameof(ToolPermission.Deny),
+                [POLICY + nameof(AgentPolicies.FileWrite)] = nameof(ToolPermission.Deny),
+                [POLICY + nameof(AgentPolicies.ExternalMcp)] = nameof(ToolPermission.Deny)
             }
         };
         return SimpleAgent.Hosting.Composition.Build(Command.Parse(["ask", "Pilot", "--no-web", "--plain"]),
@@ -45,7 +49,8 @@ internal static class Composition
             });
     }
 
-    private const string KEY = "OPENAI_API_KEY";
+    private const string PREFIX = AgentHost.SECTION + ":";
+    private const string POLICY = PREFIX + nameof(RunOptions.AgentPolicies) + ":";
     internal const int LIMIT = 10;
     internal const string MODEL = "gpt-5.4-mini";
 }
