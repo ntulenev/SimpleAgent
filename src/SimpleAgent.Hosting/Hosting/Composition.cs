@@ -266,6 +266,9 @@ public static class AgentHost
         return Desktop(observer, progress, validateWidgets, null);
     }
 
+    internal static int DesktopTurnLimit(IHost host) =>
+        host.Services.GetRequiredService<IOptions<RunOptions>>().Value.MaxTurns;
+
     internal static IHost Desktop(IRunObserver observer, IResponseProgress progress,
         Func<string, string, bool>? validateWidgets, CodexProvider? codex, Action<IServiceCollection>? configure = null)
     {

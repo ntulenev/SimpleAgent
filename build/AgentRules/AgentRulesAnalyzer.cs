@@ -32,6 +32,11 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
                     SyntaxKind.CharacterLiteralExpression);
                 start.RegisterSyntaxNodeAction(CheckSettingKey, SyntaxKind.ElementAccessExpression);
                 start.RegisterOperationAction(CheckSectionName, OperationKind.Invocation);
+                start.RegisterOperationAction(CheckMetadataKey, OperationKind.Argument);
+            }
+            else
+            {
+                start.RegisterOperationAction(CheckWaitTimeout, OperationKind.Invocation);
             }
 
             start.RegisterSyntaxTreeAction(CheckTypeCount);
@@ -77,9 +82,48 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
             {
                 sawField = true;
             }
-            else if (sawField && member is BaseMethodDeclarationSyntax)
+            else if (sawField && member is BaseMethodDeclarationSyntax or BasePropertyDeclarationSyntax)
             {
                 context.ReportDiagnostic(Diagnostic.Create(MemberOrder, member.GetFirstToken().GetLocation()));
+            }
+        }
+    }
+
+    private static void CheckMetadataKey(OperationAnalysisContext context)
+    {
+        var argument = (IArgumentOperation)context.Operation;
+        if (argument.Value is not ILiteralOperation { ConstantValue.Value: string } literal
+            || argument.Parameter?.Name != "key")
+        {
+            return;
+        }
+        var receiver = argument.Parent switch
+        {
+            IInvocationOperation call => call.Instance?.Type,
+            IPropertyReferenceOperation property => property.Instance?.Type,
+            _ => null
+        };
+        if (receiver?.Name == "AdditionalPropertiesDictionary"
+            && receiver.ContainingNamespace.ToDisplayString() == "Microsoft.Extensions.AI")
+        {
+            context.ReportDiagnostic(Diagnostic.Create(NamedLiteral, literal.Syntax.GetLocation()));
+        }
+    }
+
+    private static void CheckWaitTimeout(OperationAnalysisContext context)
+    {
+        var call = (IInvocationOperation)context.Operation;
+        if (call.TargetMethod.Name != "WaitAsync")
+        {
+            return;
+        }
+        foreach (var argument in call.Arguments)
+        {
+            if (argument.Parameter?.Name == "timeout" && argument.Value is IInvocationOperation duration
+                && duration.TargetMethod.ContainingType.ToDisplayString() == "System.TimeSpan"
+                && duration.Arguments.Any(a => !a.IsImplicit && a.Value.Syntax is LiteralExpressionSyntax))
+            {
+                context.ReportDiagnostic(Diagnostic.Create(NamedLiteral, duration.Syntax.GetLocation()));
             }
         }
     }
@@ -100,7 +144,10 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
             parent = parent.Parent;
         }
 
-        bool limit = parent is RelationalPatternSyntax or ConstantPatternSyntax or CaseSwitchLabelSyntax;
+        bool limit = parent is RelationalPatternSyntax or ConstantPatternSyntax or CaseSwitchLabelSyntax
+            || parent.IsKind(SyntaxKind.IndexExpression)
+            || parent is AssignmentExpressionSyntax { Parent: InitializerExpressionSyntax initializer }
+                && initializer.IsKind(SyntaxKind.ObjectInitializerExpression);
         if (!limit && parent is not (BinaryExpressionSyntax or ArgumentSyntax or CastExpressionSyntax
             or ReturnStatementSyntax or ArrowExpressionClauseSyntax or SwitchExpressionArmSyntax
             or ConditionalExpressionSyntax or YieldStatementSyntax or LambdaExpressionSyntax))
@@ -179,11 +226,11 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
     internal static readonly DiagnosticDescriptor Layout = Rule("SAG003", "Align and wrap XML documentation",
         "Align XML comments, respect max_line_length and place multiline element tags on separate lines");
     internal static readonly DiagnosticDescriptor Configuration = Rule("SAG004", "Bind configuration at composition",
-        "Access raw configuration in the designated composition type and inject typed options in services");
+        "Use composition for configuration and options resolution, require IOptions<T> and validate at startup");
     internal static readonly DiagnosticDescriptor Logger = Rule("SAG005", "Require a configured logger",
         "Use a required logger, guard it with ArgumentNullException.ThrowIfNull before work, and avoid null loggers");
     internal static readonly DiagnosticDescriptor MemberOrder = Rule("SAG006", "Place fields last",
-        "Place constructors and methods before fields and constants");
+        "Place constructors, methods and properties before fields and constants");
     internal static readonly DiagnosticDescriptor NamedLiteral = Rule("SAG007", "Name a behavioral literal",
         "Give this literal a name describing its role");
 }

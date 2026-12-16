@@ -11,11 +11,56 @@ internal static class DependencyRules
 {
     internal static void Register(CompilationStartAnalysisContext start, bool tests)
     {
+        if (!tests)
+        {
+            start.RegisterOperationAction(CheckOptions, OperationKind.Invocation);
+            start.RegisterSyntaxNodeAction(CheckOptionsParameter, SyntaxKind.Parameter);
+        }
         start.RegisterSyntaxNodeAction(CheckAccess, SyntaxKind.IdentifierName, SyntaxKind.GenericName);
         start.RegisterSyntaxNodeAction(CheckLogger, SyntaxKind.Parameter);
         start.RegisterOperationAction(ctx => CheckLoggerArgument(ctx, tests), OperationKind.Argument);
         start.RegisterOperationAction(CheckDescriptor, OperationKind.ObjectCreation);
         start.RegisterOperationAction(CheckService, OperationKind.Invocation);
+    }
+
+    private static bool IsOptions(ITypeSymbol type) => type is INamedTypeSymbol { Name: "IOptions", Arity: 1 }
+        && type.ContainingNamespace.ToDisplayString() == "Microsoft.Extensions.Options";
+
+    private static void CheckOptionsParameter(SyntaxNodeAnalysisContext context)
+    {
+        if (context.SemanticModel.GetDeclaredSymbol((ParameterSyntax)context.Node, context.CancellationToken)
+            is IParameterSymbol parameter && IsOptions(parameter.Type)
+            && (parameter.IsOptional || parameter.NullableAnnotation == NullableAnnotation.Annotated))
+        {
+            context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.Configuration, context.Node.GetLocation()));
+        }
+    }
+
+    private static void CheckOptions(OperationAnalysisContext context)
+    {
+        var call = (IInvocationOperation)context.Operation;
+        var method = call.TargetMethod;
+        if (method.Name == "AddOptions" && method.Arity == 1
+            && method.ContainingNamespace.ToDisplayString() == DI_NAMESPACE)
+        {
+            // Require startup validation on the registration chain itself.
+            for (var node = call.Parent; node is IArgumentOperation or IInvocationOperation; node = node.Parent)
+            {
+                if (node is IInvocationOperation { TargetMethod.Name: "ValidateOnStart" } validation
+                    && validation.TargetMethod.ContainingNamespace.ToDisplayString() == DI_NAMESPACE)
+                {
+                    return;
+                }
+            }
+        }
+        else if (!method.Name.StartsWith("Get", StringComparison.Ordinal) || !IsServiceOperation(method)
+            || !IsOptions(method.ReturnType)
+            || IsComposition(context.Options, context.ContainingSymbol, call.Syntax.SyntaxTree))
+        {
+            return;
+        }
+
+        context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.Configuration, call.Syntax.GetLocation()));
     }
 
     private static void CheckDescriptor(OperationAnalysisContext context)
@@ -133,16 +178,21 @@ internal static class DependencyRules
             || ns == "System" && type.Name == "Environment"
                 && symbol?.Name is "GetEnvironmentVariable" or "GetEnvironmentVariables")
         {
-            var globals = context.Options.AnalyzerConfigOptionsProvider.GlobalOptions;
-            if (!globals.TryGetValue("build_property.AgentCompositionType", out string? allowedType)
-                || context.ContainingSymbol?.ContainingType?.ToDisplayString() != allowedType
-                || !globals.TryGetValue("build_property.MSBuildProjectDirectory", out string? root)
-                || !string.Equals(Path.GetFullPath(name.SyntaxTree.FilePath),
-                    Path.Combine(root, "Hosting", "Composition.cs"), _pathComparison))
+            if (!IsComposition(context.Options, context.ContainingSymbol, name.SyntaxTree))
             {
                 context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.Configuration, name.GetLocation()));
             }
         }
+    }
+
+    private static bool IsComposition(AnalyzerOptions options, ISymbol? symbol, SyntaxTree tree)
+    {
+        var globals = options.AnalyzerConfigOptionsProvider.GlobalOptions;
+        return globals.TryGetValue("build_property.AgentCompositionType", out string? allowedType)
+            && symbol?.ContainingType?.ToDisplayString() == allowedType
+            && globals.TryGetValue("build_property.MSBuildProjectDirectory", out string? root)
+            && string.Equals(Path.GetFullPath(tree.FilePath),
+                Path.Combine(root, "Hosting", "Composition.cs"), _pathComparison);
     }
 
     private static bool IsLogger(ITypeSymbol type) =>
