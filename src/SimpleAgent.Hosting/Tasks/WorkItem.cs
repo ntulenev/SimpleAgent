@@ -164,6 +164,7 @@ public sealed record WorkItem
     [JsonIgnore]
     public bool Active => State is WorkState.Running or WorkState.Planning or WorkState.Pausing;
 
+    internal const int MAX_RESULT = 16_000;
     internal const int MAX_STEPS = 8;
     internal const int MAX_STEP_LENGTH = 600;
     internal const int MAX_GOAL_LENGTH = 4_000;

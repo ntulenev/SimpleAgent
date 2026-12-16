@@ -692,6 +692,13 @@ Only if the task belongs to that account, select its original model and run
 `SimpleAgent chatgpt task bind-account NAME --confirm`. This binds the task once without executing it.
 Old scheduled snapshots remain blocked. Review the bound template and replace its schedule explicitly.
 
+## Task execution components
+
+`WorkEngine` coordinates task state and checkpoints. `WorkStepRunner` creates an isolated session
+through the host factory and selects the inputs for each branch. `WorkPromptBuilder` assembles the
+step instructions and committed evidence. `WorkExecutionPolicy` combines host and saved restrictions,
+and `WorkBudget` derives the remaining allowance from the latest persisted usage.
+
 ## Schedule worker
 
 The CLI hosts a separate .NET BackgroundService that can run with SealBot closed. Create a paused

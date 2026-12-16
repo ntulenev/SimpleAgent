@@ -2,6 +2,9 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.9** separates task orchestration, step execution and prompt construction.
+Each branch receives a fresh agent created by the host.
+
 **v3.1.8** shares the remaining tool and token budgets across steps, parallel branches and resumes.
 
 **v3.1.7** preserves tool permissions across task restarts and schedules and applies the configured
