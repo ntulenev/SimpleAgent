@@ -2,6 +2,9 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.10** checks options resolution through both generic and type-based DI calls.
+Tests now name cancellation deadlines as well as wait timeouts.
+
 **v3.1.9** separates task orchestration, step execution and prompt construction.
 Each branch receives a fresh agent created by the host.
 

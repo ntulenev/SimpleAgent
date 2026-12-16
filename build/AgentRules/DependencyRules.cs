@@ -54,7 +54,8 @@ internal static class DependencyRules
             }
         }
         else if (!method.Name.StartsWith("Get", StringComparison.Ordinal) || !IsServiceOperation(method)
-            || !IsOptions(method.ReturnType)
+            || RequestedType(method.TypeArguments.FirstOrDefault(), call.Arguments) is not { } service
+            || !IsOptions(service)
             || IsComposition(context.Options, context.ContainingSymbol, call.Syntax.SyntaxTree))
         {
             return;
@@ -102,15 +103,14 @@ internal static class DependencyRules
             || method.ContainingType.ToDisplayString() == "System.IServiceProvider";
     }
 
-    private static void CheckServiceType(OperationAnalysisContext context, ITypeSymbol? service,
+    private static ITypeSymbol? RequestedType(ITypeSymbol? generic, IEnumerable<IArgumentOperation> arguments) =>
+        generic ?? (arguments.FirstOrDefault(a => a.Parameter?.Name == "serviceType")?.Value
+            as ITypeOfOperation)?.TypeOperand;
+
+    private static void CheckServiceType(OperationAnalysisContext context, ITypeSymbol? generic,
         IEnumerable<IArgumentOperation> arguments)
     {
-        if (service is null && arguments.FirstOrDefault(a => a.Parameter?.Name == "serviceType")?.Value
-            is ITypeOfOperation type)
-        {
-            service = type.TypeOperand;
-        }
-
+        var service = RequestedType(generic, arguments);
         if (service is { TypeKind: TypeKind.Class or TypeKind.Struct })
         {
             context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.InterfaceService,

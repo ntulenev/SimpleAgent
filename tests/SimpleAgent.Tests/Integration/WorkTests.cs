@@ -763,7 +763,7 @@ public sealed class WorkTests : IDisposable
         var tool = new SimpleAgent.Models.Tools.ExternalToolDefinition("update", "Update", "{}")
             { Origin = "demo/update", RequiresApproval = true };
         var channel = new WorkConsent(work, store, [tool, tool with { Name = "remove", Destructive = true }]);
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var limit = new CancellationTokenSource(_approvalTimeout);
         Assert.False(await channel.ApproveAsync(new(new("d"), "remove", "{}"), limit.Token));
         var pending = channel.ApproveAsync(new(new("x"), "update", """{"id":42}"""), limit.Token);
         var approval = store.Get(item.Name).Approval!;
@@ -779,7 +779,7 @@ public sealed class WorkTests : IDisposable
     [Fact]
     public async Task RunsExplicitlyApprovedLocalMcpToolInHarnessAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        using var limit = new CancellationTokenSource(_mcpTimeout);
         await using var server = ResearchMcp.Http.Program.Build(["--urls", "http://127.0.0.1:0"]);
         await server.StartAsync(limit.Token);
         var endpoint = new Uri(new Uri(Assert.Single(server.Urls)), ResearchMcp.Http.Program.MCP_PATH);
@@ -871,7 +871,7 @@ public sealed class WorkTests : IDisposable
         var parent = new WorkExecution(store, item, null);
         var both = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         int started = 0;
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var timeout = new CancellationTokenSource(_parallelTimeout);
         await WorkGraph.GatherAsync(parent, async (child, token) =>
         {
             child.BeginRequest();
@@ -1666,4 +1666,8 @@ public sealed class WorkTests : IDisposable
 
     private const string PLAN = WorkFixture.PLAN;
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory();
+
+    private static readonly TimeSpan _approvalTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan _mcpTimeout = TimeSpan.FromSeconds(45);
+    private static readonly TimeSpan _parallelTimeout = TimeSpan.FromSeconds(10);
 }

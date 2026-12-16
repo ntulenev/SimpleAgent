@@ -36,7 +36,7 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
             }
             else
             {
-                start.RegisterOperationAction(CheckWaitTimeout, OperationKind.Invocation);
+                start.RegisterOperationAction(CheckTestDeadline, OperationKind.Argument);
             }
 
             start.RegisterSyntaxTreeAction(CheckTypeCount);
@@ -110,21 +110,28 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    private static void CheckWaitTimeout(OperationAnalysisContext context)
+    private static void CheckTestDeadline(OperationAnalysisContext context)
     {
-        var call = (IInvocationOperation)context.Operation;
-        if (call.TargetMethod.Name != "WaitAsync")
+        var argument = (IArgumentOperation)context.Operation;
+        if (argument.IsImplicit)
         {
             return;
         }
-        foreach (var argument in call.Arguments)
+
+        bool deadline = argument.Parent switch
         {
-            if (argument.Parameter?.Name == "timeout" && argument.Value is IInvocationOperation duration
-                && duration.TargetMethod.ContainingType.ToDisplayString() == "System.TimeSpan"
-                && duration.Arguments.Any(a => !a.IsImplicit && a.Value.Syntax is LiteralExpressionSyntax))
-            {
-                context.ReportDiagnostic(Diagnostic.Create(NamedLiteral, duration.Syntax.GetLocation()));
-            }
+            IInvocationOperation { TargetMethod.Name: "WaitAsync" } => argument.Parameter?.Name == "timeout",
+            IInvocationOperation { TargetMethod.Name: "CancelAfter" } call =>
+                call.TargetMethod.ContainingType.ToDisplayString() == CANCELLATION_SOURCE,
+            IObjectCreationOperation creation => creation.Type?.ToDisplayString() == CANCELLATION_SOURCE,
+            _ => false
+        };
+        if (deadline && (argument.Value is ILiteralOperation { ConstantValue.Value: int }
+            || argument.Value is IInvocationOperation duration
+            && duration.TargetMethod.ContainingType.ToDisplayString() == "System.TimeSpan"
+            && duration.Arguments.Any(a => !a.IsImplicit && a.Value.Syntax is LiteralExpressionSyntax)))
+        {
+            context.ReportDiagnostic(Diagnostic.Create(NamedLiteral, argument.Value.Syntax.GetLocation()));
         }
     }
 
@@ -215,6 +222,7 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
     private static DiagnosticDescriptor Rule(string id, string title, string message) =>
         new(id, title, message, "Repository", DiagnosticSeverity.Error, isEnabledByDefault: true);
 
+    private const string CANCELLATION_SOURCE = "System.Threading.CancellationTokenSource";
     internal static readonly DiagnosticDescriptor InterfaceService = Rule("SAG009", "Use an interface for services",
         "Register and resolve an interface instead of '{0}'");
     internal static readonly DiagnosticDescriptor SingleType = Rule("SAG008", "Declare one type per file",

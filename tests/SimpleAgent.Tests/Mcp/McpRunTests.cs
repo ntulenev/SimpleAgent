@@ -31,7 +31,7 @@ public sealed class McpRunTests
     [Fact]
     public async Task DiscoversAllowedMcpToolsAndReturnsCallResultsThroughResponsesAsync()
     {
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var deadline = new CancellationTokenSource(_mcpTimeout);
         var token = deadline.Token;
         await using var server = new McpFixture();
         string configPath = Path.GetTempFileName();
@@ -97,4 +97,6 @@ public sealed class McpRunTests
             File.Delete(configPath);
         }
     }
+
+    private static readonly TimeSpan _mcpTimeout = TimeSpan.FromSeconds(15);
 }
