@@ -134,12 +134,14 @@ when enabled. Audio and image support depends on the selected model and installe
 Each model turn, review and voice transcription uses your Codex allowance. There is no automatic
 fallback to API billing. Codex controls its own output limits and may report usage differently.
 SealBot and the CLI share a login under local application data (`SimpleAgent/Codex`).
-Signing out affects both. Default research history stays in memory. Named research sessions
+Signing out affects both. Default research history stays in memory. If the login changes outside SealBot,
+the next send blocks before forwarding the conversation or attachments. SealBot clears the active chat
+and shows a warning. Check the account and enter the next message yourself. Named research sessions
 and checkpoints use persistent Codex threads and separate local identifiers from API sessions.
 To continue one, use the same provider and ChatGPT account. A named Codex session starts a fresh
 conversation when its saved thread has no verified owner or belongs to a different account. A
-checkpoint with no matching owner must be started again. Persistent threads may retain messages
-and tool results in the dedicated Codex profile.
+checkpoint requires the [same account and model](durable-execution.md#scope-and-storage).
+Persistent threads may retain messages and tool results in the dedicated Codex profile.
 
 ```powershell
 dotnet run --project src/SimpleAgent -- chatgpt "Count the orders for Maple" --file examples/data-query/orders.csv --workflow

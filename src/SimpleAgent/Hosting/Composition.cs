@@ -23,7 +23,7 @@ internal static class Composition
     internal static IHost Build(Command command) => Build(command, new EnvironmentVariablesConfigurationSource());
 
     internal static IHost Build(Command command, IConfigurationSource settings,
-        Action<IServiceCollection>? configure = null)
+        Action<IServiceCollection>? configure = null, Func<CodexChat>? createChat = null)
     {
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
         builder.Configuration.Sources.Add(settings);
@@ -55,7 +55,7 @@ internal static class Composition
             return builder.Build();
         }
 
-        var codex = command.Subscription ? new CodexProvider
+        var codex = command.Subscription ? new CodexProvider(createChat)
         {
             Checkpoint = command.Checkpoint is not null,
             RequestLimit = command.Evaluation?.MaxRequests,

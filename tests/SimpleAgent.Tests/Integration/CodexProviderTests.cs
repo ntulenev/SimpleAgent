@@ -1,9 +1,12 @@
 using System.Text.Json;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using SimpleAgent.Abstractions;
+using SimpleAgent.Durability;
 using SimpleAgent.Hosting;
+using SimpleAgent.Logic;
 using SimpleAgent.Models.Documents;
 using SimpleAgent.Models.Runs;
 using SimpleAgent.OpenAI;
@@ -32,6 +35,170 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
             new OpenAiOptions { UseCodex = codex }, this, TimeProvider.System, default, null);
         Assert.Equal(search, options.Tools!.OfType<HostedWebSearchTool>().Any());
         Assert.Equal(reader, options.Tools!.Any(tool => tool.Name == "read_web_page"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PlanHistoryStaysWithProviderAsync(bool apiFirst)
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var options = Options.Create(new SessionOptions { SessionName = "same", DirectoryPath = root.FullName });
+            string legacy = Path.Combine(root.FullName, "plan-v1-same.json");
+            File.WriteAllText(legacy, "Unverified legacy history");
+            using var output = new StringWriter();
+            var handler = new ScriptedHandler("""
+                {"id":"resp_end","status":"completed","object":"response","model":"gpt-5.4-mini",
+                 "output":[{"type":"message","role":"assistant","id":"msg_a","status":"completed",
+                 "content":[{"type":"output_text","text":"ApiReply","annotations":[]}]}]}
+                """);
+            var settings = new MemoryConfigurationSource
+            {
+                InitialData = new Dictionary<string, string?> { ["OPENAI_API_KEY"] = "mock" }
+            };
+            async Task Run(string[] args)
+            {
+                var command = Command.Parse(args);
+                using var host = Composition.Build(command, settings, services =>
+                {
+                    services.AddSingleton(options);
+                    services.AddSingleton<IModelConnection>(_ => new ModelConnection(handler));
+                }, () => Reply(Decision("__final_answer__", "{}", "BravoPlan"), output));
+                await host.StartAsync();
+                var planner = host.Services.GetRequiredService<IPlanRunner>();
+                await planner.PlanAsync(command.Question, default);
+                Assert.Equal("Unverified legacy history", File.ReadAllText(legacy));
+                await host.StopAsync();
+            }
+            if (!apiFirst)
+            {
+                await Run(["chatgpt", "plan", "--session", "same", "PrivateCodexPlan"]);
+                await Run(["plan", "--session", "same", "ApiFollowup"]);
+                Assert.DoesNotContain("PrivateCodexPlan", Assert.Single(handler.Requests).GetRawText());
+                return;
+            }
+            await Run(["plan", "--session", "same", "PrivateAlphaPlan"]);
+            await Run(["chatgpt", "plan", "--session", "same", "BravoFollowup"]);
+            Assert.Contains("BravoFollowup", output.ToString());
+            Assert.DoesNotContain("PrivateAlphaPlan", output.ToString());
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task NamedPlansStayWithTheirAccountEvenIfLoginChangesAfterOpeningAsync()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            const string first = "a@example.org";
+            const string second = "b@example.org";
+            using var output = new StringWriter();
+            async Task Plan(string owner, string question, string? changed = null)
+            {
+                output.GetStringBuilder().Clear();
+                var command = Command.Parse(["chatgpt", "plan", "--session", "same", question]);
+                int connections = 0;
+                using var host = Composition.Build(command, new MemoryConfigurationSource(), services =>
+                    services.AddSingleton(Options.Create(new SessionOptions
+                    {
+                        SessionName = command.SessionName, DirectoryPath = root.FullName
+                    })), () => Reply(Decision("__final_answer__", "{}", "Finished"), output,
+                        email: ++connections == 1 ? owner : changed ?? owner));
+                await host.StartAsync();
+                await host.Services.GetRequiredService<IPlanRunner>().PlanAsync(question, default);
+                await host.StopAsync();
+            }
+
+            await Plan(first, "AlphaPlan");
+            await Plan(second, "BravoPlan");
+            Assert.DoesNotContain("AlphaPlan", output.ToString());
+            Assert.Contains("BravoPlan", output.ToString());
+            await Assert.ThrowsAsync<AccountChangedException>(() => Plan(first, "BlockedPlan", second));
+            Assert.DoesNotContain("turn/start", output.ToString());
+            await Plan(first, "ContinueAlpha");
+            Assert.Contains("AlphaPlan", output.ToString());
+            Assert.DoesNotContain("BravoPlan", output.ToString());
+            Assert.DoesNotContain("BlockedPlan", output.ToString());
+            var files = root.GetFiles("*.json", SearchOption.AllDirectories);
+            Assert.Equal(2, files.Length);
+            Assert.All(files, file => Assert.DoesNotContain("@example.org", file.FullName));
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task CheckpointPinsTheDefaultModelBeforeTheFirstTurnAsync()
+    {
+        using var output = new StringWriter();
+        const string catalog = """
+            {"id":1,"result":{}}
+            {"id":2,"result":{"account":{"type":"chatgpt","email":"a@example.org","planType":"plus"}}}
+            {"id":3,"result":{"data":[{"model":"selected","displayName":"Selected","isDefault":true}]}}
+            """;
+        int connections = 0;
+        using var provider = new CodexProvider(() => ++connections == 1
+            ? new CodexChat(new StringReader(catalog), output) : Reply("Done", output)) { Checkpoint = true };
+        var identity = await provider.ResolveIdentityAsync(default);
+        Assert.Equal("selected", identity.Model);
+        Assert.DoesNotContain("turn/start", output.ToString());
+        await provider.GetResponseAsync([new ChatMessage(ChatRole.User, "Hello")]);
+        Assert.Contains("\"model\":\"selected\"", output.ToString());
+    }
+
+    [Fact]
+    public async Task CheckpointRequiresTheSameCodexAccountAndModelButIgnoresTheApiModelAsync()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var output = new StringWriter();
+            Task<int> Run(string model, bool resume, string email = "a@example.org")
+            {
+                output.GetStringBuilder().Clear();
+                string[] args = resume ? ["chatgpt", "--no-web", "--resume", "check", "Compute"]
+                    : ["chatgpt", "--no-web", "--checkpoint", "check", "--pause-after", "1", "Compute"];
+                string decision = resume ? Decision("__final_answer__", "{}", "42")
+                    : Decision("calculator", """{"operation":"multiply","left":6,"right":7}""", "");
+                var settings = new MemoryConfigurationSource
+                {
+                    InitialData = new Dictionary<string, string?>
+                    {
+                        ["SimpleAgent:CodexModel"] = model,
+                        ["SimpleAgent:Model"] = resume ? "changed-api" : "original-api"
+                    }
+                };
+                return Program.RunAsync(args, command => Composition.Build(command, settings, services =>
+                    services.Configure<JournalOptions>(options => options.Root = root.FullName),
+                    () => Reply(decision, output, email: email)));
+            }
+            Assert.Equal(3, await Run("first", false));
+            Assert.DoesNotContain("a@example.org", File.ReadAllText(Path.Combine(root.FullName, "codex-check.json")));
+            Assert.Equal(1, await Run("other", true));
+            Assert.DoesNotContain("thread/resume", output.ToString());
+            Assert.DoesNotContain("turn/start", output.ToString());
+            Assert.Equal(1, await Run("first", true, "b@example.org"));
+            Assert.DoesNotContain("thread/resume", output.ToString());
+            Assert.DoesNotContain("turn/start", output.ToString());
+            Assert.Equal(0, await Run("first", true));
+            Assert.Contains("thread/resume", output.ToString());
+            Assert.Contains("turn/start", output.ToString());
+            Assert.Equal(1, await Run("first", true, "b@example.org"));
+            Assert.Equal(0, await Run("first", true));
+            Assert.DoesNotContain("turn/start", output.ToString());
+        }
+        finally
+        {
+            root.Delete(true);
+        }
     }
 
     [Fact]
@@ -508,12 +675,13 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
         "Return three lines: Result: <name>, exact line from first.txt and exact line from second.txt.",
         [Attachment.FromUtf8("first.txt", "A1"u8), Attachment.FromUtf8("second.txt", "B2"u8)], null).WithDirectReport();
 
-    private static CodexChat Reply(string response, TextWriter output, bool search = false)
+    private static CodexChat Reply(string response, TextWriter output, bool search = false,
+        string email = "a@example.org")
     {
         const string start = """
             {"id":1,"result":{}}
             {"id":2,"result":{"account":{"type":"chatgpt","email":"a@example.org","planType":"plus"}}}
-            {"id":3,"result":{"thread":{"id":"abc"}}}
+            {"id":3,"result":{"thread":{"id":"d88439ac-1f91-4c93-bdba-30a412545456"}}}
             {"id":4,"result":{}}
             {"method":"thread/tokenUsage/updated","params":{"tokenUsage":{"total":{"totalTokens":7},"last":{"totalTokens":7}}}}
             """;
@@ -524,6 +692,7 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
         const string end = """{"method":"turn/completed","params":{"turn":{"status":"completed"}}}""";
         const string action = """{"method":"item/completed","params":{"item":{"type":"webSearch"}}}""";
         string events = search ? action + "\n" + action + "\n" : "";
-        return new CodexChat(new StringReader(start + "\n" + events + item + "\n" + end), output);
+        var messages = start.Replace("a@example.org", email) + "\n" + events + item + "\n" + end;
+        return new CodexChat(new StringReader(messages), output);
     }
 }

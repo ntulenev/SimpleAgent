@@ -28,9 +28,16 @@ dotnet run --project src/SimpleAgent -- plan --session release "Add rollback cri
 
 **Local privacy.** Named plans store the serialized `AgentSession` with message history and provider state,
 including planning tools, as unencrypted JSON in the user profile. On Windows the example writes
-`%LOCALAPPDATA%\SimpleAgent\sessions\plan-v1-release.json`. Only successful answers replace the checkpoint.
+`%LOCALAPPDATA%\SimpleAgent\sessions\responses\plan-v1-release.json`. Codex stores the same name under
+`sessions/codex/<account-hash>/` and compatible endpoints use `sessions/chat/<endpoint-hash>/`.
+Switching back to the original account restores its plan. Only successful answers replace the checkpoint.
 Use one writer per name. Delete the file to reset. Loading a session resends retained history to the model.
 Sessions have an 8 MiB disk limit. A planner session and a research session can have the same name independently.
+
+**Upgrading to 3.1.** Earlier builds shared `sessions/plan-v1-NAME.json` across providers. SimpleAgent leaves
+these files untouched and starts a fresh plan in each provider directory. To reuse an old plan, review its
+contents first. Copy it under a new name such as `plan-v1-reviewed.json` in the intended provider directory
+only if every message can be shared with that provider and account. Then use `--session reviewed`.
 
 The planner sends the current history with each request and sets `store: false`. Harness can remove
 older tool results and draft text when the history grows. The runner retains the original goal.

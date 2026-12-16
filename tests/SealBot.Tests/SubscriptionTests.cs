@@ -11,6 +11,53 @@ namespace SealBot.Tests;
 public sealed class SubscriptionTests
 {
     [Fact]
+    public async Task AccountChangeBlocksTheTurnAndClearsHistoryAndAttachmentsAsync()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var output = new StringWriter();
+            string account = "a@example.org";
+            string path = Path.Combine(folder.FullName, "private-alpha.txt");
+            File.WriteAllText(path, "Alpha confidential attachment");
+            var desktop = new DesktopFixture { Files = [path] };
+            await using var model = new ConversationViewModel(
+                feedback => new ChatSession(feedback, AgentHost.ConnectAsync, services =>
+                    services.AddSingleton(Options.Create(new SessionOptions { DirectoryPath = folder.FullName }))),
+                desktop, new SynchronizationContext(), folder.FullName,
+                () => ChatServer(account, Guid.NewGuid().ToString("D"), output));
+            await model.RestoreProviderAsync();
+            await model.Attach.ExecuteAsync();
+            model.Draft = "PrivateAlphaMessage";
+            await model.Send.ExecuteAsync();
+            Assert.Contains("turn/start", output.ToString());
+            Assert.Contains("private-alpha.txt", output.ToString());
+            Assert.Contains(model.Transcript.Entries.OfType<ChatMessage>(), item => item.Kind == MessageKind.Answer);
+            output.GetStringBuilder().Clear();
+            account = "b@example.org";
+            model.Draft = "BravoFollowup";
+            await model.Send.ExecuteAsync();
+            Assert.DoesNotContain("turn/start", output.ToString());
+            Assert.DoesNotContain("thread/", output.ToString());
+            var error = Assert.Single(model.Transcript.Entries.OfType<ChatMessage>());
+            Assert.Equal(MessageKind.Error, error.Kind);
+            Assert.Contains("account changed", error.Text);
+
+            model.Draft = "NewQuestion";
+            await model.Send.ExecuteAsync();
+            Assert.Contains("NewQuestion", output.ToString());
+            Assert.DoesNotContain("PrivateAlphaMessage", output.ToString());
+            Assert.DoesNotContain("BravoFollowup", output.ToString());
+            Assert.DoesNotContain("private-alpha.txt", output.ToString());
+            Assert.Equal(account, model.Account);
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task RecreatedConversationUsesSavedSelectionAndSharedResearchCommandsAsync()
     {
         var folder = Directory.CreateTempSubdirectory();

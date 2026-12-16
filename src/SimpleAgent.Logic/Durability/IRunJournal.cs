@@ -11,6 +11,16 @@ public interface IRunJournal
     /// <param name="task">The initial task before any model input is sent.</param>
     void Open(AgentTask task);
 
+    /// <summary>Verifies any live provider identity before opening or replaying the checkpoint.</summary>
+    /// <param name="task">The initial task before any model input is sent.</param>
+    /// <param name="token">Cancels provider verification.</param>
+    ValueTask OpenAsync(AgentTask task, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        Open(task);
+        return ValueTask.CompletedTask;
+    }
+
     /// <summary>Returns a completed turn at this position or prepares to append a fresh one.</summary>
     /// <param name="index">The zero-based position in the task history.</param>
     ModelTurn? Restore(int index);

@@ -22,7 +22,7 @@
 | `task evidence NAME` | Inspect saved findings and source excerpts. |
 | `task answer NAME "reply"` | Save a requested clarification. Resume separately. |
 | `plan "goal"` | Uses native planning tools and a compactable in-memory conversation. |
-| `--session NAME` | Resumes a research response ID for `ask` or a local Harness session for `plan`. |
+| `--session NAME` | Resumes a research session for `ask` or a [local plan](running-tasks.md#plan-a-task). Plans are separate by provider and Codex account. |
 | `--clarify` | Enables one clarification and per-call MCP approvals on stdin during `ask`. |
 | `--out file.md` | Enables `write_report` for this live task and selects the output filename. |
 | `--record run.jsonl` | Saves the visible trace of a completed `ask` or `demo` run. |

@@ -1,37 +1,44 @@
 using System.Text.Json;
 using Microsoft.Agents.AI;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
 using SimpleAgent.Logic;
+using SimpleAgent.OpenAI;
 
 namespace SimpleAgent.Hosting;
 
 /// <summary>Stores local planner history independently of the server-backed research pointer.</summary>
 internal sealed class PlanningSessionStore : IAgentSessionStore
 {
-    /// <summary>Resolves the optional versioned planner checkpoint.</summary>
+    /// <summary>Uses the active provider to scope named planning history.</summary>
     /// <param name="options">The validated profile and conversation name.</param>
-    public PlanningSessionStore(IOptions<SessionOptions> options)
+    /// <param name="client">The same chat client that will send the plan.</param>
+    /// <param name="model">Configured API provider and model.</param>
+    public PlanningSessionStore(IOptions<SessionOptions> options, IChatClient client, IOptions<OpenAiOptions> model)
     {
         ArgumentNullException.ThrowIfNull(options);
-        var settings = options.Value;
-        if (!settings.IsValid || !Path.IsPathFullyQualified(settings.DirectoryPath))
+        ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(model);
+        _settings = options.Value;
+        if (!_settings.IsValid || !Path.IsPathFullyQualified(_settings.DirectoryPath))
         {
             throw new ArgumentException("Invalid planner storage settings.", nameof(options));
         }
-        if (settings.SessionName is { } name)
-        {
-            _path = Path.Combine(settings.DirectoryPath, $"plan-v1-{name}.json");
-        }
+        _codex = client.GetService<CodexProvider>();
+        _identity = _codex?.Identity ?? ProviderIdentity.Api(model.Value);
     }
 
     /// <inheritdoc/>
     public async ValueTask<AgentSession> OpenAsync(AIAgent agent, CancellationToken token)
     {
-        if (_path is null)
+        if (_settings.SessionName is not { } name)
         {
             return await agent.CreateSessionAsync(token);
         }
 
+        var identity = _codex is null ? _identity : await _codex.ResolveIdentityAsync(token);
+        string directory = identity.PlanningDirectory(_settings.DirectoryPath);
+        _path = Path.Combine(directory, $"plan-v1-{name}.json");
         try
         {
             await using var file = File.OpenRead(_path);
@@ -84,5 +91,8 @@ internal sealed class PlanningSessionStore : IAgentSessionStore
     }
 
     private const int MAX_BYTES = 8 * 1024 * 1024;
-    private readonly string? _path;
+    private readonly SessionOptions _settings;
+    private readonly CodexProvider? _codex;
+    private readonly ProviderIdentity _identity;
+    private string? _path;
 }
