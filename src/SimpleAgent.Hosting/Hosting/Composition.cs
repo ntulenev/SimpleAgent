@@ -369,7 +369,7 @@ public static class AgentHost
     private const string TASK_SECTION = SECTION + ":Tasks";
     private const string OTLP_ENDPOINT = "OTEL_EXPORTER_OTLP_ENDPOINT";
     internal const string OPERATIONS = "SimpleAgent.Operations";
-    private const string API_KEY_VARIABLE = "OPENAI_API_KEY";
+    internal const string API_KEY_VARIABLE = "OPENAI_API_KEY";
     private static readonly JsonSerializerOptions _mcpJson = new(JsonSerializerDefaults.Web)
     {
         AllowDuplicateProperties = false,
