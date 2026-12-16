@@ -15,7 +15,7 @@ internal static class ResponsesRequestBuilder
 
     internal static async Task<(IList<ChatMessage> Messages, ChatOptions Options)> BuildAsync(
         AgentTask task, ToolContinuation? continuation, OpenAiOptions options, IResponseProgress trace,
-        TimeProvider timeProvider, CancellationToken token, IReadOnlyList<string>? notes)
+        TimeProvider timeProvider, CancellationToken token, IReadOnlyList<string>? notes, string? codexModel = null)
     {
         ArgumentNullException.ThrowIfNull(task);
         bool local = options.LocalHistory;
@@ -35,12 +35,12 @@ internal static class ResponsesRequestBuilder
         var settings = new ResearchSettings(task.ExternalTools.Keys.ToHashSet(StringComparer.Ordinal),
             canSearchWeb && !task.IsFinalTurn && !directDocument
                 ? Math.Min(MAX_HOSTED_CALLS_PER_TURN, task.RemainingToolCalls ?? MAX_HOSTED_CALLS_PER_TURN) : null,
-            options.Model == OpenAiOptions.DEFAULT_MODEL &&
+            !options.UseCodex && options.Model == OpenAiOptions.DEFAULT_MODEL &&
             (task.CompletedTurns >= REASONING_THRESHOLD || task.PendingChecks > 0)
                 ? task.CanQueryAcrossFiles ? "medium" : "low" : null);
         var chat = new ChatOptions
         {
-            ModelId = options.Model,
+            ModelId = options.UseCodex ? codexModel : options.Model,
             ConversationId = local ? null : continuation?.Origin.Id.Value ?? task.PreviousResponse?.Value,
             Instructions = prompt.Instructions,
             MaxOutputTokens = MAX_OUTPUT_TOKENS,
@@ -62,16 +62,17 @@ internal static class ResponsesRequestBuilder
             chat.AdditionalProperties = new() { ["codex.persist"] = true };
         }
         bool supportsSchema = !local || options.UseCodex;
+        bool structuredAnswers = options.UseCodex || !local && options.Model == OpenAiOptions.DEFAULT_MODEL;
         if (supportsSchema && task.ExtractFacts)
         {
             chat.ResponseFormat = _facts;
         }
-        else if (supportsSchema && task.ReportPrefix is not null && options.Model == OpenAiOptions.DEFAULT_MODEL)
+        else if (structuredAnswers && task.ReportPrefix is not null)
         {
             chat.ResponseFormat = DocumentReportFormat.Schema;
             chat.Instructions += Environment.NewLine + DocumentReportFormat.INSTRUCTIONS;
         }
-        else if (supportsSchema && task.IsFinalTurn && task.AnswerOnly && options.Model == OpenAiOptions.DEFAULT_MODEL)
+        else if (structuredAnswers && task.IsFinalTurn && task.AnswerOnly)
         {
             var format = JsonSerializer.SerializeToElement(EvaluationAnswerFormat.Text).GetProperty("format");
             chat.ResponseFormat = ChatResponseFormat.ForJsonSchema(

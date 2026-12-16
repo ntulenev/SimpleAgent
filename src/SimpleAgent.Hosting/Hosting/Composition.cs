@@ -44,7 +44,8 @@ public static class AgentHost
         => Register(builder, demo, web, mcpPath, transport, timeProvider, null);
 
     internal static void Register(HostApplicationBuilder builder, bool demo, bool web, string? mcpPath,
-        Func<HttpMessageHandler> transport, TimeProvider timeProvider, CodexProvider? codex)
+        Func<HttpMessageHandler> transport, TimeProvider timeProvider,
+        Func<IServiceProvider, CodexProvider>? codex, bool checkpoint = false)
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
         var section = builder.Configuration.GetSection(SECTION);
@@ -77,8 +78,16 @@ public static class AgentHost
             return new ConversationStore(sessions, codex is not null);
         });
         builder.Services.AddTransient<IAgentSessionStore, PlanningSessionStore>();
+        // Avoid binding API-only values (including malformed endpoint URIs) for a subscription.
+        IConfiguration modelSettings = codex is null ? section : new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                [nameof(OpenAiOptions.TimeoutSeconds)] = section[nameof(OpenAiOptions.TimeoutSeconds)],
+                [nameof(OpenAiOptions.ResearchContextTokens)] = section[nameof(OpenAiOptions.ResearchContextTokens)],
+                [nameof(OpenAiOptions.MaxToolResultTokens)] = section[nameof(OpenAiOptions.MaxToolResultTokens)]
+            }.Where(pair => pair.Value is not null)).Build();
         builder.Services.AddOptions<OpenAiOptions>()
-            .Bind(section)
+            .Bind(modelSettings)
             .PostConfigure(o =>
             {
                 o.UseCodex = codex is not null;
@@ -86,22 +95,19 @@ public static class AgentHost
                 {
                     o.ChatEndpoint = null;
                 }
-                if (codex is not null)
-                {
-                    codex.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
-                }
                 o.ApiKey = demo ? "offline" : !o.UseCodex && o.ChatEndpoint is null ? apiKey ?? string.Empty : string.Empty;
             })
             .PostConfigure<IOptions<SessionOptions>>((o, sessions) =>
-                o.PersistCodex = o.UseCodex && (sessions.Value.SessionName is not null || codex!.Checkpoint))
+                o.PersistCodex = o.UseCodex && (sessions.Value.SessionName is not null || checkpoint))
             .Validate(o => o.IsValidContext, "SimpleAgent__ResearchContextTokens must be at least 2048 " +
                 "and SimpleAgent__MaxToolResultTokens must be at least 128 when supplied.")
             .Validate(o => o.IsValidChatEndpoint, "SimpleAgent__ChatEndpoint requires an HTTPS base ending in / " +
                 "and SimpleAgent__ChatApiKey. Loopback also allows HTTP and an omitted key.")
             .Validate(o => o.UseCodex || o.ChatEndpoint is not null || !string.IsNullOrWhiteSpace(o.ApiKey),
                 "Set OPENAI_API_KEY to run a live task.")
-            .Validate(o => !string.IsNullOrWhiteSpace(o.Model), "SimpleAgent__Model must contain a model ID.")
-            .Validate(o => !string.IsNullOrWhiteSpace(o.TranscriptionModel),
+            .Validate(o => o.UseCodex || !string.IsNullOrWhiteSpace(o.Model),
+                "SimpleAgent__Model must contain a model ID.")
+            .Validate(o => o.UseCodex || !string.IsNullOrWhiteSpace(o.TranscriptionModel),
                 "SimpleAgent__TranscriptionModel must contain a model ID.")
             .Validate(o => o.TimeoutSeconds is >= 1 and <= OpenAiOptions.MAX_TIMEOUT_SECONDS,
                 $"SimpleAgent__TimeoutSeconds must be between 1 and {OpenAiOptions.MAX_TIMEOUT_SECONDS}.")
@@ -137,9 +143,18 @@ public static class AgentHost
                     .AddOtlpExporter(exporter => exporter.Endpoint = endpoint));
         }
         builder.Services.AddSingleton<IModelConnection>(_ => new ModelConnection(transport()));
-        builder.Services.AddSingleton<Microsoft.Extensions.AI.IChatClient>(sp => codex ?? ResponsesClient.CreateProvider(
-            sp.GetRequiredService<IModelConnection>().Http, sp.GetRequiredService<IOptions<OpenAiOptions>>(),
-            sp.GetRequiredService<IResponseProgress>()));
+        builder.Services.AddSingleton<Microsoft.Extensions.AI.IChatClient>(sp =>
+        {
+            var settings = sp.GetRequiredService<IOptions<OpenAiOptions>>();
+            if (codex is null)
+            {
+                return ResponsesClient.CreateProvider(sp.GetRequiredService<IModelConnection>().Http, settings,
+                    sp.GetRequiredService<IResponseProgress>());
+            }
+            var provider = codex(sp);
+            provider.Timeout = TimeSpan.FromSeconds(settings.Value.TimeoutSeconds);
+            return provider;
+        });
         builder.Services.AddSingleton<IModelClient>(sp => new ResponsesClient(
             sp.GetRequiredService<Microsoft.Extensions.AI.IChatClient>(),
             sp.GetRequiredService<IOptions<OpenAiOptions>>(),
@@ -154,9 +169,10 @@ public static class AgentHost
         builder.Services.AddSingleton<ILocalTools>(sp =>
         {
             var reader = web && !demo ? sp.GetRequiredService<IWebReader>() : null;
-            ITranscriptionClient transcription = codex is not null ? codex : new TranscriptionClient(
-                sp.GetRequiredService<IModelConnection>().Http,
-                sp.GetRequiredService<IOptions<OpenAiOptions>>(), sp.GetRequiredService<IResponseProgress>());
+            ITranscriptionClient transcription = codex is not null
+                ? (ITranscriptionClient)sp.GetRequiredService<Microsoft.Extensions.AI.IChatClient>()
+                : new TranscriptionClient(sp.GetRequiredService<IModelConnection>().Http,
+                    sp.GetRequiredService<IOptions<OpenAiOptions>>(), sp.GetRequiredService<IResponseProgress>());
             return new LocalTools(transcription, sp.GetService<IReportWriter>(), reader, reader,
                 sp.GetRequiredService<IOcrReader>(), sp.GetRequiredService<IArchiveMemberReader>(),
                 sp.GetRequiredService<IWorksheetQueryReader>(),
@@ -173,7 +189,7 @@ public static class AgentHost
     {
         var builder = CreateBuilder();
         Register(builder, false, true, null, () => new HttpClientHandler { AllowAutoRedirect = false },
-            TimeProvider.System, codex);
+            TimeProvider.System, codex is null ? null : _ => codex, codex?.Checkpoint == true);
         builder.Services.RemoveAll<IAgentRunner>();
         builder.Services.AddSingleton(progress);
         return builder.Build();
@@ -256,7 +272,7 @@ public static class AgentHost
         var builder = CreateBuilder();
         configure?.Invoke(builder.Services);
         Register(builder, false, true, null, () => new HttpClientHandler { AllowAutoRedirect = false },
-            TimeProvider.System, codex);
+            TimeProvider.System, codex is null ? null : _ => codex, codex?.Checkpoint == true);
         RegisterReview(builder.Services, validateWidgets);
         builder.Services.AddSingleton(observer);
         builder.Services.AddSingleton(progress);
@@ -349,7 +365,7 @@ public static class AgentHost
 
     private const string TASK_MCP_CONFIG = "McpConfig";
     private const string EMBEDDING_CLIENT = "memory-embeddings";
-    private const string SECTION = "SimpleAgent";
+    internal const string SECTION = "SimpleAgent";
     private const string TASK_SECTION = SECTION + ":Tasks";
     private const string OTLP_ENDPOINT = "OTEL_EXPORTER_OTLP_ENDPOINT";
     internal const string OPERATIONS = "SimpleAgent.Operations";

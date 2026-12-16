@@ -1,4 +1,5 @@
 using System.IO;
+using Microsoft.Extensions.Options;
 using SimpleAgent.Hosting;
 
 namespace SealBot;
@@ -60,7 +61,11 @@ internal sealed partial class ConversationViewModel
         {
             return null;
         }
-        var provider = new CodexProvider(_createChat) { Model = Model?.Id, Effort = Effort };
+        var provider = new CodexProvider(Options.Create(new CodexOptions
+        {
+            CodexModel = Model?.Id,
+            CodexEffort = Effort
+        }), _createChat);
         if (Account is { } account)
         {
             provider.BindAccount(account);
