@@ -2,6 +2,9 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.5** extends build checks for startup validation, option dependencies, member order,
+AI metadata keys, numeric initializers, index offsets and test deadlines.
+
 **v3.1.4** names comparison offsets, UI measurements and asynchronous test deadlines.
 Prompt initialization order and all timeout values stay unchanged.
 

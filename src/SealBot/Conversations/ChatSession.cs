@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.IO;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 using SimpleAgent.Abstractions;
 using SimpleAgent.Hosting;
 using SimpleAgent.Logic;
@@ -42,6 +41,8 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
 
     public CodexProvider? Subscription { get; set; }
 
+    private IHost CurrentHost => Subscription is null ? ApiHost : _subscriptionHost ??= CreateHost(Subscription);
+
     private IHost ApiHost => _host ??= CreateHost(null);
 
     private IHost CreateHost(CodexProvider? provider) =>
@@ -60,14 +61,7 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
     /// <inheritdoc/>
     public void ResetConversation()
     {
-        if (Subscription is null)
-        {
-            ApiHost.Services.GetRequiredService<IConversationStore>().Reset();
-        }
-        else
-        {
-            new ConversationStore(ApiHost.Services.GetRequiredService<IOptions<SessionOptions>>(), true).Reset();
-        }
+        CurrentHost.Services.GetRequiredService<IConversationStore>().Reset();
         ClearContext();
         Subscription?.ResetAccount();
     }
@@ -87,7 +81,7 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
     public async Task<string> SendAsync(string text, string[] paths, CancellationToken token)
     {
         _usage = new RunUsage();
-        var host = Subscription is null ? ApiHost : _subscriptionHost ??= CreateHost(Subscription);
+        var host = CurrentHost;
         if (!_startedHosts.Contains(host))
         {
             await host.StartAsync(token);
@@ -99,8 +93,8 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
             Trace("ChatGPT", $"Model: {Subscription.Model ?? "Codex default"} · " +
                 $"Reasoning: {Subscription.Effort ?? "default"}");
         }
-        var options = host.Services.GetRequiredService<IOptions<RunOptions>>().Value;
-        Trace("Run configuration", $"Turn limit: {options.MaxTurns}\nConnected MCP servers: {Servers?.Count ?? 0}");
+        int turnLimit = AgentHost.DesktopTurnLimit(host);
+        Trace("Run configuration", $"Turn limit: {turnLimit}\nConnected MCP servers: {Servers?.Count ?? 0}");
         List<Attachment> files = [];
         foreach (string path in paths)
         {

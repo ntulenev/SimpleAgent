@@ -49,10 +49,78 @@ try {
     <IsTestProject>$(ProbeIsTest)</IsTestProject>
     <AgentCompositionType>$(ProbeCompositionType)</AgentCompositionType>
   </PropertyGroup>
-  <ItemGroup><PackageReference Include="Microsoft.Extensions.Hosting" /></ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" />
+  </ItemGroup>
 </Project>
 '@
     $source = Join-Path $probe 'Probe.cs'
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+
+/// <summary>Exercises the configuration, metadata and layout boundaries.</summary>
+internal sealed class Limits
+{
+    internal Limits(IOptions<Limits>? settings = null) { }
+    internal static void Register(IServiceCollection services) => services.AddOptions<Limits>().Validate(o => true);
+    internal static Limits Read(IServiceProvider services) => services.GetRequiredService<IOptions<Limits>>().Value;
+    internal static Limits Create() => new() { Size = 24 };
+    internal static string Compare(string[] steps) => steps[^2];
+    internal static AdditionalPropertiesDictionary Data() => new() { ["thread"] = true };
+    internal static bool Contains(AdditionalPropertiesDictionary data) => data.TryGetValue("thread", out _);
+    private const int DEFAULT_SIZE = 24;
+    internal int Size { get; set; }
+}
+'@
+    Invoke-Probe $false @('SAG004', 'SAG006', 'SAG007') -Counts @{ SAG004 = 3; SAG006 = 1; SAG007 = 4 }
+    Invoke-Probe $true @('SAG006')
+
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+
+/// <summary>Names protocol keys and supplies validated options explicitly.</summary>
+internal sealed class Limits
+{
+    internal static void Register(IServiceCollection services) =>
+        services.AddOptions<Limits>().Validate(o => o.Size > 0).ValidateOnStart();
+
+    internal static Limits Read(IOptions<Limits> options) => options.Value;
+    internal static Limits Create() => new() { Size = DEFAULT_SIZE };
+    internal static string Compare(string[] steps) => steps[^PAIR];
+    internal static AdditionalPropertiesDictionary Data() => new() { [THREAD] = true };
+    internal static bool Contains(AdditionalPropertiesDictionary data) => data.TryGetValue(THREAD, out _);
+    internal int Size { get; set; }
+
+    private const int DEFAULT_SIZE = 24;
+    private const int PAIR = 2;
+    private const string THREAD = "thread";
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
+    Set-Content -LiteralPath $source -Value @'
+internal static class Waits
+{
+    internal static Task Finish(Task work) => work.WaitAsync(TimeSpan.FromSeconds(10));
+}
+'@
+    Invoke-Probe $true @('SAG007')
+    Set-Content -LiteralPath $source -Value @'
+internal static class Waits
+{
+    internal static Task Finish(Task work) => work.WaitAsync(_timeout);
+    internal static bool Check(TimeSpan actual) => actual == TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(10);
+}
+'@
+    Invoke-Probe $true @()
+
     Set-Content -LiteralPath $source -Value @'
 internal sealed class Undocumented
 {

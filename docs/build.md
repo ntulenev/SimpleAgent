@@ -113,7 +113,9 @@ Domain files are grouped under `Runs`, `Turns`, `Tools`, `Tables` and `Documents
 - A model turn sees the document handles available when it starts. A download becomes readable on the next turn. Once downloads are present, PDF and table reads require an explicit handle such as `local` or `web1`.
 - The final answer and the completed tool turns form one history. The result derives its turn count, citations, ordered local executions and token total from that history. Missing usage on any turn makes the total unknown.
 
-The Generic Host binds both `RunOptions` and `OpenAiOptions` from the existing environment keys in `Hosting/Composition.cs` and validates them on startup. The run loop receives only its turn budget. The OpenAI adapter receives its credentials, model ID and deadline.
+The Generic Host binds `RunOptions` and `OpenAiOptions` in `Hosting/Composition.cs` and validates them on startup.
+The CLI binds `CodexOptions` only for subscription commands. These share the timeout and context limits with
+the API transport. Model and effort come from the Codex selection. SealBot can change the selection between turns.
 
 Shared MSBuild imports enable XML documentation and attach error-level Roslyn checks. The documentation checks cover handwritten types of every visibility and public methods, including those on internal types. They check summaries or inherited contracts, parameter names, indentation, line length and multiline XML tag layout. Test projects opt out of documentation after MSBuild evaluates `IsTestProject`.
 
@@ -122,8 +124,8 @@ The analyzer bootstraps itself so its own source receives the checks. [The verif
 | Rule | What the build checks |
 | --- | --- |
 | SAG001–003 | Summaries and parameter descriptions reject standalone placeholders such as `TODO`, `FIXME` and `TBD`. A type using `<inheritdoc/>` must still document its primary constructor parameters. Overrides and interface methods can inherit the method contract. |
-| SAG004 | Raw configuration belongs in `Hosting/Composition.cs`. The project sets `AgentCompositionType` to the fully qualified name of its composition type. The CLI declares `SimpleAgent.Hosting.Composition` and the shared host declares `SimpleAgent.Hosting.AgentHost`. |
+| SAG004 | Raw configuration belongs in `Hosting/Composition.cs`. Set `AgentCompositionType` to the fully qualified composition type, such as `SimpleAgent.Hosting.Composition` for the CLI or `SimpleAgent.Hosting.AgentHost` for the shared host. Resolve options there, require non-nullable `IOptions<T>` in services and chain `ValidateOnStart()` on each typed `AddOptions<T>()` registration. |
 | SAG005 | Require guarded, non-optional loggers. Explicit null arguments fail for both method and constructor calls. Manual construction uses a logger from `GetRequiredService` in application code and an explicit test logger in tests. |
-| SAG006, SAG008 | Keep fields and constants after methods and constructors. Declare one type per file. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE` under the naming rules. |
-| SAG007 | Name behavioral numbers and characters, including values returned directly or used in patterns. Named local values such as `var timeout = TimeSpan.FromSeconds(37)` are allowed. Test data is exempt. |
+| SAG006, SAG008 | Keep fields and constants after methods, constructors and properties. Declare one type per file. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE` under the naming rules. |
+| SAG007 | Name behavioral numbers and characters, including values returned directly or used in patterns. Named local values such as `var timeout = TimeSpan.FromSeconds(37)` are allowed. Name offsets from the end, numeric object initializer values and AI metadata keys. Tests may use literal data, but must name timeouts passed to `WaitAsync`. |
 | SAG009 | Register and resolve services by interface. The check covers generic service types and explicit `typeof` arguments, including `ServiceDescriptor` factories and constructors. |
