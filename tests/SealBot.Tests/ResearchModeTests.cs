@@ -20,7 +20,7 @@ public sealed class ResearchModeTests
         Assert.Equal(ResearchMode.Team, chat.Mode);
         model.Draft = "Check this";
         var send = model.Send.ExecuteAsync();
-        await chat.Asked.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await chat.Asked.Task.WaitAsync(_requestTimeout);
         model.SingleMode = true;
         Assert.True(model.TeamMode);
         Assert.False(model.ManageMemory.CanExecute(null));
@@ -31,4 +31,6 @@ public sealed class ResearchModeTests
         model.SingleMode = true;
         Assert.True(model.SingleMode);
     }
+
+    private static readonly TimeSpan _requestTimeout = TimeSpan.FromSeconds(5);
 }

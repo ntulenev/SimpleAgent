@@ -11,11 +11,11 @@ public sealed class ChatCommandTests
         var model = chat.CreateModel(new DesktopFixture());
         model.Draft = "Question";
         var run = model.Send.ExecuteAsync();
-        await chat.Asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await chat.Asked.Task.WaitAsync(_commandTimeout);
         var error = await Assert.ThrowsAsync<AggregateException>(() =>
-            model.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10)));
+            model.DisposeAsync().AsTask().WaitAsync(_commandTimeout));
         Assert.Equal("Cancellation failed", Assert.Single(error.InnerExceptions).Message);
-        await run.WaitAsync(TimeSpan.FromSeconds(10));
+        await run.WaitAsync(_commandTimeout);
         Assert.True(chat.DisposedAfterReply);
         Assert.Equal(1, chat.Disposals);
     }
@@ -65,7 +65,7 @@ public sealed class ChatCommandTests
         var run = model.Send.ExecuteAsync();
         try
         {
-            await chat.Asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await chat.Asked.Task.WaitAsync(_commandTimeout);
             Assert.False(model.ConnectionsOpen);
             Assert.False(model.Thinking);
             Assert.False(model.Attach.CanExecute(null));
@@ -76,7 +76,7 @@ public sealed class ChatCommandTests
             Assert.False(model.Send.CanExecute(null));
             model.Draft = " Sunday ";
             await model.Send.ExecuteAsync();
-            await run.WaitAsync(TimeSpan.FromSeconds(10));
+            await run.WaitAsync(_commandTimeout);
             Assert.Single(chat.Requests);
             Assert.Equal(["Plan", "Which day?", "Sunday", "Sunday"],
                 model.Transcript.Entries.OfType<ChatMessage>().Select(message => message.Text));
@@ -95,9 +95,9 @@ public sealed class ChatCommandTests
         await using var model = chat.CreateModel(new DesktopFixture());
         model.Draft = "Question";
         var run = model.Send.ExecuteAsync();
-        await chat.Asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await chat.Asked.Task.WaitAsync(_commandTimeout);
         model.Stop.Execute(null);
-        await run.WaitAsync(TimeSpan.FromSeconds(10));
+        await run.WaitAsync(_commandTimeout);
         Assert.False(model.ReadOnly);
         Assert.False(model.Stop.CanExecute(null));
         Assert.Equal("Run stopped.", model.Transcript.Entries.OfType<ChatMessage>().Last().Text);
@@ -114,9 +114,9 @@ public sealed class ChatCommandTests
         var model = chat.CreateModel(new DesktopFixture());
         model.Draft = "Question";
         var run = model.Send.ExecuteAsync();
-        await chat.Asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await chat.Asked.Task.WaitAsync(_commandTimeout);
         await Task.WhenAll(model.DisposeAsync().AsTask(), model.DisposeAsync().AsTask(), run)
-            .WaitAsync(TimeSpan.FromSeconds(10));
+            .WaitAsync(_commandTimeout);
         Assert.True(chat.DisposedAfterReply);
         Assert.Equal(1, chat.Disposals);
         Assert.False(model.NewChat.CanExecute(null));
@@ -146,4 +146,6 @@ public sealed class ChatCommandTests
         Assert.Equal("Research", Assert.Single(model.Servers).Name);
         Assert.False(model.ConnectionsOpen);
     }
+
+    private static readonly TimeSpan _commandTimeout = TimeSpan.FromSeconds(10);
 }

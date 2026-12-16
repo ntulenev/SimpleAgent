@@ -224,7 +224,7 @@ public sealed class RunTests
         var handler = new WaitingHandler();
         using var cancelledSession = new Session(handler);
         Task running = cancelledSession.ConsoleSession.RunAsync(Command.Parse(["ask", "hello"]), cancel.Token);
-        await handler.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await handler.Started.Task.WaitAsync(_requestStartTimeout);
         cancel.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
         Assert.DoesNotContain("Completed", cancelledSession.Output.ToString());
@@ -538,4 +538,6 @@ public sealed class RunTests
             directory.Delete(true);
         }
     }
+
+    private static readonly TimeSpan _requestStartTimeout = TimeSpan.FromSeconds(5);
 }

@@ -173,6 +173,12 @@ public static class AgentInstructions
 
     /// <summary>Identifies the complete set of embedded research prompt templates across platforms.</summary>
     public static string Revision { get; } = Fingerprint();
+
+    /// <summary>Gets the instruction for a permitted search retry.</summary>
+    public static string SearchRetry => _searchRetry;
+    /// <summary>Gets the recovery instruction for an answer with unresolved evidence requirements.</summary>
+    public static string CheckpointRetry => _checkpointRetry;
+
     private const string RESOURCE_PREFIX = "SimpleAgent.Presentation.Prompts.v1.";
     private const int REVISION_LENGTH = 16;
     private const char LINE_FEED = '\n';
@@ -188,10 +194,8 @@ public static class AgentInstructions
     private static readonly string _webReaderInstructions = Read("web-reader-instructions")
         .Replace("{{PAGE_READS}}", AttachmentAllowance.MAX_PAGE_READS.ToString(CultureInfo.InvariantCulture));
     private static readonly string _webRecoveryInstructions = Read("web-recovery-instructions");
-    /// <summary>Gets the instruction for a permitted search retry.</summary>
-    public static string SearchRetry { get; } = Read("search-retry-instruction");
-    /// <summary>Gets the recovery instruction for an answer with unresolved evidence requirements.</summary>
-    public static string CheckpointRetry { get; } = Read("checkpoint-retry-instruction");
+    private static readonly string _searchRetry = Read("search-retry-instruction");
+    private static readonly string _checkpointRetry = Read("checkpoint-retry-instruction");
     private static readonly string _clarificationInstructions = Read("clarification-instructions");
     private static readonly string _chatFormat = ReadChatFormat();
     private static readonly string _weatherReminder = Read("weather-reminder");
