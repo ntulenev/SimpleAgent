@@ -21,7 +21,7 @@ internal static class WorkPlanner
             goal = item.Goal, skill = item.Skill, preferences = item.Notes,
             passages = work.Library?.Search(item.Goal, token),
             files = item.Files.Select(file => Path.GetFileName(file.Path)),
-            executionTools = item.Tools < item.Limits.MaxTools ? new AgentTask(item.Goal, false, null).Tools : [],
+            executionTools = item.Budget.Tools > 0 ? new AgentTask(item.Goal, false, null).Tools : [],
             web = item.Web, parallel = item.Parallel, checkedTask = item.Validate,
             connectors = work.External?.Definitions.Where(tool => !tool.Destructive).Select(tool => tool.Origin),
             remainingCapacity = WorkItem.MAX_STEPS - item.Results.Length,
@@ -54,7 +54,7 @@ internal static class WorkPlanner
                 var current = work.Item;
                 bool repair = instructions == INSTRUCTIONS && item.Validate && current.State == WorkState.Planning
                     && WorkValidation.HasBudget(current)
-                    && (item.ReviewPlan || current.Requests + 1 < item.Limits.MaxRequests)
+                    && (item.ReviewPlan || current.Budget.Requests > 1)
                     && (response.Text is not null && IsPlanAttempt(response.Text)
                         || issue.Code == MESSAGES && response.Messages > 1);
                 var timeline = current.Timeline;

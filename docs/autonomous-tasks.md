@@ -675,7 +675,8 @@ Compare the three results and write a report.
 SealBot displays `1 + 2 + 3 → 4`. The first and final steps cannot start with a plus sign.
 Microsoft Agent Framework Workflows coordinates each group and the join. A group runs in batches
 of up to `SimpleAgent__Tasks__MaxParallelism` workers (default 3, range 1–8). Each gets a share
-of the remaining tool budget. Requests share a synchronized counter. In-flight replies can cross
+of the remaining tool budget. The lower of `Tasks__MaxTools` and `AgentPolicies__MaxToolCalls`
+applies across the entire task, including resumes. Host and task token caps also apply cumulatively. Requests share a synchronized counter. In-flight replies can cross
 the reported token budget. Completed branches are checkpointed independently, then processed in plan
 order. Editing, replanning or answering a blocking question may invalidate pending work.
 MCP-enabled tasks stay sequential. Ordinary tasks remain sequential unless explicitly enabled.

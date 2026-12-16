@@ -853,8 +853,10 @@ public sealed class WorkTests : IDisposable
         await host.StopAsync();
     }
 
-    [Fact]
-    public async Task SimultaneousBranchesUseSeparateTimelineSlotsAsync()
+    [Theory]
+    [InlineData(null, 5)]
+    [InlineData(1, 1)]
+    public async Task SimultaneousBranchesUseSeparateTimelineSlotsAsync(int? ceiling, int expected)
     {
         IWorkStore store = new WorkStore(Options.Create(new WorkOptions { Root = _root.FullName }));
         using var lease = store.Acquire("graph");
@@ -862,6 +864,8 @@ public sealed class WorkTests : IDisposable
         {
             Name = "graph", Goal = "Compare", Model = "m", Provider = "local",
             Steps = ["Read A", "+ Read B", "Compare"], Parallel = true, State = WorkState.Running,
+            Policy = WorkExecutionPolicy.Capture(new RunOptions
+                { AgentPolicies = new AgentPolicies { MaxToolCalls = ceiling } }),
             Limits = new WorkOptions { MaxRequests = 2, MaxTools = 5 }
         });
         var parent = new WorkExecution(store, item, null);
@@ -881,7 +885,7 @@ public sealed class WorkTests : IDisposable
         }, timeout.Token);
         Assert.Equal(3, parent.Item.Tokens);
         Assert.Equal(2, parent.Item.Buffered.Length);
-        Assert.Equal(5, parent.Item.Buffered.Sum(draft => int.Parse(draft.Answer)));
+        Assert.Equal(expected, parent.Item.Buffered.Sum(draft => int.Parse(draft.Answer)));
         Assert.All(parent.Item.Timeline, row => Assert.Equal(row.Step, row.Total));
         Assert.Throws<InvalidOperationException>(() => parent.BeginRequest());
     }
@@ -972,6 +976,51 @@ public sealed class WorkTests : IDisposable
         using var worker = ActivatorUtilities.CreateInstance<ScheduleWorker>(other.Services, TimeProvider.System);
         Assert.True(await worker.DispatchAsync(default));
         Assert.Equal(enabled, handler.Requests[0].GetProperty("tools").GetRawText().Contains("web_search"));
+    }
+
+    [Fact]
+    public async Task PlanningChargesCountAgainstHostTokensAsync()
+    {
+        var handler = new ScriptedHandler(PLAN);
+        using var host = WorkFixture.Create(_root.FullName, handler, run: new RunOptions { MaxTokens = 7 });
+        await host.StartAsync();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            engine.StartAsync("bounded", "Compute", [], false, false, null, default));
+        Assert.Single(handler.Requests);
+        var item = host.Services.GetRequiredService<IWorkStore>().Get("bounded");
+        Assert.Equal(0, item.Budget.Tokens);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OneToolCallIsSharedAcrossStepsAsync(bool pause)
+    {
+        var handler = new ScriptedHandler(PLAN, Calculate(), Complete("first", Message("Six")),
+            Complete("final", Message("Done")));
+        var limits = new RunOptions { AgentPolicies = new AgentPolicies { MaxToolCalls = 1 } };
+        using var host = WorkFixture.Create(_root.FullName, handler, run: limits);
+        await host.StartAsync();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        var store = host.Services.GetRequiredService<IWorkStore>();
+        var item = await engine.StartAsync("bounded", "Compute", [], true, false, snapshot =>
+        {
+            if (pause && snapshot.State == WorkState.Running && snapshot.Tools == 1 && snapshot.Results.IsEmpty)
+            {
+                store.Pause(snapshot.Name);
+            }
+        }, default);
+        if (pause)
+        {
+            Assert.Equal(WorkState.Paused, item.State);
+            using var next = WorkFixture.Create(_root.FullName, handler);
+            await next.StartAsync();
+            item = await next.Services.GetRequiredService<IWorkEngine>().ContinueAsync("bounded", false, null, default);
+        }
+        Assert.Equal(WorkState.Completed, item.State);
+        Assert.Equal(1, item.Tools);
+        Assert.False(handler.Requests[^1].TryGetProperty("tools", out var tools) && tools.GetArrayLength() > 0);
     }
 
     [Fact]

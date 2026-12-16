@@ -257,7 +257,7 @@ internal sealed class WorkEngine : IWorkEngine
                 deadline.Token.ThrowIfCancellationRequested();
                 var local = WorkFinalizer.Render(work.Item);
                 if (work.Item.Validate && !WorkValidation.HasBudget(work.Item)
-                    && (local is null || work.Item.MissingUsage || work.Item.Tokens > work.Item.Limits.MaxTokens)
+                    && (local is null || work.Item.MissingUsage || work.Item.Budget.Tokens < 0)
                     && !work.Item.Buffered.Any(draft => draft.Evidence.Step == work.Item.Results.Length + 1))
                 {
                     work.Save(work.Item with { State = WorkState.NeedsReview, Error = "Budget exhausted" });
@@ -295,7 +295,7 @@ internal sealed class WorkEngine : IWorkEngine
                             boundary: true);
                         continue;
                     }
-                    if (current.Tools < current.Limits.MaxTools)
+                    if (current.Budget.Tools > 0)
                     {
                         work.Save(current with { Tools = current.Tools + 1 });
                         buffered = formula.Evaluate(current);
@@ -386,7 +386,7 @@ internal sealed class WorkEngine : IWorkEngine
         item is { Validate: true, ConnectorId: null, Web: false, PendingDraft: null, State: WorkState.Running }
         && evidence.NeedsLookup && evidence.Conflicts.IsEmpty && evidence.Step < item.Steps.Length
         && WorkDocuments.Binding(item, item.Steps[evidence.Step - 1]) is not null
-        && item.Tools < item.Limits.MaxTools && WorkValidation.HasBudget(item);
+        && item.Budget.Tools > 0 && WorkValidation.HasBudget(item);
 
     private async Task<bool> AcceptAsync(WorkExecution work, string answer, WorkEvidence evidence,
         CancellationToken token)
@@ -430,11 +430,11 @@ internal sealed class WorkEngine : IWorkEngine
         List<Attachment> files, CancellationToken token)
     {
         var item = work.Item;
-        int requests = item.Limits.MaxRequests - item.Requests;
-        long tokens = item.Limits.MaxTokens - item.Tokens;
-        int tools = work.ToolAllowance ?? item.Limits.MaxTools - item.Tools;
+        int requests = item.Budget.Requests;
+        long tokens = item.Budget.Tokens;
+        int tools = work.ToolAllowance ?? item.Budget.Tools;
         int index = work.Number is { } number ? number - 1 : item.Results.Length;
-        if (requests <= 0 || tokens <= 0 || tools < 0)
+        if (requests <= 0 || tokens <= 0)
         {
             throw new InvalidOperationException("Task budget exhausted.");
         }
@@ -442,14 +442,14 @@ internal sealed class WorkEngine : IWorkEngine
         var options = new RunOptions
         {
             MaxExternalTools = item.Policy.MaxExternalTools,
-            MaxTurns = Math.Min(requests, _run.MaxTurns), MaxTokens = Math.Min(tokens, _run.MaxTokens ?? tokens),
+            MaxTurns = Math.Min(requests, _run.MaxTurns), MaxTokens = tokens,
             AgentPolicies = new AgentPolicies
             {
                 FileRead = policy.FileRead, FileWrite = ToolPermission.Deny,
                 ExternalMcp = work.External is null ? ToolPermission.Deny : policy.ExternalMcp,
                 WebSearch = item.Web ? policy.WebSearch : ToolPermission.Deny,
                 WebRead = item.Web ? policy.WebRead : ToolPermission.Deny,
-                MaxToolCalls = Math.Min(Math.Max(1, tools), policy.MaxToolCalls ?? int.MaxValue)
+                MaxToolCalls = Math.Max(1, tools)
             }
         };
         var client = new ResponsesClient(_provider, _model, _progress, TimeProvider.System);
