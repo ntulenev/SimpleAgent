@@ -2,6 +2,9 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.1** isolates Codex model and effort settings from API configuration. The CLI validates explicit
+subscription settings at startup. Structured answers and document reports follow the active provider.
+
 **v3.1.0** adds [ChatGPT sign-in via Codex](docs/sealbot.md#chatgpt-via-codex) to SealBot and the CLI.
 SealBot blocks a pending message if the signed-in account changes. [Named plans](docs/running-tasks.md#plan-a-task)
 keep separate histories by provider and Codex account. [Codex checkpoints](docs/durable-execution.md#scope-and-storage)

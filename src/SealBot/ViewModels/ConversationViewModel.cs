@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.IO;
+using Microsoft.Extensions.Options;
 using SimpleAgent.Hosting;
 using SimpleAgent.Models.Runs;
 
@@ -17,7 +18,7 @@ internal sealed partial class ConversationViewModel : INotifyPropertyChanged, IC
         _providerFile = Path.Combine(_folder, "provider.txt");
         _preferences = ModelPreferences.Load(_preferencesPath);
         _createChat = createChat ?? (() => new CodexChat());
-        _provider = new CodexProvider(_createChat);
+        _provider = new CodexProvider(Options.Create(new CodexOptions()), _createChat);
         _desktop = desktop;
         _context = context;
         _session = createSession(this);

@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Options;
 using NAudio.Wave;
 using SimpleAgent.Abstractions;
 using SimpleAgent.Models.Documents;
@@ -12,8 +13,11 @@ namespace SimpleAgent.Hosting;
 /// <summary>Adapts one Codex completion to a framework turn. SimpleAgent owns tool execution and history.</summary>
 internal sealed class CodexProvider : IChatClient, ITranscriptionClient
 {
-    internal CodexProvider(Func<CodexChat>? create = null)
+    internal CodexProvider(IOptions<CodexOptions> options, Func<CodexChat>? create = null)
     {
+        ArgumentNullException.ThrowIfNull(options);
+        Model = options.Value.CodexModel;
+        Effort = options.Value.CodexEffort;
         _create = create ?? (() => new CodexChat());
     }
 
@@ -179,8 +183,19 @@ internal sealed class CodexProvider : IChatClient, ITranscriptionClient
     }
 
     /// <inheritdoc/>
-    public object? GetService(Type serviceType, object? serviceKey = null) =>
-        serviceKey is null && serviceType.IsInstanceOfType(this) ? this : null;
+    public object? GetService(Type serviceType, object? serviceKey = null)
+    {
+        if (serviceKey is not null)
+        {
+            return null;
+        }
+        if (serviceType == typeof(ChatClientMetadata))
+        {
+            var identity = Identity;
+            return new ChatClientMetadata(identity.Provider, defaultModelId: Model is null ? null : identity.Model);
+        }
+        return serviceType.IsInstanceOfType(this) ? this : null;
+    }
 
     /// <inheritdoc/>
     public void Dispose() { }

@@ -57,8 +57,8 @@
 | `SimpleAgent__ChatEndpoint` | unset | Optional Chat Completions base URI including the trailing slash. |
 | `SimpleAgent__ChatApiKey` | unset | Dedicated chat credential, optional on loopback. |
 | `SimpleAgent__Model` | `gpt-5.4-mini` | Model or deployment ID. Live runs need function calling, image input for pictures and hosted web search when enabled. |
-| `SimpleAgent__CodexModel` | Codex default | Model for the `chatgpt` commands. Set it to the saved model to continue a task created with an explicit selection in SealBot. |
-| `SimpleAgent__CodexEffort` | Codex default | Optional reasoning effort supported by the selected Codex model. |
+| `SimpleAgent__CodexModel` | Codex default | Model for the `chatgpt` commands. Omit to use the default. Blank values fail at startup. Set it to the saved model to continue a task created with an explicit selection in SealBot. |
+| `SimpleAgent__CodexEffort` | Codex default | Optional reasoning effort supported by the selected Codex model. Blank values fail at startup. |
 | `SimpleAgent__TranscriptionModel` | `gpt-transcribe` | Audio model for a voice note. Uses the same project key. |
 | `SimpleAgent__ResearchContextTokens` | 32768 for Chat, unset for Responses | Estimated outbound text budget including 1024 output tokens, minimum 2048. |
 | `SimpleAgent__MaxToolResultTokens` | 4096 with a context budget, otherwise unset | Text excerpt size per tool, minimum 128. |

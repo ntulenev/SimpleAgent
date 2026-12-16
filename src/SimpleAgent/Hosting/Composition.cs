@@ -55,13 +55,23 @@ internal static class Composition
             return builder.Build();
         }
 
-        var codex = command.Subscription ? new CodexProvider(createChat)
+        bool checkpoint = command.Checkpoint is not null;
+        if (command.Subscription)
         {
-            Checkpoint = command.Checkpoint is not null,
-            RequestLimit = command.Evaluation?.MaxRequests,
-            Model = builder.Configuration[CODEX_MODEL],
-            Effort = builder.Configuration[CODEX_EFFORT]
-        } : null;
+            builder.Services.AddOptions<CodexOptions>().Bind(builder.Configuration.GetSection(AgentHost.SECTION))
+                .Validate(o => o.CodexModel is null || !string.IsNullOrWhiteSpace(o.CodexModel),
+                    "SimpleAgent__CodexModel must contain a model ID when supplied.")
+                .Validate(o => o.CodexEffort is null || !string.IsNullOrWhiteSpace(o.CodexEffort),
+                    "SimpleAgent__CodexEffort must contain a reasoning effort when supplied.")
+                .ValidateOnStart();
+        }
+        CodexProvider CreateCodex(IServiceProvider services) =>
+            new(services.GetRequiredService<IOptions<CodexOptions>>(), createChat)
+            {
+                Checkpoint = checkpoint,
+                RequestLimit = command.Evaluation?.MaxRequests
+            };
+
         AgentHost.Register(builder, command.Demo, command.Web, command.McpConfigPath, () =>
         {
             HttpMessageHandler handler = command.Demo ? new ReplayHandler(!plain) :
@@ -72,7 +82,7 @@ internal static class Composition
             }
 
             return handler;
-        }, TimeProvider.System, codex);
+        }, TimeProvider.System, command.Subscription ? CreateCodex : null, checkpoint);
         builder.Services.PostConfigure<RunOptions>(settings =>
         {
             if (command.Work is null)
@@ -154,6 +164,4 @@ internal static class Composition
     }
 
     private const string NO_COLOR_VARIABLE = "NO_COLOR";
-    private const string CODEX_MODEL = "SimpleAgent:CodexModel";
-    private const string CODEX_EFFORT = "SimpleAgent:CodexEffort";
 }

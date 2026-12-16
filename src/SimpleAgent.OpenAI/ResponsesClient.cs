@@ -116,7 +116,8 @@ public sealed class ResponsesClient : IModelClient
             _trace.Detail("Memory", $"Included {notes.Count} matching local notes.");
         }
         var (messages, options) = await ResponsesRequestBuilder.BuildAsync(task, continuation, _options,
-            _trace, _timeProvider, token, notes);
+            _trace, _timeProvider, token, notes,
+            _options.UseCodex ? _provider.GetService<ChatClientMetadata>()?.DefaultModelId : null);
         bool evaluation = ResponsesRequestBuilder.IsEvaluation(options);
         string? prefix = options.ResponseFormat == DocumentReportFormat.Schema ? task.ReportPrefix : null;
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
