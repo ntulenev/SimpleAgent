@@ -69,6 +69,8 @@ public sealed record WorkItem
     public required string Provider { get; init; }
     /// <summary>Gets the verified Codex owner hash. Older tasks have no verified owner.</summary>
     public string? AccountId { get; init; }
+    internal WorkBudget Budget => new(this);
+
     [JsonInclude]
     internal WorkExecutionPolicy? Policy { get; init; }
     /// <summary>Gets the lifetime budget chosen at creation.</summary>

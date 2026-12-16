@@ -70,7 +70,7 @@ internal sealed class WorkExecution : IRunObserver
 
     private void Reserve(bool planning)
     {
-        if (Item.MissingUsage || Item.Requests >= Item.Limits.MaxRequests || Item.Tokens >= Item.Limits.MaxTokens)
+        if (Item.MissingUsage || Item.Budget.Requests <= 0 || Item.Budget.Tokens <= 0)
         {
             throw new InvalidOperationException("The saved request or token budget is exhausted.");
         }
@@ -144,7 +144,7 @@ internal sealed class WorkExecution : IRunObserver
 
     private void StartTool()
     {
-        if (Item.Tools >= Item.Limits.MaxTools)
+        if (Item.Budget.Tools <= 0)
         {
             throw new InvalidOperationException("The saved tool budget is exhausted.");
         }

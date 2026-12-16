@@ -66,8 +66,8 @@ internal static class WorkFallback
             candidate = candidate with { Buffered = candidate.Buffered.Add(draft) };
         }
         int missing = names.Length - candidate.Buffered.Length;
-        return item.Limits.MaxTools - item.Tools >= missing
-            && item.Limits.MaxRequests - item.Requests >= missing * READ_TURNS + REPORT ? candidate : null;
+        return item.Budget.Tools >= missing
+            && item.Budget.Requests >= missing * READ_TURNS + REPORT ? candidate : null;
     }
 
     private static WorkRoute Changed(WorkStrategy previous, string reason) =>
@@ -76,7 +76,7 @@ internal static class WorkFallback
     private static bool Allowed(WorkItem item) =>
         item is { State: WorkState.Running, Route.FallbackFrom: null, Web: false, ConnectorId: null,
             UseWorkflow: false, Skill: null, KnowledgeCount: 0, Files.Length: PAIR, PendingDraft: null }
-        && item.Notes.IsEmpty && item.Replies.IsEmpty && item.Tools < item.Limits.MaxTools
+        && item.Notes.IsEmpty && item.Replies.IsEmpty && item.Budget.Tools > 0
         && item.Timeline.All(request => request.Total is >= 0) && WorkValidation.HasBudget(item);
 
     private const int PAIR = 2;

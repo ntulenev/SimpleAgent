@@ -28,8 +28,8 @@ internal static class WorkValidation
             ?? throw new InvalidDataException("Task checks did not produce a decision.");
     }
 
-    internal static bool HasBudget(WorkItem item) => !item.MissingUsage && item.Requests < item.Limits.MaxRequests
-        && item.Tokens < item.Limits.MaxTokens && item.Elapsed < TimeSpan.FromMinutes(item.Limits.MaxMinutes);
+    internal static bool HasBudget(WorkItem item) => !item.MissingUsage && item.Budget.Requests > 0
+        && item.Budget.Tokens > 0 && item.Elapsed < TimeSpan.FromMinutes(item.Limits.MaxMinutes);
 
     internal static string Check(WorkItem item, WorkDraft draft)
     {

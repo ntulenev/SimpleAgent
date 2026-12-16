@@ -36,14 +36,14 @@ internal static class WorkGraph
     {
         var item = work.Item;
         int start = item.Results.Length;
-        int width = Math.Min(item.Limits.MaxParallelism, item.Limits.MaxRequests - item.Requests);
+        int width = Math.Min(item.Limits.MaxParallelism, item.Budget.Requests);
         if (!item.Parallel || item.ConnectorId is not null || width < MIN_BRANCHES || item.PendingDraft is not null
             || !item.Buffered.IsEmpty || start + 1 >= item.Steps.Length || !Concurrent(item.Steps[start + 1]))
         {
             return;
         }
         int count = 1 + item.Steps.Skip(start + 1).Take(width - 1).TakeWhile(Concurrent).Count();
-        int remaining = item.Limits.MaxTools - item.Tools;
+        int remaining = item.Budget.Tools;
         ExceptionDispatchInfo? failure = null;
         async Task BranchAsync(int index, CancellationToken cancellation)
         {

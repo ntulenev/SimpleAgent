@@ -127,7 +127,7 @@ internal static class WorkReadRepair
 
     internal static bool CannotRetry(WorkItem item, string reason) =>
         (reason is FORMAT or SELECTION || reason.StartsWith(OPERAND, StringComparison.Ordinal))
-        && (item.Tools >= item.Limits.MaxTools || item.Limits.MaxRequests - item.Requests < RETRY_AND_REPORT);
+        && (item.Budget.Tools <= 0 || item.Budget.Requests < RETRY_AND_REPORT);
 
     private const int PAIR = 2;
     private const int AMBIGUOUS = 2;

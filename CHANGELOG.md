@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.8** shares the remaining tool and token budgets across steps, parallel branches and resumes.
+
 **v3.1.7** preserves tool permissions across task restarts and schedules and applies the configured
 MCP function limit on each step. [Review older schedules](docs/autonomous-tasks.md#schedule-worker) before replacing them.
 
