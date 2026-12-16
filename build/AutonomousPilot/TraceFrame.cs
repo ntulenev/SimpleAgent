@@ -6,8 +6,9 @@ namespace AutonomousPilot;
 /// <param name="Body">Original response bytes, including any tool calls.</param>
 internal sealed record TraceFrame(string Fingerprint, string MediaType, byte[] Body)
 {
-    internal const int TRANSPORT_FAILURE = 0;
     public int Status { get; init; } = (int)System.Net.HttpStatusCode.OK;
     public int? DelaySeconds { get; init; }
     public bool RetryEnabled { get; init; }
+
+    internal const int TRANSPORT_FAILURE = 0;
 }

@@ -51,15 +51,21 @@ internal sealed record WorkPlanStep
     private static ImmutableArray<string> CombineComparison(WorkItem item, ImmutableArray<string> plan)
     {
         if (!item.Validate || item.Web || item.ConnectorId is not null || !item.Results.IsEmpty
-            || plan.Length < MIN_COMPARISON_STEPS || WorkGraph.Concurrent(plan[^2])
+            || plan.Length < MIN_COMPARISON_STEPS)
+        {
+            return plan;
+        }
+
+        string comparison = plan[^FINAL_PAIR];
+        if (WorkGraph.Concurrent(comparison)
             || !plan.Take(plan.Length - FINAL_PAIR).All(step => WorkDocuments.Binding(item, step) is not null)
-            || !_comparisonStarts.Any(prefix => plan[^2].StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+            || !_comparisonStarts.Any(prefix => comparison.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
         {
             return plan;
         }
 
         // Preserve both instructions and every read index. No later formula can depend on this pair.
-        string combined = $"{plan[^2]} {plan[^1]}";
+        string combined = $"{comparison} {plan[^1]}";
         return combined.Length <= WorkItem.MAX_STEP_LENGTH
             ? plan.RemoveAt(plan.Length - 1).SetItem(plan.Length - FINAL_PAIR, combined)
             : plan;
@@ -208,7 +214,7 @@ internal sealed record WorkPlanStep
     private const int EXPRESSION_INDEX = 3;
     private const int EXPRESSION_STEPS = 4;
     private const int FINAL_PAIR = 2;
-    private const int MIN_COMPARISON_STEPS = 2 + FINAL_PAIR;
+    private const int MIN_COMPARISON_STEPS = DOCUMENTS + FINAL_PAIR;
     private const int INPUT_FIELDS = 4;
     private const int RESEARCH_FIELDS = 3;
     private const int ANSWER_FIELDS = 2;

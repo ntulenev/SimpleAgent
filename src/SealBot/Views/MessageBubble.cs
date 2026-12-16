@@ -63,7 +63,8 @@ internal sealed class MessageBubble : ContentControl
             var text = new TextBox
             {
                 Text = message, IsReadOnly = true, IsUndoEnabled = false, TextWrapping = TextWrapping.Wrap,
-                BorderThickness = default, Background = Brushes.Transparent, Padding = default, FontSize = 16
+                BorderThickness = default, Background = Brushes.Transparent, Padding = default,
+                FontSize = MESSAGE_FONT_SIZE
             };
             state.Restore(text);
             block.Children.Add(text);
@@ -112,7 +113,7 @@ internal sealed class MessageBubble : ContentControl
     {
         var label = new TextBlock
         {
-            Text = text, FontSize = 13, TextWrapping = TextWrapping.Wrap,
+            Text = text, FontSize = LABEL_FONT_SIZE, TextWrapping = TextWrapping.Wrap,
             Margin = _labelMargin, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal
         };
         label.SetResourceReference(TextBlock.ForegroundProperty, color);
@@ -120,6 +121,8 @@ internal sealed class MessageBubble : ContentControl
     }
 
     private static readonly Duration _fadeTime = TimeSpan.FromMilliseconds(160);
+    private const double MESSAGE_FONT_SIZE = 16;
+    private const double LABEL_FONT_SIZE = 13;
     private const double MAX_BUBBLE_WIDTH = 570;
     private const string COPY_GLYPH = "\uE8C8";
     private const string COPIED_GLYPH = "\uE73E";

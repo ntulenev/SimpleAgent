@@ -78,7 +78,7 @@ public sealed class TasksTests : IDisposable
         desk.Model.Name = "study";
         desk.Model.Goal = "Compare";
         var run = desk.Model.Start.ExecuteAsync();
-        await worker.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await worker.Started.Task.WaitAsync(_workerStartTimeout);
         Assert.False(desk.Model.Idle);
         Assert.False(desk.Model.Start.CanExecute(null));
         await desk.DisposeAsync();
@@ -229,4 +229,6 @@ public sealed class TasksTests : IDisposable
     public void Dispose() => _root.Delete(true);
 
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory();
+
+    private static readonly TimeSpan _workerStartTimeout = TimeSpan.FromSeconds(5);
 }

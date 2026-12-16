@@ -2,6 +2,9 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.4** names comparison offsets, UI measurements and asynchronous test deadlines.
+Prompt initialization order and all timeout values stay unchanged.
+
 **v3.1.3** shares Codex protocol keys, saved provider names and schedule frequencies across readers
 and writers. Existing provider files, scheduled jobs and persisted threads retain their formats.
 

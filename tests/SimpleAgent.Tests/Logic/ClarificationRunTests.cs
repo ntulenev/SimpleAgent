@@ -89,10 +89,12 @@ public sealed class ClarificationRunTests
 
         var run = session.ConsoleSession.RunAsync(Command.Parse(["ask", "--clarify", "What were net sales?"]),
             cancel.Token);
-        await input.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await input.Started.Task.WaitAsync(_clarificationTimeout);
         await cancel.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(TimeSpan.FromSeconds(5)));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(_clarificationTimeout));
         Assert.Single(transport.Requests);
     }
+
+    private static readonly TimeSpan _clarificationTimeout = TimeSpan.FromSeconds(5);
 }
