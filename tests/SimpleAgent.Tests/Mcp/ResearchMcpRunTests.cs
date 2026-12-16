@@ -15,7 +15,7 @@ public sealed class ResearchMcpRunTests
     [Fact]
     public async Task CallsResearchToolsOverStdioAndHttpInTheSameAgentRunAsync()
     {
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var deadline = new CancellationTokenSource(_researchTimeout);
         var token = deadline.Token;
         await using var server = HttpServer.Build(["--urls", "http://127.0.0.1:0"]);
         await server.StartAsync(token);
@@ -98,4 +98,6 @@ public sealed class ResearchMcpRunTests
     private static string ResearchOutput(JsonElement outputs, string callId) =>
         Assert.Single(outputs.EnumerateArray(), output => output.GetProperty("call_id").GetString() == callId)
             .GetProperty("output").GetString()!;
+
+    private static readonly TimeSpan _researchTimeout = TimeSpan.FromSeconds(20);
 }

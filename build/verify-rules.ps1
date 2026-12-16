@@ -67,6 +67,9 @@ internal sealed class Limits
     internal Limits(IOptions<Limits>? settings = null) { }
     internal static void Register(IServiceCollection services) => services.AddOptions<Limits>().Validate(o => true);
     internal static Limits Read(IServiceProvider services) => services.GetRequiredService<IOptions<Limits>>().Value;
+    internal static object ReadTyped(IServiceProvider services) =>
+        services.GetRequiredService(typeof(IOptions<Limits>));
+    internal static object? ReadOptional(IServiceProvider services) => services.GetService(typeof(IOptions<Limits>));
     internal static Limits Create() => new() { Size = 24 };
     internal static string Compare(string[] steps) => steps[^2];
     internal static AdditionalPropertiesDictionary Data() => new() { ["thread"] = true };
@@ -75,7 +78,7 @@ internal sealed class Limits
     internal int Size { get; set; }
 }
 '@
-    Invoke-Probe $false @('SAG004', 'SAG006', 'SAG007') -Counts @{ SAG004 = 3; SAG006 = 1; SAG007 = 4 }
+    Invoke-Probe $false @('SAG004', 'SAG006', 'SAG007') -Counts @{ SAG004 = 5; SAG006 = 1; SAG007 = 4 }
     Invoke-Probe $true @('SAG006')
 
     Set-Content -LiteralPath $source -Value @'
@@ -108,13 +111,17 @@ internal sealed class Limits
 internal static class Waits
 {
     internal static Task Finish(Task work) => work.WaitAsync(TimeSpan.FromSeconds(10));
+    internal static CancellationTokenSource Create() => new(TimeSpan.FromSeconds(5));
+    internal static void Schedule(CancellationTokenSource source) => source.CancelAfter(5000);
 }
 '@
-    Invoke-Probe $true @('SAG007')
+    Invoke-Probe $true @('SAG007') -Counts @{ SAG007 = 3 }
     Set-Content -LiteralPath $source -Value @'
 internal static class Waits
 {
     internal static Task Finish(Task work) => work.WaitAsync(_timeout);
+    internal static CancellationTokenSource Create() => new(_timeout);
+    internal static void Schedule(CancellationTokenSource source) => source.CancelAfter(_timeout);
     internal static bool Check(TimeSpan actual) => actual == TimeSpan.FromSeconds(10);
     private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(10);
 }
@@ -468,6 +475,8 @@ internal static class Descriptors
     # Both the project declaration and the exact source file are required for raw configuration.
     $composition = @'
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Probe.Hosting;
 
@@ -475,6 +484,9 @@ namespace Probe.Hosting;
 internal static class Composition
 {
     internal static string? Read(IConfiguration raw, string key) => raw[key];
+    internal static object ReadTyped(IServiceProvider services) =>
+        services.GetRequiredService(typeof(IOptions<object>));
+    internal static object ReadGeneric(IServiceProvider services) => services.GetRequiredService<IOptions<object>>();
 }
 '@
     Set-Content -LiteralPath $source -Value $composition

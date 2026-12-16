@@ -27,7 +27,7 @@ public sealed class AgentFrameworkTests
             new ModelTurn(new("firstDone"), [], "year", [], 4));
         var runner = scenario.CreateRunner(2);
         using var input = new PendingInput();
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var deadline = new CancellationTokenSource(_inputTimeout);
         var first = runner.RunAsync(new AgentTask("Resolve year", false, null), deadline.Token, null,
             new ConsoleClarification(input, TextWriter.Null));
         await input.Started.Task.WaitAsync(deadline.Token);
@@ -216,4 +216,6 @@ public sealed class AgentFrameworkTests
         Assert.Single(scenario.Turns);
         Assert.Null(run.History.Last);
     }
+
+    private static readonly TimeSpan _inputTimeout = TimeSpan.FromSeconds(10);
 }
