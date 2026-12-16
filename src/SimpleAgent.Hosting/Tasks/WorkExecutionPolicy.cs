@@ -1,0 +1,42 @@
+using SimpleAgent.Logic;
+
+namespace SimpleAgent.Hosting;
+
+/// <summary>Retains the maximum permissions granted to a saved plan across hosts and restarts.</summary>
+internal sealed class WorkExecutionPolicy
+{
+    internal static WorkExecutionPolicy Capture(RunOptions run, WorkExecutionPolicy? saved = null)
+    {
+        var current = run.AgentPolicies;
+        var prior = saved?.Permissions;
+        return new WorkExecutionPolicy
+        {
+            Permissions = new AgentPolicies
+            {
+                WebSearch = Strictest(current.WebSearch, prior?.WebSearch),
+                WebRead = Strictest(current.WebRead, prior?.WebRead),
+                FileRead = Strictest(current.FileRead, prior?.FileRead),
+                FileWrite = ToolPermission.Deny,
+                ExternalMcp = Strictest(current.ExternalMcp, prior?.ExternalMcp),
+                MaxToolCalls = Minimum(current.MaxToolCalls, prior?.MaxToolCalls)
+            },
+            MaxExternalTools = Minimum(run.MaxExternalTools, saved?.MaxExternalTools)
+        };
+    }
+
+    private static ToolPermission Strictest(ToolPermission current, ToolPermission? prior) => (current, prior) switch
+    {
+        (ToolPermission.Deny, _) or (_, ToolPermission.Deny) => ToolPermission.Deny,
+        (ToolPermission.RequireApproval, _) or (_, ToolPermission.RequireApproval) => ToolPermission.RequireApproval,
+        _ => ToolPermission.Allow
+    };
+
+    private static int? Minimum(int? current, int? prior) =>
+        current is null ? prior : prior is null ? current : Math.Min(current.Value, prior.Value);
+
+    /// <summary>Gets the combined tool permissions.</summary>
+    public required AgentPolicies Permissions { get; init; }
+
+    /// <summary>Gets the maximum number of external functions advertised per turn.</summary>
+    public int? MaxExternalTools { get; init; }
+}

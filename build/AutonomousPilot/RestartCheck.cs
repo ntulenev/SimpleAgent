@@ -46,6 +46,7 @@ internal static class RestartCheck
             var plan = new WorkItem
             {
                 Name = TEMPLATE, Goal = "Produce a report", Provider = "responses", Model = Composition.MODEL,
+                Policy = WorkExecutionPolicy.Capture(new()),
                 Limits = new WorkOptions { MaxRequests = Composition.LIMIT },
                 State = WorkState.Paused, Steps = ["Gather", "Summarize"]
             };

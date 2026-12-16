@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using SimpleAgent.Hosting;
+using SimpleAgent.Logic;
 using SimpleAgent.OpenAI;
 using Xunit;
 using static SimpleAgent.Tests.ResponseFrames;
@@ -785,14 +786,21 @@ public sealed class WorkTests : IDisposable
         string config = Path.Combine(_root.FullName, "tools.json");
         await File.WriteAllTextAsync(config, JsonSerializer.Serialize(new
         {
-            mcpServers = new { sample = new { url = endpoint, requireApproval = true, tools = new[] { "summarize_numbers" } } }
+            mcpServers = new
+            {
+                sample = new
+                {
+                    url = endpoint, requireApproval = true, tools = new[] { "summarize_numbers", "compare_lists" }
+                }
+            }
         }));
-        var handler = new ScriptedHandler(PLAN, Complete("call", Call("a", "mcp_1_sample_summarize_numbers",
+        var handler = new ScriptedHandler(PLAN, Complete("call", Call("a", "mcp_2_sample_summarize_numbers",
             """{"values":[12,1,8,3]}""")), Complete("done", Message("done")), Complete("final", Message("summary")));
-        using var host = WorkFixture.Create(_root.FullName, handler, config: config);
+        using var host = WorkFixture.Create(_root.FullName, handler, config: config,
+            run: new RunOptions { MaxExternalTools = 1 });
         await host.StartAsync();
         int decisions = 0;
-        var item = await host.Services.GetRequiredService<IWorkEngine>().CreateAsync("tools", "Summarize",
+        var item = await host.Services.GetRequiredService<IWorkEngine>().CreateAsync("tools", "summarize_numbers",
             new WorkSetup { Mcp = true }, snapshot =>
             {
                 if (snapshot.Approval is { } approval)
@@ -803,6 +811,9 @@ public sealed class WorkTests : IDisposable
                 }
             }, limit.Token);
         Assert.Equal(1, decisions);
+        var tools = handler.Requests[1].GetProperty("tools").GetRawText();
+        Assert.Contains("_sample_summarize_numbers", tools);
+        Assert.DoesNotContain("_sample_compare_lists", tools);
         Assert.Equal(WorkState.Completed, item.State);
         Assert.Contains("count", Assert.Single(item.Evidence[0].Sources).Excerpt);
         await host.StopAsync();
@@ -885,7 +896,8 @@ public sealed class WorkTests : IDisposable
         {
             store.Create(new WorkItem
             {
-                Name = name, Goal = "Run", Model = "m", Provider = "local", Limits = limits,
+                Name = name, Goal = "Run", Model = "m", Provider = "local", Policy = WorkExecutionPolicy.Capture(new()),
+                Limits = limits,
                 State = WorkState.Paused, Steps = ["Read"]
             });
             store.Schedule(new WorkSchedule(name, now.AddDays(-15), name == "urgent" ? "weekly" : "once",
@@ -911,7 +923,8 @@ public sealed class WorkTests : IDisposable
         var due = new DateTimeOffset(2027, 3, 27, 9, 0, 0, TimeSpan.FromHours(1));
         store.Create(new WorkItem
         {
-            Name = "daily", Goal = "Run", Model = "m", Provider = "local", Limits = settings.Value,
+            Name = "daily", Goal = "Run", Model = "m", Provider = "local", Policy = WorkExecutionPolicy.Capture(new()),
+            Limits = settings.Value,
             State = WorkState.Paused, Steps = ["Read"]
         });
         store.Schedule(new WorkSchedule("daily", due, "daily", 1));
@@ -935,6 +948,30 @@ public sealed class WorkTests : IDisposable
         Assert.NotEqual(run.Name, next.Name);
         Assert.Null(next.Approval);
         Assert.Null(reopened.Take(tomorrow));
+    }
+
+    [Theory]
+    [InlineData(ToolPermission.Deny, ToolPermission.Allow, false)]
+    [InlineData(ToolPermission.Allow, ToolPermission.Deny, false)]
+    [InlineData(ToolPermission.RequireApproval, ToolPermission.Allow, false)]
+    [InlineData(ToolPermission.Allow, ToolPermission.Allow, true)]
+    public async Task ScheduledSearchRequiresBothHostsAsync(ToolPermission saved, ToolPermission current, bool enabled)
+    {
+        static RunOptions Policy(ToolPermission value) =>
+            new() { AgentPolicies = new AgentPolicies { WebSearch = value } };
+
+        using var creator = WorkFixture.Create(_root.FullName, new ScriptedHandler(PLAN), run: Policy(saved));
+        await creator.StartAsync();
+        var engine = creator.Services.GetRequiredService<IWorkEngine>();
+        var store = creator.Services.GetRequiredService<IWorkStore>();
+        await engine.StartAsync("scheduled", "Research", [], true, true, null, default);
+        store.Schedule(new WorkSchedule("scheduled", DateTimeOffset.UtcNow.AddMinutes(-1), "once", 1));
+        var handler = new ScriptedHandler(Complete("one", Message("First")), Complete("two", Message("Done")));
+        using var other = WorkFixture.Create(_root.FullName, handler, run: Policy(current));
+        await other.StartAsync();
+        using var worker = ActivatorUtilities.CreateInstance<ScheduleWorker>(other.Services, TimeProvider.System);
+        Assert.True(await worker.DispatchAsync(default));
+        Assert.Equal(enabled, handler.Requests[0].GetProperty("tools").GetRawText().Contains("web_search"));
     }
 
     [Fact]

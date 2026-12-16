@@ -10,7 +10,7 @@ namespace SimpleAgent.Tests;
 internal static class WorkFixture
 {
     internal static IHost Create(string root, ScriptedHandler handler, int requests = 24, bool priced = false,
-        string? config = null, CodexProvider? codex = null) =>
+        string? config = null, CodexProvider? codex = null, SimpleAgent.Logic.RunOptions? run = null) =>
         Composition.Build(Command.Parse(codex is null ? ["task", "start", "job", "Goal"]
             : ["chatgpt", "task", "start", "job", "Goal"]), new MemoryConfigurationSource
         {
@@ -26,6 +26,10 @@ internal static class WorkFixture
                     Root = root, MaxRequests = requests, InputUsdPerMillion = priced ? 1 : null,
                     OutputUsdPerMillion = priced ? 2 : null
                 }));
+            if (run is not null)
+            {
+                services.AddSingleton(Options.Create(run));
+            }
             if (codex is not null)
             {
                 services.AddSingleton<Microsoft.Extensions.AI.IChatClient>(codex);

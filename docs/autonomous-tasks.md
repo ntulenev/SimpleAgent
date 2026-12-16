@@ -712,6 +712,9 @@ or startup entry is installed automatically. A missed series produces one catch-
 occurrence keeps the UTC cadence. Local wall time can change with daylight saving.
 
 The schedule freezes the pending plan, approved inputs, profile excerpts, skill and permissions.
+Current host restrictions can tighten these permissions. A more permissive worker cannot widen them.
+Schedules made before 3.1.7 have no permission snapshot and stay pending. Run `task replan NAME`
+with the intended restrictions, review the plan and explicitly replace the schedule.
 Each run creates a separate task with fresh counters. An interrupted run stays available for manual
 review and resume. A pending question or approval still needs the user. Use `task unschedule sales`
 to stop future runs. Editing or cancelling the template or a copy does not remove a trigger.
