@@ -51,7 +51,7 @@ internal sealed class CodexChat : IDisposable
             _initialized = true;
         }
 
-        var account = (await CallAsync("account/read", new { refreshToken = false }, token)).GetProperty("account");
+        var account = (await CallAsync(READ_ACCOUNT, new { refreshToken = false }, token)).GetProperty(ACCOUNT);
         Account = Plan = null;
         if (!interactive && account.ValueKind == JsonValueKind.Null)
         {
@@ -60,7 +60,7 @@ internal sealed class CodexChat : IDisposable
 
         if (account.ValueKind == JsonValueKind.Null)
         {
-            var login = await CallAsync("account/login/start", new { type = "chatgpt" }, token);
+            var login = await CallAsync("account/login/start", new { type = CHATGPT }, token);
             var url = new Uri(login.GetProperty("authUrl").GetString()!);
             if (url.Scheme != Uri.UriSchemeHttps)
             {
@@ -74,10 +74,10 @@ internal sealed class CodexChat : IDisposable
                 throw new InvalidOperationException("ChatGPT sign-in failed. Please try again.");
             }
 
-            account = (await CallAsync("account/read", new { refreshToken = false }, token)).GetProperty("account");
+            account = (await CallAsync(READ_ACCOUNT, new { refreshToken = false }, token)).GetProperty(ACCOUNT);
         }
 
-        if (account.ValueKind != JsonValueKind.Object || account.GetProperty("type").GetString() != "chatgpt")
+        if (account.ValueKind != JsonValueKind.Object || account.GetProperty("type").GetString() != CHATGPT)
         {
             throw new InvalidOperationException("A ChatGPT subscription login is required.");
         }
@@ -183,7 +183,7 @@ internal sealed class CodexChat : IDisposable
             }
             else
             {
-                settings["threadId"] = resume;
+                settings[THREAD_ID] = resume;
             }
             var start = await CallAsync(resume is null ? "thread/start" : "thread/resume", settings, token);
             _thread = start.GetProperty("thread").GetProperty("id").GetString();
@@ -191,7 +191,7 @@ internal sealed class CodexChat : IDisposable
 
         var request = new Dictionary<string, object?>
         {
-            ["threadId"] = _thread,
+            [THREAD_ID] = _thread,
             ["input"] = new object[] { new { type = "text", text } }.Concat(media ?? [])
         };
         if (model is not null)
@@ -220,8 +220,8 @@ internal sealed class CodexChat : IDisposable
         while (true)
         {
             var message = await ReceiveAsync(null, null, token);
-            var data = message.GetProperty("params");
-            if (message.GetProperty("method").GetString() == "item/completed")
+            var data = message.GetProperty(PARAMETERS);
+            if (message.GetProperty(METHOD).GetString() == ITEM_COMPLETED)
             {
                 var item = data.GetProperty("item");
                 if (item.GetProperty("type").GetString() == "webSearch")
@@ -270,20 +270,20 @@ internal sealed class CodexChat : IDisposable
         while (await _input!.ReadLineAsync().WaitAsync(token) is { } line)
         {
             var message = JsonSerializer.Deserialize<JsonElement>(line);
-            if (message.TryGetProperty("method", out var method) && method.GetString() == "thread/tokenUsage/updated"
-                && message.GetProperty("params").TryGetProperty("tokenUsage", out var usage)
+            if (message.TryGetProperty(METHOD, out var method) && method.GetString() == "thread/tokenUsage/updated"
+                && message.GetProperty(PARAMETERS).TryGetProperty("tokenUsage", out var usage)
                 && usage.ValueKind == JsonValueKind.Object)
             {
-                long total = usage.GetProperty("total").GetProperty("totalTokens").GetInt64();
+                long total = usage.GetProperty("total").GetProperty(TOTAL_TOKENS).GetInt64();
                 if (_resumed && usage.TryGetProperty("last", out var last))
                 {
-                    _priorTokens ??= total - last.GetProperty("totalTokens").GetInt64();
+                    _priorTokens ??= total - last.GetProperty(TOTAL_TOKENS).GetInt64();
                 }
                 Tokens = total - (_priorTokens ?? 0);
             }
             if (message.TryGetProperty("id", out var key))
             {
-                if (message.TryGetProperty("method", out _))
+                if (message.TryGetProperty(METHOD, out _))
                 {
                     throw new InvalidOperationException("Unexpected Codex tool request. Only SimpleAgent may dispatch tools.");
                 }
@@ -298,16 +298,16 @@ internal sealed class CodexChat : IDisposable
                     return message.GetProperty("result");
                 }
             }
-            else if (id is null && message.TryGetProperty("method", out var name))
+            else if (id is null && message.TryGetProperty(METHOD, out var name))
             {
-                if (notification is null && name.GetString() is "item/completed" or "turn/completed")
+                if (notification is null && name.GetString() is ITEM_COMPLETED or TURN_COMPLETED)
                 {
                     return message;
                 }
 
                 if (name.GetString() == notification)
                 {
-                    return message.GetProperty("params");
+                    return message.GetProperty(PARAMETERS);
                 }
             }
         }
@@ -396,6 +396,15 @@ internal sealed class CodexChat : IDisposable
     internal int Searches { get; private set; }
     internal HashSet<string> Sources { get; } = [];
     internal long? Tokens { get; private set; }
+    private const string THREAD_ID = "threadId";
+    private const string TOTAL_TOKENS = "totalTokens";
+    private const string METHOD = "method";
+    private const string PARAMETERS = "params";
+    private const string ITEM_COMPLETED = "item/completed";
+    private const string TURN_COMPLETED = "turn/completed";
+    private const string READ_ACCOUNT = "account/read";
+    private const string ACCOUNT = "account";
+    private const string CHATGPT = "chatgpt";
     private const int FULL_PERCENT = 100;
     private readonly Action<Uri> _openBrowser = OpenBrowser;
     private TextReader? _input;

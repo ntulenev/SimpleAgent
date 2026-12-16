@@ -10,7 +10,7 @@ public sealed record WorkSchedule(string Name, DateTimeOffset Due, string Freque
     internal void Validate()
     {
         WorkItem.ValidateName(Name);
-        if (Frequency is not ("once" or "daily" or "weekly") || Priority is < 0 or > MAX_PRIORITY)
+        if (!Frequencies.Contains(Frequency) || Priority is < 0 or > MAX_PRIORITY)
         {
             throw new ArgumentException("Choose once, daily or weekly and priority 0 through 9.");
         }
@@ -18,14 +18,20 @@ public sealed record WorkSchedule(string Name, DateTimeOffset Due, string Freque
 
     internal DateTimeOffset? Next(DateTimeOffset now)
     {
-        if (Frequency == "once")
+        if (Frequency == ONCE)
         {
             return null;
         }
-        var period = Frequency == "weekly" ? TimeSpan.FromDays(WEEK) : TimeSpan.FromDays(1);
+        var period = Frequency == WEEKLY ? TimeSpan.FromDays(WEEK) : TimeSpan.FromDays(1);
         return Due.AddTicks(checked(((now - Due).Ticks / period.Ticks + 1) * period.Ticks));
     }
 
+    internal static IReadOnlyList<string> Frequencies { get; } = Array.AsReadOnly<string>([ONCE, DAILY, WEEKLY]);
+
+    internal const string DEFAULT_FREQUENCY = ONCE;
+    private const string ONCE = "once";
+    private const string DAILY = "daily";
+    private const string WEEKLY = "weekly";
     private const int WEEK = 7;
     private const int MAX_PRIORITY = 9;
 }
