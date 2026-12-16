@@ -59,7 +59,7 @@ internal static class ResponsesRequestBuilder
         }
         if (options.UseCodex && options.PersistCodex)
         {
-            chat.AdditionalProperties = new() { ["codex.persist"] = true };
+            chat.AdditionalProperties = new() { [OpenAiOptions.PERSIST_CODEX_KEY] = true };
         }
         bool supportsSchema = !local || options.UseCodex;
         bool structuredAnswers = options.UseCodex || !local && options.Model == OpenAiOptions.DEFAULT_MODEL;

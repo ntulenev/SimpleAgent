@@ -7,6 +7,7 @@ using SimpleAgent.Abstractions;
 using SimpleAgent.Models.Documents;
 using SimpleAgent.Models.Tools;
 using SimpleAgent.Models.Turns;
+using SimpleAgent.OpenAI;
 
 namespace SimpleAgent.Hosting;
 
@@ -96,7 +97,8 @@ internal sealed class CodexProvider : IChatClient, ITranscriptionClient
         }
 
         using var chat = OpenChat();
-        bool persist = options?.AdditionalProperties?.TryGetValue("codex.persist", out var flag) == true && flag is true;
+        bool persist = options?.AdditionalProperties?.TryGetValue(OpenAiOptions.PERSIST_CODEX_KEY, out var flag) == true
+            && flag is true;
         string output = await chat.SendAsync(prompt, cancellationToken, Model, Effort, instructions, schema, media, web,
             persist, persist ? options?.ConversationId : null, Checkpoint, BindAccount);
         ChatMessage reply = choose ? Decode(output, names) : new ChatMessage(ChatRole.Assistant, output);

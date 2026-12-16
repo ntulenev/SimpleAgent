@@ -130,8 +130,8 @@ internal sealed class DashboardModel : INotifyPropertyChanged
     public string Notice { get; private set; } = string.Empty;
     public string ResourcesText { get; private set; } = string.Empty;
     public string Due { get; set; } = DateTimeOffset.UtcNow.AddHours(1).ToString(UTC, CultureInfo.InvariantCulture);
-    public IReadOnlyList<string> Frequencies { get; } = ["once", "daily", "weekly"];
-    public string Frequency { get; set; } = "once";
+    public IReadOnlyList<string> Frequencies => WorkSchedule.Frequencies;
+    public string Frequency { get; set; } = WorkSchedule.DEFAULT_FREQUENCY;
     public string Priority { get; set; } = "5";
     public bool CanSchedule => _tasks.Idle && !_tasks.Editing && _tasks.Selected is
         { State: WorkState.Paused, Results.IsEmpty: true, Steps.IsEmpty: false, ScheduledBy: null,

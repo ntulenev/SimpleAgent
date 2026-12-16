@@ -38,7 +38,7 @@ internal sealed partial class ConversationViewModel
         {
             _metadata = null;
             _restoring = false;
-            ApiMode = saved != "chatgpt" && (saved == "api" || Account is null);
+            ApiMode = saved != CHATGPT_MODE && (saved == API_MODE || Account is null);
             if (!_closing)
             {
                 _session.Subscription = ApiMode ? null : _provider;
@@ -125,7 +125,7 @@ internal sealed partial class ConversationViewModel
         SavePreference(() =>
         {
             Directory.CreateDirectory(_folder);
-            File.WriteAllText(_providerFile, api ? "api" : "chatgpt");
+            File.WriteAllText(_providerFile, api ? API_MODE : CHATGPT_MODE);
         });
         ReloadCatalog();
         return true;
@@ -308,6 +308,8 @@ internal sealed partial class ConversationViewModel
     internal IReadOnlyList<ChatModel> Models { get; private set; } = [];
     internal ChatModel? Model { get; private set; }
     internal string? Effort { get; private set; }
+    private const string API_MODE = "api";
+    private const string CHATGPT_MODE = "chatgpt";
     private const int CHECK_SECONDS = 10;
     private const int METADATA_SECONDS = 20;
     private readonly CodexProvider _provider;

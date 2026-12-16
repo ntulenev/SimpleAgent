@@ -2,6 +2,9 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.3** shares Codex protocol keys, saved provider names and schedule frequencies across readers
+and writers. Existing provider files, scheduled jobs and persisted threads retain their formats.
+
 **v3.1.2** makes task memory and connection settings explicit dependencies of the worker.
 The offline pilot now derives its configuration keys from the shared host section and option names.
 

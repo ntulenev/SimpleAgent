@@ -156,6 +156,8 @@ public sealed class TasksTests : IDisposable
         var board = panel.Board;
         board.Page = "Automations";
         board.Due = "2027-01-04 08:15";
+        Assert.Equal(["once", "daily", "weekly"], board.Frequencies);
+        Assert.Equal("once", board.Frequency);
         board.Frequency = "weekly";
         await board.Schedule.ExecuteAsync();
         Assert.Empty(store.Schedules());

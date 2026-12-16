@@ -46,6 +46,9 @@ public sealed class OpenAiOptions
     /// <summary>Gets the request deadline in seconds.</summary>
     public int TimeoutSeconds { get; init; } = DEFAULT_TIMEOUT_SECONDS;
 
+    /// <summary>Marks a chat request that should resume or create a persistent Codex thread.</summary>
+    public const string PERSIST_CODEX_KEY = "codex.persist";
+
     /// <summary>The maximum permitted per-turn deadline.</summary>
     public const int MAX_TIMEOUT_SECONDS = 600;
     internal const string DEFAULT_MODEL = "gpt-5.4-mini";
