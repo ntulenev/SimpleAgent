@@ -32,6 +32,7 @@ internal partial class App : Application, IDesktopActions
         var conversation = new ConversationViewModel(feedback => new ChatSession(feedback), this,
             new DispatcherSynchronizationContext(Dispatcher));
         MainWindow = new MainWindow(conversation);
+        MainWindow.Loaded += async (_, _) => await conversation.RestoreProviderAsync();
         MainWindow.Show();
     }
 

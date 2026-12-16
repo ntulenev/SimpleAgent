@@ -16,7 +16,7 @@ public sealed class PlanningChatClient : DelegatingChatClient
     public PlanningChatClient(IChatClient provider, IOptions<OpenAiOptions> options) : base(provider)
     {
         ArgumentNullException.ThrowIfNull(options);
-        _responses = options.Value.ChatEndpoint is null;
+        _responses = !options.Value.LocalHistory;
         _timeout = TimeSpan.FromSeconds(options.Value.TimeoutSeconds);
     }
 

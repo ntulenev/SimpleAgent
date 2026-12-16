@@ -29,7 +29,12 @@ public sealed class OpenAiOptions
     public bool IsValidContext => ResearchContextTokens is null or >= MIN_WINDOW
         && MaxToolResultTokens is null or >= MIN_EXCERPT;
 
-    internal int? Window => ResearchContextTokens ?? (ChatEndpoint is null ? null : LOCAL_WINDOW);
+    /// <summary>Uses the shared agent with a subscription transport and local history.</summary>
+    public bool UseCodex { get; set; }
+    /// <summary>Stores an opt-in named research thread in the dedicated Codex profile.</summary>
+    public bool PersistCodex { get; set; }
+    internal bool LocalHistory => UseCodex && !PersistCodex || ChatEndpoint is not null;
+    internal int? Window => ResearchContextTokens ?? (LocalHistory ? LOCAL_WINDOW : null);
     internal int? ResultLimit => MaxToolResultTokens ?? (Window is null ? null : DEFAULT_EXCERPT);
 
     /// <summary>Gets the requested model ID.</summary>

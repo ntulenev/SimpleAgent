@@ -27,7 +27,7 @@ public sealed record WorkFact(string Id, string SourceId, string Quote)
             current = step, boundDocument = document, final = false, decisions = item.Replies,
             repair = item.PendingDraft?.Reason, repairFilters = WorkReadRepair.Filters(item, document),
             issue = WorkReadRepair.Issue(item, document)
-        });
+        }, PromptJson.Options);
 
     internal static ImmutableArray<WorkFact> Extract(string answer, WorkEvidence evidence, string document,
         out WorkEvidence? blocked) => Extract(answer, evidence, document, out blocked, out _);

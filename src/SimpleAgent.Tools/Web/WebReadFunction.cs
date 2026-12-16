@@ -38,6 +38,12 @@ internal static class WebReadFunction
                     return ToolExecution.Failed(call, "The page reader is unavailable.");
                 }
 
+                const string oversized = "This HTML page exceeds the download limit. Changing the fragment or " +
+                    "find phrase cannot help. Use web search if available or a different source.";
+                if (call.Name == ToolNames.READ_WEB_PAGE && allowance.IsOversizedPage(url))
+                {
+                    return ToolExecution.Failed(call, oversized);
+                }
                 if (!allowance.TryReadPage())
                 {
                     return ToolExecution.Failed(call,
@@ -51,8 +57,16 @@ internal static class WebReadFunction
                     return ToolExecution.FromArchivedPage(call, archived);
                 }
 
-                var page = await pages.ReadPageAsync(url, find, token);
-                return LocalFunctionDispatcher.CheckText(ToolExecution.FromPage(call, page), args.RootElement, page.Source.Url);
+                try
+                {
+                    var page = await pages.ReadPageAsync(url, find, token);
+                    return LocalFunctionDispatcher.CheckText(ToolExecution.FromPage(call, page), args.RootElement, page.Source.Url);
+                }
+                catch (InvalidDataException ex) when (ex.Data[typeof(HttpContent)] is int)
+                {
+                    allowance.MarkOversizedPage(url);
+                    return ToolExecution.Failed(call, oversized);
+                }
             }
 
             if (documents is null)

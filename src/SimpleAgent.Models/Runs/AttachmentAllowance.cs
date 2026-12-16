@@ -49,6 +49,14 @@ public sealed class AttachmentAllowance
     /// <summary>Reserves one HTML fetch before sending the request.</summary>
     public bool TryReadPage() => WebDocumentsEnabled && _reads.TryReadPage();
 
+    /// <summary>Запоминает превышение размера HTML в рамках одного запуска.</summary>
+    /// <param name="url">Адрес страницы без фрагмента.</param>
+    public void MarkOversizedPage(Uri url) => _oversizedPages.TryAdd(url, 0);
+
+    /// <summary>Проверяет, превышала ли страница лимит загрузки в этом запуске.</summary>
+    /// <param name="url">Адрес страницы без фрагмента.</param>
+    public bool IsOversizedPage(Uri url) => _oversizedPages.ContainsKey(url);
+
     /// <summary>Reserves a single transcription attempt per selected audio file.</summary>
     public bool TryStartTranscription()
     {
@@ -96,6 +104,7 @@ public sealed class AttachmentAllowance
     public const int MAX_PDF_CHARACTERS = 4096;
     private const int MAX_WORD_CHARACTERS = 4096;
     private int _remainingWordCharacters = MAX_WORD_CHARACTERS;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Uri, byte> _oversizedPages = new();
     private readonly ReadBudget _reads = new();
     private DocumentCatalog? _turnDocuments;
     private int _remainingPdfCharacters = MAX_PDF_CHARACTERS;

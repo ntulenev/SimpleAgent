@@ -50,7 +50,7 @@ public sealed class ResponsesClient : IModelClient
         _options = options.Value;
         _trace = trace;
         _provider = provider;
-        _history = _options.ChatEndpoint is null ? null : new LocalChatHistory();
+        _history = _options.LocalHistory ? new LocalChatHistory() : null;
     }
 
     /// <summary>Adds explicit profile recall to the first research request.</summary>
@@ -117,6 +117,8 @@ public sealed class ResponsesClient : IModelClient
         }
         var (messages, options) = await ResponsesRequestBuilder.BuildAsync(task, continuation, _options,
             _trace, _timeProvider, token, notes);
+        bool evaluation = ResponsesRequestBuilder.IsEvaluation(options);
+        string? prefix = options.ResponseFormat == DocumentReportFormat.Schema ? task.ReportPrefix : null;
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(_options.TimeoutSeconds));
         ChatResponse? reply = null;
@@ -128,7 +130,7 @@ public sealed class ResponsesClient : IModelClient
                 ResearchWindow.Fit(history, options, _options.Window!.Value, _trace);
                 deadline.Token.ThrowIfCancellationRequested();
                 reply = await _provider.GetResponseAsync(history, options, deadline.Token);
-                return _history.Complete(history, reply);
+                return _history.Complete(history, reply, evaluation, prefix);
             }
             if (_options.Window is { } limit)
             {
@@ -136,8 +138,7 @@ public sealed class ResponsesClient : IModelClient
             }
             deadline.Token.ThrowIfCancellationRequested();
             reply = await _provider.GetResponseAsync(messages, options, deadline.Token);
-            return ResearchTurn.FromResponse(reply, ResponsesRequestBuilder.IsEvaluation(options),
-                options.ResponseFormat == DocumentReportFormat.Schema ? task.ReportPrefix : null);
+            return ResearchTurn.FromResponse(reply, evaluation, prefix);
         }
         catch (Exception error) when (reply is not null)
         {

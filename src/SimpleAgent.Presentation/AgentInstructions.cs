@@ -44,7 +44,7 @@ public static class AgentInstructions
         instructions += FormattableString.Invariant($"\nLocal date: {today:yyyy-MM-dd}.");
         string? context = continuation is null && _lastYear.IsMatch(task.Question)
             ? LastYearContext(today.Year - 1, canSearchWeb) : null;
-        return (instructions + _chatFormat + ChatReminder(task, continuation), context);
+        return (task.IsBackgroundStep ? instructions : instructions + _chatFormat + ChatReminder(task, continuation), context);
     }
 
     private static string TaskInstructions(AgentTask task, ToolContinuation? continuation, bool canSearchWeb)

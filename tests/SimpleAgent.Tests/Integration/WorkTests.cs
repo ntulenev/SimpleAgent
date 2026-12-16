@@ -15,6 +15,25 @@ namespace SimpleAgent.Tests;
 [Trait("Category", "Integration")]
 public sealed class WorkTests : IDisposable
 {
+    [Fact]
+    public async Task OfflinePlanDescribesLocalToolsWithoutCallingThemAsync()
+    {
+        var scripted = new ScriptedHandler(PLAN);
+        using var host = Build(scripted);
+        await host.StartAsync();
+        var result = await host.Services.GetRequiredService<IWorkEngine>()
+            .StartAsync("temperature", "Convert temperature", [], false, true, null, default);
+        Assert.Equal(WorkState.Paused, result.State);
+        Assert.Equal(0, result.Tools);
+        var request = Assert.Single(scripted.Requests);
+        var input = request.GetProperty("input").ToString();
+        Assert.Contains("unit_convert", input);
+        Assert.Contains("date_math", input);
+        Assert.Contains("calculator", input);
+        Assert.False(request.TryGetProperty("tools", out var tools) && tools.GetArrayLength() > 0);
+        await host.StopAsync();
+    }
+
     [Theory]
     [InlineData("6", "S1.1")]
     [InlineData("7", null)]

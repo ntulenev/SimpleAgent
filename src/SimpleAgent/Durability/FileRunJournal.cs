@@ -28,7 +28,8 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
         {
             throw new ArgumentException("Invalid checkpoint or provider.");
         }
-        _path = Path.Combine(_options.Root, $"run-{_options.Name}.json");
+        string prefix = _provider.UseCodex ? "codex" : "run";
+        _path = Path.Combine(_options.Root, $"{prefix}-{_options.Name}.json");
     }
 
     /// <inheritdoc/>

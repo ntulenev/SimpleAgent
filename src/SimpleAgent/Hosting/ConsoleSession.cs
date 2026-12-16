@@ -28,7 +28,7 @@ internal sealed class ConsoleSession : ITaskSession
         _store = store;
         _runner = runner;
         _trace = trace;
-        _model = options.Value.Model;
+        _model = options.Value.UseCodex ? "ChatGPT (Codex)" : options.Value.Model;
         _clarification = clarification;
     }
 
@@ -49,6 +49,10 @@ internal sealed class ConsoleSession : ITaskSession
         {
             task = task.Resume(previous);
         }
+        if (command.Interactive && _previous is not null)
+        {
+            task = task.Resume(_previous);
+        }
         if (command.Auto)
         {
             task = task.WithMode(ResearchMode.Auto);
@@ -68,10 +72,15 @@ internal sealed class ConsoleSession : ITaskSession
         {
             _store.Save(result.FinalResponse);
         }
+        if (command.Interactive)
+        {
+            _previous = result.ResearchResponse;
+        }
         _trace.Finish(result);
         return result;
     }
 
+    private SimpleAgent.Models.Turns.ResponseId? _previous;
     private readonly IAgentRunner _runner;
     private readonly IConversationStore _store;
     private readonly IRunTrace _trace;

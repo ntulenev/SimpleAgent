@@ -11,6 +11,8 @@ internal sealed class TaskDesk : BackgroundService, IAsyncDisposable, IResponseP
 {
     internal TaskDesk() : this(AgentHost.DesktopTasks) { }
 
+    internal TaskDesk(Func<Task<CodexProvider?>> provider) : this() => _provider = provider;
+
     internal TaskDesk(Func<IResponseProgress, IHost> create)
     {
         _host = create(this);
@@ -19,12 +21,27 @@ internal sealed class TaskDesk : BackgroundService, IAsyncDisposable, IResponseP
 
     private async Task<WorkItem> ScheduleAsync(Func<IWorkEngine, Task<WorkItem>> action, CancellationToken token)
     {
+        var subscription = _provider is null ? null : await _provider().WaitAsync(token);
         var ready = new TaskCompletionSource<WorkItem>(TaskCreationOptions.RunContinuationsAsynchronously);
         await _queue.Writer.WriteAsync(async () =>
         {
             try
             {
                 token.ThrowIfCancellationRequested();
+                if (subscription is not null)
+                {
+                    using var host = AgentHost.DesktopTasks(this, subscription);
+                    await host.StartAsync(token);
+                    try
+                    {
+                        ready.TrySetResult(await action(host.Services.GetRequiredService<IWorkEngine>()));
+                    }
+                    finally
+                    {
+                        await host.StopAsync();
+                    }
+                    return;
+                }
                 if (!_started)
                 {
                     await _host.StartAsync(token);
@@ -78,5 +95,6 @@ internal sealed class TaskDesk : BackgroundService, IAsyncDisposable, IResponseP
     internal TasksViewModel Model { get; }
     private readonly Channel<Func<Task>> _queue = Channel.CreateBounded<Func<Task>>(1);
     private readonly IHost _host;
+    private readonly Func<Task<CodexProvider?>>? _provider;
     private bool _started;
 }

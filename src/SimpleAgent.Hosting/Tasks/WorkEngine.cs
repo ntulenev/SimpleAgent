@@ -90,7 +90,7 @@ internal sealed class WorkEngine : IWorkEngine
         }
         var item = _store.Create(new WorkItem
         {
-            Name = name, Goal = goal, Model = _model.Value.Model, Provider = Provider, Limits = _limits,
+            Name = name, Goal = goal, Model = Model, Provider = Provider, Limits = _limits,
             Route = route, Parallel = setup.Parallel && !setup.Mcp || route?.Strategy == WorkStrategy.CheckedParallel,
             Validate = setup.Validate || route?.Strategy is WorkStrategy.CheckedSequential or WorkStrategy.CheckedParallel,
             UseWorkflow = _run.UseWorkflow, ReviewPlan = setup.PlanOnly,
@@ -124,7 +124,7 @@ internal sealed class WorkEngine : IWorkEngine
             {
                 throw new InvalidOperationException("Use retry for a failed task or resume for an unfinished task.");
             }
-            if (saved.Model != _model.Value.Model || saved.Provider != Provider)
+            if (saved.Model != Model || saved.Provider != Provider)
             {
                 throw new InvalidOperationException("Restore the original task provider and model.");
             }
@@ -469,7 +469,7 @@ internal sealed class WorkEngine : IWorkEngine
             task = task.WithHostValidation();
         }
         var mode = !extract && item.UseWorkflow ? ResearchMode.Workflow : ResearchMode.Single;
-        var result = await runner.RunAsync(task.WithMode(mode), token, work.External, consent);
+        var result = await runner.RunAsync(task.ForBackgroundStep().WithMode(mode), token, work.External, consent);
         if (result.Answer.Length > MAX_RESULT)
         {
             throw new InvalidDataException("The step result exceeded the saved answer limit.");
@@ -491,7 +491,7 @@ internal sealed class WorkEngine : IWorkEngine
             requireEvidence = item.Validate,
             requiredDocuments = item.Validate ? WorkDocuments.Required(item, index) : [],
             evidence = item.History()
-        });
+        }, PromptJson.Options);
         string stage = index + 1 == item.Steps.Length ? SYNTHESIZE : LOOKUP;
         bool template = item.Validate && index + 1 == item.Steps.Length && item.Evidence.Any(e => !e.Facts.IsEmpty);
         string format = stage + WorkEvidence.FORMAT;
@@ -502,7 +502,14 @@ internal sealed class WorkEngine : IWorkEngine
         return INSTRUCTIONS + format + "\n" + context;
     }
 
-    private string Provider => _model.Value.ChatEndpoint?.AbsoluteUri ?? "responses";
+    private string Provider => _provider.GetService<CodexProvider>() is not null ? CODEX
+        : _model.Value.ChatEndpoint?.AbsoluteUri ?? "responses";
+    // The subscription ignores the API model ID, so a task records the Codex selection it actually ran with.
+    private string Model => _provider.GetService<CodexProvider>() is { } codex ? codex.Model ?? CODEX_DEFAULT
+        : _model.Value.Model;
+    (string Provider, string Model)? IWorkEngine.ScheduleTarget => (Provider, Model);
+    private const string CODEX = "codex";
+    private const string CODEX_DEFAULT = "codex-default";
     internal const int MAX_RESULT = 16_000;
     private const int MAX_FILES = 8;
     private const string LOOKUP =

@@ -28,11 +28,19 @@ internal sealed record Command(string Question, bool Demo, string? File, bool We
     internal bool Team { get; init; }
     internal bool Workflow { get; init; }
     internal string? SkillDirectory { get; init; }
+    internal bool Subscription { get; init; }
+    internal bool Interactive { get; init; }
     internal bool Plan { get; init; }
     internal string? SessionName { get; init; }
 
     internal static Command Parse(string[] args)
     {
+        if (args is ["chatgpt", .. var chat])
+        {
+            var command = chat is [] ? new Command("", false, null, true, true) { Interactive = true }
+                : Parse(chat is ["plan" or "ask" or "task", _, ..] or ["eval", "gaia", ..] ? chat : ["ask", .. chat]);
+            return command with { Subscription = true };
+        }
         if (args is ["task", .. var taskArgs])
         {
             var work = WorkCommand.Parse(taskArgs);

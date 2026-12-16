@@ -108,3 +108,40 @@ the chart. Customer Support covered four weekend shifts, Analytics two and Infra
 
 The recording uses scripted model replies and the current Windows client. The agent runs the SQL
 query locally against both CSV files. A live model may choose a different query or presentation.
+
+## ChatGPT via Codex
+
+Install the native [Codex CLI](https://developers.openai.com/codex/cli/) on your PATH
+and use a ChatGPT account with Codex access. Open the provider menu beside the SealBot logo,
+choose **ChatGPT**, then **Sign in with ChatGPT**. Finish signing in in your browser.
+On first launch, SealBot selects an existing login in its dedicated profile if available.
+Switching providers clears the current conversation and attachments.
+
+![SealBot with ChatGPT model, reasoning effort and remaining Codex limits](sealbot-chatgpt.jpg)
+
+The header shows the selected model and its supported reasoning levels. Changes apply to the
+next message. SealBot remembers the provider, model and reasoning effort for each model.
+It uses the server default if a selection is no longer available. The percentages show remaining
+Codex usage per window. Hover for reset times or click to refresh. A dash means no data is available.
+
+Both providers run the same SimpleAgent workflows. Attach files, use a library or memory profile,
+connect MCP servers and choose Single, Auto, Workflow or Team under the usual tool policies.
+Background tasks use the provider, model and reasoning effort selected when you start or resume them.
+SimpleAgent sends the active instructions, allowed function schemas, conversation and relevant tool
+results to Codex. The agent validates and executes requested functions. Codex handles hosted search
+when enabled. Audio and image support depends on the selected model and installed Codex CLI.
+
+Each model turn, review and voice transcription uses your Codex allowance. There is no automatic
+fallback to API billing. Codex controls its own output limits and may report usage differently.
+SealBot and the CLI share a login under local application data (`SimpleAgent/Codex`).
+Signing out affects both. Default research history stays in memory. Named research sessions
+and checkpoints use persistent Codex threads and separate local identifiers from API sessions.
+To continue one, use the same provider and ChatGPT account. A named Codex session starts a fresh
+conversation when its saved thread has no verified owner or belongs to a different account. A
+checkpoint with no matching owner must be started again. Persistent threads may retain messages
+and tool results in the dedicated Codex profile.
+
+```powershell
+dotnet run --project src/SimpleAgent -- chatgpt "Count the orders for Maple" --file examples/data-query/orders.csv --workflow
+dotnet run --project src/SimpleAgent -- chatgpt "Check 327 times 614" --team --no-web
+```

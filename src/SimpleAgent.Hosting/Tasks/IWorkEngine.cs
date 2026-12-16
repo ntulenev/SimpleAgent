@@ -3,6 +3,8 @@ namespace SimpleAgent.Hosting;
 /// <summary>Runs a saved research plan with a fresh harness session for each pending step.</summary>
 public interface IWorkEngine
 {
+    internal (string Provider, string Model)? ScheduleTarget => null;
+
     /// <summary>Creates a new task, optionally pausing for review immediately after planning.</summary>
     /// <param name="name">Unique task name.</param>
     /// <param name="goal">User instructions.</param>

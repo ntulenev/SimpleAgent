@@ -6,6 +6,7 @@ namespace SealBot;
 /// <summary>Provides the conversation and connection operations used by the desktop window.</summary>
 internal interface IChatSession : IAsyncDisposable
 {
+    CodexProvider? Subscription { get; set; }
     ChatLibrary? Library { get; set; }
     IMemoryWorkspace Memory { get; }
     ResearchMode Mode { get; set; }

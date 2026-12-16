@@ -4,6 +4,7 @@ namespace SealBot.Tests;
 
 internal sealed class ChatFixture : IChatSession
 {
+    public SimpleAgent.Hosting.CodexProvider? Subscription { get; set; }
     public ChatLibrary? Library { get; set; }
     public SimpleAgent.Hosting.IMemoryWorkspace Memory { get; } = new MemoryFixture();
     public ResearchMode Mode { get; set; }
@@ -15,6 +16,7 @@ internal sealed class ChatFixture : IChatSession
     }, desktop, new SynchronizationContext());
 
     public void ResetConversation() => Resets++;
+
 
     public Task ConnectAsync(string path, CancellationToken token)
     {

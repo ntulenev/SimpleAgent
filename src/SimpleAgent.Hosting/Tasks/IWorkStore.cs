@@ -47,7 +47,7 @@ public interface IWorkStore
     /// <param name="name">Name of the scheduled template.</param>
     void Unschedule(string name);
 
-    internal WorkItem? Take(DateTimeOffset now);
+    internal WorkItem? Take(DateTimeOffset now, (string Provider, string Model)? target = null);
     internal void Settle(WorkItem result);
     internal FileStream Acquire(string name);
     internal WorkItem Create(WorkItem item);

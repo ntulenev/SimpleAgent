@@ -19,6 +19,16 @@ internal partial class MainWindow : Window
         conversation.LibraryRequested += model => new LibraryWindow(model) { Owner = this }.ShowDialog();
         conversation.TasksRequested += OpenTasks;
         StateChanged += (_, _) => UpdateWindowButtons();
+        BindSubscriptionMenus(conversation);
+        conversation.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is null)
+            {
+                UpdateSubscriptionBar();
+            }
+        };
+        SizeChanged += (_, _) => ArrangeHeader();
+        UpdateSubscriptionBar();
         Loaded += (_, _) => Composer.Focus();
     }
 
@@ -28,7 +38,7 @@ internal partial class MainWindow : Window
         {
             if (_desk is null)
             {
-                _desk = new TaskDesk();
+                _desk = new TaskDesk(_conversation.TaskProviderAsync);
                 await _desk.StartAsync(CancellationToken.None);
                 _desk.Model.PropertyChanged += (_, _) => _conversation.SetTaskActivity(!_desk.Model.Idle);
             }

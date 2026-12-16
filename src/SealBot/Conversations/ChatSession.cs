@@ -30,15 +30,22 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
 
     internal ChatSession(IChatFeedback feedback) : this(feedback, AgentHost.ConnectAsync) { }
 
-    internal ChatSession(IChatFeedback feedback, Func<string, CancellationToken, Task<IMcpSession>> connect)
+    internal ChatSession(IChatFeedback feedback, Func<string, CancellationToken, Task<IMcpSession>> connect,
+        Action<IServiceCollection>? configure = null)
     {
         _feedback = feedback;
         _connections = new ChatConnections(feedback, connect);
+        _configure = configure;
     }
 
-    public IMemoryWorkspace Memory => Host.Services.GetRequiredService<IMemoryWorkspace>();
+    public IMemoryWorkspace Memory => ApiHost.Services.GetRequiredService<IMemoryWorkspace>();
 
-    private IHost Host => _host ??= AgentHost.Desktop(this, this, Answers.AnswerView.ValidateReview);
+    public CodexProvider? Subscription { get; set; }
+
+    private IHost ApiHost => _host ??= CreateHost(null);
+
+    private IHost CreateHost(CodexProvider? provider) =>
+        AgentHost.Desktop(this, this, Answers.AnswerView.ValidateReview, provider, _configure);
 
     public ChatLibrary? Library { get; set; }
 
@@ -53,8 +60,14 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
     /// <inheritdoc/>
     public void ResetConversation()
     {
-        var host = Host;
-        host.Services.GetRequiredService<IConversationStore>().Reset();
+        if (Subscription is null)
+        {
+            ApiHost.Services.GetRequiredService<IConversationStore>().Reset();
+        }
+        else
+        {
+            new ConversationStore(ApiHost.Services.GetRequiredService<IOptions<SessionOptions>>(), true).Reset();
+        }
         ClearContext();
     }
 
@@ -73,11 +86,17 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
     public async Task<string> SendAsync(string text, string[] paths, CancellationToken token)
     {
         _usage = new RunUsage();
-        var host = Host;
-        if (!_started)
+        var host = Subscription is null ? ApiHost : _subscriptionHost ??= CreateHost(Subscription);
+        if (!_startedHosts.Contains(host))
         {
             await host.StartAsync(token);
-            _started = true;
+            _startedHosts.Add(host);
+        }
+        if (Subscription is not null)
+        {
+            host.Services.GetRequiredService<IMemoryWorkspace>().SelectProfile(Memory.ActiveProfile);
+            Trace("ChatGPT", $"Model: {Subscription.Model ?? "Codex default"} · " +
+                $"Reasoning: {Subscription.Effort ?? "default"}");
         }
         var options = host.Services.GetRequiredService<IOptions<RunOptions>>().Value;
         Trace("Run configuration", $"Turn limit: {options.MaxTurns}\nConnected MCP servers: {Servers?.Count ?? 0}");
@@ -227,21 +246,19 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         finally
         {
             ClearContext();
-            var host = _host;
-            _host = null;
-            using (host)
+            using var api = _host;
+            using var subscription = _subscriptionHost;
+            _host = _subscriptionHost = null;
+            foreach (var host in _startedHosts)
             {
-                if (_started && host is not null)
-                {
-                    _started = false;
-                    await host.StopAsync();
-                }
+                await host.StopAsync();
             }
+            _startedHosts.Clear();
         }
     }
-
     private const int MAX_PREVIEW_LENGTH = 600;
     private readonly IChatFeedback _feedback;
+    private readonly Action<IServiceCollection>? _configure;
     private readonly ChatConnections _connections;
     private readonly Stopwatch _modelTimer = new();
     private readonly Stopwatch _toolTimer = new();
@@ -250,5 +267,6 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
     private RunUsage _usage = new();
     private IReadOnlyList<Attachment> _files = [];
     private IHost? _host;
-    private bool _started;
+    private IHost? _subscriptionHost;
+    private readonly HashSet<IHost> _startedHosts = [];
 }

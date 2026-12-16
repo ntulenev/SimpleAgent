@@ -1,19 +1,28 @@
 using System.ComponentModel;
 using System.IO;
+using SimpleAgent.Hosting;
 using SimpleAgent.Models.Runs;
 
 namespace SealBot;
 
 /// <summary>Coordinates one desktop conversation and its commands on the caller's synchronization context.</summary>
-internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedback, IAsyncDisposable
+internal sealed partial class ConversationViewModel : INotifyPropertyChanged, IChatFeedback, IAsyncDisposable
 {
     internal ConversationViewModel(Func<IChatFeedback, IChatSession> createSession, IDesktopActions desktop,
-        SynchronizationContext context)
+        SynchronizationContext context, string? settingsFolder = null, Func<CodexChat>? createChat = null)
     {
+        _folder = settingsFolder ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SealBot");
+        _preferencesPath = Path.Combine(_folder, "models.json");
+        _providerFile = Path.Combine(_folder, "provider.txt");
+        _preferences = ModelPreferences.Load(_preferencesPath);
+        _createChat = createChat ?? (() => new CodexChat());
+        _codex = _createChat();
+        _provider = new CodexProvider(_createChat);
         _desktop = desktop;
         _context = context;
         _session = createSession(this);
-        Send = new ChatCommand(_ => SubmitAsync(), () => !ReadOnly && !string.IsNullOrWhiteSpace(Draft));
+        Send = new ChatCommand(_ => SubmitAsync(), () => !_restoring && !ReadOnly && !string.IsNullOrWhiteSpace(Draft));
         Stop = new ChatCommand(_ => Cancel(), () => Busy && !_state.Stopping && !_closing);
         NewChat = new ChatCommand(_ => Reset(), () => Idle);
         ManageTasks = new ChatCommand(_ => TasksRequested?.Invoke(), () => !_closing);
@@ -30,6 +39,12 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
             Notify(nameof(Dark));
             Notify(nameof(ThemeAction));
         }, () => !_closing);
+        OpenProviders = new ChatCommand(_ => ProvidersRequested?.Invoke(), () => Idle);
+        OpenModels = new ChatCommand(_ => ModelsRequested?.Invoke(), () => Idle && !ApiMode && Models.Count > 0);
+        OpenEfforts = new ChatCommand(_ => EffortsRequested?.Invoke(), () => Idle && !ApiMode && Model is not null);
+        ReloadLimits = new ChatCommand(_ => RefreshLimits(), () => Idle && !ApiMode && Account is not null && !Loading);
+        SelectProvider = new ChatCommand(value => RequestSwitch(value is "ApiChoice"), () => Idle);
+        ManageAccount = new ChatCommand(_ => RequestAccountAsync(), () => Idle);
         _state.PropertyChanged += (_, _) => Refresh();
         Transcript.PropertyChanged += (_, _) => UpdateLayout();
         LoadServers();
@@ -86,6 +101,9 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         }
         finally
         {
+            _metadata?.Cancel();
+            _metadata = null;
+            _codex.Dispose();
             await _session.DisposeAsync();
         }
     }
@@ -156,6 +174,12 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
                 MessageKind.Error);
             return false;
         }
+        ClearView();
+        return true;
+    }
+
+    private void ClearView()
+    {
         Transcript.Clear();
         _state.ClearFiles();
         UpdateFiles();
@@ -163,7 +187,6 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         Draft = string.Empty;
         DraftReset?.Invoke();
         FocusRequested?.Invoke(false);
-        return true;
     }
 
     private void PickFiles()
@@ -233,7 +256,23 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         UpdateFiles();
         await RunAsync(async token =>
         {
+            if (ApiMode)
+            {
+                ApiVerified = false;
+            }
+            else
+            {
+                await PrepareSubscriptionAsync(token);
+            }
             var answer = await Task.Run(() => _session.SendAsync(text, paths, token), token);
+            if (ApiMode)
+            {
+                ApiVerified = true;
+            }
+            else
+            {
+                RefreshLimits();
+            }
             Transcript.Message("SealBot", answer, MessageKind.Answer, text);
         });
     }
@@ -297,9 +336,9 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     private void Refresh()
     {
         Notify(null);
-        foreach (var command in new[] { Send, Stop, NewChat, ManageMemory, ManageLibrary, ManageTasks,
-                     Attach, RemoveFile,
-                     UseExample, Connect, ToggleConnections, SwitchTheme })
+        foreach (var command in new[] { Send, Stop, NewChat, ManageMemory, ManageLibrary, ManageTasks, Attach, RemoveFile,
+                     UseExample, Connect, ToggleConnections, SwitchTheme, OpenProviders, OpenModels,
+                     OpenEfforts, ReloadLimits, SelectProvider, ManageAccount })
         {
             command.Refresh();
         }
@@ -373,7 +412,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     public bool Dark => _desktop.IsDark;
     public string ThemeAction => Dark ? "Switch to light theme" : "Switch to dark theme";
     public bool Busy => _state.Busy;
-    public bool Idle => !Busy && !_closing;
+    public bool Idle => !Busy && !_closing && !_restoring;
     public bool ReadOnly => _closing || (Busy && !_state.Waiting);
     public bool ShowSend => !Busy || _state.Waiting;
     public bool Thinking => Busy && !_state.Connecting && !_state.Waiting && !_state.Stopping;

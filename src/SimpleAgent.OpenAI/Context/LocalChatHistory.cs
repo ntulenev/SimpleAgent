@@ -26,11 +26,16 @@ internal sealed class LocalChatHistory
         return history;
     }
 
-    internal ModelTurn Complete(List<ChatMessage> history, ChatResponse reply)
+    internal ModelTurn Complete(List<ChatMessage> history, ChatResponse reply, bool structured, string? prefix)
     {
         // Chat providers can omit identifiers or reuse the same value across requests.
         reply.ConversationId = Guid.NewGuid().ToString("N");
-        var turn = ResearchTurn.FromResponse(reply, structured: false);
+        if (structured)
+        {
+            // Decoded here because provider search metadata makes FromResponse treat the text as final.
+            reply.Messages = [new ChatMessage(ChatRole.Assistant, EvaluationAnswerFormat.Decode(reply.Text))];
+        }
+        var turn = ResearchTurn.FromResponse(reply, structured: false, prefix);
         _snapshots.Add(turn.Id, [.. history, .. reply.Messages]);
         return turn;
     }

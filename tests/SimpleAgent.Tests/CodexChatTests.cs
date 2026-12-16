@@ -1,0 +1,132 @@
+using SimpleAgent.Hosting;
+using Xunit;
+
+namespace SimpleAgent.Tests;
+
+public sealed class CodexChatTests
+{
+    [Fact]
+    public async Task ReusesThreadAndReturnsFinalTextAsync()
+    {
+        using var output = new StringWriter();
+        using var chat = new CodexChat(new StringReader("""
+            {"id":1,"result":{}}
+            {"id":2,"result":{"account":{"type":"chatgpt","email":"a@example.org","planType":"plus"}}}
+            {"id":3,"result":{"thread":{"id":"abc"}}}
+            {"id":4,"result":{}}
+            {"method":"item/completed","params":{"item":{"type":"reasoning"}}}
+            {"method":"item/completed","params":{"item":{"type":"agentMessage","text":"Hello"}}}
+            {"method":"turn/completed","params":{"turn":{"status":"completed"}}}
+            {"id":5,"result":{"account":{"type":"chatgpt","email":"a@example.org","planType":"plus"}}}
+            {"id":6,"result":{}}
+            {"method":"item/completed","params":{"item":{"type":"agentMessage","text":"Yes"}}}
+            {"method":"turn/completed","params":{"turn":{"status":"completed"}}}
+            """), output);
+        Assert.Equal("Hello", await chat.SendAsync("Hi", CancellationToken.None));
+        Assert.Equal("Yes", await chat.SendAsync("Remember?", CancellationToken.None, "second-model", "high"));
+        var lines = output.ToString().Split(Environment.NewLine);
+        Assert.Single(lines, line => line.Contains("thread/start"));
+        Assert.Single(lines, line => line.Contains("turn/start") && line.Contains("\"effort\":\"high\""));
+        Assert.Single(lines, line => line.Contains("turn/start") && line.Contains("\"model\":\"second-model\""));
+        Assert.Equal(2, lines.Count(line => line.Contains("\"threadId\":\"abc\"")));
+    }
+
+    [Fact]
+    public async Task BrowserLoginWaitsForCompletionAndChecksAccountAsync()
+    {
+        Uri? opened = null;
+        using var output = new StringWriter();
+        using var chat = new CodexChat(new StringReader("""
+            {"id":1,"result":{}}
+            {"id":2,"result":{"account":null}}
+            {"id":3,"result":{"type":"chatgpt","authUrl":"https://chatgpt.com/login"}}
+            {"method":"account/updated","params":{}}
+            {"method":"account/login/completed","params":{"success":true}}
+            {"id":4,"result":{"account":{"type":"chatgpt","email":"a@example.org","planType":"plus"}}}
+            """), output, url => opened = url);
+        Assert.Equal("a@example.org · plus", await chat.LoginAsync(CancellationToken.None));
+        Assert.Equal("https://chatgpt.com/login", opened?.AbsoluteUri);
+        Assert.Contains("account/login/start", output.ToString());
+    }
+
+    [Fact]
+    public async Task SilentCheckDoesNotLaunchBrowserAsync()
+    {
+        using var output = new StringWriter();
+        using var chat = new CodexChat(new StringReader("""
+            {"id":1,"result":{}}
+            {"id":2,"result":{"account":null}}
+            """), output, _ => Assert.Fail("Unexpected browser launch"));
+        Assert.Null(await chat.CheckAccountAsync(CancellationToken.None));
+        Assert.DoesNotContain("account/login/start", output.ToString());
+    }
+
+    [Fact]
+    public async Task LogoutClearsAccountAndPlanAsync()
+    {
+        using var output = new StringWriter();
+        using var chat = new CodexChat(new StringReader("""
+            {"id":1,"result":{}}
+            {"id":2,"result":{"account":{"type":"chatgpt","email":"a@example.org","planType":"plus"}}}
+            {"id":3,"result":{"account":{"type":"chatgpt","email":"a@example.org","planType":"plus"}}}
+            {"id":4,"result":{}}
+            """), output);
+        await chat.CheckAccountAsync(CancellationToken.None);
+        Assert.Equal("plus", chat.Plan);
+        Assert.Equal("a@example.org", chat.Account);
+        await chat.LogoutAsync(CancellationToken.None);
+        Assert.Contains("account/logout", output.ToString());
+        Assert.Null(chat.Account);
+        Assert.Null(chat.Plan);
+    }
+
+    [Fact]
+    public async Task ModelsFollowPaginationAndSkipHiddenEntriesAsync()
+    {
+        using var output = new StringWriter();
+        using var chat = new CodexChat(new StringReader("""
+            {"id":1,"result":{}}
+            {"id":2,"result":{"account":null}}
+            {"id":3,"result":{"data":[{"hidden":true}],"nextCursor":"more"}}
+            {"id":4,"result":{"data":[{"model":"abc","displayName":"ABC","isDefault":true,"defaultReasoningEffort":"low","supportedReasoningEfforts":[{"reasoningEffort":"low"},{"reasoningEffort":"high"}]}]}}
+            """), output);
+        await chat.CheckAccountAsync(CancellationToken.None);
+        var model = Assert.Single(await chat.ModelsAsync(CancellationToken.None));
+        Assert.Equal("abc", model.Id);
+        Assert.Equal("low", model.DefaultEffort);
+        Assert.Equal(new[] { "low", "high" }, model.Efforts);
+        Assert.Contains("\"cursor\":\"more\"", output.ToString());
+    }
+
+    [Fact]
+    public async Task ReportsRemainingQuotaAndHandlesMissingWindowsAsync()
+    {
+        using var output = new StringWriter();
+        using var chat = new CodexChat(new StringReader("""
+            {"id":1,"result":{}}
+            {"id":2,"result":{"account":null}}
+            {"id":3,"result":{"rateLimits":{"primary":{"usedPercent":7,"windowDurationMins":300,"resetsAt":100},
+            "secondary":{"usedPercent":100,"windowDurationMins":10080}}}}
+            {"id":4,"result":{"rateLimits":{"primary":null,"secondary":{"usedPercent":0}}}}
+            {"id":5,"result":{"rateLimits":{}}}
+            """.Replace(",\n", ",").Replace(",\r\n", ",")), output);
+        await chat.CheckAccountAsync(CancellationToken.None);
+        var limits = await chat.LimitsAsync(CancellationToken.None);
+        Assert.Equal(new ChatLimit(300, 93, DateTimeOffset.FromUnixTimeSeconds(100)), limits[0]);
+        Assert.Equal(new ChatLimit(10080, 0, null), limits[1]);
+        Assert.Equal(100, Assert.Single(await chat.LimitsAsync(CancellationToken.None)).Remaining);
+        Assert.Empty(await chat.LimitsAsync(CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData("""{"id":2,"result":{"account":{"type":"apiKey"}}}""")]
+    [InlineData("""{"id":2,"error":{"message":"Unavailable"}}""")]
+    public async Task RejectsUnavailableSubscriptionBeforeSendingAsync(string response)
+    {
+        using var output = new StringWriter();
+        using var chat = new CodexChat(new StringReader("{\"id\":1,\"result\":{}}\n" + response), output);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            chat.SendAsync("private message", CancellationToken.None));
+        Assert.DoesNotContain("private message", output.ToString());
+    }
+}

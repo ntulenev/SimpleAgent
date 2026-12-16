@@ -10,8 +10,9 @@ namespace SimpleAgent.Tests;
 internal static class WorkFixture
 {
     internal static IHost Create(string root, ScriptedHandler handler, int requests = 24, bool priced = false,
-        string? config = null) =>
-        Composition.Build(Command.Parse(["task", "start", "job", "Goal"]), new MemoryConfigurationSource
+        string? config = null, CodexProvider? codex = null) =>
+        Composition.Build(Command.Parse(codex is null ? ["task", "start", "job", "Goal"]
+            : ["chatgpt", "task", "start", "job", "Goal"]), new MemoryConfigurationSource
         {
             InitialData = new Dictionary<string, string?> { ["OPENAI_API_KEY"] = "fixture",
                 ["SimpleAgent:Tasks:McpConfig"] = config }
@@ -25,6 +26,10 @@ internal static class WorkFixture
                     Root = root, MaxRequests = requests, InputUsdPerMillion = priced ? 1 : null,
                     OutputUsdPerMillion = priced ? 2 : null
                 }));
+            if (codex is not null)
+            {
+                services.AddSingleton<Microsoft.Extensions.AI.IChatClient>(codex);
+            }
         });
 
     internal const string PLAN = """

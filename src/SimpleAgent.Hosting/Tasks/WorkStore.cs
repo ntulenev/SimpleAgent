@@ -239,7 +239,7 @@ internal sealed class WorkStore : IWorkStore
         return command.ExecuteNonQuery();
     });
 
-    WorkItem? IWorkStore.Take(DateTimeOffset now) => Execute<WorkItem?>(command =>
+    WorkItem? IWorkStore.Take(DateTimeOffset now, (string Provider, string Model)? target) => Execute<WorkItem?>(command =>
     {
         using var transaction = command.Connection!.BeginTransaction();
         command.Transaction = transaction;
@@ -257,10 +257,13 @@ internal sealed class WorkStore : IWorkStore
         command.Parameters.Clear();
         command.CommandText = """
             SELECT * FROM schedules WHERE due <= $now AND json_extract(body,'$.Limits.MaxRequests') <= $available
+            AND ($provider IS NULL OR (json_extract(body,'$.Provider') = $provider AND json_extract(body,'$.Model') = $model))
             ORDER BY priority DESC,due,name LIMIT 1
             """;
         command.Parameters.AddWithValue("$now", now.UtcTicks);
         command.Parameters.AddWithValue("$available", available);
+        command.Parameters.AddWithValue("$provider", (object?)target?.Provider ?? DBNull.Value);
+        command.Parameters.AddWithValue("$model", (object?)target?.Model ?? DBNull.Value);
         WorkSchedule trigger;
         WorkItem template;
         using (var row = command.ExecuteReader())

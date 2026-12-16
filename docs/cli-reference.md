@@ -11,6 +11,10 @@
 
 | Command or flag | Behavior |
 | --- | --- |
+| `chatgpt [question] [options]` | [Run the same agent via Codex](sealbot.md#chatgpt-via-codex) with the usual `ask` options. Omit the question for interactive chat. Type `/exit` to quit. |
+| `chatgpt task` | Run or resume background tasks with the usual `task` arguments using Codex. |
+| `chatgpt task worker` | Run due tasks saved with the current Codex model, including schedules created in SealBot. |
+| `chatgpt plan`, `chatgpt eval gaia` | Use the same planning and evaluation arguments with a ChatGPT login. |
 | `demo` | Runs the fixed offline example through the same HTTP response parser, tool dispatcher and terminal renderer as a live task. |
 | `ask "question"` | Starts a fresh live session. OpenAI chooses among the tools advertised for this run. |
 | `task start NAME "goal"` | [Plan and execute a saved task](autonomous-tasks.md). Use `--plan-only` to stop for review or `--validate` to [check claims](autonomous-tasks.md#checked-tasks). |
@@ -53,6 +57,8 @@
 | `SimpleAgent__ChatEndpoint` | unset | Optional Chat Completions base URI including the trailing slash. |
 | `SimpleAgent__ChatApiKey` | unset | Dedicated chat credential, optional on loopback. |
 | `SimpleAgent__Model` | `gpt-5.4-mini` | Model or deployment ID. Live runs need function calling, image input for pictures and hosted web search when enabled. |
+| `SimpleAgent__CodexModel` | Codex default | Model for the `chatgpt` commands. Set it to the saved model to continue a task created with an explicit selection in SealBot. |
+| `SimpleAgent__CodexEffort` | Codex default | Optional reasoning effort supported by the selected Codex model. |
 | `SimpleAgent__TranscriptionModel` | `gpt-transcribe` | Audio model for a voice note. Uses the same project key. |
 | `SimpleAgent__ResearchContextTokens` | 32768 for Chat, unset for Responses | Estimated outbound text budget including 1024 output tokens, minimum 2048. |
 | `SimpleAgent__MaxToolResultTokens` | 4096 with a context budget, otherwise unset | Text excerpt size per tool, minimum 128. |
@@ -66,7 +72,7 @@ The model sees how many turns remain, including the current request, and can ans
 
 For `gpt-5.4-mini`, the agent requests low reasoning effort from the third turn or when a checkpoint is outstanding. It requests medium effort on those turns when tables from multiple files are available to `data_query`. Reasoning shares the existing output token limit and may increase cost and latency. Other model IDs retain their own defaults.
 
-Research turns allow up to 1,024 output tokens. See the [tool reference](tool-reference.md) for hosted search limits. The footer sums Responses API token usage. Audio transcription is billed separately. Hosted tool fees can apply separately. [Default model capabilities](https://developers.openai.com/api/docs/models/gpt-5.4-mini) · [OpenAI API pricing](https://developers.openai.com/api/docs/pricing)
+With the Responses API, research turns allow up to 1,024 output tokens. See the [tool reference](tool-reference.md) for hosted search limits. The footer sums Responses API token usage. Audio transcription is billed separately. Hosted tool fees can apply separately. [Default model capabilities](https://developers.openai.com/api/docs/models/gpt-5.4-mini) · [OpenAI API pricing](https://developers.openai.com/api/docs/pricing)
 
 | Exit code | Meaning |
 | --- | --- |

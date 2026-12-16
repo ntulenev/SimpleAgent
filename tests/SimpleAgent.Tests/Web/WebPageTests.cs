@@ -5,6 +5,8 @@ using System.Text.Json;
 using SimpleAgent.Hosting;
 using SimpleAgent.Models.Documents;
 using SimpleAgent.Models.Tools;
+using SimpleAgent.Models.Runs;
+using SimpleAgent.Models.Turns;
 using SimpleAgent.Tools;
 using Xunit;
 using static SimpleAgent.Tests.DocumentResponses;
@@ -127,6 +129,35 @@ public sealed class WebPageTests
         }));
         await Assert.ThrowsAsync<InvalidDataException>(() => chunked.ReadPageAsync(_pageUrl, "label", default));
         Assert.False(body.CanRead);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OversizedPageIsFetchedOnlyOncePerRunAsync(bool knownLength)
+    {
+        var http = new DocumentHandler(_ =>
+        {
+            var bytes = new byte[HtmlPageReader.MAX_BYTES + 1];
+            if (knownLength)
+            {
+                return Body(bytes, "text/html");
+            }
+            var content = new StreamContent(new NonSeekable(new MemoryStream(bytes)));
+            content.Headers.ContentType = new MediaTypeHeaderValue("text/html");
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+        });
+        using var reader = new WebDocumentReader(new DownloadDecoder(), http);
+        Task<ToolExecution> Read(AttachmentAllowance budget, string suffix, string find) =>
+            WebReadFunction.ExecuteAsync(new FunctionCall(new ToolCallId("read"), ToolNames.READ_WEB_PAGE,
+                JsonSerializer.Serialize(new { url = _pageUrl.AbsoluteUri + suffix, find })), budget, reader, null, default);
+        var run = new AttachmentAllowance(true);
+        Assert.Contains("download limit", (await Read(run, "#first", "one")).Error);
+        Assert.Contains("web search", (await Read(run, "#second", "two")).Error);
+        Assert.Single(http.Urls);
+        await Read(run, "?page=2", "two");
+        await Read(new AttachmentAllowance(true), "", "one");
+        Assert.Equal(3, http.Urls.Count);
     }
 
     [Theory]

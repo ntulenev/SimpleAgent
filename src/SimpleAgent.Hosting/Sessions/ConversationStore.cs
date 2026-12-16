@@ -8,7 +8,9 @@ internal sealed class ConversationStore : IConversationStore
 {
     /// <summary>Resolves the optional checkpoint location from validated host settings.</summary>
     /// <param name="options">Session name and profile directory.</param>
-    public ConversationStore(IOptions<SessionOptions> options)
+    public ConversationStore(IOptions<SessionOptions> options) : this(options, false) { }
+
+    internal ConversationStore(IOptions<SessionOptions> options, bool codex)
     {
         ArgumentNullException.ThrowIfNull(options);
         var settings = options.Value;
@@ -18,7 +20,7 @@ internal sealed class ConversationStore : IConversationStore
         }
         if (settings.SessionName is { } name)
         {
-            _path = Path.Combine(settings.DirectoryPath, $"v1-{name}.txt");
+            _path = Path.Combine(settings.DirectoryPath, codex ? $"codex-{name}.txt" : $"v1-{name}.txt");
         }
     }
 

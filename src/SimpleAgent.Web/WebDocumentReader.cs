@@ -102,20 +102,35 @@ internal sealed class WebDocumentReader : IWebReader, IBrowserTransport, IDispos
     internal static async Task<MemoryStream> ReadBodyAsync(HttpContent content, int limit, CancellationToken token,
         bool allowEmpty = false)
     {
-        if (content.Headers.ContentLength > limit || content.Headers.ContentEncoding.Count > 0)
+        if (content.Headers.ContentLength > limit)
         {
-            throw new InvalidDataException("The response exceeds its byte limit or uses an unsupported encoding.");
+            throw TooLarge(limit);
+        }
+        if (content.Headers.ContentEncoding.Count > 0)
+        {
+            throw new InvalidDataException("The response uses an unsupported encoding.");
         }
 
         using var body = await content.ReadAsStreamAsync(token);
         byte[] buffer = new byte[limit + 1];
         int length = await body.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, token);
-        if ((!allowEmpty && length == 0) || length > limit)
+        if (length > limit)
         {
-            throw new InvalidDataException($"Choose a nonempty response up to {limit:N0} bytes.");
+            throw TooLarge(limit);
+        }
+        if (!allowEmpty && length == 0)
+        {
+            throw new InvalidDataException("The response is empty.");
         }
 
         return new MemoryStream(buffer, 0, length, writable: false);
+    }
+
+    private static InvalidDataException TooLarge(int limit)
+    {
+        var error = new InvalidDataException($"The response exceeds the {limit} byte limit.");
+        error.Data[typeof(HttpContent)] = limit;
+        return error;
     }
 
     private static string DocumentName(Uri requested, Uri final, HttpContentHeaders headers)

@@ -102,7 +102,21 @@ internal static class Program
                         var token = lifetime.ApplicationStopping;
                         await using var tools = command.McpConfigPath is null ? null
                             : await AgentHost.ConnectAsync(host.Services, token);
-                        await session.RunAsync(command, token, tools);
+                        if (command.Interactive)
+                        {
+                            Console.Error.WriteLine("ChatGPT · Enter a message or /exit.");
+                            while (await Console.In.ReadLineAsync(token) is { } line && line != "/exit")
+                            {
+                                if (!string.IsNullOrWhiteSpace(line))
+                                {
+                                    await session.RunAsync(command with { Question = line }, token, tools);
+                                }
+                            }
+                        }
+                        else
+                        {
+                            await session.RunAsync(command, token, tools);
+                        }
                     }
                 }
             }
@@ -175,6 +189,9 @@ internal static class Program
           memory PROFILE list|search "query"      Inspect local notes
           memory PROFILE edit ID "text"           Replace the text of one saved note
           memory PROFILE forget ID                Delete one local note
+          chatgpt [question] [ask options]        Run the agent via ChatGPT sign-in with Codex
+          chatgpt plan [options] "goal"            Plan via ChatGPT
+          chatgpt eval gaia [options]             Evaluate via ChatGPT
           demo [--plain] [--record run.jsonl]       Replay a research task offline
           plan [--session NAME | --skill DIR] "goal"  Draft a plan with history or a local skill
           compare before.jsonl after.jsonl          Compare two recordings offline
@@ -195,7 +212,7 @@ internal static class Program
                          [--out file.md]            Export a Markdown report to a new file
                          [--plain]                  Disable color and animation
 
-        Set OPENAI_API_KEY for live tasks. Attach text or JSON (32 KiB), CSV/XLSX (4 MiB), PNG/JPEG, DOCX or PDF (2 MiB).
+        Set OPENAI_API_KEY for API tasks. Attach text or JSON (32 KiB), CSV/XLSX (4 MiB), PNG/JPEG, DOCX or PDF (2 MiB).
         Attach a local ZIP (4 MiB) to list files and open selected text, JSON, PDF, CSV or XLSX entries.
         Include a public HTTPS link to read an HTML page, PDF, CSV or XLSX. --no-web disables built-in web tools.
         WAV/MP3 voice notes: up to 30 seconds, one OpenAI transcription attempt per task.
