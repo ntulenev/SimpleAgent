@@ -16,8 +16,12 @@ internal static class InteractiveFunctionsSchema
         var item = new
         {
             type = "object",
-            properties = new { kind = new { type = "string", @enum = new[] { PageAction.CLICK, PageAction.SELECT } },
-                label, value = label },
+            properties = new
+            {
+                kind = new { type = "string", @enum = new[] { PageAction.CLICK, PageAction.SELECT } },
+                label,
+                value = label
+            },
             additionalProperties = false,
             required = new[] { "kind", "label", "value" }
         };
@@ -27,7 +31,17 @@ internal static class InteractiveFunctionsSchema
             $"Page state persists. {PageAction.LIMIT} total action attempts per page. " +
             "find filters visible rows, links and text. " +
             "Use find='' for an overview. Pass a revealed workbook URL to open_document.",
-            new { url = label, actions = new { type = "array", items = item, maxItems = PageAction.LIMIT }, find = label },
+            new
+            {
+                url = label,
+                actions = new
+                {
+                    type = "array",
+                    items = item,
+                    maxItems = PageAction.LIMIT
+                },
+                find = label
+            },
             ["url", "actions", "find"]);
     }
 }

@@ -88,7 +88,9 @@ internal sealed record WorkPlanStep
         }
         int fields = step.Kind switch
         {
-            READ or CALCULATE => INPUT_FIELDS, RESEARCH => RESEARCH_FIELDS, _ => ANSWER_FIELDS
+            READ or CALCULATE => INPUT_FIELDS,
+            RESEARCH => RESEARCH_FIELDS,
+            _ => ANSWER_FIELDS
         };
         if (value.EnumerateObject().Count() != fields)
         {
@@ -179,9 +181,15 @@ internal sealed record WorkPlanStep
             var field = new { type = "string", @enum = names };
             var left = new
             {
-                type = "object", additionalProperties = false, required = new[] { "operation", "left", "right" },
-                properties = new { operation = new { type = "string", @enum = new[] { "add", "subtract" } },
-                    left = field, right = field }
+                type = "object",
+                additionalProperties = false,
+                required = new[] { "operation", "left", "right" },
+                properties = new
+                {
+                    operation = new { type = "string", @enum = new[] { "add", "subtract" } },
+                    left = field,
+                    right = field
+                }
             };
             variants = [.. variants, Variant(EXPRESSION, new
             {
@@ -190,14 +198,17 @@ internal sealed record WorkPlanStep
         }
         return ChatResponseFormat.ForJsonSchema(JsonSerializer.SerializeToElement(new
         {
-            type = "object", additionalProperties = false, required = new[] { "steps" },
+            type = "object",
+            additionalProperties = false,
+            required = new[] { "steps" },
             properties = new { steps = new { type = "array", items = new { anyOf = variants } } }
         }), "research_steps");
     }
 
     internal static ChatResponseFormat SchemaFor(WorkItem item) =>
         item.Files.Length == DOCUMENTS && item.Results.IsEmpty && !item.FixedOperands && item.Skill is null
-        && item.Notes.IsEmpty && item.Replies.IsEmpty && item.KnowledgeCount == 0 && !WorkFinalizer.Unsupported(item.Goal)
+        && item.Notes.IsEmpty && item.Replies.IsEmpty && item.KnowledgeCount == 0
+            && !WorkFinalizer.Unsupported(item.Goal)
         && WorkConstraints.Read(item) is { Result: WorkResultKind.Integer, Dividend: not null }
             ? CreateSchema([.. WorkDocuments.Names(item)]) : Schema;
 
@@ -226,7 +237,9 @@ internal sealed record WorkPlanStep
     private const string ANSWER = "answer";
     private static readonly JsonSerializerOptions _options = new()
     {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase, AllowDuplicateProperties = false, AllowTrailingCommas = true
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        AllowDuplicateProperties = false,
+        AllowTrailingCommas = true
     };
     private static readonly string[] _comparisonStarts = ["Compare ", "Match ", "Сравни ", "Сопоставь "];
     private static readonly string[] _operations =

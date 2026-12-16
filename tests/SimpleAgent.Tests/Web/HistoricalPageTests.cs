@@ -22,7 +22,13 @@ public sealed class HistoricalPageTests
     public async Task ArchivedReadsCheckBothUtcBoundariesAndReturnTheOriginalPriceRowAsync(string stamp, string header)
     {
         const string page = "https://museum.example/visit?lang=en&area=main";
-        string index = JsonSerializer.Serialize(new { timestamp = stamp, url = page, status = "200", mime = "text/html" });
+        string index = JsonSerializer.Serialize(new
+        {
+            timestamp = stamp,
+            url = page,
+            status = "200",
+            mime = "text/html"
+        });
         var http = new DocumentHandler(url =>
         {
             if (url.AbsolutePath == "/wayback/cdx")
@@ -127,7 +133,8 @@ public sealed class HistoricalPageTests
         }
     }
 
-    private static HttpResponseMessage ArchiveIndex(string json) => Body(Encoding.UTF8.GetBytes(json), "application/json");
+    private static HttpResponseMessage ArchiveIndex(string json) => Body(Encoding.UTF8.GetBytes(json),
+        "application/json");
 
     private static HttpResponseMessage ArchiveReplay(string html, string? date)
     {

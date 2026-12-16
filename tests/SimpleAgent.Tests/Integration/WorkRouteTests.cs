@@ -91,7 +91,8 @@ public sealed class WorkRouteTests : IDisposable
         var paused = store.Get("direct");
         Assert.Equal(WorkStrategy.Single, paused.Route!.Strategy);
         Assert.Single(paused.Steps);
-        var result = await host.Services.GetRequiredService<IWorkEngine>().ContinueAsync("direct", false, null, default);
+        var result = await host.Services.GetRequiredService<IWorkEngine>().ContinueAsync("direct",
+            false, null, default);
         Assert.Equal(WorkState.Completed, result.State);
         Assert.Equal(answer, Assert.Single(result.Results));
         Assert.Equal(paused.Route, store.Get("direct").Route);

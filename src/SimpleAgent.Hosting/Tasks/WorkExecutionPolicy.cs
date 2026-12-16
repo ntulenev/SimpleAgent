@@ -31,10 +31,12 @@ internal sealed class WorkExecutionPolicy
         return new RunOptions
         {
             MaxExternalTools = MaxExternalTools,
-            MaxTurns = Math.Min(budget.Requests, maxTurns), MaxTokens = budget.Tokens,
+            MaxTurns = Math.Min(budget.Requests, maxTurns),
+            MaxTokens = budget.Tokens,
             AgentPolicies = new AgentPolicies
             {
-                FileRead = Permissions.FileRead, FileWrite = ToolPermission.Deny,
+                FileRead = Permissions.FileRead,
+                FileWrite = ToolPermission.Deny,
                 ExternalMcp = !external ? ToolPermission.Deny : Permissions.ExternalMcp,
                 WebSearch = web ? Permissions.WebSearch : ToolPermission.Deny,
                 WebRead = web ? Permissions.WebRead : ToolPermission.Deny,

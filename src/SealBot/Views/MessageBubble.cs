@@ -62,8 +62,13 @@ internal sealed class MessageBubble : ContentControl
             }
             var text = new TextBox
             {
-                Text = message, IsReadOnly = true, IsUndoEnabled = false, TextWrapping = TextWrapping.Wrap,
-                BorderThickness = default, Background = Brushes.Transparent, Padding = default,
+                Text = message,
+                IsReadOnly = true,
+                IsUndoEnabled = false,
+                TextWrapping = TextWrapping.Wrap,
+                BorderThickness = default,
+                Background = Brushes.Transparent,
+                Padding = default,
                 FontSize = MESSAGE_FONT_SIZE
             };
             state.Restore(text);
@@ -71,9 +76,11 @@ internal sealed class MessageBubble : ContentControl
         }
         var bubble = new Border
         {
-            Child = block, HorizontalAlignment = user ? HorizontalAlignment.Right : HorizontalAlignment.Stretch,
+            Child = block,
+            HorizontalAlignment = user ? HorizontalAlignment.Right : HorizontalAlignment.Stretch,
             CornerRadius = _messageRadius,
-            MaxWidth = user ? MAX_BUBBLE_WIDTH : double.PositiveInfinity, Padding = user ? _messagePadding : default,
+            MaxWidth = user ? MAX_BUBBLE_WIDTH : double.PositiveInfinity,
+            Padding = user ? _messagePadding : default,
             Margin = _messageMargin
         };
         if (user)
@@ -87,8 +94,10 @@ internal sealed class MessageBubble : ContentControl
     {
         var button = new Button
         {
-            Content = COPY_GLYPH, FontFamily = new FontFamily("Segoe MDL2 Assets"),
-            Padding = _copyPadding, ToolTip = "Copy answer"
+            Content = COPY_GLYPH,
+            FontFamily = new FontFamily("Segoe MDL2 Assets"),
+            Padding = _copyPadding,
+            ToolTip = "Copy answer"
         };
         AutomationProperties.SetName(button, "Copy answer");
         button.SetResourceReference(Control.ForegroundProperty, "Muted");
@@ -113,8 +122,11 @@ internal sealed class MessageBubble : ContentControl
     {
         var label = new TextBlock
         {
-            Text = text, FontSize = LABEL_FONT_SIZE, TextWrapping = TextWrapping.Wrap,
-            Margin = _labelMargin, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal
+            Text = text,
+            FontSize = LABEL_FONT_SIZE,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = _labelMargin,
+            FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal
         };
         label.SetResourceReference(TextBlock.ForegroundProperty, color);
         return label;

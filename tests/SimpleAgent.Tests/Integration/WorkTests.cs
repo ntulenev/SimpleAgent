@@ -167,12 +167,19 @@ public sealed class WorkTests : IDisposable
     {
         var item = new WorkItem
         {
-            Name = "verify", Goal = "Use the calculator", Model = "m", Provider = "local",
-            Limits = new WorkOptions(), Validate = true, Steps = ["Report"]
+            Name = "verify",
+            Goal = "Use the calculator",
+            Model = "m",
+            Provider = "local",
+            Limits = new WorkOptions(),
+            Validate = true,
+            Steps = ["Report"]
         };
         var evidence = new WorkEvidence
         {
-            Step = 1, Structured = true, Fulfilled = true,
+            Step = 1,
+            Structured = true,
+            Fulfilled = true,
             Sources = [new("S1.1", "read_file", "total.txt", "137", "", true)],
             Claims = [new WorkClaim("137", "137", "S1.1")]
         };
@@ -242,9 +249,14 @@ public sealed class WorkTests : IDisposable
     {
         var item = new WorkItem
         {
-            Name = "verify", Goal = goal, Model = "m", Provider = "local", Limits = new WorkOptions(),
+            Name = "verify",
+            Goal = goal,
+            Model = "m",
+            Provider = "local",
+            Limits = new WorkOptions(),
             Files = [new("west.txt", "w"), new("east.txt", "e")],
-            Steps = [lookup, "Compare"], Results = ["Lookup"],
+            Steps = [lookup, "Compare"],
+            Results = ["Lookup"],
             Evidence = [new WorkEvidence
             {
                 Step = 1, Sources = [new("S1.1", "read_file", "west.txt", "West", "", true),
@@ -255,12 +267,16 @@ public sealed class WorkTests : IDisposable
         var second = new WorkClaim("East", "East", "S1.2");
         var draft = new WorkDraft("West West", new WorkEvidence
         {
-            Step = 2, Structured = true, Fulfilled = true, Claims = [first, first]
+            Step = 2,
+            Structured = true,
+            Fulfilled = true,
+            Claims = [first, first]
         }, "");
         Assert.Equal(expected, WorkValidation.Check(item, draft));
         var fixedDraft = draft with
         {
-            Answer = "West East", Evidence = draft.Evidence with { Claims = [first, second] }
+            Answer = "West East",
+            Evidence = draft.Evidence with { Claims = [first, second] }
         };
         Assert.Equal("accept", WorkValidation.Check(item, fixedDraft));
     }
@@ -276,9 +292,12 @@ public sealed class WorkTests : IDisposable
         await File.WriteAllTextAsync(path, "Lilac");
         string question = Complete("ask", Message(JsonSerializer.Serialize(new
         {
-            answer = "Lookup pending", claims = Array.Empty<string>(), needsLookup = lookup,
+            answer = "Lookup pending",
+            claims = Array.Empty<string>(),
+            needsLookup = lookup,
             questions = new[] { lookup ? "Where is the file?" : "Which period?" },
-            assumptions = Array.Empty<string>(), conflicts = Array.Empty<string>()
+            assumptions = Array.Empty<string>(),
+            conflicts = Array.Empty<string>()
         })));
         string step = Complete("record", Message("""
             {"answer":"Lilac","stepComplete":true,"fulfilled":false,
@@ -322,7 +341,10 @@ public sealed class WorkTests : IDisposable
             Complete("again", Call("b", "read_file", "{}")),
             Complete("facts", Message(JsonSerializer.Serialize(new
             {
-                facts = new[] { row }, question = "", conflict = "", needsLookup = false
+                facts = new[] { row },
+                question = "",
+                conflict = "",
+                needsLookup = false
             }))), Finding("last", "S1.1", row, row));
         using var host = Build(handler);
         await host.StartAsync();
@@ -402,8 +424,14 @@ public sealed class WorkTests : IDisposable
     {
         var item = new WorkItem
         {
-            Name = "calc", Model = "m", Provider = "local", Goal = "Run", Limits = new WorkOptions(), Validate = true,
-            Steps = ["Read", "Read", $"[calc:{operation} F1.1 F2.1]", "Report"], Results = [left, right],
+            Name = "calc",
+            Model = "m",
+            Provider = "local",
+            Goal = "Run",
+            Limits = new WorkOptions(),
+            Validate = true,
+            Steps = ["Read", "Read", $"[calc:{operation} F1.1 F2.1]", "Report"],
+            Results = [left, right],
             Evidence = [new WorkEvidence { Facts = [new("F1.1", "S1.1", "left | " + left)] },
                 new WorkEvidence { Facts = [new("F2.1", "S2.1", right)] }]
         };
@@ -432,8 +460,14 @@ public sealed class WorkTests : IDisposable
             + "Other | price (USD) | 3";
         var item = new WorkItem
         {
-            Name = "verify", Goal = goal, Model = "m", Provider = "local", Limits = new WorkOptions(), Validate = true,
-            Steps = ["Read", "[calc:add F1.1 F1.1]", "Report"], Results = [quote],
+            Name = "verify",
+            Goal = goal,
+            Model = "m",
+            Provider = "local",
+            Limits = new WorkOptions(),
+            Validate = true,
+            Steps = ["Read", "[calc:add F1.1 F1.1]", "Report"],
+            Results = [quote],
             Evidence = [new WorkEvidence
             {
                 Step = 1, Sources = [new("S1.1", "read_file", "data.txt", data, "", true)],
@@ -451,9 +485,15 @@ public sealed class WorkTests : IDisposable
         const string other = "Returned | 4";
         var item = new WorkItem
         {
-            Name = "chain", Goal = "Run", Model = "m", Provider = "local", Limits = new WorkOptions(), Validate = true,
+            Name = "chain",
+            Goal = "Run",
+            Model = "m",
+            Provider = "local",
+            Limits = new WorkOptions(),
+            Validate = true,
             Steps = ["Read", "[calc:multiply F1.1 F1.2]", "[calc:add F2.1 F1.2]", "Answer"],
-            Results = ["Rows"], Evidence =
+            Results = ["Rows"],
+            Evidence =
             [
                 new WorkEvidence
                 {
@@ -516,9 +556,15 @@ public sealed class WorkTests : IDisposable
         const string customs = "Copper | customs | clear";
         var item = new WorkItem
         {
-            Name = "release", Goal = "Use west.txt and east.txt", Model = "m", Provider = "local",
-            Limits = new WorkOptions(), Files = [new("west.txt", "w"), new("east.txt", "e")],
-            Validate = true, Steps = ["Read west", "Read east", "Decide"], Results = [inspection, customs],
+            Name = "release",
+            Goal = "Use west.txt and east.txt",
+            Model = "m",
+            Provider = "local",
+            Limits = new WorkOptions(),
+            Files = [new("west.txt", "w"), new("east.txt", "e")],
+            Validate = true,
+            Steps = ["Read west", "Read east", "Decide"],
+            Results = [inspection, customs],
             Evidence =
             [
                 new WorkEvidence
@@ -616,9 +662,15 @@ public sealed class WorkTests : IDisposable
     {
         var item = new WorkItem
         {
-            Name = "verify", Goal = "Use west.txt and east.txt", Model = "m", Provider = "local",
-            Limits = new WorkOptions(), Files = [new("west.txt", "w"), new("east.txt", "e")],
-            Validate = true, Steps = ["Read west", "Read east", "Decide"], Results = ["West", east],
+            Name = "verify",
+            Goal = "Use west.txt and east.txt",
+            Model = "m",
+            Provider = "local",
+            Limits = new WorkOptions(),
+            Files = [new("west.txt", "w"), new("east.txt", "e")],
+            Validate = true,
+            Steps = ["Read west", "Read east", "Decide"],
+            Results = ["West", east],
             Evidence =
             [
                 new WorkEvidence
@@ -643,7 +695,8 @@ public sealed class WorkTests : IDisposable
             Assert.Equal("accept", WorkValidation.Check(item, draft));
             Assert.Equal("Missing evidence from extra.txt", WorkValidation.Check(item with
             {
-                Files = [.. item.Files, new("extra.txt", "x")], Goal = item.Goal + " and extra.txt"
+                Files = [.. item.Files, new("extra.txt", "x")],
+                Goal = item.Goal + " and extra.txt"
             }, draft));
         }
     }
@@ -661,9 +714,16 @@ public sealed class WorkTests : IDisposable
         const string row = "Lime | approved capacity | 203";
         var item = new WorkItem
         {
-            Name = "verify", Goal = "Use west.txt", Model = "m", Provider = "local", Limits = new WorkOptions(),
-            Files = [new("west.txt", "w")], Validate = true, Steps = ["Read", "Compute", "Report"],
-            Results = [row, "76"], Evidence =
+            Name = "verify",
+            Goal = "Use west.txt",
+            Model = "m",
+            Provider = "local",
+            Limits = new WorkOptions(),
+            Files = [new("west.txt", "w")],
+            Validate = true,
+            Steps = ["Read", "Compute", "Report"],
+            Results = [row, "76"],
+            Evidence =
             [
                 new WorkEvidence
                 {
@@ -733,7 +793,9 @@ public sealed class WorkTests : IDisposable
         var engine = host.Services.GetRequiredService<IWorkEngine>();
         var item = await engine.CreateAsync("research", "Dispatch registry supply", new WorkSetup
         {
-            Knowledge = [path], Skill = skill.FullName, Profile = "dispatch"
+            Knowledge = [path],
+            Skill = skill.FullName,
+            Profile = "dispatch"
         }, null, default);
         Assert.Equal(WorkState.Completed, item.State);
         Assert.Null(memory.ActiveProfile);
@@ -756,12 +818,16 @@ public sealed class WorkTests : IDisposable
         using var lease = store.Acquire("task");
         var item = store.Create(new WorkItem
         {
-            Name = "task", Goal = "Run", Model = "m", Provider = "fixture",
-            Limits = new WorkOptions(), State = WorkState.Running
+            Name = "task",
+            Goal = "Run",
+            Model = "m",
+            Provider = "fixture",
+            Limits = new WorkOptions(),
+            State = WorkState.Running
         });
         var work = new WorkExecution(store, item, null);
         var tool = new SimpleAgent.Models.Tools.ExternalToolDefinition("update", "Update", "{}")
-            { Origin = "demo/update", RequiresApproval = true };
+        { Origin = "demo/update", RequiresApproval = true };
         var channel = new WorkConsent(work, store, [tool, tool with { Name = "remove", Destructive = true }]);
         using var limit = new CancellationTokenSource(_approvalTimeout);
         Assert.False(await channel.ApproveAsync(new(new("d"), "remove", "{}"), limit.Token));
@@ -790,7 +856,9 @@ public sealed class WorkTests : IDisposable
             {
                 sample = new
                 {
-                    url = endpoint, requireApproval = true, tools = new[] { "summarize_numbers", "compare_lists" }
+                    url = endpoint,
+                    requireApproval = true,
+                    tools = new[] { "summarize_numbers", "compare_lists" }
                 }
             }
         }));
@@ -862,10 +930,15 @@ public sealed class WorkTests : IDisposable
         using var lease = store.Acquire("graph");
         var item = store.Create(new WorkItem
         {
-            Name = "graph", Goal = "Compare", Model = "m", Provider = "local",
-            Steps = ["Read A", "+ Read B", "Compare"], Parallel = true, State = WorkState.Running,
+            Name = "graph",
+            Goal = "Compare",
+            Model = "m",
+            Provider = "local",
+            Steps = ["Read A", "+ Read B", "Compare"],
+            Parallel = true,
+            State = WorkState.Running,
             Policy = WorkExecutionPolicy.Capture(new RunOptions
-                { AgentPolicies = new AgentPolicies { MaxToolCalls = ceiling } }),
+            { AgentPolicies = new AgentPolicies { MaxToolCalls = ceiling } }),
             Limits = new WorkOptions { MaxRequests = 2, MaxTools = 5 }
         });
         var parent = new WorkExecution(store, item, null);
@@ -893,16 +966,27 @@ public sealed class WorkTests : IDisposable
     [Fact]
     public void ReservesPriorityJobsAtomicallyAndSkipsMissedIntervals()
     {
-        var limits = new WorkOptions { Root = _root.FullName, MaxRequests = 5, DailyRequests = 5, MonthlyRequests = 10 };
+        var limits = new WorkOptions
+        {
+            Root = _root.FullName,
+            MaxRequests = 5,
+            DailyRequests = 5,
+            MonthlyRequests = 10
+        };
         IWorkStore store = new WorkStore(Options.Create(limits));
         var now = new DateTimeOffset(2026, 12, 10, 9, 0, 0, TimeSpan.Zero);
         foreach (var name in new[] { "slow", "urgent" })
         {
             store.Create(new WorkItem
             {
-                Name = name, Goal = "Run", Model = "m", Provider = "local", Policy = WorkExecutionPolicy.Capture(new()),
+                Name = name,
+                Goal = "Run",
+                Model = "m",
+                Provider = "local",
+                Policy = WorkExecutionPolicy.Capture(new()),
                 Limits = limits,
-                State = WorkState.Paused, Steps = ["Read"]
+                State = WorkState.Paused,
+                Steps = ["Read"]
             });
             store.Schedule(new WorkSchedule(name, now.AddDays(-15), name == "urgent" ? "weekly" : "once",
                 name == "urgent" ? 9 : 0));
@@ -927,9 +1011,14 @@ public sealed class WorkTests : IDisposable
         var due = new DateTimeOffset(2027, 3, 27, 9, 0, 0, TimeSpan.FromHours(1));
         store.Create(new WorkItem
         {
-            Name = "daily", Goal = "Run", Model = "m", Provider = "local", Policy = WorkExecutionPolicy.Capture(new()),
+            Name = "daily",
+            Goal = "Run",
+            Model = "m",
+            Provider = "local",
+            Policy = WorkExecutionPolicy.Capture(new()),
             Limits = settings.Value,
-            State = WorkState.Paused, Steps = ["Read"]
+            State = WorkState.Paused,
+            Steps = ["Read"]
         });
         store.Schedule(new WorkSchedule("daily", due, "daily", 1));
         var run = store.Take(due)!;
@@ -1051,8 +1140,12 @@ public sealed class WorkTests : IDisposable
     private static string Finding(string id, string source, string quote, string answer = "Total 6") =>
         Complete(id, Message(JsonSerializer.Serialize(new
         {
-            answer, fulfilled = true, claims = new[] { new { claim = answer, source, quote } },
-            conflicts = Array.Empty<string>(), questions = Array.Empty<string>(), assumptions = Array.Empty<string>()
+            answer,
+            fulfilled = true,
+            claims = new[] { new { claim = answer, source, quote } },
+            conflicts = Array.Empty<string>(),
+            questions = Array.Empty<string>(),
+            assumptions = Array.Empty<string>()
         })));
 
     [Fact]
@@ -1308,7 +1401,12 @@ public sealed class WorkTests : IDisposable
     {
         var item = new WorkItem
         {
-            Name = "typed", Goal = "Run", Model = "m", Provider = "local", Limits = new WorkOptions(), Validate = true
+            Name = "typed",
+            Goal = "Run",
+            Model = "m",
+            Provider = "local",
+            Limits = new WorkOptions(),
+            Validate = true
         };
         var json = """{"steps":[""" + step + """,{"kind":"answer","instruction":"Done"}]}""";
         var error = Assert.Throws<InvalidDataException>(() => WorkPlanner.Parse(item, json));
@@ -1323,9 +1421,14 @@ public sealed class WorkTests : IDisposable
     {
         var item = new WorkItem
         {
-            Name = "typed", Goal = "Subtract payment to Maya from Maya's credit.", Model = "m", Provider = "local",
-            Limits = new WorkOptions(), Files = [new("Maya.pdf", "w"), new("east.pdf", "e")],
-            Validate = true, Parallel = parallel
+            Name = "typed",
+            Goal = "Subtract payment to Maya from Maya's credit.",
+            Model = "m",
+            Provider = "local",
+            Limits = new WorkOptions(),
+            Files = [new("Maya.pdf", "w"), new("east.pdf", "e")],
+            Validate = true,
+            Parallel = parallel
         };
         object[] steps =
         [
@@ -1354,8 +1457,15 @@ public sealed class WorkTests : IDisposable
     {
         var item = new WorkItem
         {
-            Name = "typed", Goal = "Run", Model = "m", Provider = "local", Limits = new WorkOptions(),
-            Files = [new("west.pdf", "w"), new("east.pdf", "e")], Validate = true, Parallel = true, Web = web
+            Name = "typed",
+            Goal = "Run",
+            Model = "m",
+            Provider = "local",
+            Limits = new WorkOptions(),
+            Files = [new("west.pdf", "w"), new("east.pdf", "e")],
+            Validate = true,
+            Parallel = true,
+            Web = web
         };
         object[] steps =
         [
@@ -1380,8 +1490,14 @@ public sealed class WorkTests : IDisposable
     {
         var item = new WorkItem
         {
-            Name = "typed", Goal = "Run", Model = "m", Provider = "local", Limits = new WorkOptions(), Validate = true,
-            Steps = ["Read", "Answer"], Results = ["12"],
+            Name = "typed",
+            Goal = "Run",
+            Model = "m",
+            Provider = "local",
+            Limits = new WorkOptions(),
+            Validate = true,
+            Steps = ["Read", "Answer"],
+            Results = ["12"],
             Evidence = [new WorkEvidence { Step = 1, Facts = [new("F1.1", "S1.1", "12")] }]
         };
         object[] steps =
@@ -1408,7 +1524,11 @@ public sealed class WorkTests : IDisposable
     {
         var item = new WorkItem
         {
-            Name = "check", Goal = "Run", Model = "m", Provider = "local", Limits = new WorkOptions()
+            Name = "check",
+            Goal = "Run",
+            Model = "m",
+            Provider = "local",
+            Limits = new WorkOptions()
         };
         Assert.Equal("Read", Assert.Single(WorkPlanner.Parse(item, json)));
     }
@@ -1423,7 +1543,11 @@ public sealed class WorkTests : IDisposable
     {
         var item = new WorkItem
         {
-            Name = "check", Goal = "Run", Model = "m", Provider = "local", Limits = new WorkOptions()
+            Name = "check",
+            Goal = "Run",
+            Model = "m",
+            Provider = "local",
+            Limits = new WorkOptions()
         };
         Assert.ThrowsAny<JsonException>(() => WorkPlanner.Parse(item, json));
     }
@@ -1433,7 +1557,11 @@ public sealed class WorkTests : IDisposable
     {
         var item = new WorkItem
         {
-            Name = "check", Goal = "Run", Model = "m", Provider = "local", Limits = new WorkOptions()
+            Name = "check",
+            Goal = "Run",
+            Model = "m",
+            Provider = "local",
+            Limits = new WorkOptions()
         };
         const string plan = "```json\n{\"steps\":[\"Read\"]}\n```";
         Assert.Equal("Read", Assert.Single(WorkPlanner.Parse(item, plan)));
@@ -1523,8 +1651,14 @@ public sealed class WorkTests : IDisposable
         {
             store.Create(new WorkItem
             {
-                Name = "test", Goal = "Test", Provider = "responses", Model = "fixture",
-                Steps = ["Read", "Write"], Results = ["First"], Limits = new WorkOptions(), Requests = 2,
+                Name = "test",
+                Goal = "Test",
+                Provider = "responses",
+                Model = "fixture",
+                Steps = ["Read", "Write"],
+                Results = ["First"],
+                Limits = new WorkOptions(),
+                Requests = 2,
                 State = WorkState.Running
             });
             Assert.Equal(WorkState.Running, Assert.Single(store.List()).State);
@@ -1602,7 +1736,8 @@ public sealed class WorkTests : IDisposable
             type = malformed ? "response.completed" : "response.incomplete",
             response = new
             {
-                id = "turn", output = new[] { new { type = "function_call", call_id = (string?)null } },
+                id = "turn",
+                output = new[] { new { type = "function_call", call_id = (string?)null } },
                 incomplete_details = new { reason = "max_output_tokens" },
                 usage = reported ? new { total_tokens = 13, input_tokens = 9, output_tokens = 4 } : null
             }

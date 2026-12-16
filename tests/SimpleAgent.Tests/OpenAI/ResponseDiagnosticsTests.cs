@@ -40,11 +40,16 @@ public sealed class ResponseDiagnosticsTests
     {
         var response = new
         {
-            id = "turn-1", output = new[] { Message("ok") }, incomplete_details = new { reason = "max_output_tokens" },
+            id = "turn-1",
+            output = new[] { Message("ok") },
+            incomplete_details = new { reason = "max_output_tokens" },
             usage = new
             {
-                input_tokens = 20, output_tokens = 9, total_tokens = 29,
-                input_tokens_details = new { cached_tokens = 8 }, output_tokens_details = new { reasoning_tokens = 3 }
+                input_tokens = 20,
+                output_tokens = 9,
+                total_tokens = 29,
+                input_tokens_details = new { cached_tokens = 8 },
+                output_tokens_details = new { reasoning_tokens = 3 }
             }
         };
         string stream = "data: " + JsonSerializer.Serialize(new { type = terminal, response }) + "\n\n";

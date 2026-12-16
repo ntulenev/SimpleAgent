@@ -76,7 +76,9 @@ public sealed class ResearchProviderTests : IChatClient
             Assert.IsNotAssignableFrom<AIFunction>(tool);
             var call = new FunctionCallContent("sum", tool.Name, new Dictionary<string, object?>
             {
-                ["operation"] = "add", ["left"] = 2, ["right"] = 3
+                ["operation"] = "add",
+                ["left"] = 2,
+                ["right"] = 3
             });
             reply = new ChatMessage(ChatRole.Assistant, [call]);
         }
@@ -97,7 +99,8 @@ public sealed class ResearchProviderTests : IChatClient
     }
 
     public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages,
-        ChatOptions? options = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        ChatOptions? options = null, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
 
     public object? GetService(Type serviceType, object? serviceKey = null) => null;
     public void Dispose() { }

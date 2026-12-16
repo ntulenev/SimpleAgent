@@ -166,7 +166,8 @@ public sealed class McpToolSession : IMcpSession
             throw new InvalidOperationException($"Could not connect to MCP server '{name}' or list its tools.");
         }
 
-        if (config.Tools is { } allowed && allowed.Except(tools.Select(tool => tool.Name), StringComparer.Ordinal).Any())
+        if (config.Tools is { } allowed && allowed.Except(tools.Select(tool => tool.Name),
+            StringComparer.Ordinal).Any())
         {
             throw new ArgumentException($"MCP server '{name}' does not offer every tool listed in its config.");
         }
@@ -184,7 +185,8 @@ public sealed class McpToolSession : IMcpSession
             _definitions.Add(new ExternalToolDefinition(alias, tool.Description ?? $"Run {tool.Name} on {name}.",
                 tool.ProtocolTool.InputSchema.GetRawText())
             {
-                RequiresApproval = approve, Origin = $"{name}/{tool.Name}",
+                RequiresApproval = approve,
+                Origin = $"{name}/{tool.Name}",
                 Destructive = hints?.DestructiveHint == true || _destructive.IsMatch(tool.Name)
             });
             _tools.Add(alias, new ConnectedTool(client, tool.Name));

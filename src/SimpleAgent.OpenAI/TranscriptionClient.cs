@@ -52,7 +52,8 @@ public sealed class TranscriptionClient : SimpleAgent.Abstractions.ITranscriptio
             $"{_options.TranscriptionModel} · {audio.Duration.TotalSeconds:0.###} s · attempt 1/1");
         try
         {
-            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
+                deadline.Token);
             if (!response.IsSuccessStatusCode)
             {
                 return ToolExecution.Failed(call, $"OpenAI transcription returned HTTP {(int)response.StatusCode}.");

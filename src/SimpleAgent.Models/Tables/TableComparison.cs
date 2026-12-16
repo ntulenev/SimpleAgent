@@ -61,7 +61,8 @@ public sealed class TableComparison
 
         var sorted = descending ? changes.OrderByDescending(row => row.Change) : changes.OrderBy(row => row.Change);
         return new TableComparison(matched, left.Rows.Count - matched, right.Rows.Count - matched,
-            matched - changes.Count, percentage, [.. sorted.ThenBy(row => row.Key, StringComparer.Ordinal).Take(limit)]);
+            matched - changes.Count, percentage, [.. sorted.ThenBy(row => row.Key,
+                StringComparer.Ordinal).Take(limit)]);
     }
 
     /// <summary>Gets the number of keys present on both sides.</summary>

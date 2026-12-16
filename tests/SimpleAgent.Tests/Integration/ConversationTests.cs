@@ -16,7 +16,8 @@ public sealed class ConversationTests
         {
             ConversationStore Open(string name) => new(Options.Create(new SessionOptions
             {
-                DirectoryPath = directory.FullName, SessionName = name
+                DirectoryPath = directory.FullName,
+                SessionName = name
             }));
             var command = Command.Parse(["ask", "--session", "work", "--no-web", "Private question"]);
             using (var first = new Session(new ScriptedHandler(Complete("resp_a", Message("secret"))),

@@ -44,7 +44,8 @@ internal static class WorkFallback
             Route = Changed(WorkStrategy.Single, "Check each document after the direct evidence check failed."),
             Steps = [.. names.Select(name => $"[file:{name}] Extract the requested records for the original goal."),
                 "Report the requested result with the exact records."],
-            Validate = true, Rejections = item.Rejections + 1
+            Validate = true,
+            Rejections = item.Rejections + 1
         };
         for (int index = 0; index < names.Length; index++)
         {
@@ -52,7 +53,8 @@ internal static class WorkFallback
             int step = index + 1;
             var evidence = new WorkEvidence
             {
-                Step = step, Sources = WorkEvidence.ObserveSources(candidate, reads, [], step)
+                Step = step,
+                Sources = WorkEvidence.ObserveSources(candidate, reads, [], step)
             };
             if (WorkReadRepair.Recover(candidate, evidence) is not { } facts)
             {
@@ -60,7 +62,10 @@ internal static class WorkFallback
             }
             var draft = new WorkDraft(string.Join(Environment.NewLine, facts.Select(fact => fact.Quote)), evidence with
             {
-                Structured = true, Fulfilled = true, RecoveredRows = true, Facts = facts,
+                Structured = true,
+                Fulfilled = true,
+                RecoveredRows = true,
+                Facts = facts,
                 Claims = [.. facts.Select(fact => new WorkClaim(fact.Quote, fact.Quote, fact.SourceId))]
             }, string.Empty);
             candidate = candidate with { Buffered = candidate.Buffered.Add(draft) };
@@ -74,8 +79,11 @@ internal static class WorkFallback
         new(WorkStrategy.CheckedSequential, reason) { FallbackFrom = previous };
 
     private static bool Allowed(WorkItem item) =>
-        item is { State: WorkState.Running, Route.FallbackFrom: null, Web: false, ConnectorId: null,
-            UseWorkflow: false, Skill: null, KnowledgeCount: 0, Files.Length: PAIR, PendingDraft: null }
+        item is
+        {
+            State: WorkState.Running, Route.FallbackFrom: null, Web: false, ConnectorId: null,
+            UseWorkflow: false, Skill: null, KnowledgeCount: 0, Files.Length: PAIR, PendingDraft: null
+        }
         && item.Notes.IsEmpty && item.Replies.IsEmpty && item.Budget.Tools > 0
         && item.Timeline.All(request => request.Total is >= 0) && WorkValidation.HasBudget(item);
 

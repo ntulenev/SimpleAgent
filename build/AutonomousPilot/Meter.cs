@@ -4,7 +4,8 @@ namespace AutonomousPilot;
 internal sealed class Meter : DelegatingHandler
 {
     internal Meter(bool live, int ceiling, TraceTransport? trace = null)
-        : base((HttpMessageHandler?)trace ?? (live ? new HttpClientHandler { AllowAutoRedirect = false } : new Offline()))
+        : base((HttpMessageHandler?)trace ?? (live ? new HttpClientHandler { AllowAutoRedirect = false }
+            : new Offline()))
     {
         _ceiling = ceiling;
         Trace = trace;
@@ -31,7 +32,8 @@ internal sealed class Meter : DelegatingHandler
             var result = await base.SendAsync(request, token);
             if (!result.IsSuccessStatusCode)
             {
-                Fatal |= result.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden
+                Fatal |= result.StatusCode is System.Net.HttpStatusCode.Unauthorized
+                    or System.Net.HttpStatusCode.Forbidden
                     or System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.PaymentRequired;
             }
             return result;

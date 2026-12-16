@@ -26,7 +26,8 @@ internal sealed record WorkIntent(WorkResultKind Result, bool AllowUnknown, bool
             return null;
         }
         var reads = schemas.ToDictionary(schema => schema.Document, schema => schema.Fields[0], StringComparer.Ordinal);
-        return new(constraints.Result, constraints.AllowUnknown, constraints.AllowAmbiguous, constraints.Dividend, reads);
+        return new(constraints.Result, constraints.AllowUnknown, constraints.AllowAmbiguous,
+            constraints.Dividend, reads);
     }
 
     internal ImmutableArray<string> Bind(WorkItem item, ImmutableArray<string> steps)

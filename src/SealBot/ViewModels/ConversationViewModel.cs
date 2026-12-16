@@ -345,7 +345,8 @@ internal sealed partial class ConversationViewModel : INotifyPropertyChanged, IC
     private void Refresh()
     {
         Notify(null);
-        foreach (var command in new[] { Send, Stop, NewChat, ManageMemory, ManageLibrary, ManageTasks, Attach, RemoveFile,
+        foreach (var command in new[] { Send, Stop, NewChat, ManageMemory, ManageLibrary,
+            ManageTasks, Attach, RemoveFile,
                      UseExample, Connect, ToggleConnections, SwitchTheme, OpenProviders, OpenModels,
                      OpenEfforts, ReloadLimits, SelectProvider, ManageAccount })
         {

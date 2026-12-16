@@ -49,7 +49,8 @@ public sealed class ArchiveTests
             default)).Content);
         foreach (var name in new[] { "invalid.xlsx", "nested.zip", "long.txt" })
         {
-            await Assert.ThrowsAsync<InvalidDataException>(() => reader.OpenAsync(archive, archive.Find(name), default));
+            await Assert.ThrowsAsync<InvalidDataException>(() => reader.OpenAsync(archive,
+                archive.Find(name), default));
         }
     }
 

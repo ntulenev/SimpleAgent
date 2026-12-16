@@ -24,8 +24,12 @@ public sealed record WorkFact(string Id, string SourceId, string Quote)
         {
             constraints = WorkConstraints.Read(item)?.ForRead(step),
             currentSignedPageRequired = RequiresSignedPage(item, document),
-            current = step, boundDocument = document, final = false, decisions = item.Replies,
-            repair = item.PendingDraft?.Reason, repairFilters = WorkReadRepair.Filters(item, document),
+            current = step,
+            boundDocument = document,
+            final = false,
+            decisions = item.Replies,
+            repair = item.PendingDraft?.Reason,
+            repairFilters = WorkReadRepair.Filters(item, document),
             issue = WorkReadRepair.Issue(item, document)
         }, PromptJson.Options);
 
@@ -64,8 +68,10 @@ public sealed record WorkFact(string Id, string SourceId, string Quote)
                     {
                         blocked = evidence with
                         {
-                            Structured = true, NeedsLookup = lookup.GetBoolean(),
-                            Questions = ask.Length == 0 ? [] : [ask], Conflicts = issue.Length == 0 ? [] : [issue]
+                            Structured = true,
+                            NeedsLookup = lookup.GetBoolean(),
+                            Questions = ask.Length == 0 ? [] : [ask],
+                            Conflicts = issue.Length == 0 ? [] : [issue]
                         };
                     }
                     return [];

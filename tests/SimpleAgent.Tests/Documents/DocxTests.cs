@@ -18,7 +18,8 @@ public sealed class DocxTests
     public async Task WordAttachmentSuppliesOnlyTheRequestedEvidenceAsync()
     {
         var file = Path.Combine(AppContext.BaseDirectory, "docx", "dispatch-brief.docx");
-        var responses = new ScriptedHandler(Complete("a", Call("row", "docx_find", """{"query":"elm  quay","occurrence":1}""")),
+        var responses = new ScriptedHandler(Complete("a", Call("row", "docx_find",
+            """{"query":"elm  quay","occurrence":1}""")),
             Complete("b", Message("17")));
         using var session = new Session(responses);
         var run = await session.ConsoleSession.RunAsync(Command.Parse(["ask", "How many sealed crates?", "--file", file,
@@ -27,7 +28,8 @@ public sealed class DocxTests
         var first = responses.Requests[0];
         Assert.Equal("How many sealed crates?", first.GetProperty("input").GetString());
         var tools = first.GetProperty("tools").EnumerateArray().ToArray();
-        Assert.Equal(["calculator", "docx_find", "unit_convert", "date_math"], tools.Select(t => t.GetProperty("name").GetString()));
+        Assert.Equal(["calculator", "docx_find", "unit_convert", "date_math"],
+            tools.Select(t => t.GetProperty("name").GetString()));
         Assert.True(tools[1].GetProperty("strict").GetBoolean());
         var output = responses.Requests[1].GetProperty("input")[0].GetProperty("output").GetString();
         Assert.Contains("Table 1, row 3 · Packing list", output);
@@ -116,8 +118,10 @@ public sealed class DocxTests
         Assert.InRange(excerpt.Length, 1, 1200);
         Assert.Equal(excerpt, new UTF8Encoding(false, true).GetString(new UTF8Encoding(false, true).GetBytes(excerpt)));
         Assert.Throws<InvalidDataException>(() => new WordTextDocument([]));
-        Assert.Throws<InvalidDataException>(() => new WordTextDocument([new("Overview", location, new string('x', 200001))]));
-        Assert.Throws<InvalidDataException>(() => new WordTextDocument(Enumerable.Repeat(new WordPassage("h", "p", "v"), 4097)));
+        Assert.Throws<InvalidDataException>(() => new WordTextDocument([new("Overview",
+            location, new string('x', 200001))]));
+        Assert.Throws<InvalidDataException>(() => new WordTextDocument(Enumerable.Repeat(new WordPassage("h",
+            "p", "v"), 4097)));
         var call = new FunctionCall(new ToolCallId("find"), ToolNames.DOCX_FIND, "{}");
         var result = ToolExecution.FromWord(call, excerpt);
         var allowance = new AttachmentAllowance();

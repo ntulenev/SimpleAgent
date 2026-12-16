@@ -13,12 +13,29 @@ public sealed class TableJoinRunTests
     [Fact]
     public async Task JoinsArchivedOrdersWithCarriersAndCountsOverdueDeliveriesAsync()
     {
-        var left = new { document = "zip1", sheet = "CSV", range = (string?)null, key_column = "OrderId",
-            columns = new[] { "DeliveredOn" } };
-        var right = new { document = "zip2", sheet = "Shipments", range = (string?)null, key_column = "OrderId",
-            columns = new[] { "Carrier" } };
-        var query = new { filters = new[] { new { column = "left.DeliveredOn", op = "gt", value = "2024-06-01" } },
-            operation = "count", value_column = (string?)null, group_by = "right.Carrier" };
+        var left = new
+        {
+            document = "zip1",
+            sheet = "CSV",
+            range = (string?)null,
+            key_column = "OrderId",
+            columns = new[] { "DeliveredOn" }
+        };
+        var right = new
+        {
+            document = "zip2",
+            sheet = "Shipments",
+            range = (string?)null,
+            key_column = "OrderId",
+            columns = new[] { "Carrier" }
+        };
+        var query = new
+        {
+            filters = new[] { new { column = "left.DeliveredOn", op = "gt", value = "2024-06-01" } },
+            operation = "count",
+            value_column = (string?)null,
+            group_by = "right.Carrier"
+        };
         string args = JsonSerializer.Serialize(new { left, right, query });
         var responses = new ScriptedHandler(
             Complete("a", Call("orders", ToolNames.ARCHIVE_OPEN, """{"path":"orders.csv"}"""),

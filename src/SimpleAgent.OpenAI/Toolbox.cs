@@ -30,7 +30,8 @@ public sealed class Toolbox : ILocalTools
     /// <param name="pages">The static HTML reader when web access is enabled.</param>
     /// <param name="ocr">The local scan and screenshot reader.</param>
     public Toolbox(TranscriptionClient transcription, IReportWriter? reports, IWebDocumentReader? documents = null,
-        IWebPageReader? pages = null, IOcrReader? ocr = null) : this(transcription, reports, documents, pages, ocr, null)
+        IWebPageReader? pages = null, IOcrReader? ocr = null) : this(transcription,
+            reports, documents, pages, ocr, null)
     {
     }
 

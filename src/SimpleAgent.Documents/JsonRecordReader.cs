@@ -36,7 +36,8 @@ internal static class JsonRecordReader
         catch (JsonException)
         {
             return Attachment.FromJson(text, JsonRecordIndex.Unavailable(
-                "Expected valid JSON within the depth limit and without duplicate properties. Use read_file for text."));
+                "Expected valid JSON within the depth limit and without duplicate properties. " +
+                    "Use read_file for text."));
         }
         catch (Exception ex) when (ex is FormatException or InvalidOperationException)
         {
@@ -48,7 +49,8 @@ internal static class JsonRecordReader
     {
         if (element.ValueKind == JsonValueKind.Array)
         {
-            if (element.GetArrayLength() > 0 && element.EnumerateArray().All(row => row.ValueKind == JsonValueKind.Object)
+            if (element.GetArrayLength() > 0 && element.EnumerateArray().All(row =>
+                row.ValueKind == JsonValueKind.Object)
                 && element.EnumerateArray().Any(row => row.EnumerateObject().Any()))
             {
                 yield return (path, element);
@@ -131,5 +133,9 @@ internal static class JsonRecordReader
     private const int MAX_ARRAYS = 16;
     private const int MAX_PATH_LENGTH = 128;
     private const int MAX_DEPTH = 32;
-    private static readonly JsonDocumentOptions _options = new() { MaxDepth = MAX_DEPTH, AllowDuplicateProperties = false };
+    private static readonly JsonDocumentOptions _options = new()
+    {
+        MaxDepth = MAX_DEPTH,
+        AllowDuplicateProperties = false
+    };
 }

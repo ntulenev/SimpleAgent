@@ -90,7 +90,9 @@ public sealed class ResearchWorkflowTests
     private static AgentRunner Runner(Scenario scenario, int turns, long? tokens = null) =>
         new(scenario, scenario, scenario, Options.Create(new RunOptions
         {
-            UseWorkflow = true, MaxTurns = turns, MaxTokens = tokens
+            UseWorkflow = true,
+            MaxTurns = turns,
+            MaxTokens = tokens
         }), new RecordingLogger<AgentRunner>());
 
     private static AgentTask TaskWithFile() =>

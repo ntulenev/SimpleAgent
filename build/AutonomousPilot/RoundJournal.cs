@@ -15,12 +15,15 @@ internal static class RoundJournal
         {
             var identity = JsonSerializer.SerializeToUtf8Bytes(new
             {
-                suite, modes, build = typeof(RoundJournal).Module.ModuleVersionId,
+                suite,
+                modes,
+                build = typeof(RoundJournal).Module.ModuleVersionId,
                 agent = typeof(SimpleAgent.Hosting.AgentHost).Module.ModuleVersionId,
                 manifest = Hash(Path.Combine(root, "round.json")),
                 files = cases.Select(sample => new
                 {
-                    sample.Id, west = Hash(Path.Combine(root, sample.Id, sample.WestName)),
+                    sample.Id,
+                    west = Hash(Path.Combine(root, sample.Id, sample.WestName)),
                     east = Hash(Path.Combine(root, sample.Id, sample.EastName))
                 })
             });
@@ -59,13 +62,20 @@ internal static class RoundJournal
             // The process could have sent a POST just before it stopped. Never resend this slot.
             return JsonSerializer.Serialize(new
             {
-                Id = id, Mode = mode, Status = "Interrupted", MissingUsage = true, Calls = (int?)null,
-                Correct = false, Located = false, CalculatorVerified = (bool?)null
+                Id = id,
+                Mode = mode,
+                Status = "Interrupted",
+                MissingUsage = true,
+                Calls = (int?)null,
+                Correct = false,
+                Located = false,
+                CalculatorVerified = (bool?)null
             });
         }
         string row = File.ReadAllText(path);
         using var json = JsonDocument.Parse(row);
-        if (json.RootElement.GetProperty("Id").GetString() != id || json.RootElement.GetProperty("Mode").GetString() != mode)
+        if (json.RootElement.GetProperty("Id").GetString() != id
+            || json.RootElement.GetProperty("Mode").GetString() != mode)
         {
             throw new InvalidDataException("Saved attempt belongs to a different case or strategy.");
         }

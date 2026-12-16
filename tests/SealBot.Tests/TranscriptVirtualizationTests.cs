@@ -392,8 +392,12 @@ public sealed class TranscriptVirtualizationTests
             var list = new TranscriptView { ItemsSource = transcript.Entries };
             var window = new Window
             {
-                Content = list, Width = 1000, Height = 520,
-                ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual
+                Content = list,
+                Width = 1000,
+                Height = 520,
+                ShowActivated = false,
+                ShowInTaskbar = false,
+                WindowStartupLocation = WindowStartupLocation.Manual
             };
             window.Left = SystemParameters.VirtualScreenLeft - window.Width - 1;
             try

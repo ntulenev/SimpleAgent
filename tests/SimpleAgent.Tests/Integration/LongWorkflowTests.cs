@@ -28,8 +28,11 @@ public sealed class LongWorkflowTests
             Complete("j", Query("clock", "SELECT start, end FROM t1 WHERE status='posted'", ("zip6", "$/duty"))),
             Complete("k", Call("elapsed", ToolNames.DATE_MATH, JsonSerializer.Serialize(new
             {
-                operation = "elapsed", start = "2025-03-30T00:45", end = "2025-03-30T05:15",
-                start_zone = "Europe/Berlin", end_zone = "Europe/Berlin"
+                operation = "elapsed",
+                start = "2025-03-30T00:45",
+                end = "2025-03-30T05:15",
+                start_zone = "Europe/Berlin",
+                end_zone = "Europe/Berlin"
             }))),
             Complete("l", Calculate("multiply", 3.5m, 60)),
             Complete("m", Calculate("subtract", 210, 25)),

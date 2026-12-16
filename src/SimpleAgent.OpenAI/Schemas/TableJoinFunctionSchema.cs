@@ -21,10 +21,13 @@ internal static class TableJoinFunctionSchema
             properties = new
             {
                 document = new { type = "string", @enum = handles.Select(handle => handle.Value) },
-                sheet = text, range = optionalText, key_column = text,
+                sheet = text,
+                range = optionalText,
+                key_column = text,
                 columns = new { type = "array", items = text, maxItems = JoinSource.MAX_COLUMNS }
             },
-            required = new[] { "document", "sheet", "range", "key_column", "columns" }, additionalProperties = false
+            required = new[] { "document", "sheet", "range", "key_column", "columns" },
+            additionalProperties = false
         };
         var query = new
         {
@@ -33,9 +36,11 @@ internal static class TableJoinFunctionSchema
             {
                 filters = new { type = "array", items = TableFunctionsSchema.FilterSchema },
                 operation = new { type = "string", @enum = TableQuery.OperationNames },
-                value_column = optionalText, group_by = optionalText
+                value_column = optionalText,
+                group_by = optionalText
             },
-            required = new[] { "filters", "operation", "value_column", "group_by" }, additionalProperties = false
+            required = new[] { "filters", "operation", "value_column", "group_by" },
+            additionalProperties = false
         };
         return ToolSchemaMapper.Function(ToolNames.TABLE_JOIN,
             "Inner join two ranges by a trimmed case-sensitive key. Put the unique lookup on the right. " +

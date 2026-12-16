@@ -64,10 +64,16 @@ internal sealed class ResearchChatClient : DelegatingChatClient
         }
         if (options.ResponseFormat is ChatResponseFormatJson format)
         {
-            payload["text"] = new { format = new
+            payload["text"] = new
             {
-                type = "json_schema", name = format.SchemaName, strict = true, schema = format.Schema
-            } };
+                format = new
+                {
+                    type = "json_schema",
+                    name = format.SchemaName,
+                    strict = true,
+                    schema = format.Schema
+                }
+            };
         }
         if (options.ToolMode == ChatToolMode.None)
         {

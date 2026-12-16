@@ -120,7 +120,8 @@ internal static class Composition
         builder.Services.AddSingleton<IRunTrace, RunTrace>();
         if (command.Evaluation?.Report is not null)
         {
-            builder.Services.AddSingleton<IEvaluationObserver>(sp => new EvaluationObserver(sp.GetRequiredService<IRunTrace>()));
+            builder.Services.AddSingleton<IEvaluationObserver>(sp =>
+                new EvaluationObserver(sp.GetRequiredService<IRunTrace>()));
             builder.Services.AddSingleton<IRunObserver>(sp => sp.GetRequiredService<IEvaluationObserver>());
         }
         else

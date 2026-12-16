@@ -21,8 +21,12 @@ internal static class DataQueryFunction
         });
         var query = new WorksheetQuery(args.Required("sql"), sources);
         var result = reader.Execute(query, token);
-        string output = TableFunctions.SerializeResult(new { columns = result.Columns, rows = result.Rows,
-            truncated = result.Truncated });
+        string output = TableFunctions.SerializeResult(new
+        {
+            columns = result.Columns,
+            rows = result.Rows,
+            truncated = result.Truncated
+        });
         return ToolExecution.FromQuery(call, output, query, result);
     }
 }

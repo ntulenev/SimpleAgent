@@ -33,7 +33,8 @@ internal static class TraceComparison
     private static string? Revision(IReadOnlyList<TraceEntry> events) =>
         events.FirstOrDefault(e => e.Kind == TraceKind.Detail && e.Label == PROMPTS)?.Text;
 
-    private static string Answer(IReadOnlyList<TraceEntry> events) => events.Single(e => e.Kind == TraceKind.Answer).Text;
+    private static string Answer(IReadOnlyList<TraceEntry> events) => events.Single(e =>
+        e.Kind == TraceKind.Answer).Text;
 
     private static string Change(bool same) => same ? "same" : "changed";
 

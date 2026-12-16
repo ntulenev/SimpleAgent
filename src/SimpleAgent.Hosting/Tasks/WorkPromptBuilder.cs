@@ -10,7 +10,9 @@ internal static class WorkPromptBuilder
         string context = JsonSerializer.Serialize(new
         {
             constraints = WorkConstraints.Read(item),
-            goal = item.Goal, current = step, activeDocument = active,
+            goal = item.Goal,
+            current = step,
+            activeDocument = active,
             boundDocument = bound,
             final = index + 1 == item.Steps.Length,
             preferences = item.Notes,

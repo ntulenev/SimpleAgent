@@ -59,12 +59,23 @@ public sealed class AutonomousEvaluationTests : IDisposable
                 : correct == true && coverage == 1 && saved.Results.Length == saved.Steps.Length;
             rows.Add(JsonSerializer.Serialize(new
             {
-                task_id = scenario.Id, status = saved.State.ToString(), completed,
-                expected_outcome = matched, answer_correct = correct,
-                linked_claims = linked, claims = claims.Length, citation_coverage = coverage,
-                repairs = saved.Repairs, replans = saved.Replans, rejected = saved.Rejections,
-                recovered = saved.Repairs > 0 && completed, replanned_successfully = saved.Replans > 0 && completed,
-                replies = saved.Replies.Length, requests = saved.Requests, tokens = saved.Tokens, tools = saved.Tools
+                task_id = scenario.Id,
+                status = saved.State.ToString(),
+                completed,
+                expected_outcome = matched,
+                answer_correct = correct,
+                linked_claims = linked,
+                claims = claims.Length,
+                citation_coverage = coverage,
+                repairs = saved.Repairs,
+                replans = saved.Replans,
+                rejected = saved.Rejections,
+                recovered = saved.Repairs > 0 && completed,
+                replanned_successfully = saved.Replans > 0 && completed,
+                replies = saved.Replies.Length,
+                requests = saved.Requests,
+                tokens = saved.Tokens,
+                tools = saved.Tools
             }));
             Assert.True(matched, rows[^1]);
             if (scenario.Id == "misread")
@@ -108,15 +119,22 @@ public sealed class AutonomousEvaluationTests : IDisposable
 
     private static string Pending(bool ask) => Complete("decision", Message(JsonSerializer.Serialize(new
     {
-        answer = "Decision needed", claims = Array.Empty<string>(), assumptions = Array.Empty<string>(),
-        conflicts = ask ? [] : new[] { "Totals differ" }, questions = ask ? new[] { "Which month?" } : []
+        answer = "Decision needed",
+        claims = Array.Empty<string>(),
+        assumptions = Array.Empty<string>(),
+        conflicts = ask ? [] : new[] { "Totals differ" },
+        questions = ask ? new[] { "Which month?" } : []
     })));
 
     private static string Finding(string id, string answer, string source, string quote) =>
         Complete(id, Message(JsonSerializer.Serialize(new
         {
-            answer, fulfilled = true, claims = new[] { new { claim = answer, source, quote } },
-            conflicts = Array.Empty<string>(), questions = Array.Empty<string>(), assumptions = Array.Empty<string>()
+            answer,
+            fulfilled = true,
+            claims = new[] { new { claim = answer, source, quote } },
+            conflicts = Array.Empty<string>(),
+            questions = Array.Empty<string>(),
+            assumptions = Array.Empty<string>()
         })));
 
     public void Dispose() => _directory.Delete(true);

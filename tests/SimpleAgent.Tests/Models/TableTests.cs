@@ -24,8 +24,12 @@ public sealed class TableTests
         Assert.Equal(["Region", "Status", "Units", "Note"], Headers(listing.RootElement[0]));
         var result = Call(file, ToolNames.TABLE_QUERY, new
         {
-            sheet = "CSV", range = (string?)null, operation = "sum", group_by = (string?)null,
-            value_column = "Units", filters = new[] { new { column = "Region", op = "eq", value = "North" },
+            sheet = "CSV",
+            range = (string?)null,
+            operation = "sum",
+            group_by = (string?)null,
+            value_column = "Units",
+            filters = new[] { new { column = "Region", op = "eq", value = "North" },
                 new { column = "Status", op = "eq", value = "Delivered" } }
         });
         Assert.Null(result.Error);
@@ -51,7 +55,11 @@ public sealed class TableTests
         Assert.Equal("""[["ShipDate","Region"],["2026-01-01","East"]]""", read.Output);
         var groups = Call(file, ToolNames.TABLE_QUERY, new
         {
-            sheet = "Orders", range = "A1:D7", operation = "sum", group_by = "Region", value_column = "Units",
+            sheet = "Orders",
+            range = "A1:D7",
+            operation = "sum",
+            group_by = "Region",
+            value_column = "Units",
             filters = new[] { new { column = "Status", op = "eq", value = "Shipped" } }
         });
         Assert.Null(groups.Error);
@@ -206,11 +214,25 @@ public sealed class TableTests
         var file = Attachment.FromSheets("both.xlsx", [sheet]);
         var result = Call(file, ToolNames.TABLE_COMPARE, new
         {
-            left = new { document = "local", sheet = "Data", range = "A1:B2", key_column = "Plan",
-                value_column = "Count" },
-            right = new { document = "local", sheet = "Data", range = "C1:D2", key_column = "Actual",
-                value_column = "Total" },
-            percentage = true, descending = true, limit = 1
+            left = new
+            {
+                document = "local",
+                sheet = "Data",
+                range = "A1:B2",
+                key_column = "Plan",
+                value_column = "Count"
+            },
+            right = new
+            {
+                document = "local",
+                sheet = "Data",
+                range = "C1:D2",
+                key_column = "Actual",
+                value_column = "Total"
+            },
+            percentage = true,
+            descending = true,
+            limit = 1
         });
         if (succeeds)
         {
@@ -287,7 +309,8 @@ public sealed class TableTests
     }
 
     private static string[] Headers(JsonElement sheet) =>
-        sheet.GetProperty("headers").EnumerateArray().Select(header => Assert.IsType<string>(header.GetString())).ToArray();
+        sheet.GetProperty("headers").EnumerateArray().Select(header =>
+            Assert.IsType<string>(header.GetString())).ToArray();
 
     private static Task<Attachment> LoadAsync(string name) =>
         AttachmentReader.LoadAsync(Path.Combine(AppContext.BaseDirectory, "tables", name), default);

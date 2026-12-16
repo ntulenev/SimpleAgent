@@ -39,7 +39,9 @@ public sealed record WorkEvidence
             {
                 return (string.Join(Environment.NewLine, facts.Select(fact => fact.Quote)), evidence with
                 {
-                    Structured = true, Fulfilled = true, Facts = facts,
+                    Structured = true,
+                    Fulfilled = true,
+                    Facts = facts,
                     Claims = [.. facts.Select(fact => new WorkClaim(fact.Quote, fact.Quote, fact.SourceId))]
                 });
             }
@@ -78,10 +80,13 @@ public sealed record WorkEvidence
         });
         return (draft.Answer, evidence with
         {
-            Structured = true, NeedsLookup = draft.NeedsLookup,
+            Structured = true,
+            NeedsLookup = draft.NeedsLookup,
             Fulfilled = step < item.Steps.Length ? draft.StepComplete ?? draft.Fulfilled : draft.Fulfilled,
-            Claims = [.. claims], Conflicts = [.. draft.Conflicts],
-            Assumptions = [.. draft.Assumptions], Questions = [.. draft.Questions]
+            Claims = [.. claims],
+            Conflicts = [.. draft.Conflicts],
+            Assumptions = [.. draft.Assumptions],
+            Questions = [.. draft.Questions]
         });
     }
 

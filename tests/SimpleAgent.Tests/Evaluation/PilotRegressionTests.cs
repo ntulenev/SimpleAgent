@@ -392,7 +392,9 @@ public sealed class PilotRegressionTests : IDisposable
         var files = await Task.WhenAll(paths.Select(path => AgentHost.LoadAttachmentAsync(path, default)));
         var report = JsonSerializer.Serialize(new
         {
-            result = sample.Expected, first = sample.WestLine, second = sample.EastLine
+            result = sample.Expected,
+            first = sample.WestLine,
+            second = sample.EastLine
         });
         List<string> frames =
         [
@@ -563,7 +565,9 @@ public sealed class PilotRegressionTests : IDisposable
         ];
         string report = JsonSerializer.Serialize(new
         {
-            result = sample.Expected, first = sample.WestLine, second = valid ? sample.EastLine : "fabricated"
+            result = sample.Expected,
+            first = sample.WestLine,
+            second = valid ? sample.EastLine : "fabricated"
         });
         var handler = new ScriptedHandler(
             [.. reads, Complete("report", Message(report)), Complete("repair", Message(report))]);
@@ -641,7 +645,8 @@ public sealed class PilotRegressionTests : IDisposable
     [InlineData("locker", "Result: unknown" +
         "\nE2 | K1 | locker S | registered | not provided\nN3 | locker S | observed | 559")]
     [InlineData("locker", "Result: unknown" +
-        "\nK1 | locker S | registered | not provided | K1 | locker S | registered | not provided\nN3 | locker S | observed | 559")]
+        "\nK1 | locker S | registered | not provided | K1 | locker S | registered | not provided" +
+            "\nN3 | locker S | observed | 559")]
     public async Task RestoresTheExactPairWithoutAnotherRequestAsync(string id, string draft)
     {
         var sample = AutonomousPilot.StabilitySuite.Cases.Single(row => row.Id == id);
@@ -756,10 +761,12 @@ public sealed class PilotRegressionTests : IDisposable
         var page = file.Pdf!;
         string quote = first ? sample.WestLine : sample.EastLine;
         var source = new WorkSource("S1.2", "pdf_read_page", file.Name,
-            page.ReadPage(page.CurrentSignedPage!.Value, 0), "", true) { CurrentSignedPage = true };
+            page.ReadPage(page.CurrentSignedPage!.Value, 0), "", true)
+        { CurrentSignedPage = true };
         var evidence = new WorkEvidence
         {
-            Step = 1, Sources = [new WorkSource("S1.1", "pdf_search", file.Name, quote, "", true), source]
+            Step = 1,
+            Sources = [new WorkSource("S1.1", "pdf_search", file.Name, quote, "", true), source]
         };
         string response = JsonSerializer.Serialize(new { facts = new[] { quote } });
         var fact = Assert.Single(WorkFact.Extract(response, evidence, file.Name, out _, out _,
@@ -990,7 +997,8 @@ public sealed class PilotRegressionTests : IDisposable
     {
         static WorkEvidence Saved(int step) => new()
         {
-            Step = step, Sources = [new($"S{step}.1", "calculator", "formula", "565", "830 - 265 = 565")],
+            Step = step,
+            Sources = [new($"S{step}.1", "calculator", "formula", "565", "830 - 265 = 565")],
             Facts = [new($"F{step}.1", $"S{step}.1", "565")]
         };
         var assertion = new WorkAssertion("565", "calculator", "565");
@@ -1042,7 +1050,8 @@ public sealed class PilotRegressionTests : IDisposable
         const string row = "Mist | Indigo | passed | current";
         static WorkEvidence Read(int step, string file) => new()
         {
-            Step = step, Sources = [new($"S{step}.1", "read_file", file, row, "", true)],
+            Step = step,
+            Sources = [new($"S{step}.1", "read_file", file, row, "", true)],
             Facts = [new($"F{step}.1", $"S{step}.1", row)]
         };
         var first = Read(1, "west.txt");
@@ -1097,7 +1106,8 @@ public sealed class PilotRegressionTests : IDisposable
                     return Complete("report", Message(JsonSerializer.Serialize(new
                     {
                         decision = "Result: " + (repair ? sample.Expected : wrong),
-                        support = new[] { $"F1.{ordinal}", $"F2.{ordinal}" }, fulfilled = true
+                        support = new[] { $"F1.{ordinal}", $"F2.{ordinal}" },
+                        fulfilled = true
                     })));
                 }
                 return Reply(sample, mode, request, facts: true);
@@ -1156,13 +1166,16 @@ public sealed class PilotRegressionTests : IDisposable
                 string answer = $"Result: ambiguous\n{sample.WestLine}\n{sample.EastLine}";
                 return Complete("conflict", Message(JsonSerializer.Serialize(new
                 {
-                    answer, fulfilled = true, claims = new[]
+                    answer,
+                    fulfilled = true,
+                    claims = new[]
                     {
                         new { claim = sample.WestLine, quote = sample.WestLine, source = "S1.1" },
                         new { claim = sample.EastLine, quote = sample.EastLine, source = "S2.1" }
                     },
                     conflicts = new[] { "The two rules specify different values." },
-                    assumptions = Array.Empty<string>(), questions = Array.Empty<string>()
+                    assumptions = Array.Empty<string>(),
+                    questions = Array.Empty<string>()
                 })));
             }
         };
@@ -1224,7 +1237,8 @@ public sealed class PilotRegressionTests : IDisposable
                 {
                     string name = previous.GetString()!;
                     string correct = name == sample.WestName ? sample.WestLine : sample.EastLine;
-                    string[] facts = name == target && attempts++ == 0 ? omitted ? [wrong] : [wrong, correct] : [correct];
+                    string[] facts = name == target
+                        && attempts++ == 0 ? omitted ? [wrong] : [wrong, correct] : [correct];
                     string observation = request.GetProperty("input")[0].GetProperty("output").GetString()!;
                     Assert.All(facts, fact => Assert.Contains(fact, observation));
                     return Complete("rows", Message(JsonSerializer.Serialize(new { facts })));
@@ -1283,7 +1297,8 @@ public sealed class PilotRegressionTests : IDisposable
         var report = JsonSerializer.Serialize(new
         {
             result = duplicate ? $"Result: {sample.Expected}\n{sample.WestLine}\n{sample.EastLine}" : sample.Expected,
-            first = sample.WestLine, second = sample.EastLine
+            first = sample.WestLine,
+            second = sample.EastLine
         });
         var handler = new ScriptedHandler(
             Complete("primary", Read("page", sample.WestName, "file1", pdf.Pdf!.CurrentSignedPage!.Value),
@@ -1542,7 +1557,9 @@ public sealed class PilotRegressionTests : IDisposable
             {
                 return Complete("report", Message(JsonSerializer.Serialize(new
                 {
-                    decision = "Result: " + sample.Expected, support = new[] { "F1.1", "F2.1" }, fulfilled = true
+                    decision = "Result: " + sample.Expected,
+                    support = new[] { "F1.1", "F2.1" },
+                    fulfilled = true
                 })));
             }
             const string value = "{F3.1}";
@@ -1589,9 +1606,13 @@ public sealed class PilotRegressionTests : IDisposable
     private static string Submit(string answer, List<(string Claim, string Source, string Quote)> rows, bool final) =>
         Complete("done", Message(JsonSerializer.Serialize(new
         {
-            answer, stepComplete = true, fulfilled = final,
+            answer,
+            stepComplete = true,
+            fulfilled = final,
             claims = rows.Select(r => new { claim = r.Claim, source = r.Source, quote = r.Quote }),
-            conflicts = Array.Empty<string>(), assumptions = Array.Empty<string>(), questions = Array.Empty<string>()
+            conflicts = Array.Empty<string>(),
+            assumptions = Array.Empty<string>(),
+            questions = Array.Empty<string>()
         })));
 
     public void Dispose() => _directory.Delete(true);

@@ -47,7 +47,8 @@ public sealed class LocalTools : ILocalTools
         CancellationToken token) => ExecuteAsync(call, attachment, allowance, token, null);
 
     /// <inheritdoc/>
-    public async Task<ToolExecution> ExecuteAsync(FunctionCall call, Attachment? attachment, AttachmentAllowance allowance,
+    public async Task<ToolExecution> ExecuteAsync(FunctionCall call, Attachment? attachment,
+        AttachmentAllowance allowance,
         CancellationToken token, IInteractiveWebSession? session)
     {
         ArgumentNullException.ThrowIfNull(call);
@@ -55,7 +56,8 @@ public sealed class LocalTools : ILocalTools
         token.ThrowIfCancellationRequested();
         if (call.Name is ToolNames.ARCHIVE_LIST or ToolNames.ARCHIVE_OPEN)
         {
-            return await ArchiveFunctions.ExecuteAsync(call, attachment?.Archive, _archives, allowance.Documents, token);
+            return await ArchiveFunctions.ExecuteAsync(call, attachment?.Archive,
+                _archives, allowance.Documents, token);
         }
 
         if (call.Name == ToolNames.SELECT_ATTACHMENT)

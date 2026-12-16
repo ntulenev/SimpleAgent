@@ -102,5 +102,6 @@ public sealed class EvidenceSearchTests
             file)).Error);
     }
 
-    private static Attachment Text(string name, string content) => Attachment.FromUtf8(name, Encoding.UTF8.GetBytes(content));
+    private static Attachment Text(string name, string content) => Attachment.FromUtf8(name,
+        Encoding.UTF8.GetBytes(content));
 }

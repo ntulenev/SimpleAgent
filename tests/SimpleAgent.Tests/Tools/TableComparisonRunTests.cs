@@ -16,10 +16,22 @@ public sealed class TableComparisonRunTests
     {
         using var reader = new WebDocumentReader(new DownloadDecoder(), new DocumentHandler(_ =>
             Body("Zone,Count\nMoor,200\nRidge,424"u8.ToArray(), "text/csv")));
-        var left = new { document = "local", sheet = "FY2023", range = "A1:B9", key_column = "Region",
-            value_column = "Units" };
-        var right = new { document = "web1", sheet = "CSV", range = (string?)null, key_column = "Zone",
-            value_column = "Count" };
+        var left = new
+        {
+            document = "local",
+            sheet = "FY2023",
+            range = "A1:B9",
+            key_column = "Region",
+            value_column = "Units"
+        };
+        var right = new
+        {
+            document = "web1",
+            sheet = "CSV",
+            range = (string?)null,
+            key_column = "Zone",
+            value_column = "Count"
+        };
         string args = JsonSerializer.Serialize(new { left, right, percentage = false, descending = true, limit = 1 });
         var responses = new ScriptedHandler(Complete("a", Call("open", ToolNames.OPEN_DOCUMENT,
             """{"url":"https://example.org/new.csv"}"""), Call("early", ToolNames.TABLE_COMPARE, args)),

@@ -10,9 +10,13 @@ internal sealed class WikidataReader : IEntityReader, IDisposable
 {
     internal WikidataReader() : this(ReadResilience.Wrap(new SocketsHttpHandler
     {
-        ConnectCallback = PublicHttps.ConnectAsync, AllowAutoRedirect = false, UseCookies = false, UseProxy = false,
+        ConnectCallback = PublicHttps.ConnectAsync,
+        AllowAutoRedirect = false,
+        UseCookies = false,
+        UseProxy = false,
         AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
-    })) { }
+    }))
+    { }
 
     internal WikidataReader(HttpMessageHandler handler)
     {
@@ -38,7 +42,8 @@ internal sealed class WikidataReader : IEntityReader, IDisposable
         if (exact.Length == 0 && ranked.Length == 0)
         {
             // Models sometimes append the relation they intend to follow to the entity name.
-            string? suffix = EntityProperty.Names.Select(name => " " + name.Replace(PROPERTY_SEPARATOR, WORD_SEPARATOR)).FirstOrDefault(name =>
+            string? suffix = EntityProperty.Names.Select(name => " " + name.Replace(PROPERTY_SEPARATOR,
+                WORD_SEPARATOR)).FirstOrDefault(name =>
                 query.EndsWith(name, StringComparison.OrdinalIgnoreCase));
             if (suffix is not null)
             {

@@ -65,7 +65,7 @@ public sealed class GaiaReportTests
                 var row = new DatasetRow("task", "Private question", null, "42");
                 report.BeginTask(row);
                 var rejection = new ReviewDecision(ReviewVerdict.Invalid, null, "Private reason", [])
-                    { Rejection = ReviewRejection.QuoteMismatch };
+                { Rejection = ReviewRejection.QuoteMismatch };
                 var run = new RunResult(new ModelTurn(new("worker"), [], "42", [], 2), [])
                     .WithReview(ModelTurn.FromReview(new("review"), "42", rejection, 3));
                 await report.WriteResultAsync(row.Id, run.Answer, null, new ScoredAnswer(run.Answer, "42"),

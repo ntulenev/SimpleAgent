@@ -88,7 +88,11 @@ public sealed class CodexChatTests
             {"id":1,"result":{}}
             {"id":2,"result":{"account":null}}
             {"id":3,"result":{"data":[{"hidden":true}],"nextCursor":"more"}}
-            {"id":4,"result":{"data":[{"model":"abc","displayName":"ABC","isDefault":true,"defaultReasoningEffort":"low","supportedReasoningEfforts":[{"reasoningEffort":"low"},{"reasoningEffort":"high"}]}]}}
+            {"id":4,"result":{"data":[{"model":"abc","displayName":"ABC","isDefault":true,
+            """ + """
+            "defaultReasoningEffort":"low","supportedReasoningEfforts":[{"reasoningEffort":"low"},
+            """ + """
+            {"reasoningEffort":"high"}]}]}}
             """), output);
         await chat.CheckAccountAsync(CancellationToken.None);
         var model = Assert.Single(await chat.ModelsAsync(CancellationToken.None));

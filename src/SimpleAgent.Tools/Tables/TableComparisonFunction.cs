@@ -19,12 +19,21 @@ internal static class TableComparisonFunction
             args.GetProperty("descending").GetBoolean(), args.GetProperty("limit").GetInt32());
         string output = TableFunctions.SerializeResult(new
         {
-            left = leftSource, right = rightSource, metric = result.Percentage ? "percent_change" : "difference",
-            matched = result.Matched, left_only = result.LeftOnly, right_only = result.RightOnly,
-            undefined = result.Undefined, rows = result.Rows.Select(row => new
+            left = leftSource,
+            right = rightSource,
+            metric = result.Percentage ? "percent_change" : "difference",
+            matched = result.Matched,
+            left_only = result.LeftOnly,
+            right_only = result.RightOnly,
+            undefined = result.Undefined,
+            rows = result.Rows.Select(row => new
             {
-                key = row.Key, before = row.Before, after = row.After, change = row.Change,
-                left_cell = row.LeftCell, right_cell = row.RightCell
+                key = row.Key,
+                before = row.Before,
+                after = row.After,
+                change = row.Change,
+                left_cell = row.LeftCell,
+                right_cell = row.RightCell
             })
         });
         return ToolExecution.FromComparison(call, output, $"{leftSource} → {rightSource}", result);

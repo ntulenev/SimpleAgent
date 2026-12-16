@@ -131,7 +131,8 @@ internal sealed class RunContext : IAsyncDisposable
         _observer.ModelStarted(CompletedTurns + 1);
         var available = _task.WithUserClarification(_dispatcher.CanClarify && Remaining > 1);
         var turn = _allowance.PrepareTurn(available).WithTurnBudget(Remaining, CompletedTurns, History.PendingChecks);
-        turn = turn.RestrictTools(name => _policies.Permission(available, name) != ToolPermission.Deny, _remainingCalls);
+        turn = turn.RestrictTools(name => _policies.Permission(available,
+            name) != ToolPermission.Deny, _remainingCalls);
         if (_repairing)
         {
             turn = turn.RestrictTools(name => !available.ExternalTools.ContainsKey(name)

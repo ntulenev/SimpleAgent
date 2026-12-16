@@ -33,7 +33,8 @@ public sealed class TableJoinTests
         var records = Source([["Id", "Value"], ["A", "1"]]);
         var duplicate = Source([["Id", "Value"], [" A", "1"], ["A", "2"]]);
         var missing = Source([["Id", "Value"], ["", "amount"]]);
-        Assert.Contains("Duplicate key", Assert.Throws<FormatException>(() => new TableJoin(records, duplicate)).Message);
+        Assert.Contains("Duplicate key", Assert.Throws<FormatException>(() =>
+            new TableJoin(records, duplicate)).Message);
         Assert.Contains("Missing key", Assert.Throws<FormatException>(() => new TableJoin(missing, records)).Message);
     }
 
@@ -59,10 +60,22 @@ public sealed class TableJoinTests
         var left = new TableSheet("Left", Enumerable.Repeat(new[] { "A", "2" }, 12).Prepend(["Id", "Amount"]));
         var right = new TableSheet("Right", [["Code", "Carrier"], ["A", "Kestrel"]]);
         var file = Attachment.FromSheets("source.xlsx", [left, right]);
-        var records = new { document = "local", sheet = "Left", range = (string?)null, key_column = "Id",
-            columns = new[] { "Amount" } };
-        var lookup = new { document = "local", sheet = "Right", range = "A1:B2", key_column = "Code",
-            columns = new[] { "Carrier" } };
+        var records = new
+        {
+            document = "local",
+            sheet = "Left",
+            range = (string?)null,
+            key_column = "Id",
+            columns = new[] { "Amount" }
+        };
+        var lookup = new
+        {
+            document = "local",
+            sheet = "Right",
+            range = "A1:B2",
+            key_column = "Code",
+            columns = new[] { "Carrier" }
+        };
         JsonElement Run(object? query)
         {
             string args = JsonSerializer.Serialize(new { left = records, right = lookup, query });
@@ -75,8 +88,13 @@ public sealed class TableJoinTests
         var preview = Run(null);
         Assert.Equal(10, preview.GetProperty("rows").GetArrayLength());
         Assert.True(preview.GetProperty("truncated").GetBoolean());
-        var total = Run(new { filters = Array.Empty<object>(), operation = "sum", value_column = "left.Amount",
-            group_by = "right.Carrier" });
+        var total = Run(new
+        {
+            filters = Array.Empty<object>(),
+            operation = "sum",
+            value_column = "left.Amount",
+            group_by = "right.Carrier"
+        });
         Assert.Equal(24, total.GetProperty("values")[0].GetProperty("value").GetDecimal());
     }
 
@@ -96,8 +114,14 @@ public sealed class TableJoinTests
     {
         var file = Attachment.FromSheets("source.xlsx",
             [new TableSheet("Source", [["Id", "Memo"], ["A", new string('x', 17_000)]])]);
-        var side = new { document = "local", sheet = "Source", range = (string?)null, key_column = "Id",
-            columns = new[] { "Memo" } };
+        var side = new
+        {
+            document = "local",
+            sheet = "Source",
+            range = (string?)null,
+            key_column = "Id",
+            columns = new[] { "Memo" }
+        };
         string args = JsonSerializer.Serialize(new { left = side, right = side, query = (object?)null });
         var call = new Toolbox().Execute(new(new("test"), ToolNames.TABLE_JOIN, args), file);
         Assert.Contains("preview is too large", call.Error);

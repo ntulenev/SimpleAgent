@@ -203,8 +203,12 @@ internal sealed record WorkFormula(ArithmeticOperation Operation, string Left, s
         var source = new WorkSource(id, ToolNames.CALCULATOR, $"{Left}, {Right}", value, calculation.Equation);
         return new WorkDraft(value, new WorkEvidence
         {
-            Step = step, Structured = true, Fulfilled = true, ExecutedFormula = this,
-            Claims = [new WorkClaim(value, value, id)], Sources = [source],
+            Step = step,
+            Structured = true,
+            Fulfilled = true,
+            ExecutedFormula = this,
+            Claims = [new WorkClaim(value, value, id)],
+            Sources = [source],
             Facts = [new WorkFact(WorkFact.Reference(step, 1), id, value)]
         }, string.Empty);
     }

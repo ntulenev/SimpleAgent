@@ -72,7 +72,7 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
         var settings = new MemoryConfigurationSource
         {
             InitialData = new Dictionary<string, string?>
-                { ["SimpleAgent:" + key] = value, ["OPENAI_API_KEY"] = "mock" }
+            { ["SimpleAgent:" + key] = value, ["OPENAI_API_KEY"] = "mock" }
         };
         using var host = Composition.Build(Command.Parse(["chatgpt", "Hi"]), settings);
         var error = await Assert.ThrowsAsync<OptionsValidationException>(() => host.StartAsync());
@@ -166,7 +166,8 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
                 using var host = Composition.Build(command, new MemoryConfigurationSource(), services =>
                     services.AddSingleton(Options.Create(new SessionOptions
                     {
-                        SessionName = command.SessionName, DirectoryPath = root.FullName
+                        SessionName = command.SessionName,
+                        DirectoryPath = root.FullName
                     })), () => Reply(Decision("__final_answer__", "{}", "Finished"), output,
                         email: ++connections == 1 ? owner : changed ?? owner));
                 await host.StartAsync();
@@ -205,7 +206,8 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
             """;
         int connections = 0;
         using var provider = new CodexProvider(Defaults, () => ++connections == 1
-            ? new CodexChat(new StringReader(catalog), output) : Reply("Done", output)) { Checkpoint = true };
+            ? new CodexChat(new StringReader(catalog), output) : Reply("Done", output))
+        { Checkpoint = true };
         var identity = await provider.ResolveIdentityAsync(default);
         Assert.Equal("selected", identity.Model);
         Assert.DoesNotContain("turn/start", output.ToString());
@@ -325,8 +327,13 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
             using var lease = store.Acquire("test");
             var item = store.Create(new WorkItem
             {
-                Name = "test", Goal = "Convert a temperature", Model = "m", Provider = "fixture",
-                Limits = limits, State = WorkState.Planning, Tools = used
+                Name = "test",
+                Goal = "Convert a temperature",
+                Model = "m",
+                Provider = "fixture",
+                Limits = limits,
+                State = WorkState.Planning,
+                Tools = used
             });
             using var output = new StringWriter();
             var provider = new CodexProvider(Defaults, () => Reply("""{"steps":["Convert"]}""", output));
@@ -341,7 +348,8 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
             var context = JsonSerializer.Deserialize<JsonElement>(
                 prompt.GetProperty("history")[1].GetProperty("content").GetProperty("text").GetString()!);
             var tools = context.GetProperty("executionTools").Deserialize<string[]>();
-            Assert.Equal(used == 0 ? new AgentTask(item.Goal, false, null).Tools.ToArray() : Array.Empty<string>(), tools);
+            Assert.Equal(used == 0 ? new AgentTask(item.Goal, false,
+                null).Tools.ToArray() : Array.Empty<string>(), tools);
         }
         finally
         {
@@ -380,7 +388,7 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
             Decision("__final_answer__", "{}", "Still remote.")
         ]);
         var provider = new CodexProvider(Defaults, () => Reply(decisions.Dequeue(), output))
-            { Model = "other", Effort = "high" };
+        { Model = "other", Effort = "high" };
         using var host = AgentHost.Desktop(new Scenario(), this, null, provider);
         await host.StartAsync();
         try
@@ -530,7 +538,8 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
             {
                 chats++;
                 return Reply("""{"steps":["Convert"]}""", output);
-            }) { Model = model };
+            })
+            { Model = model };
             async Task<WorkItem> Run(Microsoft.Extensions.Hosting.IHost host, Func<IWorkEngine, Task<WorkItem>> action)
             {
                 await host.StartAsync();
@@ -599,7 +608,8 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
         Assert.Contains("outputSchema", output.ToString());
         var chat = new ResponsesClient(new CodexProvider(Defaults, () => Reply(envelope, output, search)), options,
             this, TimeProvider.System);
-        var ordinary = await chat.SendAsync(new AgentTask("How many?", false, null).WithRemainingTurns(1), null, default);
+        var ordinary = await chat.SendAsync(new AgentTask("How many?", false,
+            null).WithRemainingTurns(1), null, default);
         Assert.Equal(envelope, ordinary.Answer);
     }
 
@@ -617,8 +627,13 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
             var engine = host.Services.GetRequiredService<IWorkEngine>();
             store.Create(new WorkItem
             {
-                Name = "old", Goal = "Private", Model = provider.Identity.Model, Provider = provider.Identity.Provider,
-                Limits = new WorkOptions(), Steps = ["Read"], State = WorkState.Paused
+                Name = "old",
+                Goal = "Private",
+                Model = provider.Identity.Model,
+                Provider = provider.Identity.Provider,
+                Limits = new WorkOptions(),
+                Steps = ["Read"],
+                State = WorkState.Paused
             });
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 engine.ContinueAsync("old", false, null, default));
@@ -647,7 +662,8 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
             ]);
             int connections = 0;
             var provider = new CodexProvider(Defaults,
-                () => Reply(++connections is 2 or 5 ? replies.Dequeue() : "", output)) { Model = "other" };
+                () => Reply(++connections is 2 or 5 ? replies.Dequeue() : "", output))
+            { Model = "other" };
             using var subscription = WorkFixture.Create(root.FullName, new ScriptedHandler(), codex: provider);
             await subscription.StartAsync();
             var store = subscription.Services.GetRequiredService<IWorkStore>();
@@ -664,13 +680,16 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
 
             using var other = WorkFixture.Create(root.FullName, new ScriptedHandler(),
                 codex: new CodexProvider(Defaults));
-            using var otherWorker = ActivatorUtilities.CreateInstance<ScheduleWorker>(other.Services, TimeProvider.System);
+            using var otherWorker = ActivatorUtilities.CreateInstance<ScheduleWorker>(other.Services,
+                TimeProvider.System);
             Assert.False(await otherWorker.DispatchAsync(default));
             Assert.Single(store.Schedules());
 
             using var foreignOutput = new StringWriter();
             using var foreign = WorkFixture.Create(root.FullName, new ScriptedHandler(), codex:
-                new CodexProvider(Defaults, () => Reply("", foreignOutput, email: "b@example.org")) { Model = "other" });
+                new CodexProvider(Defaults, () => Reply("", foreignOutput,
+                    email: "b@example.org"))
+                { Model = "other" });
             await foreign.StartAsync();
             using var foreignWorker = ActivatorUtilities.CreateInstance<ScheduleWorker>(
                 foreign.Services, TimeProvider.System);
@@ -685,7 +704,8 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
             Assert.DoesNotContain("turn/start", foreignOutput.ToString());
             Assert.DoesNotContain("Convert", foreignOutput.ToString());
 
-            using var worker = ActivatorUtilities.CreateInstance<ScheduleWorker>(subscription.Services, TimeProvider.System);
+            using var worker = ActivatorUtilities.CreateInstance<ScheduleWorker>(subscription.Services,
+                TimeProvider.System);
             Assert.True(await worker.DispatchAsync(default));
             Assert.Empty(store.Schedules());
             var copy = Assert.Single(store.List(), entry => entry.ScheduledBy == "subscription");
@@ -728,7 +748,8 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
         var client = new ResponsesClient(
             new CodexProvider(Defaults, () => Reply(Decision("__final_answer__", "{}", "{}"), output)),
             Options.Create(new OpenAiOptions { UseCodex = true }), this, TimeProvider.System);
-        var error = await Assert.ThrowsAsync<InvalidDataException>(() => client.SendAsync(DocumentReportTask(), null, default));
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
+            client.SendAsync(DocumentReportTask(), null, default));
         Assert.Equal(new FailedUsage(7, null, null), error.Data[typeof(FailedUsage)]);
     }
 
@@ -741,7 +762,8 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
         using var chat = Reply("Unexpected response", output);
         string id = Guid.NewGuid().ToString("D");
         var error = await Assert.ThrowsAsync<InvalidDataException>(() => chat.SendAsync("Resume", default,
-            persist: true, previous: legacy ? id : CodexChat.BindThread("different@example.org", id), checkpoint: true));
+            persist: true, previous: legacy ? id : CodexChat.BindThread("different@example.org",
+                id), checkpoint: true));
         Assert.Contains("signed-in ChatGPT account", error.Message);
         Assert.DoesNotContain("thread/resume", output.ToString());
         Assert.DoesNotContain("thread/start", output.ToString());
@@ -753,7 +775,11 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
         var root = Directory.CreateTempSubdirectory();
         try
         {
-            var options = Options.Create(new SessionOptions { SessionName = "research", DirectoryPath = root.FullName });
+            var options = Options.Create(new SessionOptions
+            {
+                SessionName = "research",
+                DirectoryPath = root.FullName
+            });
             var api = new ConversationStore(options);
             var codex = new ConversationStore(options, true);
             api.Save(new SimpleAgent.Models.Turns.ResponseId("resp_api"));
@@ -799,11 +825,14 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
             {"id":2,"result":{"account":{"type":"chatgpt","email":"a@example.org","planType":"plus"}}}
             {"id":3,"result":{"thread":{"id":"d88439ac-1f91-4c93-bdba-30a412545456"}}}
             {"id":4,"result":{}}
-            {"method":"thread/tokenUsage/updated","params":{"tokenUsage":{"total":{"totalTokens":7},"last":{"totalTokens":7}}}}
+            {"method":"thread/tokenUsage/updated","params":{"tokenUsage":{
+            """ + """
+            "total":{"totalTokens":7},"last":{"totalTokens":7}}}}
             """;
         string item = JsonSerializer.Serialize(new
         {
-            method = "item/completed", @params = new { item = new { type = "agentMessage", text = response } }
+            method = "item/completed",
+            @params = new { item = new { type = "agentMessage", text = response } }
         });
         const string end = """{"method":"turn/completed","params":{"turn":{"status":"completed"}}}""";
         const string action = """{"method":"item/completed","params":{"item":{"type":"webSearch"}}}""";

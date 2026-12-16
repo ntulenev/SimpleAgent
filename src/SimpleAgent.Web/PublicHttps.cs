@@ -9,7 +9,8 @@ internal static class PublicHttps
     internal static void Validate(Uri url)
     {
         if (!url.IsAbsoluteUri || url.Scheme != Uri.UriSchemeHttps || url.UserInfo.Length != 0 ||
-            url.IsLoopback || url.HostNameType is not (UriHostNameType.Dns or UriHostNameType.IPv4 or UriHostNameType.IPv6))
+            url.IsLoopback
+                || url.HostNameType is not (UriHostNameType.Dns or UriHostNameType.IPv4 or UriHostNameType.IPv6))
         {
             throw new InvalidDataException("A public HTTPS URL without credentials is required.");
         }

@@ -24,9 +24,11 @@ internal static class DataQueryFunctionSchema
             properties = new
             {
                 document = new { type = "string", @enum = handles.Select(handle => handle.Value) },
-                sheet = new { type = "string" }, range = new { type = new[] { "string", "null" } }
+                sheet = new { type = "string" },
+                range = new { type = new[] { "string", "null" } }
             },
-            required = new[] { "document", "sheet", "range" }, additionalProperties = false
+            required = new[] { "document", "sheet", "range" },
+            additionalProperties = false
         };
         return ToolSchemaMapper.Function(ToolNames.DATA_QUERY,
             "Run one read-only SQLite SELECT, including WITH and window functions, over opened worksheets. " +
@@ -34,7 +36,10 @@ internal static class DataQueryFunctionSchema
             "names. All input values are TEXT; blanks are NULL. CAST numbers for numeric comparisons. " +
             "Use sheet names and headers already supplied. For missing details use table_list or json_list. " +
             "For JSON use the exact path as sheet. Use table_read for sample values. At most 25 result rows." + files,
-            new { sources = new { type = "array", items = source, minItems = 1, maxItems = WorksheetQuery.MAX_SOURCES },
-                sql = new { type = "string" } }, ["sources", "sql"]);
+            new
+            {
+                sources = new { type = "array", items = source, minItems = 1, maxItems = WorksheetQuery.MAX_SOURCES },
+                sql = new { type = "string" }
+            }, ["sources", "sql"]);
     }
 }

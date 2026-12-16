@@ -14,7 +14,9 @@ public sealed class LibraryTests : IDisposable
         ChatLibrary? active = null;
         var model = new LibraryViewModel(Catalog, null, value => { active = value; return true; })
         {
-            Name = "Travel", SelectFiles = () => [path, path], Confirm = _ => false
+            Name = "Travel",
+            SelectFiles = () => [path, path],
+            Confirm = _ => false
         };
         await model.AddFiles.ExecuteAsync();
         Assert.Single(model.Files);
@@ -57,7 +59,8 @@ public sealed class LibraryTests : IDisposable
         ChatLibrary? active = null;
         var model = new LibraryViewModel(Catalog, null, value => { active = value; return true; })
         {
-            SelectSkill = () => path, Confirm = _ => true
+            SelectSkill = () => path,
+            Confirm = _ => true
         };
         await model.ChooseSkill.ExecuteAsync();
         Assert.Equal("inspect", model.Name);
@@ -83,7 +86,9 @@ public sealed class LibraryTests : IDisposable
         var file = Path.Combine(_root.FullName, "missing.md");
         var model = new LibraryViewModel(Catalog, null, _ => throw new InvalidOperationException("Unexpected reset"))
         {
-            Name = "Guides", SelectFiles = () => [file], Confirm = _ => true
+            Name = "Guides",
+            SelectFiles = () => [file],
+            Confirm = _ => true
         };
         await model.AddFiles.ExecuteAsync();
         await model.Activate.ExecuteAsync();

@@ -44,7 +44,10 @@ public sealed class ChatEndpointTests
     {
         var settings = Options.Create(new OpenAiOptions
         {
-            Model = "fixture", ChatEndpoint = new(endpoint), ChatApiKey = key, ApiKey = "must-not-leak"
+            Model = "fixture",
+            ChatEndpoint = new(endpoint),
+            ChatApiKey = key,
+            ApiKey = "must-not-leak"
         });
         var handler = new ChatTransport(endpoint, key ?? "local");
         using var http = new HttpClient(handler);
@@ -107,7 +110,8 @@ public sealed class ChatEndpointTests
     {
         InitialData = new Dictionary<string, string?>
         {
-            ["SimpleAgent:Model"] = "fixture", ["SimpleAgent:ChatEndpoint"] = endpoint,
+            ["SimpleAgent:Model"] = "fixture",
+            ["SimpleAgent:ChatEndpoint"] = endpoint,
             ["SimpleAgent:ChatApiKey"] = key
         }
     };

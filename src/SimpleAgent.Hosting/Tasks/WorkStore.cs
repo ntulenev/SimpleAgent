@@ -63,7 +63,11 @@ internal sealed class WorkStore : IWorkStore
 
     /// <inheritdoc/>
     public WorkItem Cancel(string name) => Change(name, item => item.State is WorkState.Completed or WorkState.Cancelled
-        ? throw new InvalidOperationException("The task has already ended.") : item with { State = WorkState.Cancelled, Approval = null });
+        ? throw new InvalidOperationException("The task has already ended.") : item with
+        {
+            State = WorkState.Cancelled,
+            Approval = null
+        });
 
     /// <inheritdoc/>
     public WorkItem Edit(string name, IEnumerable<string> pending)
@@ -75,15 +79,21 @@ internal sealed class WorkStore : IWorkStore
             var steps = item.Steps.Take(item.Results.Length).Concat(pending).ToImmutableArray();
             WorkItem.ValidateSteps(steps);
             WorkGraph.Validate(item, steps);
-            if (item.State is not (WorkState.Paused or WorkState.Failed or WorkState.NeedsReview) || steps.Length <= item.Results.Length)
+            if (item.State is not (WorkState.Paused or WorkState.Failed or WorkState.NeedsReview)
+                || steps.Length <= item.Results.Length)
             {
                 throw new InvalidOperationException("Edit a stopped task with at least one pending step.");
             }
             return item with
             {
-                Steps = steps, State = WorkState.Paused, ReviewPlan = false, FixedOperands = true,
-                Error = null, Failure = null,
-                PendingDraft = null, Route = item.Route?.Strategy == WorkStrategy.Single ? null : item.Route,
+                Steps = steps,
+                State = WorkState.Paused,
+                ReviewPlan = false,
+                FixedOperands = true,
+                Error = null,
+                Failure = null,
+                PendingDraft = null,
+                Route = item.Route?.Strategy == WorkStrategy.Single ? null : item.Route,
                 Buffered = []
             };
         });
@@ -109,7 +119,10 @@ internal sealed class WorkStore : IWorkStore
             var reply = new WorkReply(item.Results.Length + 1, question, answer.Trim());
             return item with
             {
-                State = WorkState.Paused, Replies = item.Replies.Add(reply), PendingDraft = null, Error = null
+                State = WorkState.Paused,
+                Replies = item.Replies.Add(reply),
+                PendingDraft = null,
+                Error = null
             };
         });
     }
@@ -164,7 +177,8 @@ internal sealed class WorkStore : IWorkStore
         WorkItem.ValidateName(name);
         command.CommandText = "SELECT body FROM jobs WHERE name=$name";
         command.Parameters.AddWithValue("$name", name);
-        return command.ExecuteScalar() is string json ? Decode(json) : throw new KeyNotFoundException("Task not found.");
+        return command.ExecuteScalar() is string json ? Decode(json)
+            : throw new KeyNotFoundException("Task not found.");
     }
 
     private static WorkItem Decode(string json) =>
@@ -278,7 +292,8 @@ internal sealed class WorkStore : IWorkStore
         command.Parameters.Clear();
         command.CommandText = """
             SELECT * FROM schedules WHERE due <= $now AND json_extract(body,'$.Limits.MaxRequests') <= $available
-            AND ($provider IS NULL OR (json_extract(body,'$.Provider') = $provider AND json_extract(body,'$.Model') = $model))
+            AND ($provider IS NULL OR (json_extract(body,'$.Provider') = $provider
+                AND json_extract(body,'$.Model') = $model))
             AND json_type(body,'$.Policy') = 'object'
             AND json_extract(body,'$.AccountId') IS $owner
             AND (json_extract(body,'$.Provider') <> $codex OR $owner IS NOT NULL)
@@ -303,9 +318,20 @@ internal sealed class WorkStore : IWorkStore
         }
         var item = template with
         {
-            Name = $"run-{Guid.NewGuid():N}", ScheduledBy = trigger.Name, Updated = now,
-            Requests = 0, Tokens = 0, Tools = 0, Timeline = [], Elapsed = TimeSpan.Zero,
-            Repairs = 0, Replans = 0, Rejections = 0, ReviewPlan = false, Error = null, Failure = null
+            Name = $"run-{Guid.NewGuid():N}",
+            ScheduledBy = trigger.Name,
+            Updated = now,
+            Requests = 0,
+            Tokens = 0,
+            Tools = 0,
+            Timeline = [],
+            Elapsed = TimeSpan.Zero,
+            Repairs = 0,
+            Replans = 0,
+            Rejections = 0,
+            ReviewPlan = false,
+            Error = null,
+            Failure = null
         };
         var next = trigger.Next(now);
         command.Parameters.Clear();
@@ -345,7 +371,8 @@ internal sealed class WorkStore : IWorkStore
         {
             using var db = new SqliteConnection(new SqliteConnectionStringBuilder
             {
-                DataSource = Path.Combine(_root, "tasks-v1.sqlite"), Pooling = false
+                DataSource = Path.Combine(_root, "tasks-v1.sqlite"),
+                Pooling = false
             }.ConnectionString);
             db.Open();
             using var command = db.CreateCommand();
@@ -353,7 +380,8 @@ internal sealed class WorkStore : IWorkStore
                 CREATE TABLE IF NOT EXISTS jobs(name TEXT PRIMARY KEY,body TEXT NOT NULL,updated INTEGER NOT NULL);
                 CREATE TABLE IF NOT EXISTS schedules(name TEXT PRIMARY KEY,due INTEGER NOT NULL,
                     frequency TEXT NOT NULL,priority INTEGER NOT NULL,body TEXT NOT NULL);
-                CREATE TABLE IF NOT EXISTS reservations(name TEXT PRIMARY KEY,started INTEGER NOT NULL,calls INTEGER NOT NULL);
+                CREATE TABLE IF NOT EXISTS reservations(name TEXT PRIMARY KEY,
+                    started INTEGER NOT NULL,calls INTEGER NOT NULL);
                 """;
             command.ExecuteNonQuery();
             return operation(command);

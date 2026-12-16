@@ -60,8 +60,12 @@ public sealed class WidgetPromptTests
         {
             "list" => new { title = "A", items = new[] { value } },
             "games" => new { title = "A", games = new[] { new { name = "A", description = value } } },
-            "news" => new { title = "A", stories = new[] { new { date = "A", source = "B", headline = "C",
-                summary = value } } },
+            "news" => new
+            {
+                title = "A",
+                stories = new[] { new { date = "A", source = "B", headline = "C",
+                summary = value } }
+            },
             "christmas" or "newyear" => new { title = "A", message = value },
             "address" => new { title = "A", places = new[] { new { name = "A", address = value } } },
             "hours" => new { title = "A", address = value, schedule = new[] { new { day = "A", time = "B" } } },

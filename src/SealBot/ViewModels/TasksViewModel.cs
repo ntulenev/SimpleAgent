@@ -174,9 +174,15 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         }
         return new WorkSetup
         {
-            Parallel = Parallel, Files = _files, Mcp = Mcp, Web = Web, PlanOnly = PlanOnly, Validate = Validate,
+            Parallel = Parallel,
+            Files = _files,
+            Mcp = Mcp,
+            Web = Web,
+            PlanOnly = PlanOnly,
+            Validate = Validate,
             Profile = string.IsNullOrWhiteSpace(Profile) ? null : Profile.Trim(),
-            Knowledge = _library?.Entry.Documents ?? [], Preview = _library?.Preview,
+            Knowledge = _library?.Entry.Documents ?? [],
+            Preview = _library?.Preview,
             Skill = _library?.Entry.Skill is { } path ? Path.GetDirectoryName(path) : null
         };
     }
@@ -191,7 +197,8 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         string name = _name.Trim();
         string goal = _goal.Trim();
         var setup = CreateSetup();
-        bool useSetup = setup.Adaptive || _library is not null || setup.Profile is not null || setup.Mcp || setup.Parallel;
+        bool useSetup = setup.Adaptive || _library is not null || setup.Profile is not null
+            || setup.Mcp || setup.Parallel;
         var ui = SynchronizationContext.Current;
         using var stop = new CancellationTokenSource();
         var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -217,7 +224,8 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
                 ? useSetup
                     ? engine.CreateAsync(name, goal, setup, Show, stop.Token)
                     : setup.Validate
-                        ? engine.StartValidatedAsync(name, goal, setup.Files, setup.Web, setup.PlanOnly, Show, stop.Token)
+                        ? engine.StartValidatedAsync(name, goal, setup.Files, setup.Web,
+                            setup.PlanOnly, Show, stop.Token)
                         : engine.StartAsync(name, goal, setup.Files, setup.Web, setup.PlanOnly, Show, stop.Token)
                 : replan ? engine.ReplanAsync(name, Show, stop.Token)
                 : engine.ContinueAsync(name, selected.State == WorkState.Failed, Show, stop.Token), stop.Token);
@@ -265,7 +273,8 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
     private void Update()
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
-        foreach (var command in new[] { New, Refresh, Attach, ChooseLibrary, Clear, Start, Resume, Replan, Pause, Cancel,
+        foreach (var command in new[] { New, Refresh, Attach, ChooseLibrary, Clear,
+            Start, Resume, Replan, Pause, Cancel,
                      Edit, Export, Answer, Approve, Deny, InspectSource, ClearFocus })
         {
             command.Refresh();
@@ -427,7 +436,9 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
     public string ClaimsLabel => VisibleClaims.Any() ? "Claims and sources" : "No recorded claims.";
     public IEnumerable<object> Claims => VisibleClaims.Select(claim => new
     {
-        claim.Claim, claim.Quote, claim.SourceId,
+        claim.Claim,
+        claim.Quote,
+        claim.SourceId,
         Link = claim.SourceId is null ? "Unmatched" : $"View {claim.SourceId}  →",
         Linked = claim.SourceId is not null
     });

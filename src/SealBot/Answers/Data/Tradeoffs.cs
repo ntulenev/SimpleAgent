@@ -9,7 +9,8 @@ namespace SealBot.Answers;
 /// <param name="Pros">Reasons in favor.</param>
 /// <param name="ConsTitle">Localized heading for the drawbacks.</param>
 /// <param name="Cons">Reasons against.</param>
-internal sealed record Tradeoffs(string Title, string ProsTitle, string[] Pros, string ConsTitle, string[] Cons) : IWidgetData
+internal sealed record Tradeoffs(string Title, string ProsTitle, string[] Pros,
+    string ConsTitle, string[] Cons) : IWidgetData
 {
     internal bool IsValid => WidgetParser.IsLabel(Title) && ValidColumn(ProsTitle, Pros)
         && ValidColumn(ConsTitle, Cons);

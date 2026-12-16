@@ -11,7 +11,8 @@ public sealed class EvidenceSearchResult
         Summary = $"{locations} matching locations in {matching}/{searched} sources · showing {hits.Length}";
     }
 
-    internal static EvidenceSearchResult Find(string query, IEnumerable<(DocumentHandle Handle, Attachment File)> sources,
+    internal static EvidenceSearchResult Find(string query, IEnumerable<(DocumentHandle Handle,
+        Attachment File)> sources,
         CancellationToken token)
     {
         token.ThrowIfCancellationRequested();

@@ -41,7 +41,8 @@ internal partial class App : Application, IDesktopActions
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Attach files", Multiselect = true,
+            Title = "Attach files",
+            Multiselect = true,
             Filter = "Supported files|*.txt;*.md;*.csv;*.xlsx;*.json;*.pdf;*.docx;*.zip;*.png;*.jpg;*.jpeg;*.mp3;*.wav"
         };
         return dialog.ShowDialog(MainWindow) == true ? dialog.FileNames : [];

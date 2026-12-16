@@ -22,7 +22,8 @@ internal sealed class GaiaReport : IDisposable
         _observer = observer;
         _store = evaluationStore is null ? null : new DiskBasedResultStore(evaluationStore);
         _writer = new StreamWriter(new FileStream(destination.FullPath, FileMode.CreateNew, FileAccess.Write,
-            FileShare.Read), new UTF8Encoding(false)) { AutoFlush = true };
+            FileShare.Read), new UTF8Encoding(false))
+        { AutoFlush = true };
     }
 
     internal void BeginTask(DatasetRow row)
@@ -99,12 +100,21 @@ internal sealed class GaiaReport : IDisposable
     {
         var calls = _observer.Calls;
         int errors = calls.Count(tool => tool.Status is "failed" or "incomplete");
-        var entry = new { task_id = id, model_answer = answer, status, correct, error, scoring_error = scoringError,
+        var entry = new
+        {
+            task_id = id,
+            model_answer = answer,
+            status,
+            correct,
+            error,
+            scoring_error = scoringError,
             research_mode = _observer.SelectedMode?.ToString(),
             review = run?.DraftAnswer is null ? null : new
             {
-                draft_answer = run.DraftAnswer, draft_correct = draftCorrect,
-                worker_answer = run.ResearchAnswer, worker_correct = workerCorrect,
+                draft_answer = run.DraftAnswer,
+                draft_correct = draftCorrect,
+                worker_answer = run.ResearchAnswer,
+                worker_correct = workerCorrect,
                 changed = run.Answer != run.DraftAnswer,
                 decisions = run.Reviews.Select(d => new
                 {
@@ -113,9 +123,14 @@ internal sealed class GaiaReport : IDisposable
                     rejection = d.Rejection?.ToString()
                 })
             },
-            started_turns = _observer.StartedTurns, model_turns = _observer.CompletedTurns,
+            started_turns = _observer.StartedTurns,
+            model_turns = _observer.CompletedTurns,
             elapsed_ms = _elapsed.ElapsedMilliseconds,
-            response_tokens = _observer.Tokens, tool_errors = errors, tools = calls, metrics };
+            response_tokens = _observer.Tokens,
+            tool_errors = errors,
+            tools = calls,
+            metrics
+        };
         _writer.WriteLine(JsonSerializer.Serialize(entry, _json));
         string verdict = correct switch { true => "correct", false => "incorrect", null => "unscored" };
         string usage = _observer.Tokens?.ToString("N0", CultureInfo.InvariantCulture)

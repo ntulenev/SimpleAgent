@@ -44,7 +44,8 @@ internal static class Composition
                 });
                 services.AddSingleton<IOptions<WorkOptions>>(Options.Create(new WorkOptions
                 {
-                    Root = root, MaxRequests = LIMIT
+                    Root = root,
+                    MaxRequests = LIMIT
                 }));
             });
     }

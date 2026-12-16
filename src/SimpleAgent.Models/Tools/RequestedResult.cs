@@ -90,7 +90,8 @@ public static class RequestedResult
         }
         var lines = answer.ReplaceLineEndings("\n").Split(LINE_END, StringSplitOptions.TrimEntries);
         string prefix = _format.Match(question).Groups[LABEL].Value;
-        if (lines is not [var first, var leftLine, var rightLine] || !first.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+        if (lines is not [var first, var leftLine, var rightLine]
+            || !first.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
             || leftLine != a || rightLine != b)
         {
             return answer;

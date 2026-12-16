@@ -281,7 +281,10 @@ public sealed class ReviewAgentTests
 
     private static string Decision(string verdict) => System.Text.Json.JsonSerializer.Serialize(new
     {
-        id = $"review_{verdict}", status = "completed", @object = "response", model = "gpt-5.4-mini",
+        id = $"review_{verdict}",
+        status = "completed",
+        @object = "response",
+        model = "gpt-5.4-mini",
         usage = new { input_tokens = 5, output_tokens = 2, total_tokens = 7 },
         output = new[] { new { type = "message", role = "assistant", id = "msg_b", status = "completed",
             content = new[] { new { type = "output_text", annotations = Array.Empty<string>(),
@@ -300,7 +303,9 @@ public sealed class ReviewAgentTests
         {"id":"review_id","status":"completed","object":"response","model":"gpt-5.4-mini",
          "usage":{"input_tokens":5,"output_tokens":2,"total_tokens":7},
          "output":[{"type":"message","role":"assistant","id":"msg_a","status":"completed",
-         "content":[{"type":"output_text","text":"{\"verdict\":\"correct\",\"correction\":\"42\",\"reason\":\"Read the file\",\"evidence\":[{\"id\":1,\"quote\":\"42\"}]}","annotations":[]}]}]}
+         "content":[{"type":"output_text","text":"{\"verdict\":\"correct\",\"correction\":\"42\",
+        """ + """
+        \"reason\":\"Read the file\",\"evidence\":[{\"id\":1,\"quote\":\"42\"}]}","annotations":[]}]}]}
         """;
     private const string CALL = """
         {"id":"review_id","status":"completed","object":"response","model":"gpt-5.4-mini",

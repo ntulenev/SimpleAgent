@@ -37,8 +37,15 @@ internal static class TableJoinFunction
             summary += $" · {filtered} after filters";
         }
 
-        string output = TableFunctions.SerializeResult(new { result, matched, left_only = join.LeftOnly,
-            right_only = join.RightOnly, left = leftLabel, right = rightLabel });
+        string output = TableFunctions.SerializeResult(new
+        {
+            result,
+            matched,
+            left_only = join.LeftOnly,
+            right_only = join.RightOnly,
+            left = leftLabel,
+            right = rightLabel
+        });
         var execution = ToolExecution.FromTable(call, output, summary);
         return checkpoint is null ? execution : execution.WithCheckpoint(checkpoint);
     }

@@ -125,7 +125,7 @@ public sealed class EntityResolutionTests
 
     private static object ResolutionCall(string entity, bool path) => path
         ? Call("p", ToolNames.ENTITY_PATH, JsonSerializer.Serialize(new
-            { entity, via = "director", property = "place_of_birth", include_root = false }))
+        { entity, via = "director", property = "place_of_birth", include_root = false }))
         : Lookup("p", entity, "director");
 
     private static DocumentHandler ResolutionTransport() => new(url =>

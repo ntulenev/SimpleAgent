@@ -95,8 +95,13 @@ internal static class AnswerView
         document.FontSize = BODY_SIZE;
         var view = new FlowDocumentScrollViewer
         {
-            Document = document, IsSelectionEnabled = true, IsToolBarVisible = false,
-            BorderThickness = default, Padding = default, Background = Brushes.Transparent, FontSize = BODY_SIZE,
+            Document = document,
+            IsSelectionEnabled = true,
+            IsToolBarVisible = false,
+            BorderThickness = default,
+            Padding = default,
+            Background = Brushes.Transparent,
+            FontSize = BODY_SIZE,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled
         };
@@ -193,7 +198,9 @@ internal static class AnswerView
 
         var text = new Paragraph(new Run(content))
         {
-            FontFamily = _mono, FontSize = CODE_SIZE, Padding = _codePadding
+            FontFamily = _mono,
+            FontSize = CODE_SIZE,
+            Padding = _codePadding
         };
         text.SetResourceReference(TextElement.BackgroundProperty, "Hover");
         return text;

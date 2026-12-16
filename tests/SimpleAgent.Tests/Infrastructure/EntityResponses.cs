@@ -22,9 +22,13 @@ internal static class EntityResponses
 
     internal static string Claims(string property, string[] ids) => JsonSerializer.Serialize(new
     {
-        claims = new Dictionary<string, object> { [property] = ids.Select(id => new
+        claims = new Dictionary<string, object>
         {
-            rank = "normal", mainsnak = new { datavalue = new { type = "wikibase-entityid", value = new { id } } }
-        }) }
+            [property] = ids.Select(id => new
+            {
+                rank = "normal",
+                mainsnak = new { datavalue = new { type = "wikibase-entityid", value = new { id } } }
+            })
+        }
     });
 }

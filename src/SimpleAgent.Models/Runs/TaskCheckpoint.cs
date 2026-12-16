@@ -30,7 +30,8 @@ public sealed class TaskCheckpoint
 
         int index = excerpt.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
         return new($"Find '{marker}'", source, index >= 0, index < 0 ? "Marker missing from the returned excerpt."
-            : excerpt.Substring(index, Math.Min(MAX_EVIDENCE, excerpt.Length - index))) { Marker = marker };
+            : excerpt.Substring(index, Math.Min(MAX_EVIDENCE, excerpt.Length - index)))
+        { Marker = marker };
     }
 
     /// <summary>Checks that a read contains the physical bottom-right cell and records its observed value.</summary>

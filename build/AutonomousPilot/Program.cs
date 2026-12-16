@@ -179,18 +179,36 @@ internal static class Program
         var row = Score(sample, mode, run, job, meter, timer.ElapsedMilliseconds, failure, rejection, usage);
         meter.Trace?.Complete(store, new
         {
-            failure, reason = rejection?.Code, answer = run?.Answer, usage = run?.Tokens,
+            failure,
+            reason = rejection?.Code,
+            answer = run?.Answer,
+            usage = run?.Tokens,
             tools = run?.Executions.Select(e => new { e.Call.Name, e.Call.Arguments, e.Output, e.Error }),
             state = job is null ? null : new
             {
-                job.State, job.Error, job.Steps, job.Results, job.Evidence, job.PendingDraft, job.Buffered,
-                job.Repairs, job.Rejections, job.Requests, job.Tools, job.Tokens, job.MissingUsage
+                job.State,
+                job.Error,
+                job.Steps,
+                job.Results,
+                job.Evidence,
+                job.PendingDraft,
+                job.Buffered,
+                job.Repairs,
+                job.Rejections,
+                job.Requests,
+                job.Tools,
+                job.Tokens,
+                job.MissingUsage
             },
             decision = new { sample.Id, mode, meter.Calls }
         }, rescore && mode == SINGLE && run is not null
             && sample.Correct(run.Answer) && sample.Located(run.Answer, run, null)
             && sample.CalculatorVerified(run, null) is not false,
-            verifiedReread: run?.Executions.Any(read => read.Checkpoint is { Verified: false, Marker: not null }) == true);
+            verifiedReread: run?.Executions.Any(read => read.Checkpoint is
+            {
+                Verified: false,
+                Marker: not null
+            }) == true);
         if (meter.Trace is { Recording: true })
         {
             RoundJournal.Save(store, row);
@@ -213,13 +231,23 @@ internal static class Program
             || tokens is null || job is not null && (job.MissingUsage || job.Timeline.Any(r => r.Total is null));
         return JsonSerializer.Serialize(new
         {
-            sample.Id, Mode = mode, Composition.MODEL, Composition.LIMIT, meter.Calls, meter.Overlap,
+            sample.Id,
+            Mode = mode,
+            Composition.MODEL,
+            Composition.LIMIT,
+            meter.Calls,
+            meter.Overlap,
             InitialStrategy = job?.Route is { } route ? StrategyName(route.FallbackFrom ?? route.Strategy) : null,
             FinalStrategy = job?.Route is { } final ? StrategyName(final.Strategy) : null,
-            Fallback = job?.Route?.FallbackFrom is not null, RouteReason = job?.Route?.Reason,
-            Milliseconds = elapsed, Tokens = tokens, MissingUsage = missing,
-            Status = failure ?? job?.State.ToString() ?? "Completed", Answer = answer,
-            Correct = completed && sample.Correct(answer), Located = completed && sample.Located(answer, run, job),
+            Fallback = job?.Route?.FallbackFrom is not null,
+            RouteReason = job?.Route?.Reason,
+            Milliseconds = elapsed,
+            Tokens = tokens,
+            MissingUsage = missing,
+            Status = failure ?? job?.State.ToString() ?? "Completed",
+            Answer = answer,
+            Correct = completed && sample.Correct(answer),
+            Located = completed && sample.Located(answer, run, job),
             CorrectedLocally = run is not null && run.Answer != run.ResearchAnswer && run.Reviews.IsEmpty,
             RenderedLocally = job?.Evidence.Any(step => step.RenderedLocally) ?? false,
             BoundOperands = job?.Evidence.Count(step => step.Operand is not null) ?? 0,
@@ -227,9 +255,12 @@ internal static class Program
                 && !step.Facts.IsEmpty) ?? 0,
             RecoveredRows = job?.Evidence.Any(step => step.RecoveredRows) ?? false,
             CalculatorVerified = sample.CalculatorVerified(run, job),
-            Rejected = job?.Rejections ?? 0, Repairs = job?.Repairs ?? 0, Graph = job?.Graph,
+            Rejected = job?.Rejections ?? 0,
+            Repairs = job?.Repairs ?? 0,
+            Graph = job?.Graph,
             PlanIssues = job?.Timeline.Where(r => r.PlanIssue != null).Select(r => new { r.Number, r.PlanIssue }),
-            Reason = rejection?.Code ?? job?.Error, Failure = job?.Failure
+            Reason = rejection?.Code ?? job?.Error,
+            Failure = job?.Failure
         });
     }
 

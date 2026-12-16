@@ -64,7 +64,8 @@ public sealed class UnitConversion
             {
                 if (unit.Symbol != unit.Reference)
                 {
-                    string scale = unit.Divisor == 1 ? Number(unit.Scale) : $"{Number(unit.Scale)}/{Number(unit.Divisor)}";
+                    string scale = unit.Divisor == 1 ? Number(unit.Scale)
+                        : $"{Number(unit.Scale)}/{Number(unit.Divisor)}";
                     yield return unit.Zero == 0 ? $"1 {unit.Symbol} = {scale} {unit.Reference}" :
                         $"0 K = {Number(unit.Zero)} {unit.Symbol} · 1 {unit.Symbol} step = {scale} K";
                 }
@@ -96,7 +97,8 @@ public sealed class UnitConversion
         new("h", SECOND, TimeSpan.SecondsPerHour), new("d", SECOND, TimeSpan.SecondsPerDay),
         new(SQUARE_METRE, SQUARE_METRE, 1), new("km2", SQUARE_METRE, 1_000_000),
         new("ft2", SQUARE_METRE, METRES_PER_FOOT * METRES_PER_FOOT), new("ha", SQUARE_METRE, 10_000),
-        new(KM_PER_HOUR, KM_PER_HOUR, 1), new("m/s", KM_PER_HOUR, 3.6m), new("mph", KM_PER_HOUR, METRES_PER_MILE / 1000),
+        new(KM_PER_HOUR, KM_PER_HOUR, 1), new("m/s", KM_PER_HOUR, 3.6m), new("mph",
+            KM_PER_HOUR, METRES_PER_MILE / 1000),
         new(KELVIN, KELVIN, 1), new("degC", KELVIN, 1, Zero: -273.15m), new("degF", KELVIN, 5, 9, -459.67m)
     }.ToFrozenDictionary(unit => unit.Symbol, StringComparer.Ordinal);
     private readonly Unit _source;

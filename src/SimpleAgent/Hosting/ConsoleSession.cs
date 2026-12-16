@@ -62,7 +62,8 @@ internal sealed class ConsoleSession : ITaskSession
             ? await _trace.WaitAsync(() => _runner.RunAsync(task, token, externalTools))
             : await _runner.RunAsync(task, token, externalTools, clarification);
         if (command.Report is not null &&
-            !result.Executions.Any(execution => execution.Call.Name == ToolNames.WRITE_REPORT && execution.Error is null))
+            !result.Executions.Any(execution => execution.Call.Name == ToolNames.WRITE_REPORT
+                && execution.Error is null))
         {
             throw new InvalidOperationException("The run ended without exporting the requested report.");
         }

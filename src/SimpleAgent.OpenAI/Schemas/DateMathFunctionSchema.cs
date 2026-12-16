@@ -17,8 +17,14 @@ internal static class DateMathFunctionSchema
             "Use yyyy-MM-ddTHH:mm[:ss] timestamps and IANA start_zone and end_zone. For convert, end is null " +
             "and end_zone is the destination. For elapsed supply both timestamps. For a repeated local time " +
             "include an explicit ±HH:mm offset only if it is known.",
-            new { operation = new { type = "string", @enum = new[] { CONVERT, ELAPSED } }, start = text,
-                start_zone = text, end = new { type = new[] { "string", "null" } }, end_zone = text },
+            new
+            {
+                operation = new { type = "string", @enum = new[] { CONVERT, ELAPSED } },
+                start = text,
+                start_zone = text,
+                end = new { type = new[] { "string", "null" } },
+                end_zone = text
+            },
             ["operation", "start", "start_zone", "end", "end_zone"]);
     }
 

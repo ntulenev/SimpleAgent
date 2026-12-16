@@ -60,7 +60,8 @@ public sealed class SqliteWorksheetReader : IWorksheetQueryReader
                     raw.sqlite3_column_count(statement) == 0 ||
                     raw.sqlite3_bind_parameter_count(statement) != 0)
                 {
-                    throw new FormatException("Supply one read-only SELECT over the selected tables, without parameters.");
+                    throw new FormatException(
+                        "Supply one read-only SELECT over the selected tables, without parameters.");
                 }
 
                 return ReadRows(db, statement);

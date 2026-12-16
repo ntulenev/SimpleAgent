@@ -49,7 +49,8 @@ public static class RecordSelection
     /// <param name="first">First quoted amount.</param>
     /// <param name="second">Second quoted amount.</param>
     /// <param name="expected">Reported numeric answer.</param>
-    public static bool VerifiedDivision(string question, ArithmeticOperation operation, IEnumerable<Calculation> attempts,
+    public static bool VerifiedDivision(string question, ArithmeticOperation operation,
+        IEnumerable<Calculation> attempts,
         decimal first, decimal second, decimal expected)
     {
         bool reuse = ReusesSubtrahend(question);

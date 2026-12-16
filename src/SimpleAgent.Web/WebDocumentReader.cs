@@ -10,8 +10,12 @@ internal sealed class WebDocumentReader : IWebReader, IBrowserTransport, IDispos
 {
     internal WebDocumentReader(IDownloadDecoder decoder) : this(decoder, ReadResilience.Wrap(new SocketsHttpHandler
     {
-        ConnectCallback = PublicHttps.ConnectAsync, AllowAutoRedirect = false, UseCookies = false, UseProxy = false
-    })) { }
+        ConnectCallback = PublicHttps.ConnectAsync,
+        AllowAutoRedirect = false,
+        UseCookies = false,
+        UseProxy = false
+    }))
+    { }
 
     internal WebDocumentReader(IDownloadDecoder decoder, HttpMessageHandler transport)
     {
@@ -40,7 +44,8 @@ internal sealed class WebDocumentReader : IWebReader, IBrowserTransport, IDispos
     public Task<WebPageExcerpt> ReadPageAsync(Uri url, string find, CancellationToken token)
     {
         HtmlPageReader.ValidateFind(find);
-        return DownloadAsync(url, (final, response, ct) => HtmlPageReader.ReadAsync(final, response.Content, find, ct), token);
+        return DownloadAsync(url, (final, response, ct) => HtmlPageReader.ReadAsync(final,
+            response.Content, find, ct), token);
     }
 
     /// <inheritdoc/>
@@ -75,10 +80,12 @@ internal sealed class WebDocumentReader : IWebReader, IBrowserTransport, IDispos
             }
 
             using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token);
-            if (response.StatusCode is HttpStatusCode.MovedPermanently or HttpStatusCode.Found or HttpStatusCode.SeeOther
+            if (response.StatusCode is HttpStatusCode.MovedPermanently or HttpStatusCode.Found
+                or HttpStatusCode.SeeOther
                 or HttpStatusCode.TemporaryRedirect or HttpStatusCode.PermanentRedirect)
             {
-                var location = response.Headers.Location ?? throw new InvalidDataException("Missing redirect location.");
+                var location = response.Headers.Location ?? throw new InvalidDataException(
+                    "Missing redirect location.");
                 url = new UriBuilder(new Uri(url, location)) { Fragment = string.Empty }.Uri;
                 continue;
             }

@@ -80,7 +80,9 @@ internal static class WidgetParser
     };
     private static readonly JsonSerializerOptions _json = new()
     {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase, MaxDepth = 5, AllowDuplicateProperties = false,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        MaxDepth = 5,
+        AllowDuplicateProperties = false,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
     };
 }

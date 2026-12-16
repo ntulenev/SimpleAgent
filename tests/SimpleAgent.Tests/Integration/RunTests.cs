@@ -74,7 +74,8 @@ public sealed class RunTests
             Assert.Equal("Use the file.", first.GetProperty("input").GetString());
             Assert.False(first.TryGetProperty("previous_response_id", out _));
             var tools = first.GetProperty("tools").EnumerateArray().ToArray();
-            Assert.Equal(["calculator", "read_file", "unit_convert", "date_math"], tools.Select(t => t.GetProperty("name").GetString()));
+            Assert.Equal(["calculator", "read_file", "unit_convert", "date_math"],
+                tools.Select(t => t.GetProperty("name").GetString()));
             Assert.True(first.GetProperty("stream").GetBoolean());
             Assert.Equal("first", transport.Requests[1].GetProperty("previous_response_id").GetString());
             var outputs = transport.Requests[1].GetProperty("input");
@@ -246,7 +247,8 @@ public sealed class RunTests
             default);
 
         var schemas = transport.Requests[0].GetProperty("tools").EnumerateArray().ToArray();
-        Assert.Equal(["calculator", "table_list", "table_read", "table_query", "table_compare", "table_join", "data_query", "unit_convert", "date_math"],
+        Assert.Equal(["calculator", "table_list", "table_read", "table_query",
+            "table_compare", "table_join", "data_query", "unit_convert", "date_math"],
             schemas.Select(schema => schema.GetProperty("name").GetString()));
         Assert.All(schemas, schema => Assert.True(schema.GetProperty("strict").GetBoolean()));
         var outputs = transport.Requests[1].GetProperty("input").EnumerateArray().ToArray();
@@ -324,7 +326,8 @@ public sealed class RunTests
 
         var first = handler.Requests[0];
         Assert.Equal("Compare orders.", first.GetProperty("input").GetString());
-        Assert.Equal(["calculator", "inspect_image", "ocr_read", "unit_convert", "date_math"], first.GetProperty("tools").EnumerateArray()
+        Assert.Equal(["calculator", "inspect_image", "ocr_read", "unit_convert",
+            "date_math"], first.GetProperty("tools").EnumerateArray()
             .Select(tool => tool.GetProperty("name").GetString()));
         var results = handler.Requests[1].GetProperty("input");
         Assert.Equal("a", results[0].GetProperty("call_id").GetString());
@@ -340,7 +343,8 @@ public sealed class RunTests
         Assert.Equal(SkiaSharp.SKEncodedImageFormat.Jpeg, codec.EncodedFormat);
         Assert.Equal((400, 250), (codec.Info.Width, codec.Info.Height));
         Assert.Contains("already supplied", results[1].GetProperty("output").GetString());
-        Assert.Contains("already supplied", handler.Requests[2].GetProperty("input")[0].GetProperty("output").GetString());
+        Assert.Contains("already supplied",
+            handler.Requests[2].GetProperty("input")[0].GetProperty("output").GetString());
         Assert.Contains("19 − 12 = 7", session.Output.ToString());
         Assert.DoesNotContain("base64", session.Output.ToString());
     }
@@ -415,7 +419,8 @@ public sealed class RunTests
             "--no-web"]), default);
 
         var first = handler.Requests[0];
-        Assert.Equal(["calculator", "pdf_search", "pdf_read_page", "evidence_find", "unit_convert", "date_math"], first.GetProperty("tools").EnumerateArray()
+        Assert.Equal(["calculator", "pdf_search", "pdf_read_page", "evidence_find",
+            "unit_convert", "date_math"], first.GetProperty("tools").EnumerateArray()
             .Select(tool => tool.GetProperty("name").GetString()));
         Assert.Equal("Confirm the start time.", first.GetProperty("input").GetString());
         string search = handler.Requests[1].GetProperty("input")[0].GetProperty("output").GetString()!;
@@ -484,7 +489,8 @@ public sealed class RunTests
             Assert.Equal(["markdown"], schema.GetProperty("parameters").GetProperty("required").EnumerateArray()
                 .Select(p => p.GetString()));
             Assert.DoesNotContain(directory, handler.Requests[0].ToString());
-            Assert.Contains("Saved trip.md", handler.Requests[1].GetProperty("input")[0].GetProperty("output").GetString());
+            Assert.Contains("Saved trip.md",
+                handler.Requests[1].GetProperty("input")[0].GetProperty("output").GetString());
             Assert.Contains("6 UTF-8 bytes", session.Output.ToString());
             Assert.Throws<IOException>(() => Command.Parse(["ask", "Again.", "--out", path]));
         }
