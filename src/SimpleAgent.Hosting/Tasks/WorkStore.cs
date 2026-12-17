@@ -4,27 +4,24 @@ using Microsoft.Extensions.Options;
 namespace SimpleAgent.Hosting;
 
 /// <summary>Applies user actions and recovers interrupted tasks when presenting saved state.</summary>
-internal sealed class WorkStore : IWorkStore, IWorkDispatchSource
+internal sealed class WorkStore : IWorkStore
 {
     /// <summary>Coordinates task actions without opening the task database.</summary>
     /// <param name="options">Worker reservation limits.</param>
     /// <param name="repository">Committed snapshots.</param>
     /// <param name="lease">Exclusive execution rights.</param>
     /// <param name="scheduler">Future triggers.</param>
-    /// <param name="dispatcher">Run selection and quota settlement.</param>
     public WorkStore(IOptions<WorkOptions> options, IWorkRepository repository, IWorkLease lease,
-        IWorkScheduler scheduler, IWorkDispatcher dispatcher)
+        IWorkScheduler scheduler)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(lease);
         ArgumentNullException.ThrowIfNull(scheduler);
-        ArgumentNullException.ThrowIfNull(dispatcher);
         _limits = options.Value;
         _repository = repository;
         _lease = lease;
         _scheduler = scheduler;
-        _dispatcher = dispatcher;
     }
 
     /// <inheritdoc/>
@@ -205,12 +202,10 @@ internal sealed class WorkStore : IWorkStore, IWorkDispatchSource
     /// <inheritdoc/>
     public void Unschedule(string name) => _scheduler.Unschedule(name);
 
-    IWorkDispatcher IWorkDispatchSource.Dispatcher => _dispatcher;
 
     private const string EXPIRED = "The approval is no longer pending.";
     private readonly WorkOptions _limits;
     private readonly IWorkRepository _repository;
     private readonly IWorkLease _lease;
     private readonly IWorkScheduler _scheduler;
-    private readonly IWorkDispatcher _dispatcher;
 }

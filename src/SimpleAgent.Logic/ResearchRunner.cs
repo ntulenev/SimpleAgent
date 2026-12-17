@@ -25,6 +25,24 @@ public abstract class ResearchRunner : IAgentRunner
     protected ResearchRunner(IModelClient client, ILocalTools tools, IRunObserver observer,
         IOptions<RunOptions> options, ILogger logger, ISkillLoader skills, IReviewAgent? reviewer = null,
         IRunJournal? journal = null)
+        : this(client, tools, observer, options, logger, RunToolDispatcherFactory.Default, skills, reviewer, journal)
+    {
+    }
+
+    /// <summary>Connects a hosted run to its selected skill source and optional run modes.</summary>
+    /// <param name="client">The model provider.</param>
+    /// <param name="tools">The local function dispatcher.</param>
+    /// <param name="observer">The lifecycle observer.</param>
+    /// <param name="options">The validated run limits.</param>
+    /// <param name="logger">The run diagnostics logger.</param>
+    /// <param name="skills">Reads explicitly selected instructions.</param>
+    /// <param name="dispatchers">Creates isolated tool dispatchers.</param>
+    /// <param name="reviewer">The reviewer when team mode is active.</param>
+    /// <param name="journal">The journal when checkpoints are enabled.</param>
+    protected ResearchRunner(IModelClient client, ILocalTools tools, IRunObserver observer,
+        IOptions<RunOptions> options, ILogger logger, IRunToolDispatcherFactory dispatchers,
+        ISkillLoader skills, IReviewAgent? reviewer = null,
+        IRunJournal? journal = null)
     {
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(client);
@@ -32,11 +50,13 @@ public abstract class ResearchRunner : IAgentRunner
         ArgumentNullException.ThrowIfNull(observer);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(skills);
+        ArgumentNullException.ThrowIfNull(dispatchers);
         if (!options.Value.IsValid)
         {
             throw new ArgumentOutOfRangeException(nameof(options), "Invalid model turn budget.");
         }
 
+        _dispatchers = dispatchers;
         _skills = skills;
         _reviewer = reviewer;
         _journal = journal;
@@ -100,7 +120,7 @@ public abstract class ResearchRunner : IAgentRunner
         {
             await _journal.OpenAsync(task, token);
         }
-        IRunToolDispatcher dispatcher = new RunToolDispatcher(_tools, externalTools, clarification);
+        var dispatcher = _dispatchers.Create(_tools, externalTools, clarification);
         await using var run = new RunContext(task, _client, _observer, _tools, dispatcher,
             workerTurns, _maxTokens, _maxExternalTools, _policies, _journal);
         try
@@ -254,6 +274,7 @@ public abstract class ResearchRunner : IAgentRunner
 
     private const string AGENT_NAME = "SimpleAgent";
     private readonly IModelClient _client;
+    private readonly IRunToolDispatcherFactory _dispatchers;
     private readonly ILocalTools _tools;
     private readonly IRunObserver _observer;
     private readonly IReviewAgent? _reviewer;

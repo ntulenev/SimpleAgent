@@ -3,6 +3,16 @@ namespace SimpleAgent.Hosting;
 /// <summary>Runs a saved research plan with a fresh harness session for each pending step.</summary>
 public interface IWorkEngine
 {
+    /// <summary>Claims a compatible scheduled task. Engines without scheduling return no work.</summary>
+    /// <param name="now">The UTC dispatch time.</param>
+    /// <param name="token">Cancels the account check before a claim.</param>
+    ValueTask<WorkItem?> ClaimAsync(DateTimeOffset now, CancellationToken token) =>
+        ValueTask.FromResult<WorkItem?>(null);
+
+    /// <summary>Settles a reservation issued by this engine after execution.</summary>
+    /// <param name="result">The final stored task state.</param>
+    void Settle(WorkItem result) => throw new NotSupportedException("This engine does not issue reservations.");
+
     internal ValueTask<ScheduleTarget?> ScheduleTargetAsync(DateTimeOffset now, CancellationToken token) =>
         ValueTask.FromResult<ScheduleTarget?>(null);
 

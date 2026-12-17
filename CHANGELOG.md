@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.3.0** Inject per-run factories and make the execution engine own schedule claims.
+
 **v4.2.1** Move progress contracts to Abstractions and enforce desktop dependencies.
 
 **v4.2.0** Publish task results through a shared Markdown exporter.

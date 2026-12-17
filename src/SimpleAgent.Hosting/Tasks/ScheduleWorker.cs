@@ -12,31 +12,22 @@ public sealed class ScheduleWorker : BackgroundService
     /// <param name="logger">Worker diagnostics without task contents.</param>
     /// <param name="clock">UTC dispatch clock.</param>
     public ScheduleWorker(IWorkStore store, IWorkEngine engine, ILogger<ScheduleWorker> logger, TimeProvider clock)
-        : this(store, engine, logger, clock, ResolveDispatcher(store), null)
+        : this(store, engine, logger, clock, null)
     {
     }
 
     internal ScheduleWorker(IWorkStore store, IWorkEngine engine, ILogger<ScheduleWorker> logger,
-        TimeProvider clock, IWorkDispatcher dispatcher, IScheduleObserver? observer)
+        TimeProvider clock, IScheduleObserver? observer)
     {
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(clock);
-        ArgumentNullException.ThrowIfNull(dispatcher);
         _logger = logger;
         _store = store;
         _engine = engine;
         _clock = clock;
-        _dispatcher = dispatcher;
         _observer = observer;
-    }
-
-    private static IWorkDispatcher ResolveDispatcher(IWorkStore store)
-    {
-        ArgumentNullException.ThrowIfNull(store);
-        return (store as IWorkDispatchSource)?.Dispatcher
-            ?? throw new ArgumentException("The store has no dispatch queue.", nameof(store));
     }
 
     private void Notify(Action<IScheduleObserver> send)
@@ -82,9 +73,7 @@ public sealed class ScheduleWorker : BackgroundService
     {
         token.ThrowIfCancellationRequested();
         var now = _clock.GetUtcNow();
-        var target = await _engine.ScheduleTargetAsync(now, token);
-        token.ThrowIfCancellationRequested();
-        var job = target is null ? null : _dispatcher.Take(now, target);
+        var job = await _engine.ClaimAsync(now, token);
         if (job is null)
         {
             return false;
@@ -103,7 +92,7 @@ public sealed class ScheduleWorker : BackgroundService
         finally
         {
             var result = _store.Get(job.Name);
-            _dispatcher.Settle(result);
+            _engine.Settle(result);
             Notify(observer => observer.Finished(job.Name, result.State, result.Requests));
         }
         return true;
@@ -111,7 +100,6 @@ public sealed class ScheduleWorker : BackgroundService
 
     private static readonly TimeSpan _poll = TimeSpan.FromSeconds(15);
     private readonly ILogger<ScheduleWorker> _logger;
-    private readonly IWorkDispatcher _dispatcher;
     private readonly IWorkStore _store;
     private readonly IWorkEngine _engine;
     private readonly IScheduleObserver? _observer;

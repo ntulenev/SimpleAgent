@@ -6,8 +6,9 @@ using SimpleAgent.Models.Turns;
 namespace SimpleAgent.Logic;
 
 /// <summary>Dispatches operations for one run and consumes its clarification channel.</summary>
-internal interface IRunToolDispatcher
+public interface IRunToolDispatcher
 {
+    /// <summary>Gets whether interactive clarification is available.</summary>
     bool CanClarify { get; }
 
     /// <summary>Executes a function exposed for the current model turn.</summary>

@@ -1,9 +1,6 @@
-using Microsoft.Extensions.AI;
-using Microsoft.Extensions.Options;
 using SimpleAgent.Logic;
 using SimpleAgent.Models.Documents;
 using SimpleAgent.Models.Runs;
-using SimpleAgent.OpenAI;
 
 namespace SimpleAgent.Hosting;
 
@@ -12,16 +9,13 @@ internal sealed class WorkPipeline : IWorkPipeline
 {
     /// <summary>Connects step execution and the planner used for validation retries.</summary>
     /// <param name="steps">Isolated worker for individual steps.</param>
-    /// <param name="provider">Shared model connection.</param>
-    /// <param name="model">Original planning settings.</param>
-    public WorkPipeline(IWorkStepRunner steps, IChatClient provider, IOptions<OpenAiOptions> model)
+    /// <param name="planning">Creates an isolated client for each planning request.</param>
+    public WorkPipeline(IWorkStepRunner steps, IPlanningClientFactory planning)
     {
         ArgumentNullException.ThrowIfNull(steps);
-        ArgumentNullException.ThrowIfNull(provider);
-        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(planning);
+        _planning = planning;
         _steps = steps;
-        _provider = provider;
-        _model = model;
     }
 
     /// <inheritdoc/>
@@ -146,7 +140,7 @@ internal sealed class WorkPipeline : IWorkPipeline
         work.Save(WorkTransitions.Reject(item, draft, decision), boundary: true);
         if (decision.Action == WorkAction.Replan && work.Item.Active)
         {
-            using var planner = new PlanningChatClient(_provider, _model);
+            using var planner = _planning.Create();
             var revised = await WorkTelemetry.MeasureAsync("replan",
                 () => WorkPlanner.PlanAsync(planner, work, token));
             work.Save(work.Item with
@@ -160,6 +154,5 @@ internal sealed class WorkPipeline : IWorkPipeline
     }
 
     private readonly IWorkStepRunner _steps;
-    private readonly IChatClient _provider;
-    private readonly IOptions<OpenAiOptions> _model;
+    private readonly IPlanningClientFactory _planning;
 }

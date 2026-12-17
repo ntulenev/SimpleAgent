@@ -140,8 +140,8 @@ public sealed class WorkTests : WorkTestBase
         Assert.Empty(typeof(IWorkStore).GetMethods(System.Reflection.BindingFlags.NonPublic
             | System.Reflection.BindingFlags.Instance));
         using var host = Build(new ScriptedHandler());
-        var source = Assert.IsAssignableFrom<IWorkDispatchSource>(host.Services.GetRequiredService<IWorkStore>());
-        Assert.Same(host.Services.GetRequiredService<IWorkDispatcher>(), source.Dispatcher);
+        var store = host.Services.GetRequiredService<IWorkStore>();
+        Assert.DoesNotContain(store.GetType().GetInterfaces(), contract => !contract.IsPublic);
     }
 
     [Fact]
