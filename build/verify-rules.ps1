@@ -1781,6 +1781,57 @@ internal static class Protocol
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # Audit410 17 - Guard filesystem work and wrapped results
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Reads a saved value and wraps a result.</summary>
+internal sealed class Provider
+{
+    /// <summary>Reads a file.</summary>
+    /// <param name="path">Input path.</param>
+    public string Read(string path) => File.ReadAllText(path);
+
+    /// <summary>Returns the supplied value.</summary>
+    /// <param name="value">Input value.</param>
+    public Task<string> WrapAsync(string value) => Task.FromResult(value);
+
+    /// <summary>Ensures a directory exists before returning the requested name.</summary>
+    /// <param name="name">Input name.</param>
+    public string Prepare(string name)
+    {
+        Directory.CreateDirectory("cache");
+        ArgumentNullException.ThrowIfNull(name);
+        return name;
+    }
+}
+'@
+    Invoke-Probe $false @('SAG012') -Counts @{ SAG012 = 3 }
+    Invoke-Probe $true @()
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Reads a saved value and wraps a result.</summary>
+internal sealed class Provider
+{
+    /// <summary>Reads a file.</summary>
+    /// <param name="path">Input path.</param>
+    public string Read(string path) => File.ReadAllText(path ?? throw new ArgumentNullException(nameof(path)));
+
+    /// <summary>Returns the supplied value.</summary>
+    /// <param name="value">Input value.</param>
+    public Task<string> WrapAsync(string value) => Task.FromResult(
+        value ?? throw new ArgumentNullException(nameof(value)));
+
+    /// <summary>Ensures a directory exists before returning the requested name.</summary>
+    /// <param name="name">Input name.</param>
+    public string Prepare(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        Directory.CreateDirectory("cache");
+        return name;
+    }
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

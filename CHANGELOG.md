@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.12.6** Enforce guards before filesystem work and wrapped returns with SAG012.
+
 **v4.12.5** Separate interruption status from display text and name Codex RPC methods.
 
 **v4.12.4** Isolate standalone skill and result export factories.
