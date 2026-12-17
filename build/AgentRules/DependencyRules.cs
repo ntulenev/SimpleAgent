@@ -43,8 +43,7 @@ internal static class DependencyRules
         var call = (IInvocationOperation)context.Operation;
         var method = call.TargetMethod;
         if (!method.Name.StartsWith("Get", StringComparison.Ordinal) || !IsServiceOperation(method)
-            || RequestedType(context, method.TypeArguments.FirstOrDefault(), call.Arguments) is not { } service
-            || !IsOptions(service)
+            || !RequestedTypes(context, method.TypeArguments.FirstOrDefault(), call.Arguments).Any(IsOptions)
             || IsComposition(context.Options, context.ContainingSymbol, call.Syntax.SyntaxTree))
         {
             return;
@@ -76,7 +75,7 @@ internal static class DependencyRules
 
         var generic = method.TypeArguments.FirstOrDefault();
         if (method.Name is "GetService" or "GetKeyedService"
-            && RequestedType(context, generic, call.Arguments) is { } service && IsLogger(service))
+            && RequestedTypes(context, generic, call.Arguments).Any(IsLogger))
         {
             context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.Logger, call.Syntax.GetLocation()));
         }
@@ -99,29 +98,23 @@ internal static class DependencyRules
             || method.ContainingType.ToDisplayString() == "System.IServiceProvider";
     }
 
-    private static ITypeSymbol? RequestedType(OperationAnalysisContext context, ITypeSymbol? generic,
+    private static IEnumerable<ITypeSymbol> RequestedTypes(OperationAnalysisContext context, ITypeSymbol? generic,
         IEnumerable<IArgumentOperation> arguments)
     {
         if (generic is not null)
         {
-            return generic;
+            return [generic];
         }
         var value = arguments.FirstOrDefault(a => a.Parameter?.Name == "serviceType")?.Value;
-        var seen = new HashSet<ILocalSymbol>(SymbolEqualityComparer.Default);
-        while (value is ILocalReferenceOperation local && seen.Add(local.Local)
-            && local.Local.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(context.CancellationToken)
-                is VariableDeclaratorSyntax { Initializer.Value: { } initializer })
-        {
-            var model = context.Compilation.GetSemanticModel(initializer.SyntaxTree);
-            value = model.GetOperation(initializer, context.CancellationToken);
-        }
-        return (value as ITypeOfOperation)?.TypeOperand;
+        return value is null ? [] : ReachingValues.Of(context, value).OfType<ITypeOfOperation>()
+            .Select(operation => operation.TypeOperand).OfType<ITypeSymbol>();
     }
 
     private static void CheckServiceType(OperationAnalysisContext context, ITypeSymbol? generic,
         IEnumerable<IArgumentOperation> arguments)
     {
-        var service = RequestedType(context, generic, arguments);
+        var service = RequestedTypes(context, generic, arguments)
+            .FirstOrDefault(type => type.TypeKind is TypeKind.Class or TypeKind.Struct);
         if (service is { TypeKind: TypeKind.Class or TypeKind.Struct })
         {
             context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.InterfaceService,
@@ -150,7 +143,8 @@ internal static class DependencyRules
         }
 
         if (value.ConstantValue is { HasValue: true, Value: null }
-            || logger && !tests && argument.Parent is IObjectCreationOperation && !IsResolvedLogger(value))
+            || logger && !tests && argument.Parent is IObjectCreationOperation
+                && !ReachingValues.Of(context, value).All(IsResolvedLogger))
         {
             var rule = logger ? AgentRulesAnalyzer.Logger : AgentRulesAnalyzer.Configuration;
             context.ReportDiagnostic(Diagnostic.Create(rule, argument.Syntax.GetLocation()));
@@ -159,13 +153,6 @@ internal static class DependencyRules
 
     private static bool IsResolvedLogger(IOperation value)
     {
-        if (value is ILocalReferenceOperation local && local.Local.DeclaringSyntaxReferences.FirstOrDefault()
-            ?.GetSyntax() is VariableDeclaratorSyntax { Initializer.Value: { } initializer })
-        {
-            return value.SemanticModel?.GetSymbolInfo(initializer).Symbol is IMethodSymbol method
-                && IsRequiredService(method);
-        }
-
         return value is IInvocationOperation invocation && IsRequiredService(invocation.TargetMethod);
     }
 
