@@ -149,9 +149,7 @@ internal static class ParameterFlow
                 || call.TargetMethod.Name.StartsWith("Create", StringComparison.Ordinal)
                 || call.TargetMethod.Name.StartsWith("Write", StringComparison.Ordinal)
                 || call.TargetMethod.Name.StartsWith("Append", StringComparison.Ordinal),
-        IObjectCreationOperation creation when creation.Constructor?.Parameters.FirstOrDefault()?.Type.SpecialType
-            == SpecialType.System_String => creation.Type?.ToDisplayString() is "System.IO.FileStream"
-                or "System.IO.StreamReader" or "System.IO.StreamWriter",
+        IObjectCreationOperation creation => InfrastructureRules.OpensPath(creation),
         _ => false
     };
 
