@@ -173,7 +173,7 @@ internal sealed record WorkCommand(string Action, string Name, string[] Values)
         }
         if (Action == "export")
         {
-            item.Export(Values.Single());
+            services.GetRequiredService<IWorkResultExporter>().Export(item, Values.Single());
         }
         Print(item);
         Console.WriteLine(RunTrace.Clean(item.Goal));

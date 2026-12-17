@@ -17,7 +17,8 @@ public sealed class TasksTests : IDisposable
         var store = storeServices.GetRequiredService<IWorkStore>();
         var repository = storeServices.GetRequiredService<IWorkRepository>();
         repository.Create(Example());
-        var panel = new TasksViewModel(store, Catalog, (_, _) => throw new InvalidOperationException());
+        var panel = new TasksViewModel(store, Catalog,
+            storeServices.GetRequiredService<IWorkResultExporter>(), (_, _) => throw new InvalidOperationException());
         Assert.True(panel.Creating);
         panel.Selected = Assert.Single(panel.Items);
         Assert.Equal(0.5, panel.Progress);
@@ -53,7 +54,8 @@ public sealed class TasksTests : IDisposable
         var repository = storeServices.GetRequiredService<IWorkRepository>();
         repository.Create(Example() with { State = WorkState.Completed, Results = ["Receipt", "Final"] });
         string path = Path.Combine(_root.FullName, "answer.md");
-        var panel = new TasksViewModel(store, Catalog, (_, _) =>
+        var panel = new TasksViewModel(store, Catalog,
+            storeServices.GetRequiredService<IWorkResultExporter>(), (_, _) =>
             throw new InvalidOperationException())
         { PickOutput = () => path };
         panel.Selected = Assert.Single(panel.Items);
@@ -82,6 +84,7 @@ public sealed class TasksTests : IDisposable
         var worker = new WaitingWorker();
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
         builder.Services.AddSingleton(store);
+        builder.Services.AddSingleton(storeServices.GetRequiredService<IWorkResultExporter>());
         builder.Services.AddSingleton<IWorkEngine>(worker);
         var desk = new TaskDesk(Catalog, _ => builder.Build());
         await desk.StartAsync(default);
@@ -110,7 +113,8 @@ public sealed class TasksTests : IDisposable
             PendingDraft = new WorkDraft("Draft", new WorkEvidence { Step = 2, Questions = ["Which year?"] },
                 "Input")
         });
-        var panel = new TasksViewModel(store, Catalog, (_, _) => throw new InvalidOperationException());
+        var panel = new TasksViewModel(store, Catalog,
+            storeServices.GetRequiredService<IWorkResultExporter>(), (_, _) => throw new InvalidOperationException());
         panel.Selected = Assert.Single(panel.Items);
         Assert.False(panel.Resume.CanExecute(null));
         Assert.False(panel.Answer.CanExecute(null));
@@ -143,7 +147,8 @@ public sealed class TasksTests : IDisposable
                 new WorkEvidence { Step = 2, Claims = [new WorkClaim("Total 6", "6", "S1.1")] }
             ]
         });
-        var panel = new TasksViewModel(store, Catalog, (_, _) => throw new InvalidOperationException());
+        var panel = new TasksViewModel(store, Catalog,
+            storeServices.GetRequiredService<IWorkResultExporter>(), (_, _) => throw new InvalidOperationException());
         panel.Selected = Assert.Single(panel.Items);
         Assert.True(panel.ShowOverview);
         panel.Section = "Findings";
@@ -172,7 +177,8 @@ public sealed class TasksTests : IDisposable
         var store = storeServices.GetRequiredService<IWorkStore>();
         var repository = storeServices.GetRequiredService<IWorkRepository>();
         repository.Create(Example() with { Results = [], Requests = 1, Tokens = 23 });
-        var panel = new TasksViewModel(store, Catalog, (_, _) => throw new InvalidOperationException());
+        var panel = new TasksViewModel(store, Catalog,
+            storeServices.GetRequiredService<IWorkResultExporter>(), (_, _) => throw new InvalidOperationException());
         panel.Selected = Assert.Single(panel.Items);
         var board = panel.Board;
         board.Page = "Automations";
@@ -207,7 +213,8 @@ public sealed class TasksTests : IDisposable
         using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
             .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
         var store = storeServices.GetRequiredService<IWorkStore>();
-        var panel = new TasksViewModel(store, Catalog, (_, _) => throw new InvalidOperationException())
+        var panel = new TasksViewModel(store, Catalog,
+            storeServices.GetRequiredService<IWorkResultExporter>(), (_, _) => throw new InvalidOperationException())
         {
             Parallel = true,
             Web = true,
@@ -245,7 +252,8 @@ public sealed class TasksTests : IDisposable
             Validate = true,
             Route = new WorkRoute(WorkStrategy.CheckedSequential, "One worker.")
         });
-        var panel = new TasksViewModel(store, Catalog, (_, _) => throw new InvalidOperationException());
+        var panel = new TasksViewModel(store, Catalog,
+            storeServices.GetRequiredService<IWorkResultExporter>(), (_, _) => throw new InvalidOperationException());
         panel.Selected = Assert.Single(panel.Items);
         Assert.True(panel.Adaptive);
         Assert.Contains("Checked sequential", panel.RouteDescription);

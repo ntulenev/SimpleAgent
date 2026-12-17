@@ -238,6 +238,7 @@ public static class AgentHost
         services.AddSingleton<IWorkLease, WorkLease>();
         services.AddSingleton<IWorkScheduler, WorkScheduler>();
         services.AddSingleton<IWorkDispatcher, WorkDispatcher>();
+        services.AddSingleton<IWorkResultExporter>(WorkResultExporter.Default);
         return services.AddSingleton<IWorkStore, WorkStore>();
     }
 

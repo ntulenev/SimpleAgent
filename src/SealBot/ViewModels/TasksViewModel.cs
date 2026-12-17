@@ -7,12 +7,14 @@ namespace SealBot;
 /// <summary>Controls saved research tasks independently of the current desktop chat.</summary>
 internal sealed class TasksViewModel : INotifyPropertyChanged
 {
-    internal TasksViewModel(IWorkStore store, ILibraryCatalog libraries,
+    internal TasksViewModel(IWorkStore store, ILibraryCatalog libraries, IWorkResultExporter exporter,
         Func<Func<IWorkEngine, Task<WorkItem>>, CancellationToken, Task<WorkItem>> schedule)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(libraries);
         ArgumentNullException.ThrowIfNull(schedule);
+        ArgumentNullException.ThrowIfNull(exporter);
+        _exporter = exporter;
         _store = store;
         Libraries = libraries;
         Board = new DashboardModel(store, this);
@@ -123,7 +125,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
     {
         if (PickOutput?.Invoke() is { } path)
         {
-            _item!.Export(path);
+            _exporter.Export(_item!, path);
             Message = $"Saved {Path.GetFileName(path)}";
         }
     }
@@ -472,6 +474,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
 
     internal ILibraryCatalog Libraries { get; }
 
+    private readonly IWorkResultExporter _exporter;
     private readonly IWorkStore _store;
     private readonly Func<Func<IWorkEngine, Task<WorkItem>>, CancellationToken, Task<WorkItem>> _schedule;
     private bool _adaptive;

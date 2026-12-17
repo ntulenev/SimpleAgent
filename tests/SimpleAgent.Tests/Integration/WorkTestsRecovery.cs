@@ -19,6 +19,30 @@ namespace SimpleAgent.Tests;
 public sealed class WorkTestsRecovery : WorkTestBase
 {
     [Fact]
+    public void ExportPublishesOnlyTheFinalResultAndNeverReplacesIt()
+    {
+        using var services = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
+        var exporter = services.GetRequiredService<IWorkResultExporter>();
+        var task = new WorkItem
+        {
+            Name = "publish",
+            Goal = "Run",
+            Model = "m",
+            Provider = "local",
+            Limits = new(),
+            State = WorkState.Completed,
+            Steps = ["Read", "Answer"],
+            Results = ["private", "done"]
+        };
+        string path = Path.Combine(_root.FullName, "answer.md");
+        exporter.Export(task, path);
+        Assert.Throws<IOException>(() => task.Export(path));
+        Assert.Equal("done", File.ReadAllText(path));
+        Assert.Single(Directory.GetFiles(_root.FullName, "*"));
+    }
+
+    [Fact]
     public async Task PlanEditsRequireTheDisplayedRevisionAsync()
     {
         using var host = Build(new ScriptedHandler(PLAN));
