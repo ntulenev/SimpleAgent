@@ -66,6 +66,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         Active = null;
         _origin = null;
         Count = 0;
+        ExpectsLibrary = false;
         Items = [];
         Selected = null;
         Visible = false;
@@ -80,6 +81,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         await _open(chat);
         Active = chat?.Header;
         Count = chat?.Turns.Length ?? 0;
+        ExpectsLibrary = chat?.DraftTurn?.Settings?.Library is not null;
         Temporary = temporary;
         Visible = false;
         Notify();
@@ -305,6 +307,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
     internal event Func<string, bool>? Confirm;
     internal event Func<string?>? ExportPath;
+    internal bool ExpectsLibrary { get; private set; }
     internal int Count { get; private set; }
     internal ChatHeader? Active { get; private set; }
     public bool Working { get; private set; }

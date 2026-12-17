@@ -28,6 +28,8 @@
                 </StackPanel.Resources>
                 <Button Content="Edit question" ToolTip="Revise the original question in a new branch"
                         Command="{Binding DataContext.EditQuestion, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                <Button Content="Regenerate" ToolTip="Ask the current model again in a new branch"
+                        Command="{Binding DataContext.Regenerate, RelativeSource={RelativeSource AncestorType=Window}}"/>
                 <Button Content="Branch" ToolTip="Continue in a new chat from this answer"
                         Command="{Binding DataContext.Branch, RelativeSource={RelativeSource AncestorType=Window}}"/>
             </StackPanel>

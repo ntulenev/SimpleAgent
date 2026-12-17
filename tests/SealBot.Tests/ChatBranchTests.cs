@@ -122,6 +122,78 @@ public sealed class ChatBranchTests : IDisposable
         Assert.Empty(store.List(owner, false, ""));
     }
 
+    [Fact]
+    public async Task RegenerationRequiresConfirmationAndPreservesBothAnswersAsync()
+    {
+        var session = new ChatFixture();
+        var owner = session.ApiIdentity;
+        var store = ChatArchive.Open(_root.FullName);
+        var original = Seed(store, owner);
+        await using var model = session.CreateModel(new DesktopFixture(), store, _root.FullName);
+        await OpenAsync(model);
+        var last = Answers(model).Last();
+        bool approved = false;
+        model.History.Confirm += _ => approved;
+        model.Draft = "Unsent";
+        await model.Regenerate.ExecuteAsync(last);
+        Assert.Equal("Unsent", model.Draft);
+        Assert.Empty(session.Requests);
+        approved = true;
+        await model.Regenerate.ExecuteAsync(last);
+        Assert.Equal("Later", Assert.Single(session.Requests).Text);
+        Assert.Contains("Earlier", session.Restored);
+        Assert.DoesNotContain("Last", session.Restored);
+        Assert.Equal("Last", store.Read(owner, original).Turns[^1].Answer);
+        Assert.Equal("Done", store.Read(owner, model.History.Active!).Turns[^1].Answer);
+        Assert.Equal(2, store.List(owner, false, "").Length);
+        await model.Regenerate.ExecuteAsync(last);
+        Assert.Single(session.Requests);
+    }
+
+    [Fact]
+    public async Task MissingLibraryLeavesRegenerationAsAnUnsentDraftAsync()
+    {
+        var session = new ChatFixture();
+        var store = ChatArchive.Open(_root.FullName);
+        var owner = session.ApiIdentity;
+        var original = store.Append(owner, null, new ChatExchange("Review", "Original", [], owner.Model)
+        {
+            Settings = new ChatSettings(ResearchMode.Single, "Policy", "unavailable", [])
+        });
+        var desktop = new DesktopFixture
+        {
+            Libraries = new LibraryCatalog(Path.Combine(_root.FullName, "empty.json"))
+        };
+        await using var model = session.CreateModel(desktop, store, _root.FullName);
+        await OpenAsync(model);
+        model.History.Confirm += _ => true;
+        await model.Regenerate.ExecuteAsync(Answers(model).Single());
+        Assert.Empty(session.Requests);
+        Assert.Equal("Review", model.Draft);
+        Assert.Equal(original, Assert.Single(store.List(owner, false, "")));
+    }
+
+    [Fact]
+    public async Task StoppingRegenerationLeavesTheSourceAndNoPartialCopyAsync()
+    {
+        var session = new ChatFixture { Clarify = true };
+        var store = ChatArchive.Open(_root.FullName);
+        var owner = session.ApiIdentity;
+        var original = Seed(store, owner);
+        await using var model = session.CreateModel(new DesktopFixture(), store, _root.FullName);
+        await OpenAsync(model);
+        model.History.Confirm += _ => true;
+        var run = model.Regenerate.ExecuteAsync(Answers(model).First());
+        var deadline = TimeSpan.FromSeconds(10);
+        await session.Asked.Task.WaitAsync(deadline);
+        Assert.False(model.Regenerate.CanExecute(null));
+        Assert.Equal("first.txt", Assert.Single(session.LocalFiles).Name);
+        await model.Stop.ExecuteAsync();
+        await run.WaitAsync(deadline);
+        Assert.Equal(original, Assert.Single(store.List(owner, false, "")));
+        Assert.True(model.Idle);
+    }
+
     private static ChatHeader Seed(IChatArchive store, ProviderIdentity owner)
     {
         var file = new ChatFile("first.txt", "original"u8.ToArray());
