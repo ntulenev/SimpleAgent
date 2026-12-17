@@ -38,8 +38,7 @@ internal static class WorkSnapshotCodec
             var trigger = Trigger(row);
             trigger.Validate();
             var item = Decode(row.GetString(row.GetOrdinal("body")), trigger.Name);
-            if (item.State != WorkState.Paused || item.Steps.IsEmpty || !item.Results.IsEmpty || !item.Buffered.IsEmpty
-                || item.PendingDraft is not null || item.ScheduledBy is not null || item.MissingUsage)
+            if (!item.CanSchedule)
             {
                 return null;
             }

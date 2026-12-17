@@ -38,8 +38,7 @@ internal sealed class WorkDispatcher : IWorkDispatcher
                 continue;
             }
             var item = entry.Template;
-            if (item.Policy is null || item.Provider == ProviderIdentity.CODEX && item.AccountId is null
-                || item.ConnectorId is not null && item.ConnectorId != target?.ConnectorId
+            if (item.ConnectorId is not null && item.ConnectorId != target?.ConnectorId
                 || target is not null && (item.Provider != target.Owner.Provider || item.Model != target.Owner.Model
                     || target.Workflow && item.Route is not null || !target.Files && !item.Files.IsEmpty))
             {
@@ -92,7 +91,6 @@ internal sealed class WorkDispatcher : IWorkDispatcher
             Repairs = 0,
             Replans = 0,
             Rejections = 0,
-            ReviewPlan = false,
             Error = null,
             Failure = null
         };

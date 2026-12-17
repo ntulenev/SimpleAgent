@@ -1374,6 +1374,7 @@ public sealed class WorkTests : IDisposable
     [InlineData("body = '{'")]
     [InlineData("body = json_set(body, '$.Name', 'other')")]
     [InlineData("body = json_set(body, '$.Steps', json('[null]'))")]
+    [InlineData("body = json_set(body, '$.ReviewPlan', json('true'))")]
     [InlineData("frequency = 'invalid'")]
     [InlineData("due = -1")]
     public async Task CorruptTriggerCannotStarveAHealthyPlanAsync(string damage)
@@ -1475,7 +1476,13 @@ public sealed class WorkTests : IDisposable
             State = WorkState.Paused,
             Steps = ["Read"]
         });
-        store.Schedule(new WorkSchedule("daily", due, "daily", 1));
+        var schedule = new WorkSchedule("daily", due, "daily", 1);
+        repository.Change(schedule.Name, item => item with { ReviewPlan = true });
+        Assert.False(store.Get(schedule.Name).CanSchedule);
+        Assert.Throws<InvalidOperationException>(() => store.Schedule(schedule));
+        Assert.Empty(store.Schedules());
+        Assert.True(store.Edit(schedule.Name, ["Read"]).CanSchedule);
+        store.Schedule(schedule);
         var run = queue.Take(due)!;
         var pending = new WorkApproval(Guid.NewGuid(), "local/update", "{}");
         using (leases.Acquire(run.Name))
