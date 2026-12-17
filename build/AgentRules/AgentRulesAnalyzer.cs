@@ -17,7 +17,8 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
         [Summary, Parameters, Layout, Configuration, Logger, MemberOrder, NamedLiteral, SingleType, InterfaceService,
             LineLength, AsyncName, RequiredService, ConcreteService, Collection, JsonKey,
             ManualService,
-            ModelInfrastructure, PartialType];
+            ModelInfrastructure,
+            DiagnosticCode, PartialType];
 
     /// <inheritdoc />
     public override void Initialize(AnalysisContext context)
@@ -35,6 +36,7 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
                 && bool.TryParse(flag, out bool enabled) && enabled;
             if (!tests)
             {
+                start.RegisterOperationAction(DiagnosticCodeRules.Check, OperationKind.Argument);
                 DocumentationRules.Register(start);
                 start.RegisterSyntaxNodeAction(CheckLiteral, SyntaxKind.NumericLiteralExpression,
                     SyntaxKind.CharacterLiteralExpression);
@@ -285,6 +287,9 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
     internal static readonly DiagnosticDescriptor ModelInfrastructure = Rule("SAG018",
         "Keep infrastructure outside models",
         "Move {0} access to an adapter");
+    internal static readonly DiagnosticDescriptor DiagnosticCode = Rule("SAG019",
+        "Name diagnostic codes",
+        "Use a named constant for the diagnostic code {0}");
     internal static readonly DiagnosticDescriptor Collection = Rule("SAG014", "Narrow mutable collection contracts",
         "Use a read-only collection contract or store an immutable snapshot");
     internal static readonly DiagnosticDescriptor JsonKey = Rule("SAG015", "Name protocol fields",

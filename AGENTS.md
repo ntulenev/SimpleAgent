@@ -63,6 +63,7 @@ coding agents follow the same rules. Everything needed to apply them is in this 
   Reuse API constants, derive related values, use `const` for fixed values and `readonly` for runtime
   values. A local name is enough for a method-specific value. Test inputs and expected results may
   stay literal. Name delays and wait or cancellation deadlines in tests.
+- Centralize stable diagnostic codes and preserve their serialized values across releases.
 - Outside test projects, write meaningful English XML summaries for every handwritten type at every
   visibility and all public methods and constructors, including those on internal types. Document
   the rest of the externally visible API as required by the compiler.
