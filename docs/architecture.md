@@ -250,3 +250,11 @@ The host injects a dispatcher factory for each independent run and a planning cl
 initial plans and repairs. Standalone constructors retain the default dispatcher. ScheduleWorker
 asks IWorkEngine to claim and settle work using the engine's queue. Engines without scheduling
 return no claims. Custom stores need only implement the public task operations.
+
+### Saved tasks
+
+Task evidence, identifiers, decisions, receipts and budget rules live in SimpleAgent.Models/Tasks.
+Public task values keep their original namespaces. Hosting forwards their previous assembly identities.
+SimpleAgent.Logic/Tasks owns the parallel join and validation workflow. Hosting supplies the callbacks
+that access saved snapshots and providers, parses planner errors, and owns the SQLite transaction
+and lease. WorkItem remains a host checkpoint facade for existing CLI and desktop consumers.

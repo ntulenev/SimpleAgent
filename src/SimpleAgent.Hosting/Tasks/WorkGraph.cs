@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
-using System.Runtime.ExceptionServices;
-using Microsoft.Agents.AI.Workflows;
+using SimpleAgent.Logic;
 
 namespace SimpleAgent.Hosting;
 
@@ -45,7 +44,6 @@ internal static class WorkGraph
         }
         int count = 1 + item.Steps.Skip(start + 1).Take(width - 1).TakeWhile(Concurrent).Count();
         int remaining = item.Budget.Tools;
-        ExceptionDispatchInfo? failure = null;
         async Task BranchAsync(int index, CancellationToken cancellation)
         {
             int share = remaining / count + (index < remaining % count ? 1 : 0);
@@ -62,34 +60,9 @@ internal static class WorkGraph
             }
         }
 
-        Func<string, CancellationToken, ValueTask<string>> collect = async (_, cancellation) =>
-        {
-            try
-            {
-                await Task.WhenAll(Enumerable.Range(0, count).Select(i => BranchAsync(i, cancellation)));
-                return JOIN;
-            }
-            catch (Exception error)
-            {
-                failure = ExceptionDispatchInfo.Capture(error);
-                return FAILED;
-            }
-        };
-        Func<string, string> barrier = result => result;
-        var fork = collect.BindAsExecutor("parallel");
-        var join = barrier.BindAsExecutor(JOIN);
-        var graph = new WorkflowBuilder(fork).AddEdge(fork, join).WithOutputFrom(join).Build();
-        await using var completed = await InProcessExecution.RunAsync(graph, "start", cancellationToken: token);
-        token.ThrowIfCancellationRequested();
-        failure?.Throw();
-        if (completed.OutgoingEvents.OfType<WorkflowOutputEvent>().SingleOrDefault()?.Data as string != JOIN)
-        {
-            throw new InvalidDataException("Parallel execution did not reach the join.");
-        }
+        await TaskWorkflows.GatherAsync(count, BranchAsync, token);
     }
 
     private const int MIN_BRANCHES = 2;
     internal const string PREFIX = "+ ";
-    private const string JOIN = "join";
-    private const string FAILED = "failed";
 }

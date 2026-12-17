@@ -46,7 +46,9 @@ public sealed record WorkItem
     public required string Provider { get; init; }
     /// <summary>Gets the verified Codex owner hash. Older tasks have no verified owner.</summary>
     public string? AccountId { get; init; }
-    internal WorkBudget Budget => new(this);
+    internal WorkBudget Budget => new(Limits.MaxRequests, Requests,
+        Math.Min(Limits.MaxTokens, Policy?.MaxTokens ?? Limits.MaxTokens), Tokens,
+        WorkBudget.ToolLimit(Limits.MaxTools, Policy?.Permissions.MaxToolCalls), Tools);
 
     [JsonInclude]
     internal int SchemaVersion { get; init; }
@@ -69,6 +71,7 @@ public sealed record WorkItem
     internal Guid Attempt { get; init; }
 
     /// <summary>Gets a single pending operation for an active executor.</summary>
+    [JsonConverter(typeof(WorkApprovalConverter))]
     public WorkApproval? Approval { get; init; }
     /// <summary>Gets whether this reviewed template is eligible for a new schedule.</summary>
     [JsonIgnore]

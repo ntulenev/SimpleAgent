@@ -13,7 +13,6 @@ public sealed record WorkSource(string Id, string Tool, string Origin, string Ex
     bool Document = false)
 {
     /// <summary>Gets the serialized source reference.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-1)]
     public string Id
     {
         get => Key.Value;

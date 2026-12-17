@@ -1,6 +1,6 @@
 using SimpleAgent.Models.Tasks;
 using System.Globalization;
-using Microsoft.Agents.AI.Workflows;
+using SimpleAgent.Logic;
 using SimpleAgent.Models.Tools;
 
 namespace SimpleAgent.Hosting;
@@ -8,30 +8,13 @@ namespace SimpleAgent.Hosting;
 /// <summary>Routes drafts through a local workflow using content-free labels.</summary>
 internal static class WorkValidation
 {
-    internal static async Task<WorkDecision> RouteAsync(WorkItem item, WorkDraft draft, CancellationToken token)
-    {
-        Func<string, string> check = _ => Check(item, draft);
-        Func<string, WorkDecision> decide = reason => new(reason switch
-        {
-            ACCEPT => WorkAction.Accept,
-            INPUT_MISMATCH => WorkAction.Review,
-            _ when WorkReadRepair.CannotRetry(item, reason) => WorkAction.Review,
-            _ when item.PendingDraft is not null || !HasBudget(item)
-                || item.State == WorkState.Pausing => WorkAction.Review,
-            CONFLICT => WorkAction.Replan,
-            _ => WorkAction.Repair
-        }, reason);
-        var verify = check.BindAsExecutor("validate");
-        var route = decide.BindAsExecutor("route");
-        var graph = new WorkflowBuilder(verify).AddEdge(verify, route).WithOutputFrom(route).Build();
-        await using var completed = await InProcessExecution.RunAsync(graph, "start", cancellationToken: token);
-        token.ThrowIfCancellationRequested();
-        return completed.OutgoingEvents.OfType<WorkflowOutputEvent>().SingleOrDefault()?.Data as WorkDecision
-            ?? throw new InvalidDataException("Task checks did not produce a decision.");
-    }
+    internal static Task<WorkDecision> RouteAsync(WorkItem item, WorkDraft draft, CancellationToken token) =>
+        TaskWorkflows.RouteAsync(() => Check(item, draft), reason =>
+            item.PendingDraft is null && HasBudget(item) && item.State != WorkState.Pausing
+            && !WorkReadRepair.CannotRetry(item, reason), token);
 
-    internal static bool HasBudget(WorkItem item) => !item.MissingUsage && item.Budget.Requests > 0
-        && item.Budget.Tokens > 0 && item.Elapsed < TimeSpan.FromMinutes(item.Limits.MaxMinutes);
+    internal static bool HasBudget(WorkItem item) =>
+        item.Budget.CanContinue(item.MissingUsage, item.Elapsed, item.Limits.MaxMinutes);
 
     internal static string Check(WorkItem item, WorkDraft draft)
     {
@@ -272,10 +255,10 @@ internal static class WorkValidation
         "Check each record category and condition against the goal. Compare only the matching result fields.";
     internal const string ENTITY_MISMATCH =
         "Cite complete rows with the same requested name in each name column or matching unlabelled field";
-    internal const string INPUT_MISMATCH = "Cite the exact calculation inputs or review the formula";
+    internal const string INPUT_MISMATCH = TaskWorkflows.INPUT_MISMATCH;
     private const string PDF = ".pdf";
     private const string NUMBER = @"[-+]?\d+(?:[.,]\d+)?";
-    private const string CONFLICT = "Conflicting sources";
-    internal const string ACCEPT = "accept";
+    private const string CONFLICT = TaskWorkflows.CONFLICT;
+    internal const string ACCEPT = TaskWorkflows.ACCEPT;
     private static readonly System.Text.RegularExpressions.Regex _numbers = new(NUMBER);
 }

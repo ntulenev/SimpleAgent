@@ -1,1 +1,8 @@
-<Project Sdk="Microsoft.NET.Sdk" />
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="SimpleAgent.Hosting" />
+    <InternalsVisibleTo Include="SimpleAgent.Logic" />
+    <InternalsVisibleTo Include="SimpleAgent.Tests" />
+    <InternalsVisibleTo Include="SealBot.Tests" />
+  </ItemGroup>
+</Project>
