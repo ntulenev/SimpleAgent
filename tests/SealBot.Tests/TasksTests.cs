@@ -188,7 +188,13 @@ public sealed class TasksTests : IDisposable
             .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
         var store = storeServices.GetRequiredService<IWorkStore>();
         var repository = storeServices.GetRequiredService<IWorkRepository>();
-        repository.Create(Example() with { Results = [], Requests = 1, Tokens = 23 });
+        repository.Create(Example() with
+        {
+            Results = [],
+            Requests = 1,
+            Tokens = 23,
+            Timeline = [new WorkRequest { Number = 1, Step = 1, Total = 23, Duration = TimeSpan.Zero }]
+        });
         var panel = new TasksViewModel(store, Catalog,
             storeServices.GetRequiredService<IWorkResultExporter>(), (_, _) => throw new InvalidOperationException());
         panel.Selected = Assert.Single(panel.Items);

@@ -8,7 +8,7 @@ namespace SealBot.Tests;
 internal sealed class ChatFixture : IChatSession
 {
     public IAttachmentLoader Attachments => SimpleAgent.Hosting.AgentHost.StandaloneAttachments;
-    public ISkillLoader Skills { get; } = new LocalSkillLoader();
+    public ISkillLoader Skills { get; } = SkillFixture.Loader;
 
     public SimpleAgent.Hosting.ISubscriptionProvider? Subscription { get; set; }
     public ChatLibrary? Library { get; set; }
