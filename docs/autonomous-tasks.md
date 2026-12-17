@@ -133,6 +133,10 @@ paused and its expired request is cleared even when the decision is the first co
 SealBot checks the revision loaded by the editor when saving a plan. Refresh after a conflict
 before reapplying your edits. The direct CLI edit command replaces the current pending steps.
 
+Task names are case-sensitive in storage and execution locks. Current workers can execute
+`Demo` and `demo` independently. An older worker still holds its original exclusive filename lock,
+which can temporarily block both names on case-insensitive file systems.
+
 The task saves these limits at creation. Resume, retry, replan and scheduled runs use the lower
 saved and current limits for requests, tokens, tools, active time and parallelism. Prior usage counts
 against the tightened limits. The per-step `SimpleAgent__MaxTurns` ceiling follows the same rule.

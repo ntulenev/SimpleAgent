@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Extensions.Options;
 
 namespace SimpleAgent.Hosting;
@@ -20,8 +22,21 @@ internal sealed class WorkLease : IWorkLease
         Directory.CreateDirectory(_root);
         try
         {
-            return new FileStream(Path.Combine(_root, $"job-{name}.lock"), FileMode.OpenOrCreate,
-                FileAccess.ReadWrite, FileShare.None);
+            // Older workers require exclusive access to this case-insensitive path.
+            var legacy = new FileStream(Path.Combine(_root, $"job-{name}.lock"), FileMode.OpenOrCreate,
+                FileAccess.Read, FileShare.Read);
+            try
+            {
+                string key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(name)));
+                var exact = new FileStream(Path.Combine(_root, $"lease-{key}.lock"), FileMode.OpenOrCreate,
+                    FileAccess.ReadWrite, FileShare.None);
+                return new WorkLeaseHandle(legacy, exact);
+            }
+            catch
+            {
+                legacy.Dispose();
+                throw;
+            }
         }
         catch (IOException error) when ((error.HResult & ERROR_MASK) is SHARING_VIOLATION or WOULD_BLOCK)
         {

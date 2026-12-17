@@ -18,6 +18,26 @@ namespace SimpleAgent.Tests;
 [Trait("Category", "Integration")]
 public sealed class WorkTestsParallelism : WorkTestBase
 {
+    [Fact]
+    public void TaskLeaseMatchesSqliteCaseAndExcludesLegacyWorkers()
+    {
+        using var services = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
+        var leases = services.GetRequiredService<IWorkLease>();
+        var legacy = Path.Combine(_root.FullName, "job-Demo.lock");
+        using (leases.Acquire("Demo"))
+        using (leases.Acquire("demo"))
+        {
+            Assert.Throws<InvalidOperationException>(() => leases.Acquire("Demo"));
+            Assert.Throws<IOException>(() => File.Open(legacy, FileMode.Open, FileAccess.ReadWrite, FileShare.None));
+        }
+        using (File.Open(legacy, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.Throws<InvalidOperationException>(() => leases.Acquire("Demo"));
+        }
+        using var released = leases.Acquire("Demo");
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
