@@ -18,7 +18,8 @@ internal sealed class DashboardModel : INotifyPropertyChanged
         Schedule = new ChatCommand(_ => Try(Save), () => CanSchedule);
         Remove = new ChatCommand(name => Try(() =>
         {
-            if (name is string template && _tasks.Confirm?.Invoke($"Remove future runs for {template}?") == true)
+            if (name is WorkSchedule template
+                && _tasks.Confirm?.Invoke($"Remove future runs for {template.Name}?") == true)
             {
                 _store.Unschedule(template);
                 Load();

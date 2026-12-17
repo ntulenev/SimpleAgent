@@ -109,6 +109,7 @@ internal sealed class WorkEngine : IWorkEngine
             Skill = skill,
             Notes = [.. notes],
             ConnectorId = setup.Mcp ? _resources.ConnectorId() : null,
+            Attempt = Guid.NewGuid(),
             State = WorkState.Planning,
             Updated = DateTimeOffset.UtcNow
         });

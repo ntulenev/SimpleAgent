@@ -168,6 +168,8 @@ Versioned tasks retain explicit ownership, scheduling and resource fields. An un
 
 SQLite records the snapshot version separately on tasks and schedules. A mismatched record or a stored policy with missing ceilings requires review before reuse. Existing pre-policy tasks remain readable.
 
+Desktop cancellation verifies the reviewed revision or the active attempt. Removing a trigger also checks its unique registration and due time, including replacements with identical settings.
+
 The task saves these limits at creation. Resume, retry, replan and scheduled runs use the lower
 saved and current limits for requests, tokens, tools, active time and parallelism. Prior usage counts
 against the tightened limits. The per-step `SimpleAgent__MaxTurns` ceiling follows the same rule.

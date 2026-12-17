@@ -443,7 +443,7 @@
                                             <DockPanel>
                                                 <Button Content="Remove" DockPanel.Dock="Right" Foreground="{DynamicResource Error}"
                                                         Command="{Binding DataContext.Remove, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                        CommandParameter="{Binding Name}"/>
+                                                        CommandParameter="{Binding}"/>
                                                 <StackPanel DockPanel.Dock="Right" Margin="16,0,28,0">
                                                     <TextBlock Text="{Binding Due, StringFormat={}{0:yyyy-MM-dd HH:mm} UTC}"/>
                                                     <TextBlock Text="{Binding Priority, StringFormat=Priority {0}}" Foreground="{DynamicResource Muted}"/>

@@ -82,7 +82,10 @@ internal static class WorkSnapshotCodec
 
     private static WorkSchedule Trigger(SqliteDataReader row) => new(row.GetString(row.GetOrdinal("name")),
         new DateTimeOffset(row.GetInt64(row.GetOrdinal("due")), TimeSpan.Zero),
-        row.GetString(row.GetOrdinal("frequency")), row.GetInt32(row.GetOrdinal("priority")));
+        row.GetString(row.GetOrdinal("frequency")), row.GetInt32(row.GetOrdinal("priority")))
+    {
+        Stamp = row["stamp"] as string ?? throw new InvalidDataException("Missing schedule version.")
+    };
 
     private static void RequirePermissions(JsonTypeInfo info)
     {

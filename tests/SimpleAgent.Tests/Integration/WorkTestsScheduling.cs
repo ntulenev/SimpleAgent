@@ -19,6 +19,44 @@ namespace SimpleAgent.Tests;
 public sealed class WorkTestsScheduling : WorkTestBase
 {
     [Fact]
+    public void UpgradedScheduleCanOnlyBeRemovedFromCurrentView()
+    {
+        var item = new WorkItem
+        {
+            Name = "old",
+            Goal = "Read",
+            Model = "m",
+            Provider = "local",
+            State = WorkState.Paused,
+            Steps = ["Read"],
+            Limits = new(),
+            Policy = WorkExecutionPolicy.Capture(new RunOptions())
+        };
+        using (var db = new SqliteConnection($"Data Source={_root.FullName}/tasks-v1.sqlite;Pooling=False"))
+        {
+            db.Open();
+            using var command = db.CreateCommand();
+            command.CommandText = """
+                CREATE TABLE jobs(name TEXT PRIMARY KEY,body TEXT NOT NULL,updated INTEGER NOT NULL);
+                CREATE TABLE schedules(name TEXT PRIMARY KEY,due INTEGER NOT NULL,
+                    frequency TEXT NOT NULL,priority INTEGER NOT NULL,body TEXT NOT NULL);
+                INSERT INTO jobs VALUES('old',$body,0);
+                INSERT INTO schedules VALUES('old',1,'once',2,$body);
+                """;
+            command.Parameters.AddWithValue("$body", WorkSnapshotCodec.Encode(item));
+            command.ExecuteNonQuery();
+        }
+        var settings = Options.Create(new WorkOptions { Root = _root.FullName });
+        var first = new WorkScheduler(new WorkDatabase(settings));
+        var second = new WorkScheduler(new WorkDatabase(settings));
+        var reviewed = Assert.Single(first.InspectSchedules().Items);
+        second.Schedule(reviewed, item);
+        Assert.Throws<InvalidOperationException>(() => first.Unschedule(reviewed));
+        first.Unschedule(Assert.Single(first.InspectSchedules().Items));
+        Assert.Empty(second.InspectSchedules().Items);
+    }
+
+    [Fact]
     public async Task PaidActionsRejectChangesSinceConfirmationAsync()
     {
         var handler = new ScriptedHandler(PLAN);
@@ -27,6 +65,7 @@ public sealed class WorkTestsScheduling : WorkTestBase
         var store = host.Services.GetRequiredService<IWorkStore>();
         var engine = host.Services.GetRequiredService<IWorkEngine>();
         var viewed = await engine.StartAsync("paid", "Check", [], false, true, null, default);
+        Assert.NotEqual(Guid.Empty, viewed.Attempt);
         var trigger = new WorkSchedule(viewed.Name, DateTimeOffset.UtcNow, "once", 1);
         store.Schedule(trigger, viewed);
         var updated = store.Edit(viewed, ["Changed"]);
@@ -39,6 +78,20 @@ public sealed class WorkTestsScheduling : WorkTestBase
         }
         Assert.Single(handler.Requests);
         store.Schedule(trigger with { Priority = 2 }, updated);
+        Assert.Throws<InvalidOperationException>(() => store.Cancel(viewed));
+        var first = Assert.Single(store.Schedules());
+        store.Schedule(trigger with { Priority = 2 }, updated);
+        Assert.Throws<InvalidOperationException>(() => store.Unschedule(first));
+        var repository = host.Services.GetRequiredService<IWorkRepository>();
+        var active = repository.Change(updated.Name, item => item with
+        {
+            State = WorkState.Running,
+            Attempt = Guid.NewGuid()
+        });
+        var next = repository.Change(updated.Name, item => item with { Attempt = Guid.NewGuid() });
+        Assert.Throws<InvalidOperationException>(() => store.Cancel(active));
+        repository.Change(updated.Name, item => item with { Elapsed = TimeSpan.FromSeconds(1) });
+        Assert.Equal(WorkState.Cancelled, store.Cancel(next).State);
         Assert.Equal(2, Assert.Single(store.Schedules()).Priority);
         await host.StopAsync();
     }

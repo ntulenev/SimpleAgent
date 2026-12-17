@@ -65,13 +65,36 @@ internal sealed class WorkStore : IWorkStore
         ? item with { State = WorkState.Pausing } : throw new InvalidOperationException("The task is not running."));
 
     /// <inheritdoc/>
-    public WorkItem Cancel(string name) => _repository.Change(name, item =>
+    public WorkItem Cancel(string name) => _repository.Change(name, CancelCurrent);
+
+    /// <inheritdoc/>
+    public WorkItem Cancel(WorkItem snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return _repository.Change(snapshot.Name, current =>
+        {
+            if (snapshot.Active && snapshot.Attempt != Guid.Empty)
+            {
+                if (!current.Active || current.Attempt != snapshot.Attempt)
+                {
+                    throw new InvalidOperationException("The active attempt changed. Refresh before cancelling.");
+                }
+            }
+            else
+            {
+                current.RequireCurrent(snapshot);
+            }
+            return CancelCurrent(current);
+        });
+    }
+
+    private static WorkItem CancelCurrent(WorkItem item) =>
         item.State is WorkState.Completed or WorkState.Cancelled
         ? throw new InvalidOperationException("The task has already ended.") : item with
         {
             State = WorkState.Cancelled,
             Approval = null
-        });
+        };
 
     /// <inheritdoc/>
     public WorkItem Edit(string name, IEnumerable<string> pending) => EditPending(name, pending, null);
@@ -210,6 +233,13 @@ internal sealed class WorkStore : IWorkStore
 
     /// <inheritdoc/>
     public void Unschedule(string name) => _scheduler.Unschedule(name);
+
+    /// <inheritdoc/>
+    public void Unschedule(WorkSchedule snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        _scheduler.Unschedule(snapshot);
+    }
 
 
     private const string EXPIRED = "The approval is no longer pending.";
