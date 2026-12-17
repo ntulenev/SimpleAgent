@@ -27,10 +27,17 @@ internal static class WorkInvariants
 
         ValidateEvidence(item);
         ValidateUsage(item);
-        ValidateBuffer(item);
         if (!item.Steps.IsEmpty)
         {
             WorkItem.ValidateSteps(item.Steps);
+            WorkGraph.Validate(item, item.Steps);
+        }
+        ValidateBuffer(item);
+        if (item.Replies.Any(reply => reply.Step <= 0 || reply.Step > item.Steps.Length
+            || reply.Step > item.Results.Length + 1 || string.IsNullOrWhiteSpace(reply.Question)
+            || string.IsNullOrWhiteSpace(reply.Answer) || reply.Answer.Length > WorkItem.MAX_GOAL_LENGTH))
+        {
+            throw new InvalidDataException("Invalid task reply.");
         }
         // Interrupted planning can leave a paused task without a plan. Old failed tasks with a
         // complete prefix remain readable for review, but cannot retry a nonexistent step.

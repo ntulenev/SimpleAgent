@@ -19,6 +19,34 @@ namespace SimpleAgent.Tests;
 public sealed class WorkTests : WorkTestBase
 {
     [Fact]
+    public void RestoreChecksTheRemainingGraphAndPreviouslyAnsweredQuestions()
+    {
+        var item = new WorkItem
+        {
+            Name = "history",
+            Goal = "Test",
+            Model = "m",
+            Provider = "local",
+            State = WorkState.Paused,
+            Steps = ["read", "report"],
+            Limits = new(),
+            Replies = [new WorkReply(1, "Which year?", "2025")]
+        };
+        WorkItem Read(WorkItem snapshot) => WorkSnapshotCodec.Decode(JsonSerializer.Serialize(snapshot), item.Name);
+        Assert.Equal("2025", Assert.Single(Read(item).Replies).Answer);
+        Assert.Empty(Read(item with { Steps = [], Replies = [] }).Steps);
+        foreach (string step in new[] { "[calc:invalid]", "[file:unknown] read", "+ pending" })
+        {
+            Assert.Throws<InvalidDataException>(() => Read(item with { Steps = [step, "report"], Parallel = true }));
+        }
+        foreach (var reply in new[] { new WorkReply(-1, "q", "a"), new WorkReply(2, "q", "a"),
+            new WorkReply(1, "", "a"), new WorkReply(1, "q", null!) })
+        {
+            Assert.Throws<InvalidDataException>(() => Read(item with { Replies = [reply] }));
+        }
+    }
+
+    [Fact]
     public void StoredFactsAndCalculationInputsMustMatchTheOriginalObservation()
     {
         var source = new WorkSource("S1.1", "calculator", "result", "12", "6+6");
