@@ -26,7 +26,8 @@ internal static class InfrastructureRules
             };
             for (var type = owner; type is not null; type = type.BaseType)
             {
-                if (IsInfrastructure(type) || context.Operation is IObjectCreationOperation creationOp
+                if (IsInfrastructure(type) || context.Operation is IInvocationOperation callOp
+                    && OpensFile(callOp.TargetMethod) || context.Operation is IObjectCreationOperation creationOp
                     && OpensPath(creationOp))
                 {
                     context.ReportDiagnostic(Diagnostic.Create(model
@@ -69,6 +70,18 @@ internal static class InfrastructureRules
         creation.Constructor?.Parameters.FirstOrDefault()?.Type.SpecialType == SpecialType.System_String
         && creation.Type?.ToDisplayString() is "System.IO.FileStream" or "System.IO.StreamReader"
             or "System.IO.StreamWriter";
+
+    private static bool OpensFile(IMethodSymbol method) => method.ContainingType.ToDisplayString() switch
+    {
+        "System.IO.Compression.ZipFile" or "System.IO.Compression.ZipFileExtensions" =>
+            method.Parameters.Any(parameter => parameter.Type.SpecialType == SpecialType.System_String
+                && parameter.Name is "archiveFileName" or "destinationDirectoryName" or "sourceDirectoryName"
+                    or "destinationArchiveFileName" or "sourceArchiveFileName" or "destinationFileName"
+                    or "sourceFileName"),
+        "System.IO.MemoryMappedFiles.MemoryMappedFile" => method.Name == "CreateFromFile"
+            && method.Parameters.FirstOrDefault()?.Type.SpecialType == SpecialType.System_String,
+        _ => false
+    };
 
     private static bool IsInfrastructure(INamedTypeSymbol type) => type.ContainingNamespace?.ToDisplayString() switch
     {

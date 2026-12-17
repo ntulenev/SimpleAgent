@@ -2558,6 +2558,39 @@ internal sealed class Probe
     Invoke-Probe $false @('SAG014') @{ SAG014 = 2 }
     Invoke-Probe $true @()
 
+    # Audit coverage 23
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+
+namespace SimpleAgent.Models.Tasks;
+
+/// <summary>Exercises the rule with matching and nonmatching cases.</summary>
+internal sealed class Probe
+{
+    internal object Archive() => System.IO.Compression.ZipFile.OpenRead("file.zip");
+    internal object Mapping() => System.IO.MemoryMappedFiles.MemoryMappedFile.CreateFromFile("file.bin");
+    internal object InMemory(Stream stream) => new System.IO.Compression.ZipArchive(stream);
+}
+'@
+    Invoke-Probe $false @('SAG018') @{ SAG018 = 2 }
+    Invoke-Probe $true @('SAG018') @{ SAG018 = 2 }
+
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+
+namespace SealBot;
+
+/// <summary>Exercises the rule with matching and nonmatching cases.</summary>
+internal sealed class DetailsViewModel
+{
+    internal object Archive() => System.IO.Compression.ZipFile.OpenRead("file.zip");
+    internal object Mapping() => System.IO.MemoryMappedFiles.MemoryMappedFile.CreateFromFile("file.bin");
+    internal object InMemory(Stream stream) => new System.IO.Compression.ZipArchive(stream);
+}
+'@
+    Invoke-Probe $false @('SAG020') @{ SAG020 = 2 }
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>
