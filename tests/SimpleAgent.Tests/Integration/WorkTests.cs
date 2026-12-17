@@ -232,6 +232,40 @@ public sealed class WorkTests : IDisposable
         await host.StopAsync();
     }
 
+    [Theory]
+    [InlineData("$.Steps", "[null, \"Report\"]")]
+    [InlineData("$.Steps", "[\"   \"]")]
+    [InlineData("$.Results", "[\"a\",\"b\"]")]
+    [InlineData("$.Results", "[null]")]
+    [InlineData("$.Tokens", "-1")]
+    [InlineData("$.Timeline", "[null]")]
+    [InlineData("$.Limits.MaxRequests", "0")]
+    [InlineData("$.Buffered", "[{}]")]
+    [InlineData("$.Policy.Permissions", "null")]
+    public async Task InconsistentSnapshotsAreRejectedBeforeExecutionAsync(string path, string value)
+    {
+        var handler = new ScriptedHandler(PLAN);
+        using var host = Build(handler);
+        await host.StartAsync();
+        var store = host.Services.GetRequiredService<IWorkStore>();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        await engine.StartAsync("orphan", "Research", [], false, true, null, default);
+        using var db = new SqliteConnection($"Data Source={_root.FullName}/tasks-v1.sqlite;Pooling=False");
+        db.Open();
+        using var query = db.CreateCommand();
+        query.CommandText = "UPDATE jobs SET body=json_set(body,$path,json($value)) WHERE name='orphan'";
+        query.Parameters.AddWithValue("$path", path);
+        query.Parameters.AddWithValue("$value", value);
+        Assert.Equal(1, query.ExecuteNonQuery());
+        query.CommandText = "SELECT body FROM jobs WHERE name='orphan'";
+        var original = query.ExecuteScalar();
+        Assert.Equal("orphan", Assert.Single(store.Inspect().Unreadable));
+        await Assert.ThrowsAsync<InvalidDataException>(() => engine.ContinueAsync("orphan", false, null, default));
+        Assert.Equal(original, query.ExecuteScalar());
+        Assert.Single(handler.Requests);
+        await host.StopAsync();
+    }
+
     [Fact]
     public async Task OfflinePlanDescribesLocalToolsWithoutCallingThemAsync()
     {
@@ -1236,6 +1270,7 @@ public sealed class WorkTests : IDisposable
     [Theory]
     [InlineData("body = '{'")]
     [InlineData("body = json_set(body, '$.Name', 'other')")]
+    [InlineData("body = json_set(body, '$.Steps', json('[null]'))")]
     [InlineData("frequency = 'invalid'")]
     [InlineData("due = -1")]
     public async Task CorruptTriggerCannotStarveAHealthyPlanAsync(string damage)

@@ -1,0 +1,50 @@
+using System.Collections.Immutable;
+
+namespace SimpleAgent.Hosting;
+
+/// <summary>Checks persisted plan structure before recovery, scheduling or execution.</summary>
+internal static class WorkInvariants
+{
+    internal static void Validate(WorkItem item)
+    {
+        if (!MemoryOptions.IsProfileName(item.Name) || string.IsNullOrWhiteSpace(item.Goal)
+            || string.IsNullOrWhiteSpace(item.Provider) || string.IsNullOrWhiteSpace(item.Model)
+            || item.Limits is not { IsValid: true } || item.Policy is { Permissions: null }
+            || !Enum.IsDefined(item.State) || item.Requests < 0 || item.Tokens < 0 || item.Tools < 0
+            || item.Elapsed < TimeSpan.Zero || item.KnowledgeCount < 0 || !Present(item.Files)
+            || item.KnowledgeCount > item.Files.Length || item.Files.Any(file =>
+                string.IsNullOrWhiteSpace(file.Path) || string.IsNullOrWhiteSpace(file.Digest))
+            || !Present(item.Steps) || !Present(item.Results) || item.Results.Length > item.Steps.Length
+            || !Present(item.Replies) || !Present(item.Notes) || !Present(item.Timeline)
+            || !Present(item.Evidence) || item.Evidence.Any(entry => !Valid(entry))
+            || !Present(item.Buffered) || item.Buffered.Any(draft => !Valid(draft))
+            || item.PendingDraft is { } pending && !Valid(pending))
+        {
+            throw new InvalidDataException("Invalid saved task structure.");
+        }
+
+        if (!item.Steps.IsEmpty)
+        {
+            WorkItem.ValidateSteps(item.Steps);
+        }
+        // Interrupted planning can leave a paused task without a plan. Old failed tasks with a
+        // complete prefix remain readable for review, but cannot retry a nonexistent step.
+        bool complete = !item.Steps.IsEmpty && item.Results.Length == item.Steps.Length;
+        if (item.State == WorkState.Completed && !complete
+            || complete && item.State is not (WorkState.Completed or WorkState.Failed or WorkState.Cancelled)
+            || item.State == WorkState.WaitingForInput && string.IsNullOrWhiteSpace(item.Question))
+        {
+            throw new InvalidDataException("The saved task state does not match the plan.");
+        }
+    }
+
+    private static bool Valid(WorkDraft draft) => draft.Answer is not null && draft.Reason is not null
+        && draft.Evidence is { } evidence && Valid(evidence);
+
+    private static bool Valid(WorkEvidence evidence) => Present(evidence.Claims) && Present(evidence.Sources)
+        && Present(evidence.Facts) && Present(evidence.Assumptions) && Present(evidence.Conflicts)
+        && Present(evidence.Questions);
+
+    private static bool Present<T>(ImmutableArray<T> values) where T : class =>
+        !values.IsDefault && values.All(value => value is not null);
+}
