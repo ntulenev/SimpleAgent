@@ -802,7 +802,9 @@ Workers skip damaged schedule rows and continue in priority order. The dashboard
 writes warnings to stderr. Replace the schedule from a reviewed plan or use `task unschedule NAME`.
 
 Before dispatch, SQLite reserves the entire per-run request limit against the worker's UTC day and
-month of dispatch. Unused requests return at settlement. A crash retains the reservation. The
+month of dispatch. Database version 3 guards new reservation dates and counts on insert and update.
+If a stored date or an applicable count is invalid, dispatch stops before advancing the trigger.
+Existing rows remain available for inspection. Unused requests return at settlement. A crash retains the reservation. The
 settings are `SimpleAgent__Tasks__DailyRequests` (100) and `SimpleAgent__Tasks__MonthlyRequests`
 (1000). They exclude manual starts and resumes, and do not limit provider fees in dollars.
 

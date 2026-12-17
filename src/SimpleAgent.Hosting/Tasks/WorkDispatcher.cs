@@ -63,8 +63,21 @@ internal sealed class WorkDispatcher : IWorkDispatcher
     {
         using var transaction = command.Connection!.BeginTransaction();
         command.Transaction = transaction;
+        command.CommandText = """
+            SELECT EXISTS(SELECT 1 FROM reservations
+                WHERE typeof(started) <> 'integer' OR started NOT BETWEEN 0 AND $maxTicks
+                   OR (started >= $monthStart AND (typeof(calls) <> 'integer' OR calls NOT BETWEEN 0 AND $maxCalls)))
+            """;
         var day = now.UtcDateTime.Date;
         var month = day.AddDays(1 - day.Day);
+        command.Parameters.AddWithValue("$maxTicks", DateTime.MaxValue.Ticks);
+        command.Parameters.AddWithValue("$maxCalls", int.MaxValue);
+        command.Parameters.AddWithValue("$monthStart", month.Ticks);
+        if ((long)command.ExecuteScalar()! != 0)
+        {
+            throw new InvalidDataException("Worker quota cannot be determined. Check stored reservations.");
+        }
+        command.Parameters.Clear();
         command.CommandText = """
             SELECT MIN($daily - COALESCE(SUM(CASE WHEN started >= $day THEN calls ELSE 0 END),0),
                        $monthly - COALESCE(SUM(calls),0)) FROM reservations WHERE started >= $month
