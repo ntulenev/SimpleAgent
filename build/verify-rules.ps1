@@ -2591,6 +2591,28 @@ internal sealed class DetailsViewModel
     Invoke-Probe $false @('SAG020') @{ SAG020 = 2 }
     Invoke-Probe $true @()
 
+    # Audit coverage 24
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+
+namespace RuleSamples;
+
+/// <summary>Exercises the rule with matching and nonmatching cases.</summary>
+internal sealed class Probe
+{
+    internal Task<string?> BadAsync(TextReader reader, CancellationToken token) =>
+        reader.ReadLineAsync(CancellationToken.None).AsTask().WaitAsync(token);
+
+    internal Task<string> EmptyAsync(TextReader reader, CancellationToken token) =>
+        reader.ReadToEndAsync(new CancellationToken()).WaitAsync(token);
+
+    internal Task<string?> SafeAsync(TextReader reader, CancellationToken token) =>
+        reader.ReadLineAsync(token).AsTask().WaitAsync(token);
+}
+'@
+    Invoke-Probe $false @('SAG021') @{ SAG021 = 2 }
+    Invoke-Probe $true @('SAG021') @{ SAG021 = 2 }
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

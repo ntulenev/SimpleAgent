@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.15.17** Follow ValueTask conversions and empty token constructors in SAG021.
+
 **v4.15.16** Enforce model and desktop file boundaries for ZIP and mapped files.
 
 **v4.15.15** Track mutable collection storage through switch arms and ArraySegment with SAG014.
