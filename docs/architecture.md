@@ -102,6 +102,14 @@ selected file enables a local reader with the same name. The connected session m
 name. A disabled function or a missing executor produces a tool error with the original call ID, so
 the remaining calls in the batch can still run. The final turn is reserved for an answer.
 
+## Saved task execution
+
+[WorkEngine](../src/SimpleAgent.Hosting/Tasks/WorkEngine.cs) checks ownership, holds the execution lease,
+opens verified resources and prepares the plan. [WorkPipeline](../src/SimpleAgent.Hosting/Tasks/WorkPipeline.cs)
+runs pending steps, selects local results or model calls and validates the evidence. Both use the same
+execution object for budget charges and checkpoints. [WorkFailurePolicy](../src/SimpleAgent.Hosting/Tasks/WorkFailurePolicy.cs)
+classifies failures before the engine saves the state and decides whether to propagate the exception.
+
 ## SealBot desktop state
 
 [App](../src/SealBot/App.xaml.cs) supplies the Windows dialogs, palette and UI synchronization context.

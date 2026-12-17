@@ -18,6 +18,30 @@ namespace SimpleAgent.Tests;
 [Trait("Category", "Integration")]
 public sealed class WorkTests : IDisposable
 {
+    [Theory]
+    [InlineData(true, true, WorkState.NeedsReview, "Budget exhausted")]
+    [InlineData(false, true, WorkState.Failed, "Time limit reached")]
+    [InlineData(true, false, WorkState.Failed, "TimeoutException")]
+    public void FailurePolicyPreservesPhaseAndCheckedTimeouts(bool validate, bool expired,
+        WorkState expected, string message)
+    {
+        var item = new WorkItem
+        {
+            Name = "failed",
+            Goal = "Compare",
+            Model = "m",
+            Provider = "local",
+            State = WorkState.Planning,
+            Validate = validate,
+            Limits = new WorkOptions()
+        };
+        var failed = WorkFailurePolicy.Apply(item, new TimeoutException(), WorkFailure.STEP, 0, expired);
+        Assert.Equal(expected, failed.State);
+        Assert.Equal(message, failed.Error);
+        Assert.Equal(expected == WorkState.Failed ? "planning" : "step", failed.Failure?.Phase);
+        Assert.Equal(WorkState.Planning, item.State);
+    }
+
     [Fact]
     public void LocalTaskRecallDoesNotSwitchTheInteractiveProfile()
     {
