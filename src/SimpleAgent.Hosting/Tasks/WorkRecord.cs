@@ -99,7 +99,7 @@ internal sealed record WorkRecord(string Category, string Condition, string Valu
         {
             var inputs = entry.Facts.Where(fact => operands.Contains(fact.Id)).ToArray();
             if (inputs is not [var input] || Parse(input.Quote) is null
-                || entry.Sources.FirstOrDefault(source => source.Id == input.SourceId && source.Document)
+                || entry.Sources.FirstOrDefault(source => source.Key == input.SourceKey && source.Document)
                     is not { } source || !Eligible(constraints, source, input.Quote)
                 || !Lines(source).Contains(input.Quote, StringComparer.Ordinal))
             {

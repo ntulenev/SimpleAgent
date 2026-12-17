@@ -1,3 +1,4 @@
+using SimpleAgent.Models.Tasks;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -607,19 +608,20 @@ public sealed class WorkTests : IDisposable
     public void FollowsNamedColumnsAcrossLayouts(string header, string east, string name, bool valid)
     {
         const string west = "Pine | June | ready | Blue";
-        var sources = new Dictionary<string, WorkSource>
+        var sources = new Dictionary<SourceId, WorkSource>
         {
-            ["a"] = new("a", "read_file", "a.txt", "City | Name | State | Zone\n" + west, "", true),
-            ["b"] = new("b", "read_file", "b.txt", header + "\r\n" + east, "", true)
+            [SourceId.Create(1, 1)] = new("S1.1", "read_file", "a.txt",
+                "City | Name | State | Zone\n" + west, "", true),
+            [SourceId.Create(2, 1)] = new("S2.1", "read_file", "b.txt", header + "\r\n" + east, "", true)
         };
-        var evidence = new WorkEvidence { Claims = [new(west, west, "a"), new(east, east, "b")] };
+        var evidence = new WorkEvidence { Claims = [new(west, west, "S1.1"), new(east, east, "S2.1")] };
         var draft = new WorkDraft($"Result: {name}\n{west}\n{east}", evidence, "");
         const string goal = "Which supplier is eligible? Give the name.";
         string[] required = ["a.txt", "b.txt"];
         Assert.Equal(valid, WorkEntities.Supported(goal, draft, required, sources));
         Assert.False(WorkEntities.Supported(goal, draft with { Answer = draft.Answer + "\nJune | extra" },
             required, sources));
-        var partial = evidence with { Claims = [new(west, "Pine | June", "a"), new(east, east, "b")] };
+        var partial = evidence with { Claims = [new(west, "Pine | June", "S1.1"), new(east, east, "S2.1")] };
         Assert.False(WorkEntities.Supported(goal, draft with { Evidence = partial }, required, sources));
     }
 
@@ -634,19 +636,19 @@ public sealed class WorkTests : IDisposable
     {
         const string west = "Palm | available | Heath";
         const string goal = "Какой зал подходит? Укажи название.";
-        var sources = new Dictionary<string, WorkSource>
+        var sources = new Dictionary<SourceId, WorkSource>
         {
-            ["a"] = new("a", "read_file", "a.txt", west, "", true),
-            ["b"] = new("b", "read_file", "b.txt", east, "", true)
+            [SourceId.Create(1, 1)] = new("S1.1", "read_file", "a.txt", west, "", true),
+            [SourceId.Create(2, 1)] = new("S2.1", "read_file", "b.txt", east, "", true)
         };
-        var evidence = new WorkEvidence { Claims = [new(west, west, "a"), new(east, east, "b")] };
+        var evidence = new WorkEvidence { Claims = [new(west, west, "S1.1"), new(east, east, "S2.1")] };
         var draft = new WorkDraft($"Ответ: {name}\n{west}\n{east}", evidence, "");
         string[] files = ["a.txt", "b.txt"];
         Assert.Equal(valid, WorkEntities.Supported(goal, draft, files, sources));
         Assert.True(WorkEntities.Supported("Compare the records", draft, files, sources));
         Assert.False(WorkEntities.Supported(goal, draft with { Answer = draft.Answer + "\nX | Y | Z" },
             files, sources));
-        var partial = evidence with { Claims = [new(west, "Heath", "a"), new(east, east, "b")] };
+        var partial = evidence with { Claims = [new(west, "Heath", "S1.1"), new(east, east, "S2.1")] };
         Assert.False(WorkEntities.Supported(goal, draft with { Evidence = partial }, files, sources));
     }
 

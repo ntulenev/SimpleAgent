@@ -1,3 +1,4 @@
+using SimpleAgent.Models.Tasks;
 using System.Collections.Immutable;
 using SimpleAgent.Models.Tools;
 
@@ -9,8 +10,7 @@ internal sealed record WorkPlanStep
     internal static ImmutableArray<string> Compile(ImmutableArray<WorkPlanStep> steps, WorkItem item)
     {
         var pending = ImmutableArray.CreateBuilder<string>();
-        var available = item.Evidence.SelectMany(entry => entry.Facts).Select(fact => fact.Id)
-            .ToHashSet(StringComparer.Ordinal);
+        var available = item.Evidence.SelectMany(entry => entry.Facts).Select(fact => fact.Key).ToHashSet();
         foreach (var (index, step) in steps.Index())
         {
             int number = item.Results.Length + pending.Count + 1;
@@ -31,11 +31,11 @@ internal sealed record WorkPlanStep
             pending.Add(step.Format(item, number, index + 1 == steps.Length, available));
             if (step.Kind == READ)
             {
-                available.UnionWith(WorkFact.References(number));
+                available.UnionWith(WorkFact.References(number).Select(id => new FactId(id)));
             }
             else if (step.Kind == CALCULATE)
             {
-                available.Add(WorkFact.Reference(number, 1));
+                available.Add(FactId.Create(number, 1));
             }
         }
         var plan = pending.ToImmutable();
@@ -65,7 +65,7 @@ internal sealed record WorkPlanStep
             : plan;
     }
 
-    private string Format(WorkItem item, int number, bool last, HashSet<string> available)
+    private string Format(WorkItem item, int number, bool last, IReadOnlySet<FactId> available)
     {
         if (last != (Kind == ANSWER))
         {
@@ -107,13 +107,13 @@ internal sealed record WorkPlanStep
         return Parallel == true ? WorkGraph.PREFIX + text : text;
     }
 
-    private static void ValidateOperand(string? id, HashSet<string> available, int number, string code)
+    private static void ValidateOperand(string? id, IReadOnlySet<FactId> available, int number, string code)
     {
         if (id is null || !Operands.Contains(id))
         {
             throw WorkPlanIssue.Invalid(code, "Expected a fact ID such as F1.1.", number);
         }
-        if (!available.Contains(id))
+        if (FactId.ParseOrNull(id) is not { } key || !available.Contains(key))
         {
             throw WorkPlanIssue.Invalid("formula_reference", "Use a fact from an earlier read or calculation.", number);
         }

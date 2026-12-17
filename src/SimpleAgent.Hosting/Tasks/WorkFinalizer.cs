@@ -73,10 +73,10 @@ internal static class WorkFinalizer
         List<WorkClaim> claims = [];
         if (result is not null)
         {
-            claims.Add(new(value, value, result.SourceId));
+            claims.Add(WorkClaim.Resolve(value, value, result.SourceKey));
         }
-        claims.Add(new(left.Quote, left.Quote, left.SourceId));
-        claims.Add(new(right.Quote, right.Quote, right.SourceId));
+        claims.Add(WorkClaim.Resolve(left.Quote, left.Quote, left.SourceKey));
+        claims.Add(WorkClaim.Resolve(right.Quote, right.Quote, right.SourceKey));
         string answer = RequestedResult.RenderReport(PREFIX, value, left.Quote, right.Quote);
         var draft = new WorkDraft(answer, evidence with
         {
@@ -103,7 +103,7 @@ internal static class WorkFinalizer
             var step = item.Evidence[i];
             if (WorkFormula.Executed(item, step) is not { } formula
                 || step.Facts is not [var fact] || step.Sources is not [var source]
-                || source.Tool != ToolNames.CALCULATOR || source.Id != fact.SourceId || source.Excerpt != fact.Quote
+                || source.Tool != ToolNames.CALCULATOR || source.Key != fact.SourceKey || source.Excerpt != fact.Quote
                 || formula.Evaluate(item)?.Answer != fact.Quote || formula.Left == formula.Right)
             {
                 return null;

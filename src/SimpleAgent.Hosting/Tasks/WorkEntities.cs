@@ -1,3 +1,4 @@
+using SimpleAgent.Models.Tasks;
 using System.Text.RegularExpressions;
 
 namespace SimpleAgent.Hosting;
@@ -6,14 +7,14 @@ namespace SimpleAgent.Hosting;
 internal static class WorkEntities
 {
     internal static bool Supported(string goal, WorkDraft draft, string[] required,
-        IReadOnlyDictionary<string, WorkSource> sources)
+        IReadOnlyDictionary<SourceId, WorkSource> sources)
     {
         if (required.Length < MIN_DOCUMENTS || !_selection.IsMatch(goal) || !_name.IsMatch(goal))
         {
             return true;
         }
 
-        var rows = draft.Evidence.Claims.Select(claim => (Source: sources[claim.SourceId!], claim.Quote))
+        var rows = draft.Evidence.Claims.Select(claim => (Source: sources[claim.SourceKey!], claim.Quote))
             .Where(row => required.Any(row.Source.Covers)).Distinct().ToArray();
         string[] answer = Lines(draft.Answer);
         string name = _prefix.Replace(answer[0], string.Empty).Trim();

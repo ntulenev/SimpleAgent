@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.18** Task evidence distinguishes fact and source identifiers during extraction, validation and calculation. Existing checkpoint strings and public record signatures are preserved.
+
 **v3.1.17** separates plan decoding from validation, isolates task resources and gives SealBot
 a dedicated subscription controller. Saved plans and provider preference formats are unchanged.
 

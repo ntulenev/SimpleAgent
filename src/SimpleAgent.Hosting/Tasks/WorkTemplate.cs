@@ -1,3 +1,4 @@
+using SimpleAgent.Models.Tasks;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -92,7 +93,7 @@ internal static class WorkTemplate
         if (prior.Step < 1 || prior.Step != item.Results.Length
             || prior.Facts is not [var result]
             || prior.Sources is not [var source] || source.Tool != SimpleAgent.Models.Tools.ToolNames.CALCULATOR
-            || source.Id != result.SourceId || source.Excerpt != result.Quote
+            || source.Key != result.SourceKey || source.Excerpt != result.Quote
             || !line.Equals(RESULT + result.Quote, StringComparison.OrdinalIgnoreCase)
             || WorkFormula.Executed(item, prior) is not { } formula
             || formula.Left == formula.Right || ids.Count != MIN_SOURCES
@@ -101,9 +102,9 @@ internal static class WorkTemplate
             return null;
         }
         var inputs = item.Evidence.SelectMany(entry => entry.Facts).Where(fact => ids.Contains(fact.Id)).ToArray();
-        if (inputs.Length != MIN_SOURCES || inputs[0].SourceId == inputs[1].SourceId
+        if (inputs.Length != MIN_SOURCES || inputs[0].SourceKey == inputs[1].SourceKey
             || inputs.Any(input => !item.Evidence.SelectMany(entry => entry.Sources)
-                .Any(origin => origin.Id == input.SourceId && origin.Document)))
+                .Any(origin => origin.Key == input.SourceKey && origin.Document)))
         {
             return null;
         }
@@ -118,21 +119,21 @@ internal static class WorkTemplate
         {
             return null;
         }
-        var facts = item.Evidence.SelectMany(entry => entry.Facts).ToDictionary(f => f.Id);
-        var sources = item.Evidence.SelectMany(entry => entry.Sources).ToDictionary(source => source.Id);
-        var used = new HashSet<string>();
+        var facts = item.Evidence.SelectMany(entry => entry.Facts).ToDictionary(f => f.Key);
+        var sources = item.Evidence.SelectMany(entry => entry.Sources).ToDictionary(source => source.Key);
+        var used = new HashSet<SourceId>();
         var claims = new List<WorkClaim>();
         var answer = new StringBuilder(line);
         foreach (string id in ids)
         {
-            if (!facts.TryGetValue(id, out var fact)
-                || !sources.TryGetValue(fact.SourceId, out var source) || !source.Document || !used.Add(source.Id)
+            if (FactId.ParseOrNull(id) is not { } key || !facts.TryGetValue(key, out var fact)
+                || !sources.TryGetValue(fact.SourceKey, out var source) || !source.Document || !used.Add(source.Key)
                 || !source.Excerpt.Contains(fact.Quote, StringComparison.Ordinal))
             {
                 return null;
             }
-            claims.Add(new WorkClaim(line, fact.Quote, source.Id));
-            claims.Add(new WorkClaim(fact.Quote, fact.Quote, source.Id));
+            claims.Add(WorkClaim.Resolve(line, fact.Quote, source.Key));
+            claims.Add(WorkClaim.Resolve(fact.Quote, fact.Quote, source.Key));
             answer.AppendLine().Append(fact.Quote);
         }
         return answer.Length > WorkItem.MAX_RESULT ? null : new WorkDraft(answer.ToString(), evidence with
@@ -145,8 +146,8 @@ internal static class WorkTemplate
 
     private static WorkDraft? Expand(WorkItem item, string template, WorkEvidence evidence)
     {
-        var facts = item.Evidence.SelectMany(entry => entry.Facts).ToDictionary(f => f.Id);
-        var sources = item.Evidence.SelectMany(entry => entry.Sources).ToDictionary(source => source.Id);
+        var facts = item.Evidence.SelectMany(entry => entry.Facts).ToDictionary(f => f.Key);
+        var sources = item.Evidence.SelectMany(entry => entry.Sources).ToDictionary(source => source.Key);
         var answer = new StringBuilder();
         var claims = new List<WorkClaim>();
         int start = 0;
@@ -154,14 +155,14 @@ internal static class WorkTemplate
         {
             string literal = template[start..match.Index];
             if (Invalid(literal) || claims.Count == MAX_INSERTIONS
-                || !facts.TryGetValue(match.Groups[1].Value, out var fact)
-                || !sources.TryGetValue(fact.SourceId, out var source)
+                || !facts.TryGetValue(new FactId(match.Groups[1].Value), out var fact)
+                || !sources.TryGetValue(fact.SourceKey, out var source)
                 || !source.Excerpt.Contains(fact.Quote, StringComparison.Ordinal))
             {
                 return null;
             }
             answer.Append(literal).Append(fact.Quote);
-            claims.Add(new WorkClaim(fact.Quote, fact.Quote, fact.SourceId));
+            claims.Add(WorkClaim.Resolve(fact.Quote, fact.Quote, fact.SourceKey));
             start = match.Index + match.Length;
         }
         string tail = template[start..];

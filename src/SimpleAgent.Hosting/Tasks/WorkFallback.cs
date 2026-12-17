@@ -66,7 +66,7 @@ internal static class WorkFallback
                 Fulfilled = true,
                 RecoveredRows = true,
                 Facts = facts,
-                Claims = [.. facts.Select(fact => new WorkClaim(fact.Quote, fact.Quote, fact.SourceId))]
+                Claims = [.. facts.Select(fact => WorkClaim.Resolve(fact.Quote, fact.Quote, fact.SourceKey))]
             }, string.Empty);
             candidate = candidate with { Buffered = candidate.Buffered.Add(draft) };
         }
