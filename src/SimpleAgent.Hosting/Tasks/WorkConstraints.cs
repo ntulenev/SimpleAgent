@@ -76,13 +76,15 @@ internal sealed record WorkConstraints(WorkResultKind Result, ImmutableArray<str
                 && (index == 0 || division.Left != FactId.Create(index, 1)
                     || WorkFormula.Parse(item, steps, index - 1)?.Operation != operation))
             {
-                throw WorkPlanIssue.Invalid(CHAIN, "Use the preceding sum or difference as dividend.", index + 1);
+                throw WorkPlanIssue.Invalid(
+                    WorkPlanIssueCodes.FORMULA_DIVIDEND, "Use the preceding sum or difference as dividend.", index + 1);
             }
             if (constraints.ReusesSubtrahend(item.Goal)
                 && WorkFormula.Parse(item, steps, index) is { Operation: ArithmeticOperation.Divide } quotient
                 && WorkFormula.Parse(item, steps, index - 1)?.Right != quotient.Right)
             {
-                throw WorkPlanIssue.Invalid("formula_divisor", "Divide by the quantity subtracted.", index + 1);
+                throw WorkPlanIssue.Invalid(
+                    WorkPlanIssueCodes.FORMULA_DIVISOR, "Divide by the quantity subtracted.", index + 1);
             }
         }
     }
@@ -97,7 +99,6 @@ internal sealed record WorkConstraints(WorkResultKind Result, ImmutableArray<str
 
     internal static IEnumerable<string> Words(string text) => RecordSelection.Words(text);
 
-    internal const string CHAIN = "formula_dividend";
     private const string END_BINDING = "] ";
     private const RegexOptions OPTIONS = RegexOptions.CultureInvariant | RegexOptions.IgnoreCase
         | RegexOptions.NonBacktracking;

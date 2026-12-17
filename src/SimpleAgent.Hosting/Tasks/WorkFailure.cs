@@ -22,15 +22,15 @@ public sealed record WorkFailure(string Phase, int Step, int? Request, string Co
         int pending = error.Data[typeof(TaskCheckpoint)] is int count ? count : 0;
         string code = error switch
         {
-            _ when pending > 0 => "unresolved_checkpoint",
-            _ when item.MissingUsage => "missing_usage",
-            TimeoutException or OperationCanceledException => "timeout",
-            HttpRequestException => "transport",
-            _ when phase == INPUT => "input_failure",
+            _ when pending > 0 => WorkFailureCodes.UNRESOLVED_CHECKPOINT,
+            _ when item.MissingUsage => WorkFailureCodes.MISSING_USAGE,
+            TimeoutException or OperationCanceledException => WorkFailureCodes.TIMEOUT,
+            HttpRequestException => WorkFailureCodes.TRANSPORT,
+            _ when phase == INPUT => WorkFailureCodes.INPUT_FAILURE,
             _ when phase == PLANNING && error is System.Text.Json.JsonException
-                or ArgumentException or InvalidDataException => "invalid_plan",
-            InvalidDataException => "invalid_data",
-            _ => "execution_failure"
+                or ArgumentException or InvalidDataException => WorkPlanIssueCodes.INVALID_PLAN,
+            InvalidDataException => WorkFailureCodes.INVALID_DATA,
+            _ => WorkFailureCodes.EXECUTION_FAILURE
         };
         return new(phase, step, last?.Number, code, pending);
     }

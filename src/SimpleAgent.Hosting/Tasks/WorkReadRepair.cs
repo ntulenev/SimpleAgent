@@ -48,9 +48,9 @@ internal static class WorkReadRepair
         string? reference = reason.StartsWith(OPERAND, StringComparison.Ordinal) ? reason[OPERAND.Length..] : null;
         string? code = reason switch
         {
-            FORMAT => "invalid_rows",
-            SELECTION => "missing_candidate",
-            _ when reference is not null => "invalid_operand",
+            FORMAT => INVALID_ROWS,
+            SELECTION => MISSING_CANDIDATE,
+            _ when reference is not null => INVALID_OPERAND,
             _ => null
         };
         if (code is null || WorkDocuments.Binding(item, item.Steps[evidence.Step - 1]) is not { } document)
@@ -137,6 +137,9 @@ internal static class WorkReadRepair
         "Read this file again. The calculation needs the exact subject and condition in the row at fact ";
     private const string SELECTION =
         "No candidate meets the local category and condition. Read this file again and keep all eligible rows.";
+    private const string INVALID_ROWS = "invalid_rows";
+    private const string MISSING_CANDIDATE = "missing_candidate";
+    private const string INVALID_OPERAND = "invalid_operand";
     private const string FORMAT =
         "Read this file again. Return each complete coded row exactly once, without headers or separate cells.";
 }

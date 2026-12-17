@@ -44,7 +44,8 @@ internal static class WorkPlanner
                 response = await RequestAsync(client, work, context, instructions, token);
                 if (response.Text is null)
                 {
-                    throw WorkPlanIssue.Invalid(MESSAGES, "Expected one unambiguous final plan.");
+                    throw WorkPlanIssue.Invalid(
+                        WorkPlanIssueCodes.PLAN_MESSAGES, "Expected one unambiguous final plan.");
                 }
                 return Parse(item, response.Text, intent);
             }
@@ -52,7 +53,7 @@ internal static class WorkPlanner
                 or ArgumentException || error.Data[typeof(WorkPlanIssue)] is WorkPlanIssue)
             {
                 var issue = WorkPlanIssue.From(error);
-                if (error is JsonException || issue.Code == MESSAGES)
+                if (error is JsonException || issue.Code == WorkPlanIssueCodes.PLAN_MESSAGES)
                 {
                     issue = issue with { Messages = response.Messages, Blocks = response.Blocks };
                 }
@@ -61,7 +62,7 @@ internal static class WorkPlanner
                     && WorkValidation.HasBudget(current)
                     && (item.ReviewPlan || current.Budget.Requests > 1)
                     && (response.Text is not null && IsPlanAttempt(response.Text)
-                        || issue.Code == MESSAGES && response.Messages > 1);
+                        || issue.Code == WorkPlanIssueCodes.PLAN_MESSAGES && response.Messages > 1);
                 var timeline = current.Timeline;
                 work.Save(current with
                 {
@@ -74,11 +75,11 @@ internal static class WorkPlanner
                     throw;
                 }
                 instructions += CORRECTION + $" Failed rule: {issue.Code}.";
-                if (issue.Code == WorkConstraints.CHAIN)
+                if (issue.Code == WorkPlanIssueCodes.FORMULA_DIVIDEND)
                 {
                     instructions += " Divide the preceding calculation result using its fact ID as left operand.";
                 }
-                if (issue.Code == WorkSubject.MISSING)
+                if (issue.Code == WorkPlanIssueCodes.READ_SUBJECT)
                 {
                     instructions += " Repeat the shared subject verbatim in both operand reads.";
                 }
@@ -112,7 +113,7 @@ internal static class WorkPlanner
         if (reply.FinishReason is { } reason && reason != ChatFinishReason.Stop
             || reply.Messages.SelectMany(message => message.Contents).OfType<FunctionCallContent>().Any())
         {
-            throw WorkPlanIssue.Invalid("plan_response",
+            throw WorkPlanIssue.Invalid(WorkPlanIssueCodes.PLAN_RESPONSE,
                 "The planner returned an incomplete response or a tool call.");
         }
         return PlanningChatClient.ReadPlan(reply);
@@ -151,12 +152,12 @@ internal static class WorkPlanner
         if (root.ValueKind != JsonValueKind.Object || root.EnumerateObject().Count() != 1
             || !root.TryGetProperty(STEPS, out var steps) || steps.ValueKind != JsonValueKind.Array)
         {
-            throw WorkPlanIssue.Invalid("plan_shape", "Invalid task plan.");
+            throw WorkPlanIssue.Invalid(WorkPlanIssueCodes.PLAN_SHAPE, "Invalid task plan.");
         }
         int count = steps.GetArrayLength();
         if (count > WorkItem.MAX_STEPS - item.Results.Length)
         {
-            throw WorkPlanIssue.Invalid("plan_steps", "Too many pending steps.");
+            throw WorkPlanIssue.Invalid(WorkPlanIssueCodes.PLAN_STEPS, "Too many pending steps.");
         }
         var pending = count > 0 && steps[0].ValueKind == JsonValueKind.Object
             ? WorkPlanStep.Compile(WorkPlanCodec.Decode(steps, item.Results.Length), item)
@@ -179,7 +180,6 @@ internal static class WorkPlanner
     private const string FENCE = "```";
     private static readonly int _fencePairLength = (FENCE + FENCE).Length;
     private const string JSON_FENCE = FENCE + "json";
-    private const string MESSAGES = "plan_messages";
     private const string CORRECTION =
         " The previous structure was invalid. Generate a fresh plan from the original inputs. " +
         "Use short instructions, exact filenames and one final answer step. " +

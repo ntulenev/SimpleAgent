@@ -19,8 +19,8 @@ public sealed record WorkPlanIssue(string Code, int? Step)
             return issue;
         }
         return error is System.Text.Json.JsonException json
-            ? new("plan_json", null) { Line = json.LineNumber, Byte = json.BytePositionInLine }
-            : new(error is ArgumentException ? "plan_steps" : "invalid_plan", null);
+            ? new(WorkPlanIssueCodes.PLAN_JSON, null) { Line = json.LineNumber, Byte = json.BytePositionInLine }
+            : new(error is ArgumentException ? WorkPlanIssueCodes.PLAN_STEPS : WorkPlanIssueCodes.INVALID_PLAN, null);
     }
 
     /// <summary>Gets the message count for malformed or ambiguous model output.</summary>

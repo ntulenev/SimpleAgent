@@ -31,7 +31,7 @@ internal static class WorkPlanCodec
         const int fields = 3;
         const int outerFields = 4;
         const string invalid = "Use approved input filenames and a single nested sum or difference.";
-        InvalidDataException Error() => WorkPlanIssue.Invalid("formula_expression", invalid, number);
+        InvalidDataException Error() => WorkPlanIssue.Invalid(WorkPlanIssueCodes.FORMULA_EXPRESSION, invalid, number);
         try
         {
             var inner = node.GetProperty(left);
@@ -60,7 +60,7 @@ internal static class WorkPlanCodec
     {
         if (value.ValueKind != JsonValueKind.Object)
         {
-            throw WorkPlanIssue.Invalid("step_shape", "Expected a typed step.", number);
+            throw WorkPlanIssue.Invalid(WorkPlanIssueCodes.STEP_SHAPE, "Expected a typed step.", number);
         }
         if (value.TryGetProperty(KIND, out var kind) && kind.ValueKind == JsonValueKind.String
             && kind.ValueEquals(EXPRESSION))
@@ -75,7 +75,7 @@ internal static class WorkPlanCodec
         }
         catch (JsonException)
         {
-            throw WorkPlanIssue.Invalid("step_shape", "Invalid typed step fields.", number);
+            throw WorkPlanIssue.Invalid(WorkPlanIssueCodes.STEP_SHAPE, "Invalid typed step fields.", number);
         }
         int fields = step.Kind switch
         {
@@ -85,7 +85,7 @@ internal static class WorkPlanCodec
         };
         if (value.EnumerateObject().Count() != fields)
         {
-            throw WorkPlanIssue.Invalid("step_shape", "Unexpected step fields.", number);
+            throw WorkPlanIssue.Invalid(WorkPlanIssueCodes.STEP_SHAPE, "Unexpected step fields.", number);
         }
         return step;
     }

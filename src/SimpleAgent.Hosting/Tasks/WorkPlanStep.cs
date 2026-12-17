@@ -22,7 +22,8 @@ internal sealed record WorkPlanStep
                     || WorkFinalizer.Unsupported(item.Goal) || item.Skill is not null || !item.Notes.IsEmpty
                     || !item.Replies.IsEmpty || item.KnowledgeCount != 0)
                 {
-                    throw WorkPlanIssue.Invalid("formula_position", "Use an expression after two file reads.", number);
+                    throw WorkPlanIssue.Invalid(
+                        WorkPlanIssueCodes.FORMULA_POSITION, "Use an expression after two file reads.", number);
                 }
                 var expression = WorkExpression.Read(item, pending.ToImmutable(), input);
                 pending.AddRange(expression.Steps());
@@ -69,17 +70,18 @@ internal sealed record WorkPlanStep
     {
         if (last != (Kind == ANSWER))
         {
-            throw WorkPlanIssue.Invalid("answer_position", "End the plan with one answer.", number);
+            throw WorkPlanIssue.Invalid(WorkPlanIssueCodes.ANSWER_POSITION, "End the plan with one answer.", number);
         }
         if (Kind == CALCULATE)
         {
             if (!item.Validate || Operation is null || !Operations.Contains(Operation)
                 || Instruction is not null || File is not null || Parallel is not null)
             {
-                throw WorkPlanIssue.Invalid("formula_operation", "Use a supported checked operation.", number);
+                throw WorkPlanIssue.Invalid(
+                    WorkPlanIssueCodes.FORMULA_OPERATION, "Use a supported checked operation.", number);
             }
-            ValidateOperand(Left, available, number, "formula_left");
-            ValidateOperand(Right, available, number, "formula_right");
+            ValidateOperand(Left, available, number, WorkPlanIssueCodes.FORMULA_LEFT);
+            ValidateOperand(Right, available, number, WorkPlanIssueCodes.FORMULA_RIGHT);
             return $"[calc:{Operation} {Left} {Right}]";
         }
         string? text = Instruction?.Trim();
@@ -90,17 +92,19 @@ internal sealed record WorkPlanStep
             || text.StartsWith("[file:", StringComparison.OrdinalIgnoreCase)
             || text.StartsWith("[calc:", StringComparison.OrdinalIgnoreCase))
         {
-            throw WorkPlanIssue.Invalid("step_shape", "Check the step fields and omit editor markers.", number);
+            throw WorkPlanIssue.Invalid(
+                WorkPlanIssueCodes.STEP_SHAPE, "Check the step fields and omit editor markers.", number);
         }
         if (Parallel == true && (!item.Parallel || number <= item.Results.Length + 1))
         {
-            throw WorkPlanIssue.Invalid("parallel_group", "Only group pending independent steps.", number);
+            throw WorkPlanIssue.Invalid(
+                WorkPlanIssueCodes.PARALLEL_GROUP, "Only group pending independent steps.", number);
         }
         if (File is not null)
         {
             if (!WorkDocuments.Names(item).Contains(File, StringComparer.OrdinalIgnoreCase))
             {
-                throw WorkPlanIssue.Invalid("file_binding", "Use an approved filename.", number);
+                throw WorkPlanIssue.Invalid(WorkPlanIssueCodes.FILE_BINDING, "Use an approved filename.", number);
             }
             text = $"[file:{File}] {text}";
         }
@@ -115,7 +119,8 @@ internal sealed record WorkPlanStep
         }
         if (FactId.ParseOrNull(id) is not { } key || !available.Contains(key))
         {
-            throw WorkPlanIssue.Invalid("formula_reference", "Use a fact from an earlier read or calculation.", number);
+            throw WorkPlanIssue.Invalid(
+                WorkPlanIssueCodes.FORMULA_REFERENCE, "Use a fact from an earlier read or calculation.", number);
         }
     }
 
