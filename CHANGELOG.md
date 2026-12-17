@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.12.12** Require named Codex RPC methods with SAG015.
+
 **v4.12.11** Check compatible async reads and single-use aliases in SAG021.
 
 **v4.12.10** Check diagnostic initializers and conditional aliases in SAG019.
