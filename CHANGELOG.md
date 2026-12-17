@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.7.11** Snapshot chat attachments and use read-only task inputs.
+
 **v4.7.10** Isolate desktop preferences and atomically publish user choices.
 
 **v4.7.9** Check required inputs before returning values or opening journals.

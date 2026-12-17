@@ -10,6 +10,18 @@ namespace SealBot.Tests;
 public sealed class TasksTests : IDisposable
 {
     [Fact]
+    public void TaskFileSelectionsAreIndependentOfCallerArrays()
+    {
+        string[] paths = ["first"];
+        var setup = new WorkSetup { Files = paths, Knowledge = paths };
+        paths[0] = "second";
+        setup.Files[0] = "third";
+        setup.Knowledge[0] = "fourth";
+        Assert.Equal("first", Assert.Single(setup.Files));
+        Assert.Equal("first", Assert.Single(setup.Knowledge));
+    }
+
+    [Fact]
     public async Task EditAndCancelOperateOnlyOnTheSelectedTaskAsync()
     {
         using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()

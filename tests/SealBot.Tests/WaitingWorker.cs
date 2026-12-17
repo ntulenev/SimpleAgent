@@ -4,6 +4,9 @@ namespace SealBot.Tests;
 
 internal sealed class WaitingWorker : IWorkEngine
 {
+    public Task<WorkItem> CreateAsync(string name, string goal, WorkSetup setup, Action<WorkItem>? progress,
+        CancellationToken token) => StartAsync(name, goal, setup.Files, setup.Web, setup.PlanOnly, progress, token);
+
     public async Task<WorkItem> StartAsync(string name, string goal, string[] files, bool web, bool planOnly,
         Action<WorkItem>? progress, CancellationToken token)
     {

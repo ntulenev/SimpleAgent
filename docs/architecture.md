@@ -258,3 +258,9 @@ Public task values keep their original namespaces. Hosting forwards their previo
 SimpleAgent.Logic/Tasks owns the parallel join and validation workflow. Hosting supplies the callbacks
 that access saved snapshots and providers, parses planner errors, and owns the SQLite transaction
 and lease. WorkItem remains a host checkpoint facade for existing CLI and desktop consumers.
+
+### File selection
+
+Chat snapshots the read-only selection before asynchronous work. Desktop tasks use WorkSetup,
+which copies the file and knowledge lists. The public StartAsync and StartValidatedAsync array
+overloads remain for existing clients and delegate to the same snapshot path.

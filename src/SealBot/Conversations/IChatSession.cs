@@ -26,7 +26,7 @@ internal interface IChatSession : IAsyncDisposable
     /// <param name="text">The submitted question.</param>
     /// <param name="paths">Local attachment paths.</param>
     /// <param name="token">Cancels the run.</param>
-    Task<string> SendAsync(string text, string[] paths, CancellationToken token);
+    Task<string> SendAsync(string text, IReadOnlyList<string> paths, CancellationToken token);
 
     IReadOnlyDictionary<string, ImmutableArray<string>>? Servers { get; }
 }
