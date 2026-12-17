@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.10.7** Require explicit resource and ownership fields in saved snapshots.
+
 **v4.10.6** Verify stored local arithmetic against its plan and operands.
 
 **v4.10.5** Reject references to later evidence in saved tasks.

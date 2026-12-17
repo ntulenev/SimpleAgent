@@ -86,7 +86,7 @@ public sealed record WorkItem
     [JsonIgnore]
     public bool CanSchedule => State == WorkState.Paused && !ReviewPlan && !Steps.IsEmpty && Results.IsEmpty
         && Buffered.IsEmpty && PendingDraft is null && ScheduledBy is null && !MissingUsage && Approval is null
-        && Policy is not null && (Provider != ProviderIdentity.CODEX || AccountId is not null);
+        && Policy is not null && (Provider != ProviderIdentity.CODEX || !string.IsNullOrWhiteSpace(AccountId));
 
     /// <summary>Gets whether planning must stop for review before executing a worker.</summary>
     public bool ReviewPlan { get; init; }

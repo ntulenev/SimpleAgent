@@ -11,6 +11,9 @@ internal static class WorkInvariants
     {
         if (!MemoryOptions.IsProfileName(item.Name) || string.IsNullOrWhiteSpace(item.Goal)
             || string.IsNullOrWhiteSpace(item.Provider) || string.IsNullOrWhiteSpace(item.Model)
+            || item.AccountId is not null && (string.IsNullOrWhiteSpace(item.AccountId)
+                || item.Provider != ProviderIdentity.CODEX)
+            || item.ScheduledBy is not null && !MemoryOptions.IsProfileName(item.ScheduledBy)
             || item.Limits is not { IsValid: true } || item.Policy is { IsValid: false }
             || !Enum.IsDefined(item.State) || item.Requests < 0 || item.Tokens < 0 || item.Tools < 0
             || item.Elapsed < TimeSpan.Zero || item.KnowledgeCount < 0 || !Present(item.Files)

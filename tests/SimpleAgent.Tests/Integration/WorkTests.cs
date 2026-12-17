@@ -78,6 +78,17 @@ public sealed class WorkTests : WorkTestBase
     }
 
     [Theory]
+    [InlineData("AccountId")]
+    [InlineData("ScheduledBy")]
+    [InlineData("KnowledgeCount")]
+    [InlineData("Files")]
+    [InlineData("Notes")]
+    [InlineData("Skill")]
+    [InlineData("ConnectorId")]
+    [InlineData("Web")]
+    [InlineData("Route")]
+    [InlineData("Attempt")]
+    [InlineData("Updated")]
     [InlineData("State")]
     [InlineData("ReviewPlan")]
     [InlineData("Validate")]
@@ -104,6 +115,10 @@ public sealed class WorkTests : WorkTestBase
         var body = JsonNode.Parse(WorkSnapshotCodec.Encode(item))!.AsObject();
         WorkItem Read() => WorkSnapshotCodec.Decode(body.ToJsonString(), item.Name);
         Assert.Equal(WorkState.Cancelled, Read().State);
+        var unowned = item with { Provider = ProviderIdentity.CODEX, AccountId = " ", State = WorkState.Paused };
+        Assert.False(unowned.CanSchedule);
+        Assert.Throws<InvalidDataException>(() => WorkSnapshotCodec.Encode(unowned));
+        Assert.Throws<InvalidDataException>(() => WorkSnapshotCodec.Encode(item with { ScheduledBy = " " }));
         Assert.True(body.Remove(field));
         Assert.Throws<InvalidDataException>(() => Read());
     }

@@ -108,6 +108,10 @@ internal static class WorkSnapshotCodec
                 or nameof(WorkItem.Steps) or nameof(WorkItem.Results) or nameof(WorkItem.Evidence)
                 or nameof(WorkItem.Buffered) or nameof(WorkItem.PendingDraft) or nameof(WorkItem.Approval)
                 or nameof(WorkItem.Parallel) or nameof(WorkItem.Repairs) or nameof(WorkItem.Replans)
+                or nameof(WorkItem.AccountId) or nameof(WorkItem.ScheduledBy) or nameof(WorkItem.KnowledgeCount)
+                or nameof(WorkItem.Files) or nameof(WorkItem.Notes) or nameof(WorkItem.Skill)
+                or nameof(WorkItem.ConnectorId) or nameof(WorkItem.Web) or nameof(WorkItem.Route)
+                or nameof(WorkItem.Attempt) or nameof(WorkItem.Updated)
                 or nameof(WorkItem.Rejections) or nameof(WorkItem.Replies))
             {
                 field.IsRequired = true;
