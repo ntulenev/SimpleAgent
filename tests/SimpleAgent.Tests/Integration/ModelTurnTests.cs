@@ -1,3 +1,4 @@
+using SimpleAgent.Models.Runs;
 using SimpleAgent.Models.Turns;
 using Xunit;
 
@@ -13,6 +14,29 @@ public sealed class ModelTurnTests
     {
         Assert.Throws<ArgumentException>(() => new ResponseId(value));
         Assert.Throws<ArgumentException>(() => new ToolCallId(value));
+    }
+
+    [Theory]
+    [InlineData(42, -3)]
+    [InlineData(-1, 2)]
+    [InlineData(5, 3)]
+    [InlineData(8, null)]
+    public void InvalidUsageCannotEnterReviewsOrOrdinaryTurns(int? input, int? output)
+    {
+        var id = new ResponseId("r");
+        var decision = new ReviewDecision(ReviewVerdict.Approve, null, "ok", []);
+        Assert.Throws<ArgumentException>(() => ModelTurn.FromReview(id, "ok", decision, 7, input, output));
+        Assert.Throws<ArgumentException>(() =>
+            new ModelTurn(id, [], "ok", [], 7) { OutputTokens = output, InputTokens = input });
+    }
+
+    [Fact]
+    public void AllowsPartialUsageAndConsistentBreakdowns()
+    {
+        var id = new ResponseId("r");
+        var decision = new ReviewDecision(ReviewVerdict.Approve, null, "ok", []);
+        Assert.Equal(4, ModelTurn.FromReview(id, "ok", decision, 7, 3, 4).OutputTokens);
+        Assert.Null(ModelTurn.FromReview(id, "ok", decision, null, 3, null).Tokens);
     }
 
     [Fact]

@@ -99,11 +99,35 @@ public sealed class ModelTurn
         };
     }
 
+    private void ValidateCounts(long? input, long? output)
+    {
+        if (!new TokenUsage(input, output, Tokens).IsConsistent)
+        {
+            throw new ArgumentException("Model token counts must be nonnegative and agree with the reported total.");
+        }
+    }
+
     /// <summary>Gets the provider-reported input token count when available.</summary>
-    public long? InputTokens { get; init; }
+    public long? InputTokens
+    {
+        get;
+        init
+        {
+            ValidateCounts(value, OutputTokens);
+            field = value;
+        }
+    }
 
     /// <summary>Gets the provider-reported output token count when available.</summary>
-    public long? OutputTokens { get; init; }
+    public long? OutputTokens
+    {
+        get;
+        init
+        {
+            ValidateCounts(InputTokens, value);
+            field = value;
+        }
+    }
 
     /// <summary>Gets the structured decision for a review turn.</summary>
     public ReviewDecision? Review { get; private init; }
