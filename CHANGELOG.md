@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.49** Serialize library catalog updates across processes.
+
 **v3.1.48** Block scheduling until plan review finishes.
 
 **v3.1.47** Expire stale approval decisions when execution restarts.
