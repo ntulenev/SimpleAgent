@@ -61,27 +61,38 @@ public sealed class ReviewAgent : IReviewAgent
         var session = await agent.CreateSessionAsync(token);
         var visible = new Dictionary<int, string>();
         string handoff = ReviewHandoff.Create(task.Question, draft, visible);
-        var result = await agent.RunAsync(handoff, session, cancellationToken: token);
-        if (reply is null || string.IsNullOrWhiteSpace(result.Text))
+        try
         {
-            throw new InvalidDataException("The reviewer returned no answer.");
+            var result = await agent.RunAsync(handoff, session, cancellationToken: token);
+            if (reply is null || string.IsNullOrWhiteSpace(result.Text))
+            {
+                throw new InvalidDataException("The reviewer returned no answer.");
+            }
+            var id = new ResponseId(reply.ResponseId ?? Guid.NewGuid().ToString());
+            var counts = new TokenUsage(reply.Usage?.InputTokenCount, reply.Usage?.OutputTokenCount,
+                reply.Usage?.TotalTokenCount);
+            if (!counts.IsConsistent)
+            {
+                throw new InvalidDataException("Invalid reviewer token counts.");
+            }
+            int? usage = checked((int?)counts.Total);
+            if (_format is null)
+            {
+                return new ModelTurn(id, [], result.Text.Trim(), [], usage)
+                {
+                    InputTokens = counts.Input,
+                    OutputTokens = counts.Output
+                };
+            }
+            var decision = _format.Read(result.Text, visible, task);
+            return ModelTurn.FromReview(id, draft.Answer, decision, usage, counts.Input, counts.Output);
         }
-        var id = new ResponseId(reply.ResponseId ?? Guid.NewGuid().ToString());
-        var counts = new TokenUsage(reply.Usage?.InputTokenCount, reply.Usage?.OutputTokenCount,
-            reply.Usage?.TotalTokenCount);
-        if (!counts.IsConsistent)
+        catch (Exception error) when (reply is not null && error.Data[typeof(FailedUsage)] is null)
         {
-            var error = new InvalidDataException("Invalid reviewer token counts.");
-            FailedUsage.Attach(error, counts.Total, counts.Input, counts.Output);
-            throw error;
+            FailedUsage.Attach(error, reply.Usage?.TotalTokenCount, reply.Usage?.InputTokenCount,
+                reply.Usage?.OutputTokenCount);
+            throw;
         }
-        int? usage = checked((int?)reply.Usage?.TotalTokenCount);
-        if (_format is null)
-        {
-            return new ModelTurn(id, [], result.Text.Trim(), [], usage);
-        }
-        var decision = _format.Read(result.Text, visible, task);
-        return ModelTurn.FromReview(id, draft.Answer, decision, usage);
     }
 
     /// <summary>The minimum total number of requests needed for research and independent review.</summary>

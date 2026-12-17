@@ -73,14 +73,30 @@ public sealed class ModelTurn
     /// <param name="draft">Original answer retained unless a correction passed validation.</param>
     /// <param name="decision">Validated review outcome.</param>
     /// <param name="tokens">Reported usage for this review.</param>
-    public static ModelTurn FromReview(ResponseId id, string draft, ReviewDecision decision, int? tokens)
+    public static ModelTurn FromReview(ResponseId id, string draft, ReviewDecision decision, int? tokens) =>
+        FromReview(id, draft, decision, tokens, null, null);
+
+    /// <summary>Maps a checked review to the actual answer displayed to the user.</summary>
+    /// <param name="id">Independent provider response.</param>
+    /// <param name="draft">Original answer retained unless a correction passed validation.</param>
+    /// <param name="decision">Validated review outcome.</param>
+    /// <param name="tokens">Reported usage for this review.</param>
+    /// <param name="input">Reported prompt token count.</param>
+    /// <param name="output">Reported generated token count.</param>
+    public static ModelTurn FromReview(ResponseId id, string draft, ReviewDecision decision, int? tokens,
+        long? input, long? output)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentNullException.ThrowIfNull(draft);
         ArgumentNullException.ThrowIfNull(decision);
         string answer = decision.Verdict == ReviewVerdict.Correct
             ? decision.Correction ?? throw new ArgumentException("Missing correction.", nameof(decision)) : draft;
-        return new ModelTurn(id, [], answer, [], tokens) { Review = decision };
+        return new ModelTurn(id, [], answer, [], tokens)
+        {
+            Review = decision,
+            InputTokens = input,
+            OutputTokens = output
+        };
     }
 
     /// <summary>Gets the provider-reported input token count when available.</summary>

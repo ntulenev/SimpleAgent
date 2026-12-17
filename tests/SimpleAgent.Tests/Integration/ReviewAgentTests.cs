@@ -1,3 +1,5 @@
+using Microsoft.Extensions.AI;
+using FunctionCall = SimpleAgent.Models.Turns.FunctionCall;
 using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -17,6 +19,33 @@ namespace SimpleAgent.Tests;
 [Trait("Category", "Integration")]
 public sealed class ReviewAgentTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PreservesCountsAfterReceivingReviewAsync(bool truncated)
+    {
+        using var provider = new CodexProvider(Options.Create(new CodexOptions()));
+        using var client = provider.AsBuilder().Use((_, _, _, _) => Task.FromResult(
+            new ChatResponse(new ChatMessage(ChatRole.Assistant, "Reviewed"))
+            {
+                FinishReason = truncated ? ChatFinishReason.Length : ChatFinishReason.Stop,
+                Usage = new UsageDetails { InputTokenCount = 3, OutputTokenCount = 4, TotalTokenCount = 7 }
+            }), null).Build();
+        var reviewer = new ReviewAgent(client);
+        Task<ModelTurn> ReviewAsync() => reviewer.ReviewAsync(new AgentTask("Check", false, null),
+            new RunResult(Draft(), []), default);
+        if (truncated)
+        {
+            var error = await Assert.ThrowsAsync<InvalidDataException>(ReviewAsync);
+            Assert.Equal(new FailedUsage(7, 3, 4), error.Data[typeof(FailedUsage)]);
+            return;
+        }
+        var result = await ReviewAsync();
+        Assert.Equal(7, result.Tokens);
+        Assert.Equal(3, result.InputTokens);
+        Assert.Equal(4, result.OutputTokens);
+    }
+
     [Fact]
     public async Task MissingInputsAreRejectedBeforeProviderCallsAsync()
     {
