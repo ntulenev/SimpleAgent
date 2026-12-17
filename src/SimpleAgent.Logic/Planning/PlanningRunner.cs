@@ -68,8 +68,9 @@ public abstract class PlanningRunner : IPlanRunner
             }
             var result = await AgentTelemetry.MeasureAsync(AgentTelemetry.MODEL,
                 () => next.GetResponseAsync(history, options, cancellation));
+            budget.Record(new SimpleAgent.Models.Runs.TokenUsage(result.Usage?.InputTokenCount,
+                result.Usage?.OutputTokenCount, result.Usage?.TotalTokenCount));
             AgentTelemetry.RecordUsage(result.Usage?.TotalTokenCount);
-            budget.Record(result.Usage?.TotalTokenCount);
             if (result.Messages.SelectMany(message => message.Contents).OfType<FunctionCallContent>().Any())
             {
                 budget.RequireCapacity();

@@ -16,16 +16,29 @@ internal static class ResponseUsage
 {
     internal static void Attach(Exception error, JsonElement response)
     {
+        var counts = Read(response);
+        FailedUsage.Attach(error, counts.Total, counts.Input, counts.Output);
+    }
+
+    internal static TokenUsage Read(JsonElement response)
+    {
         JsonElement usage = default;
         if (response.ValueKind == JsonValueKind.Object)
         {
             response.TryGetProperty(JsonFields.USAGE, out usage);
         }
-        long? Count(string key) => usage.ValueKind == JsonValueKind.Object && usage.TryGetProperty(key, out var value)
-            && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out long count) ? count : null;
+        long? Count(string key)
+        {
+            if (usage.ValueKind != JsonValueKind.Object || !usage.TryGetProperty(key, out var value)
+                || value.ValueKind == JsonValueKind.Null)
+            {
+                return null;
+            }
+            return value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out long count) ? count : INVALID;
+        }
 
-        FailedUsage.Attach(error, Count(JsonFields.TOTAL_TOKENS), Count(JsonFields.INPUT_TOKENS),
-            Count(JsonFields.OUTPUT_TOKENS));
+        return new TokenUsage(Count(JsonFields.INPUT_TOKENS), Count(JsonFields.OUTPUT_TOKENS),
+            Count(JsonFields.TOTAL_TOKENS));
     }
 
     internal static string DescribeUsage(JsonElement response)
@@ -55,4 +68,6 @@ internal static class ResponseUsage
         }
         return text;
     }
+
+    private const long INVALID = -1;
 }

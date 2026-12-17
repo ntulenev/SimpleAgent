@@ -10,6 +10,34 @@ namespace SimpleAgent.Tests;
 [Trait("Category", "OpenAI")]
 public sealed class ResponseDiagnosticsTests
 {
+    [Theory]
+    [InlineData(-5, 1, 1)]
+    [InlineData(2, 3, 1)]
+    [InlineData(4, 3, 0)]
+    public void InvalidBreakdownsCannotBecomeTotalOnlyUsage(int input, int output, int total)
+    {
+        var response = JsonSerializer.SerializeToElement(new
+        {
+            id = "turn",
+            output = new[] { new { type = "message", content = new[] { new { type = "output_text", text = "ok" } } } },
+            usage = new { total_tokens = total, input_tokens = input, output_tokens = output }
+        });
+        Assert.Throws<InvalidDataException>(() => new ResponseParser(false).Parse(response));
+        var error = new InvalidDataException();
+        ResponseUsage.Attach(error, response);
+        Assert.Null(Assert.IsType<FailedUsage>(error.Data[typeof(FailedUsage)]).Total);
+    }
+
+    [Fact]
+    public void InvalidChargesCannotReplenishThePlanningBudget()
+    {
+        var budget = new SimpleAgent.Logic.TokenBudget(7);
+        Assert.Throws<InvalidDataException>(() => budget.Record(new TokenUsage(null, null, -3)));
+        Assert.Throws<InvalidDataException>(() => budget.Record(new TokenUsage(5, 3, 7)));
+        budget.Record(new TokenUsage(null, null, 7));
+        Assert.False(budget.HasCapacity);
+    }
+
     [Fact]
     public async Task DiagnosticStreamDescribesTheRequestAndUsageWithoutDumpingTransportPayloadsAsync()
     {

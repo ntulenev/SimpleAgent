@@ -51,19 +51,17 @@ internal sealed class ResponseParser : IResponseDeserializer
             throw new InvalidDataException("Expected a single evaluation answer.");
         }
 
-        int? tokens = response.TryGetProperty(JsonFields.USAGE, out var usage)
-            && usage.ValueKind == JsonValueKind.Object &&
-            usage.TryGetProperty(JsonFields.TOTAL_TOKENS, out var total) && total.ValueKind == JsonValueKind.Number &&
-            total.TryGetInt32(out int count) ? count : null;
-        static long? Count(JsonElement details, string field) =>
-            details.ValueKind == JsonValueKind.Object && details.TryGetProperty(field, out var value)
-            && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out long amount) && amount >= 0
-                ? amount : null;
+        var usage = ResponseUsage.Read(response);
+        if (!usage.IsConsistent)
+        {
+            throw new InvalidDataException("Invalid provider token counts.");
+        }
+        int? tokens = checked((int?)usage.Total);
         return new(new ResponseId(response.Required(JsonFields.ID)), calls, string.Join("\n",
             parts), sources, tokens, searches)
         {
-            InputTokens = Count(usage, "input_tokens"),
-            OutputTokens = Count(usage, "output_tokens")
+            InputTokens = usage.Input,
+            OutputTokens = usage.Output
         };
     }
 
