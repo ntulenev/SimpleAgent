@@ -2081,6 +2081,83 @@ internal sealed class PlanIssue
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # Audit410 22 - Track a single consumer of a pending read
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Reads one line.</summary>
+internal sealed class Reader
+{
+    internal Task<string?> ReadAsync(TextReader reader, CancellationToken token)
+    {
+        var pending = reader.ReadLineAsync();
+        return pending.WaitAsync(token);
+    }
+}
+'@
+    Invoke-Probe $false @('SAG021')
+    Invoke-Probe $true @('SAG021')
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Reads one line.</summary>
+internal sealed class Reader
+{
+    private static void Consume(Task task) { }
+
+    internal Task<string?> ReadAsync(TextReader reader, CancellationToken token)
+    {
+        var pending = reader.ReadLineAsync();
+        Consume(pending);
+        return pending.WaitAsync(token);
+    }
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
+    # Audit410 22b - Omitted optional token
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Provides an optional read token.</summary>
+internal sealed class Reader
+{
+    internal Task<string> ReadToEndAsync(CancellationToken token = default) => Task.FromResult(string.Empty);
+    internal Task<string> ReadAsync(CancellationToken token) => ReadToEndAsync().WaitAsync(token);
+}
+'@
+    Invoke-Probe $false @('SAG021')
+    Invoke-Probe $true @('SAG021')
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Provides an optional read token.</summary>
+internal sealed class Reader
+{
+    internal Task<string> ReadToEndAsync(CancellationToken token = default) => Task.FromResult(string.Empty);
+    internal Task<string> ReadAsync(CancellationToken token) => ReadToEndAsync(token);
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
+    # Audit410 22c - Compare asynchronous result types
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Provides two different read operations.</summary>
+internal sealed class Reader
+{
+    internal Task<string> ReadLineAsync() => Task.FromResult(string.Empty);
+    internal Task<string> ReadLineAsync(CancellationToken token) => Task.FromResult(string.Empty);
+    internal Task<string> ReadAsync(CancellationToken token) => ReadLineAsync().WaitAsync(token);
+}
+'@
+    Invoke-Probe $false @('SAG021')
+    Invoke-Probe $true @('SAG021')
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Provides two different read operations.</summary>
+internal sealed class Reader
+{
+    internal Task<string> ReadLineAsync() => Task.FromResult(string.Empty);
+    internal int ReadLineAsync(CancellationToken token) => 0;
+    internal Task<string> ReadAsync(CancellationToken token) => ReadLineAsync().WaitAsync(token);
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>
