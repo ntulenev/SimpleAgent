@@ -118,7 +118,12 @@ internal sealed record WorkCommand(string Action, string Name, string[] Values)
         }
         if (Action == "list")
         {
-            foreach (var task in store.List())
+            var listing = store.Inspect();
+            foreach (var name in listing.Unreadable)
+            {
+                Console.Error.WriteLine(RunTrace.Clean($"Unreadable saved task: {name}"));
+            }
+            foreach (var task in listing.Items)
             {
                 Print(task);
             }

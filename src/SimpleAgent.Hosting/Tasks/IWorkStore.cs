@@ -6,6 +6,9 @@ public interface IWorkStore
     /// <summary>Lists the saved tasks in most recently updated order.</summary>
     IReadOnlyList<WorkItem> List();
 
+    /// <summary>Lists readable snapshots together with any names excluded by decoding errors.</summary>
+    WorkListing Inspect() => new([.. List()], []);
+
     /// <summary>Reads the latest committed task state.</summary>
     /// <param name="name">The local task name.</param>
     WorkItem Get(string name);

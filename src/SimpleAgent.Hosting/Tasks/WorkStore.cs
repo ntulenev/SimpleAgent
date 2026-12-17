@@ -18,19 +18,35 @@ internal sealed class WorkStore : IWorkStore
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<WorkItem> List() => ReadAll().Select(Recover).ToArray();
+    public IReadOnlyList<WorkItem> List() => Inspect().Items;
 
-    private List<WorkItem> ReadAll() => Execute(command =>
+    /// <inheritdoc/>
+    public WorkListing Inspect()
     {
-        command.CommandText = "SELECT body FROM jobs ORDER BY updated DESC";
-        using var rows = command.ExecuteReader();
-        var result = new List<WorkItem>();
-        while (rows.Read())
+        var listing = Execute(command =>
         {
-            result.Add(Decode(rows.GetString(0)));
-        }
-        return result;
-    });
+            command.CommandText = "SELECT name, body FROM jobs ORDER BY updated DESC";
+            using var rows = command.ExecuteReader();
+            var items = ImmutableArray.CreateBuilder<WorkItem>();
+            var unreadable = ImmutableArray.CreateBuilder<string>();
+            while (rows.Read())
+            {
+                string name = rows.GetString(0);
+                string body = rows.GetString(1);
+                try
+                {
+                    items.Add(Decode(body, name));
+                }
+                catch (InvalidDataException)
+                {
+                    unreadable.Add(name);
+                }
+            }
+            return new WorkListing(items.ToImmutable(), unreadable.ToImmutable());
+        });
+        // Recovery can write to SQLite. Close the reader first and propagate any storage failures.
+        return listing with { Items = [.. listing.Items.Select(Recover)] };
+    }
 
     /// <inheritdoc/>
     public WorkItem Get(string name) => Recover(Execute(command => Read(command, name)));
@@ -177,12 +193,28 @@ internal sealed class WorkStore : IWorkStore
         WorkItem.ValidateName(name);
         command.CommandText = "SELECT body FROM jobs WHERE name=$name";
         command.Parameters.AddWithValue("$name", name);
-        return command.ExecuteScalar() is string json ? Decode(json)
+        return command.ExecuteScalar() is string json ? Decode(json, name)
             : throw new KeyNotFoundException("Task not found.");
     }
 
-    private static WorkItem Decode(string json) =>
-        JsonSerializer.Deserialize<WorkItem>(json) ?? throw new InvalidDataException("Invalid saved task.");
+    private static WorkItem Decode(string json, string name)
+    {
+        try
+        {
+            var item = JsonSerializer.Deserialize<WorkItem>(json);
+            if (item is null || item.Name != name || !MemoryOptions.IsProfileName(name)
+                || item.Limits is null || item.Steps.IsDefault || item.Results.IsDefault
+                || item.Results.Length > item.Steps.Length || !Enum.IsDefined(item.State))
+            {
+                throw new InvalidDataException("Invalid saved task.");
+            }
+            return item;
+        }
+        catch (Exception error) when (error is JsonException or ArgumentException)
+        {
+            throw new InvalidDataException("Invalid saved task.", error);
+        }
+    }
 
     private static void Bind(SqliteCommand command, WorkItem item)
     {
@@ -321,7 +353,7 @@ internal sealed class WorkStore : IWorkStore
                 return null;
             }
             trigger = Trigger(row);
-            template = Decode(row.GetString(row.GetOrdinal("body")));
+            template = Decode(row.GetString(row.GetOrdinal("body")), trigger.Name);
         }
         var item = template with
         {

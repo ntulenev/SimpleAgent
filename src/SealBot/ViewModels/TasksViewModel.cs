@@ -162,10 +162,15 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
     {
         Try(() =>
         {
-            Items = _store.List();
+            var listing = _store.Inspect();
+            Items = listing.Items;
             if (_item is not null)
             {
                 Select(Items.FirstOrDefault(item => item.Name == _item.Name));
+            }
+            if (!listing.Unreadable.IsEmpty)
+            {
+                Message = "Unreadable saved tasks: " + string.Join(", ", listing.Unreadable);
             }
         });
     }

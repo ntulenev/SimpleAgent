@@ -152,6 +152,45 @@ public sealed class WorkTests : IDisposable
     }
 
     [Fact]
+    public async Task UnreadableRowsDoNotHideOtherTasksOrAllowExecutionAsync()
+    {
+        var handler = new ScriptedHandler(PLAN);
+        using var host = Build(handler);
+        await host.StartAsync();
+        var store = host.Services.GetRequiredService<IWorkStore>();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        await engine.StartAsync("valid", "Report", [], false, true, null, default);
+        using var db = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(_root.FullName, "tasks-v1.sqlite"),
+            Pooling = false
+        }.ConnectionString);
+        db.Open();
+        using var query = db.CreateCommand();
+        query.CommandText = """
+            INSERT INTO jobs(name,body,updated) VALUES('broken','{',0);
+            INSERT INTO jobs(name,body,updated)
+            SELECT 'swapped', json_set(body,'$.Name','swapped','$.Evidence',
+              json('[{"Step":1,"Facts":[{"Id":"S1.1","SourceId":"F1.1","Quote":"text"}]}]')),1
+            FROM jobs WHERE name = 'valid';
+            """;
+        query.ExecuteNonQuery();
+        var listing = store.Inspect();
+        Assert.Equal("valid", Assert.Single(listing.Items).Name);
+        Assert.Equal("valid", Assert.Single(store.List()).Name);
+        Assert.Equal<string>(["swapped", "broken"], listing.Unreadable);
+        foreach (var name in listing.Unreadable)
+        {
+            Assert.Throws<InvalidDataException>(() => store.Get(name));
+            await Assert.ThrowsAsync<InvalidDataException>(() => engine.ContinueAsync(name, false, null, default));
+        }
+        Assert.Single(handler.Requests);
+        query.CommandText = "SELECT body FROM jobs WHERE name = 'broken'";
+        Assert.Equal("{", query.ExecuteScalar());
+        await host.StopAsync();
+    }
+
+    [Fact]
     public async Task OfflinePlanDescribesLocalToolsWithoutCallingThemAsync()
     {
         var scripted = new ScriptedHandler(PLAN);
