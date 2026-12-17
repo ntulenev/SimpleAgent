@@ -83,6 +83,7 @@ internal sealed class WorkDispatcher : IWorkDispatcher
             ScheduledBy = trigger.Name,
             Limits = template.Limits.Restrict(_limits),
             Updated = now,
+            Revision = 0,
             Requests = 0,
             Tokens = 0,
             Tools = 0,

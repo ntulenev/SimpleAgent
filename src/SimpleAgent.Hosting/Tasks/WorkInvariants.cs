@@ -146,7 +146,7 @@ internal static class WorkInvariants
 
     private static void ValidateUsage(WorkItem item)
     {
-        if (item.Repairs < 0 || item.Replans < 0 || item.Rejections < 0)
+        if (item.Revision < 0 || item.Repairs < 0 || item.Replans < 0 || item.Rejections < 0)
         {
             throw new InvalidDataException("Negative task recovery count.");
         }

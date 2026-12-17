@@ -77,12 +77,25 @@ internal sealed class WorkStore : IWorkStore, IWorkDispatchSource
         });
 
     /// <inheritdoc/>
-    public WorkItem Edit(string name, IEnumerable<string> pending)
+    public WorkItem Edit(string name, IEnumerable<string> pending) => EditPending(name, pending, null);
+
+    /// <inheritdoc/>
+    public WorkItem Edit(WorkItem snapshot, IEnumerable<string> pending)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return EditPending(snapshot.Name, pending, snapshot);
+    }
+
+    private WorkItem EditPending(string name, IEnumerable<string> pending, WorkItem? expected)
     {
         ArgumentNullException.ThrowIfNull(pending);
         using var lease = _lease.Acquire(name);
         return _repository.Change(name, item =>
         {
+            if (expected is not null && (expected.Revision != item.Revision || expected.Updated != item.Updated))
+            {
+                throw new InvalidOperationException("The plan changed. Refresh the task before editing again.");
+            }
             var steps = item.Steps.Take(item.Results.Length).Concat(pending).ToImmutableArray();
             WorkItem.ValidateSteps(steps);
             WorkGraph.Validate(item, steps);

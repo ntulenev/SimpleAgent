@@ -61,7 +61,12 @@ internal sealed class WorkRepository : IWorkRepository
         {
             using var transaction = command.Connection!.BeginTransaction();
             command.Transaction = transaction;
-            var item = change(Read(command, name)) with { Updated = DateTimeOffset.UtcNow };
+            var original = Read(command, name);
+            var item = change(original) with
+            {
+                Updated = DateTimeOffset.UtcNow,
+                Revision = checked(original.Revision + 1)
+            };
             if (item.Name != name)
             {
                 throw new InvalidDataException("A task cannot change its stored name.");
