@@ -262,20 +262,22 @@ internal sealed class WorkStore : IWorkStore
         return command.ExecuteNonQuery();
     });
 
-    bool IWorkStore.HasDue(DateTimeOffset now, ProviderIdentity target) => Execute(command =>
+    bool IWorkStore.HasDue(DateTimeOffset now, ScheduleTarget target) => Execute(command =>
     {
-        command.CommandText = """
+        command.CommandText = $"""
             SELECT 1 FROM schedules WHERE due <= $now AND json_extract(body,'$.Provider') = $provider
             AND json_extract(body,'$.Model') = $model AND json_extract(body,'$.AccountId') IS NOT NULL
-            AND json_type(body,'$.Policy') = 'object' LIMIT 1
+            AND json_type(body,'$.Policy') = 'object'
+            AND {COMPATIBLE} LIMIT 1
             """;
         command.Parameters.AddWithValue("$now", now.UtcTicks);
-        command.Parameters.AddWithValue("$provider", target.Provider);
-        command.Parameters.AddWithValue("$model", target.Model);
+        BindCapabilities(command, target);
+        command.Parameters.AddWithValue("$provider", target.Owner.Provider);
+        command.Parameters.AddWithValue("$model", target.Owner.Model);
         return command.ExecuteScalar() is not null;
     });
 
-    WorkItem? IWorkStore.Take(DateTimeOffset now, ProviderIdentity? target) => Execute<WorkItem?>(command =>
+    WorkItem? IWorkStore.Take(DateTimeOffset now, ScheduleTarget? target) => Execute<WorkItem?>(command =>
     {
         using var transaction = command.Connection!.BeginTransaction();
         command.Transaction = transaction;
@@ -291,12 +293,13 @@ internal sealed class WorkStore : IWorkStore
         command.Parameters.AddWithValue("$month", month.Ticks);
         long available = (long)command.ExecuteScalar()!;
         command.Parameters.Clear();
-        command.CommandText = """
+        command.CommandText = $"""
             SELECT * FROM schedules WHERE due <= $now
             AND MIN(json_extract(body,'$.Limits.MaxRequests'), $cap) <= $available
             AND ($provider IS NULL OR (json_extract(body,'$.Provider') = $provider
                 AND json_extract(body,'$.Model') = $model))
             AND json_type(body,'$.Policy') = 'object'
+            AND {COMPATIBLE}
             AND json_extract(body,'$.AccountId') IS $owner
             AND (json_extract(body,'$.Provider') <> $codex OR $owner IS NOT NULL)
             ORDER BY priority DESC,due,name LIMIT 1
@@ -304,9 +307,10 @@ internal sealed class WorkStore : IWorkStore
         command.Parameters.AddWithValue("$now", now.UtcTicks);
         command.Parameters.AddWithValue("$cap", _limits.MaxRequests);
         command.Parameters.AddWithValue("$available", available);
-        command.Parameters.AddWithValue("$provider", (object?)target?.Provider ?? DBNull.Value);
-        command.Parameters.AddWithValue("$model", (object?)target?.Model ?? DBNull.Value);
-        command.Parameters.AddWithValue("$owner", (object?)target?.AccountId ?? DBNull.Value);
+        BindCapabilities(command, target);
+        command.Parameters.AddWithValue("$provider", (object?)target?.Owner.Provider ?? DBNull.Value);
+        command.Parameters.AddWithValue("$model", (object?)target?.Owner.Model ?? DBNull.Value);
+        command.Parameters.AddWithValue("$owner", (object?)target?.Owner.AccountId ?? DBNull.Value);
         command.Parameters.AddWithValue("$codex", ProviderIdentity.CODEX);
         WorkSchedule trigger;
         WorkItem template;
@@ -396,6 +400,18 @@ internal sealed class WorkStore : IWorkStore
         }
     }
 
+    private static void BindCapabilities(SqliteCommand command, ScheduleTarget? target)
+    {
+        command.Parameters.AddWithValue("$workflow", target?.Workflow ?? false);
+        command.Parameters.AddWithValue("$files", target?.Files ?? true);
+        command.Parameters.AddWithValue("$mcp", target?.Mcp ?? true);
+    }
+
+    private const string COMPATIBLE = """
+        ($workflow = 0 OR json_extract(body,'$.Route') IS NULL)
+        AND ($files OR COALESCE(json_array_length(body,'$.Files'), 0) = 0)
+        AND ($mcp OR json_extract(body,'$.ConnectorId') IS NULL)
+        """;
     private readonly WorkOptions _limits;
     private readonly string _root;
 }

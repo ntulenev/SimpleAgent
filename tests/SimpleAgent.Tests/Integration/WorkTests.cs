@@ -52,6 +52,42 @@ public sealed class WorkTests : IDisposable
         await host.StopAsync();
     }
 
+    [Theory]
+    [InlineData("once")]
+    [InlineData("daily")]
+    public async Task WorkflowWorkerSkipsAdaptivePlansBeforeReservationAsync(string frequency)
+    {
+        using var host = Build(new ScriptedHandler(PLAN, Complete("one", Message("Done"))));
+        await host.StartAsync();
+        var store = host.Services.GetRequiredService<IWorkStore>();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        await engine.CreateAsync("adaptive", "Compare", new WorkSetup { Adaptive = true, PlanOnly = true },
+            null, default);
+        await engine.StartAsync("manual", "Explain", [], false, true, null, default);
+        var due = DateTimeOffset.UtcNow.AddMinutes(-1);
+        store.Schedule(new WorkSchedule("adaptive", due, frequency, 9));
+        store.Schedule(new WorkSchedule("manual", due, "once", 1));
+        using var other = WorkFixture.Create(_root.FullName, new ScriptedHandler(),
+            run: new RunOptions { UseWorkflow = true });
+        await other.StartAsync();
+        var workerStore = other.Services.GetRequiredService<IWorkStore>();
+        var target = await other.Services.GetRequiredService<IWorkEngine>().ScheduleTargetAsync(due, default);
+        Assert.NotNull(target);
+        var manual = Assert.IsType<WorkItem>(workerStore.Take(due, target));
+        Assert.Equal("manual", manual.ScheduledBy);
+        using var strict = ActivatorUtilities.CreateInstance<ScheduleWorker>(other.Services, TimeProvider.System);
+        Assert.False(await strict.DispatchAsync(default));
+        Assert.Equal(due, Assert.Single(store.Schedules()).Due);
+        Assert.DoesNotContain(store.List(), item => item.ScheduledBy == "adaptive");
+        using var compatible = ActivatorUtilities.CreateInstance<ScheduleWorker>(host.Services, TimeProvider.System);
+        Assert.True(await compatible.DispatchAsync(default));
+        Assert.False(await compatible.DispatchAsync(default));
+        Assert.Equal(WorkState.Completed, Assert.Single(store.List(), x => x.ScheduledBy == "adaptive").State);
+        Assert.Equal(frequency == "once" ? 0 : 1, store.Schedules().Count);
+        await other.StopAsync();
+        await host.StopAsync();
+    }
+
     [Fact]
     public async Task OfflinePlanDescribesLocalToolsWithoutCallingThemAsync()
     {

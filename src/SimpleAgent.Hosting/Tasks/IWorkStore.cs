@@ -47,8 +47,8 @@ public interface IWorkStore
     /// <param name="name">Name of the scheduled template.</param>
     void Unschedule(string name);
 
-    internal WorkItem? Take(DateTimeOffset now, ProviderIdentity? target = null);
-    internal bool HasDue(DateTimeOffset now, ProviderIdentity target);
+    internal WorkItem? Take(DateTimeOffset now, ScheduleTarget? target = null);
+    internal bool HasDue(DateTimeOffset now, ScheduleTarget target);
     internal void Settle(WorkItem result);
     internal FileStream Acquire(string name);
     internal WorkItem Create(WorkItem item);
