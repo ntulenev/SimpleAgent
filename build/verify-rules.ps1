@@ -1723,6 +1723,31 @@ internal sealed record PlanIssue(string Code)
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # Regression 22 - Exclude direct desktop I/O while allowing pure path operations
+    Set-Content -LiteralPath $source -Value @'
+namespace SealBot;
+
+/// <summary>Shows the current selection.</summary>
+internal sealed class FolderViewModel
+{
+    internal string Read(string path) => File.ReadAllText(path);
+    internal System.Net.Http.HttpClient Connect() => new();
+}
+'@
+    Invoke-Probe $false @('SAG020') -Counts @{ SAG020 = 2 }
+    Invoke-Probe $true @()
+    Set-Content -LiteralPath $source -Value @'
+namespace SealBot;
+
+/// <summary>Shows the current selection.</summary>
+internal sealed class FolderViewModel
+{
+    internal string Name(string path) => Path.GetFileName(path);
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

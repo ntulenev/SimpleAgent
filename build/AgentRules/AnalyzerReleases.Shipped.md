@@ -1,3 +1,11 @@
+## Release 4.9.0
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
+SAG020 | Repository | Error | Keep I/O out of desktop view models
+
 ## Release 4.6.0
 
 ### New Rules
