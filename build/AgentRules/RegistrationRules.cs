@@ -27,6 +27,18 @@ internal static class RegistrationRules
         var validators = new ConcurrentDictionary<ITypeSymbol, bool>(SymbolEqualityComparer.Default);
         var pending = new ConcurrentBag<(ITypeSymbol Options, Location Location)>();
         var mappings = new ConcurrentDictionary<ITypeSymbol, INamedTypeSymbol>(SymbolEqualityComparer.Default);
+        if (!tests)
+        {
+            IncludeHostAdapters(start.Compilation, mappings);
+        }
+        start.RegisterOperationAction(ctx =>
+        {
+            var descriptor = (IObjectCreationOperation)ctx.Operation;
+            if (IsDescriptor(descriptor.Type))
+            {
+                RegisterTypes(ctx, descriptor.Arguments, mappings);
+            }
+        }, OperationKind.ObjectCreation);
         var consumers = new ConcurrentBag<(IParameterSymbol Parameter, ParameterSyntax Node, SemanticModel Model)>();
         start.RegisterOperationAction(ctx =>
         {
@@ -37,11 +49,15 @@ internal static class RegistrationRules
             {
                 CheckOptions(ctx, call, pending);
             }
-            if (!DependencyRules.IsServiceOperation(method)
+            if (!IsDescriptor(method.ContainingType) && (!DependencyRules.IsServiceOperation(method)
                 || !method.Name.StartsWith("Add", StringComparison.Ordinal)
-                    && !method.Name.StartsWith("TryAdd", StringComparison.Ordinal)
-                || method.TypeArguments.FirstOrDefault() is not INamedTypeSymbol { TypeKind: TypeKind.Interface } api)
+                    && !method.Name.StartsWith("TryAdd", StringComparison.Ordinal)))
             {
+                return;
+            }
+            if (method.TypeArguments.FirstOrDefault() is not INamedTypeSymbol { TypeKind: TypeKind.Interface } api)
+            {
+                RegisterTypes(ctx, call.Arguments, mappings);
                 return;
             }
             if (api is { Name: "IValidateOptions", Arity: 1 }
@@ -121,6 +137,44 @@ internal static class RegistrationRules
         });
     }
 
+    private static void IncludeHostAdapters(Compilation compilation,
+        ConcurrentDictionary<ITypeSymbol, INamedTypeSymbol> mappings)
+    {
+        // AgentHost registers these implementations in a separate compilation.
+        Include("SimpleAgent.Tools.ArchiveReader", "SimpleAgent.Abstractions.IArchiveMemberReader");
+        Include("SimpleAgent.Tools.DownloadDecoder", "SimpleAgent.Abstractions.IDownloadDecoder");
+        Include("SimpleAgent.Tools.LocalFunctionDispatcher", "SimpleAgent.Tools.ILocalFunctionDispatcher");
+
+        void Include(string implementation, string contract)
+        {
+            if (compilation.GetTypeByMetadataName(implementation) is { } type
+                && compilation.GetTypeByMetadataName(contract) is { } api
+                && type.AllInterfaces.Contains(api, SymbolEqualityComparer.Default))
+            {
+                mappings.TryAdd(type, api);
+            }
+        }
+    }
+
+    private static bool IsDescriptor(ITypeSymbol? type) => type?.Name == "ServiceDescriptor"
+        && type.ContainingNamespace.ToDisplayString() == DI_NAMESPACE;
+
+    private static void RegisterTypes(OperationAnalysisContext context, IEnumerable<IArgumentOperation> arguments,
+        ConcurrentDictionary<ITypeSymbol, INamedTypeSymbol> mappings)
+    {
+        INamedTypeSymbol? Argument(string name) =>
+            arguments.FirstOrDefault(argument => argument.Parameter?.Name == name) is { } argument
+                ? ReachingValues.Of(context, argument.Value).OfType<ITypeOfOperation>()
+                    .Select(value => value.TypeOperand).OfType<INamedTypeSymbol>().FirstOrDefault()
+                : null;
+        if (Argument("serviceType") is { TypeKind: TypeKind.Interface } service
+            && Argument("implementationType") is { } implementation
+            && implementation.AllInterfaces.Contains(service, SymbolEqualityComparer.Default))
+        {
+            mappings.TryAdd(implementation, service);
+        }
+    }
+
     private static bool IsServiceFactory(OperationAnalysisContext context, IObjectCreationOperation creation,
         INamedTypeSymbol implementation)
     {
@@ -132,8 +186,9 @@ internal static class RegistrationRules
         }
         for (var parent = creation.Parent; parent is not null; parent = parent.Parent)
         {
-            if (parent is IInvocationOperation call && DependencyRules.IsServiceOperation(call.TargetMethod)
-                && call.TargetMethod.Name.Contains("Add"))
+            if (parent is IObjectCreationOperation descriptor && IsDescriptor(descriptor.Type)
+                || parent is IInvocationOperation call && (IsDescriptor(call.TargetMethod.ContainingType)
+                    || DependencyRules.IsServiceOperation(call.TargetMethod) && call.TargetMethod.Name.Contains("Add")))
             {
                 return true;
             }

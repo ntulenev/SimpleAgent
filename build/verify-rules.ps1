@@ -1614,6 +1614,48 @@ internal sealed class Folder
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # Regression 19 - Recognize Type registrations and descriptors
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Probe;
+
+/// <summary>Registers disposable services.</summary>
+internal static class Services
+{
+    internal static void Add(IServiceCollection services)
+    {
+        services.AddSingleton(typeof(IDisposable), typeof(MemoryStream));
+        services.Add(new ServiceDescriptor(typeof(IDisposable), typeof(StringReader), ServiceLifetime.Scoped));
+        services.Add(ServiceDescriptor.Transient<IDisposable, StringWriter>());
+    }
+
+    internal static IDisposable Reader() => new StringReader(string.Empty);
+    internal static IDisposable Create() => new MemoryStream();
+    internal static IDisposable CreateWriter() => new StringWriter();
+}
+'@
+    Invoke-Probe $false @('SAG017') -Counts @{ SAG017 = 3 }
+    Invoke-Probe $true @('SAG017') -Counts @{ SAG017 = 3 }
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Probe;
+
+/// <summary>Registers disposable services.</summary>
+internal static class Services
+{
+    internal static void Add(IServiceCollection services)
+    {
+        services.AddSingleton(typeof(IDisposable), typeof(MemoryStream));
+        services.Add(new ServiceDescriptor(typeof(IDisposable), typeof(StringReader), ServiceLifetime.Scoped));
+        services.Add(ServiceDescriptor.Transient<IDisposable, StringWriter>());
+    }
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>
