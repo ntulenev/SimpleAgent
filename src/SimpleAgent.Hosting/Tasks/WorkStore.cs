@@ -136,7 +136,8 @@ internal sealed class WorkStore : IWorkStore, IWorkDispatchSource
 
     /// <inheritdoc/>
     public WorkItem Decide(string name, Guid id, bool approve) => _repository.Change(name, item =>
-        item is { Active: true, Approval: { Granted: null } request } && request.Id == id
+        item is { State: WorkState.Running, Approval: { Granted: null } request } && request.Id == id
+            && item.Attempt != Guid.Empty && item.Attempt == request.Attempt
             ? item with { Approval = request with { Granted = approve } }
             : throw new InvalidOperationException("The approval is no longer pending."));
 
