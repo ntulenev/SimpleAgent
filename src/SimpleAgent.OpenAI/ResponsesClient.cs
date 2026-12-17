@@ -152,9 +152,14 @@ public sealed class ResponsesClient : IModelClient
         {
             throw ProviderFailure.ForStatus((HttpStatusCode)ex.Status);
         }
-        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        catch (OperationCanceledException canceled) when (!token.IsCancellationRequested)
         {
-            throw new TimeoutException($"The model turn exceeded {_options.TimeoutSeconds} seconds.");
+            var failure = new TimeoutException($"The model turn exceeded {_options.TimeoutSeconds} seconds.");
+            if (canceled.Data[typeof(FailedUsage)] is FailedUsage usage)
+            {
+                failure.Data[typeof(FailedUsage)] = usage;
+            }
+            throw failure;
         }
     }
 
