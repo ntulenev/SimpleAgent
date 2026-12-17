@@ -138,12 +138,15 @@ public sealed record WorkEvidence
             IEnumerable<string?> documents = run.Query is { } sql
                 ? sql.Sources.Select(entry => entry.Origin.Split(SOURCE_SEPARATOR).ElementAtOrDefault(1))
                 : [run.DocumentName];
-            entries.Add(new(NextId().Value, tool, Clip(origin), Clip(run.Output),
+            string excerpt = Clip(run.Output);
+            bool truncated = run.Output.Length > MAX_EXCERPT;
+            var cells = tool == ToolNames.TABLE_READ ? WorkTableCells.Read(excerpt, truncated) : [];
+            entries.Add(new(NextId().Value, tool, Clip(origin), excerpt,
                 Clip(run.Calculation?.Equation ?? run.TableSummary ?? run.Call.Arguments), document && files.Length > 0)
             {
                 CurrentSignedPage = run.CurrentSignedPage,
-                Cells = run.Output.Length > MAX_EXCERPT ? [] : run.Cells,
-                Truncated = run.Output.Length > MAX_EXCERPT,
+                Cells = cells.SequenceEqual(run.Cells.Take(cells.Length)) ? cells : [],
+                Truncated = truncated,
                 Documents = [.. files.Where(file => documents.Contains(file, StringComparer.OrdinalIgnoreCase))]
             });
         }

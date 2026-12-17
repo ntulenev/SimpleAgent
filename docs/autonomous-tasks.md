@@ -857,3 +857,6 @@ Use the matching application version or restore a compatible backup.
 On import, unversioned tasks retain charges from before their first logged request in PriorRequests and PriorTokens.
 Versioned snapshots must reconcile these counters with the timeline. A missing baseline means zero.
 A versioned history with unexplained gaps requires recovery from an intact backup.
+
+For table reads, only whole cells visible inside the retained JSON excerpt can support a quote.
+A partial last cell is discarded. Older clipped observations with no recorded cells remain readable.
