@@ -19,6 +19,37 @@ namespace SimpleAgent.Tests;
 public sealed class WorkTests : WorkTestBase
 {
     [Theory]
+    [InlineData("State")]
+    [InlineData("ReviewPlan")]
+    [InlineData("Validate")]
+    [InlineData("Requests")]
+    [InlineData("Tools")]
+    [InlineData("Tokens")]
+    [InlineData("MissingUsage")]
+    [InlineData("Elapsed")]
+    [InlineData("Revision")]
+    [InlineData("Results")]
+    public void CancelledTasksCannotLoseExecutionStateOnRestore(string field)
+    {
+        var item = new WorkItem
+        {
+            Name = "terminal",
+            Goal = "Test",
+            Model = "m",
+            Provider = "local",
+            State = WorkState.Cancelled,
+            Steps = ["original"],
+            Limits = new(),
+            Policy = WorkExecutionPolicy.Capture(new RunOptions())
+        };
+        var body = JsonNode.Parse(WorkSnapshotCodec.Encode(item))!.AsObject();
+        WorkItem Read() => WorkSnapshotCodec.Decode(body.ToJsonString(), item.Name);
+        Assert.Equal(WorkState.Cancelled, Read().State);
+        Assert.True(body.Remove(field));
+        Assert.Throws<InvalidDataException>(() => Read());
+    }
+
+    [Theory]
     [InlineData("Policy.Permissions", "MaxToolCalls")]
     [InlineData("Policy", "MaxTurns")]
     [InlineData("Policy", "MaxTokens")]

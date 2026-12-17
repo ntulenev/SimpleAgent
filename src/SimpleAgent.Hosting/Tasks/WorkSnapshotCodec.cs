@@ -93,6 +93,28 @@ internal static class WorkSnapshotCodec
         }
     }
 
+    private static void RequireExecutionState(JsonTypeInfo info)
+    {
+        if (info.Type != typeof(WorkItem))
+        {
+            return;
+        }
+        foreach (var field in info.Properties)
+        {
+            if (field.Name is nameof(WorkItem.State) or nameof(WorkItem.ReviewPlan) or nameof(WorkItem.Validate)
+                or nameof(WorkItem.Requests) or nameof(WorkItem.Tokens) or nameof(WorkItem.Tools)
+                or nameof(WorkItem.Timeline) or nameof(WorkItem.MissingUsage) or nameof(WorkItem.Elapsed)
+                or nameof(WorkItem.UseWorkflow) or nameof(WorkItem.FixedOperands) or nameof(WorkItem.Revision)
+                or nameof(WorkItem.Steps) or nameof(WorkItem.Results) or nameof(WorkItem.Evidence)
+                or nameof(WorkItem.Buffered) or nameof(WorkItem.PendingDraft) or nameof(WorkItem.Approval)
+                or nameof(WorkItem.Parallel) or nameof(WorkItem.Repairs) or nameof(WorkItem.Replans)
+                or nameof(WorkItem.Rejections) or nameof(WorkItem.Replies))
+            {
+                field.IsRequired = true;
+            }
+        }
+    }
+
     private static void OrderSourceFields(JsonTypeInfo info)
     {
         if (info.Type == typeof(WorkSource))
@@ -110,6 +132,9 @@ internal static class WorkSnapshotCodec
     };
     private static readonly JsonSerializerOptions _versioned = new(_options)
     {
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { RequireLimits, OrderSourceFields } }
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver
+        {
+            Modifiers = { RequireLimits, RequireExecutionState, OrderSourceFields }
+        }
     };
 }
