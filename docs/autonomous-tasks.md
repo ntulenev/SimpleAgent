@@ -140,6 +140,9 @@ which can temporarily block both names on case-insensitive file systems.
 SealBot checks the displayed revision before scheduling, resuming or replanning. Refresh a stale view
 and review the changes before confirming again. CLI commands by name use the latest stored revision.
 
+Schema 1 requires every stored limit and policy ceiling, including explicit null values for optional
+limits. Legacy snapshots without a version retain their original defaults.
+
 The task saves these limits at creation. Resume, retry, replan and scheduled runs use the lower
 saved and current limits for requests, tokens, tools, active time and parallelism. Prior usage counts
 against the tightened limits. The per-step `SimpleAgent__MaxTurns` ceiling follows the same rule.
