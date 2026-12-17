@@ -29,6 +29,8 @@ jobs:
           python-version: "3.12"
       - name: Build solution
         run: dotnet build SimpleAgent.slnx -c Release
+      - name: Verify C# whitespace
+        run: dotnet format whitespace SimpleAgent.slnx --no-restore --verify-no-changes
       - name: Check Roslyn rules with positive and negative probes
         run: ./build/verify-rules.ps1
       - name: Install Chromium for local fixtures

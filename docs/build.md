@@ -117,6 +117,11 @@ The Generic Host binds `RunOptions` and `OpenAiOptions` in `Hosting/Composition.
 The CLI binds `CodexOptions` only for subscription commands. These share the timeout and context limits with
 the API transport. Model and effort come from the Codex selection. SealBot can change the selection between turns.
 
+## Roslyn diagnostics
+
+See [AGENTS.md](../AGENTS.md) for the architecture and C# rules and
+[CONTRIBUTING.md](../CONTRIBUTING.md#local-checks) for the local verification commands.
+
 Shared MSBuild imports enable XML documentation and attach error-level Roslyn checks. The documentation checks cover handwritten types of every visibility and public methods, including those on internal types. They check summaries or inherited contracts, parameter names, indentation, line length and multiline XML tag layout. Test projects opt out of documentation after MSBuild evaluates `IsTestProject`.
 
 The analyzer bootstraps itself so its own source receives the checks. [The verification script](../build/verify-rules.ps1) compiles temporary ordinary and test projects with the repository's MSBuild imports. It checks both accepted code and expected diagnostics.
@@ -124,8 +129,9 @@ The analyzer bootstraps itself so its own source receives the checks. [The verif
 | Rule | What the build checks |
 | --- | --- |
 | SAG001–003 | Summaries and parameter descriptions reject standalone placeholders such as `TODO`, `FIXME` and `TBD`. A type using `<inheritdoc/>` must still document its primary constructor parameters. Overrides and interface methods can inherit the method contract. |
-| SAG004 | Raw configuration belongs in `Hosting/Composition.cs`. Set `AgentCompositionType` to the fully qualified composition type, such as `SimpleAgent.Hosting.Composition` for the CLI or `SimpleAgent.Hosting.AgentHost` for the shared host. Resolve options there (including `typeof(IOptions<T>)` calls), require non-nullable `IOptions<T>` in services and chain `ValidateOnStart()` on each typed `AddOptions<T>()` registration. |
-| SAG005 | Require guarded, non-optional loggers. Explicit null arguments fail for both method and constructor calls. Manual construction uses a logger from `GetRequiredService` in application code and an explicit test logger in tests. |
+| SAG004 | Raw configuration belongs in `Hosting/Composition.cs`. Set `AgentCompositionType` to the fully qualified composition type, such as `SimpleAgent.Hosting.Composition` for the CLI or `SimpleAgent.Hosting.AgentHost` for the shared host. Resolve options there (including `typeof(IOptions<T>)` calls), require non-nullable `IOptions<T>` in services, reject explicit null options arguments and chain `ValidateOnStart()` on each typed `AddOptions<T>()` registration. |
+| SAG005 | Require guarded, non-optional loggers. Optional DI lookups for loggers fail for generic, keyed and `typeof` calls. Explicit null arguments fail for both method and constructor calls. Manual construction uses a logger from `GetRequiredService` in application code and an explicit test logger in tests. |
 | SAG006, SAG008 | Keep fields and constants after methods, constructors and properties. Declare one type per file. Private fields use `_camelCase` and constants use `UPPER_SNAKE_CASE` under the naming rules. |
-| SAG007 | Name behavioral numbers and characters, including values returned directly or used in patterns. Named local values such as `var timeout = TimeSpan.FromSeconds(37)` are allowed. Name offsets from the end, numeric object initializer values and AI metadata keys. Tests may use literal data, but must name timeouts passed to `WaitAsync`, `CancellationTokenSource` and `CancelAfter`. |
+| SAG007 | Name behavioral numbers and characters, including values returned directly or used in patterns. Named local values such as `var timeout = TimeSpan.FromSeconds(37)` are allowed. Name offsets from the end, numeric object initializer values and AI metadata keys. Use named configuration keys with `GetValue`. String fallback values remain allowed. Tests may use literal data, but must name timeouts passed to `WaitAsync`, `CancellationTokenSource` and `CancelAfter`. |
 | SAG009 | Register and resolve services by interface. The check covers generic service types and explicit `typeof` arguments, including `ServiceDescriptor` factories and constructors. |
+| SAG010 | Wrap handwritten C# lines at the file’s `max_line_length` (120 by default), including test code, strings and comments. XML documentation outside tests retains SAG003. Generated files are excluded. |

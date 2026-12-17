@@ -4,6 +4,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
+using Microsoft.CodeAnalysis.Text;
 
 namespace SimpleAgent.Build;
 
@@ -13,7 +14,8 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
 {
     /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-        [Summary, Parameters, Layout, Configuration, Logger, MemberOrder, NamedLiteral, SingleType, InterfaceService];
+        [Summary, Parameters, Layout, Configuration, Logger, MemberOrder, NamedLiteral, SingleType, InterfaceService,
+            LineLength];
 
     /// <inheritdoc />
     public override void Initialize(AnalysisContext context)
@@ -39,11 +41,34 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
                 start.RegisterOperationAction(CheckTestDeadline, OperationKind.Argument);
             }
 
+            start.RegisterSyntaxTreeAction(ctx => CheckLineLength(ctx, tests));
             start.RegisterSyntaxTreeAction(CheckTypeCount);
             start.RegisterSyntaxNodeAction(CheckOrder, SyntaxKind.ClassDeclaration, SyntaxKind.StructDeclaration,
                 SyntaxKind.RecordDeclaration, SyntaxKind.RecordStructDeclaration, SyntaxKind.InterfaceDeclaration);
             DependencyRules.Register(start, tests);
         });
+    }
+
+    private static void CheckLineLength(SyntaxTreeAnalysisContext context, bool tests)
+    {
+        var tree = context.Tree;
+        var options = context.Options.AnalyzerConfigOptionsProvider.GetOptions(tree);
+        int limit = options.TryGetValue("max_line_length", out string? value)
+            && int.TryParse(value, out int width) && width > 0 ? width : DEFAULT_WIDTH;
+        foreach (var line in tree.GetText(context.CancellationToken).Lines)
+        {
+            if (line.Span.Length <= limit)
+            {
+                continue;
+            }
+
+            var excess = TextSpan.FromBounds(line.Start + limit, line.End);
+            var trivia = tree.GetRoot(context.CancellationToken).FindTrivia(excess.Start);
+            var location = Location.Create(tree, excess);
+            context.ReportDiagnostic(!tests && trivia.GetStructure() is DocumentationCommentTriviaSyntax
+                ? Diagnostic.Create(Layout, location)
+                : Diagnostic.Create(LineLength, location, limit));
+        }
     }
 
     private static void CheckTypeCount(SyntaxTreeAnalysisContext context)
@@ -188,7 +213,7 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
     {
         var call = (IInvocationOperation)context.Operation;
         var method = call.TargetMethod;
-        if (method.Name is not ("GetSection" or "GetRequiredSection" or "BindConfiguration"))
+        if (method.Name is not ("GetSection" or "GetRequiredSection" or "BindConfiguration" or "GetValue"))
         {
             return;
         }
@@ -201,7 +226,8 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
 
         foreach (var argument in call.Arguments)
         {
-            if (argument.Value is ILiteralOperation { ConstantValue.Value: string } literal)
+            if ((method.Name != "GetValue" || argument.Parameter?.Name == "key")
+                && argument.Value is ILiteralOperation { ConstantValue.Value: string } literal)
             {
                 context.ReportDiagnostic(Diagnostic.Create(NamedLiteral, literal.Syntax.GetLocation()));
             }
@@ -222,7 +248,10 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
     private static DiagnosticDescriptor Rule(string id, string title, string message) =>
         new(id, title, message, "Repository", DiagnosticSeverity.Error, isEnabledByDefault: true);
 
+    private const int DEFAULT_WIDTH = 120;
     private const string CANCELLATION_SOURCE = "System.Threading.CancellationTokenSource";
+    internal static readonly DiagnosticDescriptor LineLength = Rule("SAG010", "Wrap long C# lines",
+        "Wrap this line to fit the configured limit of {0} characters");
     internal static readonly DiagnosticDescriptor InterfaceService = Rule("SAG009", "Use an interface for services",
         "Register and resolve an interface instead of '{0}'");
     internal static readonly DiagnosticDescriptor SingleType = Rule("SAG008", "Declare one type per file",

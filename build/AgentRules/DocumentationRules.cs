@@ -94,9 +94,6 @@ internal static class DocumentationRules
     private static void CheckLayout(SyntaxNodeAnalysisContext context, DocumentationCommentTriviaSyntax doc)
     {
         SourceText source = doc.SyntaxTree.GetText(context.CancellationToken);
-        var options = context.Options.AnalyzerConfigOptionsProvider.GetOptions(doc.SyntaxTree);
-        int limit = options.TryGetValue("max_line_length", out string? value) && int.TryParse(value, out int width)
-            ? width : DEFAULT_WIDTH;
         var declaration = source.Lines.GetLinePosition(context.Node.SpanStart);
         int first = source.Lines.GetLinePosition(doc.FullSpan.Start).Line;
         int last = source.Lines.GetLinePosition(doc.FullSpan.End - 1).Line;
@@ -104,7 +101,7 @@ internal static class DocumentationRules
         for (int i = first; i <= last; i++)
         {
             string line = source.Lines[i].ToString();
-            invalid |= line.IndexOf("///", StringComparison.Ordinal) != declaration.Character || line.Length > limit;
+            invalid |= line.IndexOf("///", StringComparison.Ordinal) != declaration.Character;
         }
 
         foreach (var element in doc.DescendantNodes().OfType<XmlElementSyntax>())
@@ -131,6 +128,5 @@ internal static class DocumentationRules
     }
 
     private const int COMMENT_PREFIX_LENGTH = 3;
-    private const int DEFAULT_WIDTH = 120;
     private static readonly char[] _punctuation = ['.', ':', '!', '?'];
 }
