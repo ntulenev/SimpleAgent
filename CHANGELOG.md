@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.10.2** Reject ambiguous duplicate fields in structured step responses.
+
 **v4.10.1** Require complete table cells and PDF lines for checked evidence.
 
 **v4.10.0** Pass cancellation to asynchronous readers with SAG021.

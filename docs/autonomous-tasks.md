@@ -160,6 +160,8 @@ reason text and repair metadata across upgrades. The host never parses a stored 
 
 A checked table or PDF quote must match a complete observed cell or page line, even with only one source.
 
+A repeated envelope or claim field makes a step response unstructured. A later field cannot clear a question.
+
 The task saves these limits at creation. Resume, retry, replan and scheduled runs use the lower
 saved and current limits for requests, tokens, tools, active time and parallelism. Prior usage counts
 against the tightened limits. The per-step `SimpleAgent__MaxTurns` ceiling follows the same rule.

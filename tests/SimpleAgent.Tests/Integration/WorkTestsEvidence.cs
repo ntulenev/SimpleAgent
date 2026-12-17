@@ -1,3 +1,5 @@
+using SimpleAgent.Models.Runs;
+using SimpleAgent.Models.Turns;
 using SimpleAgent.Models.Tasks;
 using System.Diagnostics;
 using System.Text.Json;
@@ -18,6 +20,35 @@ namespace SimpleAgent.Tests;
 [Trait("Category", "Integration")]
 public sealed class WorkTestsEvidence : WorkTestBase
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AmbiguousStepFieldsNeverOverrideUserQuestions(bool validate)
+    {
+        const string input = """
+            {"answer":"draft","claims":[{"claim":"draft","source":"read_file","quote":"draft"}],
+            "questions":["Confirm?"],"conflicts":[],"assumptions":[],"fulfilled":false}
+            """;
+        var item = new WorkItem
+        {
+            Name = "input",
+            Goal = "Read",
+            Model = "m",
+            Provider = "local",
+            Steps = ["Read"],
+            Validate = validate,
+            Limits = new()
+        };
+        WorkEvidence Read(string json) => WorkEvidence.Collect(item,
+            new RunResult(new ModelTurn(new ResponseId("r"), [], json, [], 3), [])).Evidence;
+        Assert.Equal("Confirm?", Assert.Single(Read(input).Questions));
+        foreach (var extra in new[] { "\"questions\":[]", "\"Questions\":[]", "\"fulfilled\":true" })
+        {
+            Assert.False(Read(input[..^1] + "," + extra + "}").Structured);
+        }
+        Assert.False(Read(input.Replace("\"quote\":", "\"quote\":\"other\",\"quote\":")).Structured);
+    }
+
     [Fact]
     public async Task ComputesSavedFactsWithoutAModelRequestAsync()
     {
