@@ -22,6 +22,21 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
 
     void IResponseProgress.Detail(string name, string detail) { }
 
+    [Fact]
+    public void IdentityCapabilityPreservesOwnerAndRejectsAnAccountSwitch()
+    {
+        using IChatClient client = AgentHost.CreateSubscription(() => throw new InvalidOperationException());
+        var provider = Assert.IsAssignableFrom<ISubscriptionProvider>(client);
+        var source = Assert.IsAssignableFrom<IProviderIdentitySource>(client.GetService<IProviderIdentitySource>());
+        provider.BindAccount("first");
+        var identity = ProviderIdentity.From(client, new OpenAiOptions { UseCodex = true });
+        Assert.Equal(source.Identity, identity);
+        Assert.Equal(ProviderIdentity.AccountKey("first"), identity.AccountId);
+        Assert.Throws<AccountChangedException>(() => provider.BindAccount("second"));
+        provider.ResetAccount();
+        Assert.Null(source.Identity.AccountId);
+    }
+
     [Theory]
     [InlineData("gpt-5.4-mini", "fixed", "high")]
     [InlineData("another-api", "fixed", "high")]

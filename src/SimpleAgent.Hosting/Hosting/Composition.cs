@@ -45,7 +45,7 @@ public static class AgentHost
 
     internal static void Register(HostApplicationBuilder builder, bool demo, bool web, string? mcpPath,
         Func<HttpMessageHandler> transport, TimeProvider timeProvider,
-        Func<IServiceProvider, CodexProvider>? codex, bool checkpoint = false)
+        Func<IServiceProvider, ISubscriptionProvider>? codex, bool checkpoint = false)
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
         var section = builder.Configuration.GetSection(SECTION);
@@ -193,11 +193,18 @@ public static class AgentHost
         builder.Services.AddSingleton<IAgentRunner, AgentRunner>();
     }
 
+    internal static ISubscriptionProvider CreateSubscription(Func<CodexChat> create,
+        string? model = null, string? effort = null)
+    {
+        ArgumentNullException.ThrowIfNull(create);
+        return new CodexProvider(Options.Create(new CodexOptions { CodexModel = model, CodexEffort = effort }), create);
+    }
+
     /// <summary>Creates a separate desktop host for saved tasks without borrowing a chat session.</summary>
     /// <param name="progress">Receives protocol events independently of the conversation transcript.</param>
     public static IHost DesktopTasks(IResponseProgress progress) => DesktopTasks(progress, null);
 
-    internal static IHost DesktopTasks(IResponseProgress progress, CodexProvider? codex)
+    internal static IHost DesktopTasks(IResponseProgress progress, ISubscriptionProvider? codex)
     {
         var builder = CreateBuilder();
         Register(builder, false, true, null, () => new HttpClientHandler { AllowAutoRedirect = false },
@@ -282,7 +289,8 @@ public static class AgentHost
         host.Services.GetRequiredService<IOptions<RunOptions>>().Value.MaxTurns;
 
     internal static IHost Desktop(IRunObserver observer, IResponseProgress progress,
-        Func<string, string, bool>? validateWidgets, CodexProvider? codex, Action<IServiceCollection>? configure = null)
+        Func<string, string, bool>? validateWidgets, ISubscriptionProvider? codex,
+        Action<IServiceCollection>? configure = null)
     {
         var builder = CreateBuilder();
         configure?.Invoke(builder.Services);

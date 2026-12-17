@@ -107,7 +107,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
 
     internal Task RestoreProviderAsync() => _subscription.RestoreProviderAsync(Idle);
 
-    internal Task<CodexProvider?> TaskProviderAsync() => _subscription.TaskProviderAsync();
+    internal Task<ISubscriptionProvider?> TaskProviderAsync() => _subscription.TaskProviderAsync();
 
     internal void RefreshLimits() => _subscription.RefreshLimits();
 

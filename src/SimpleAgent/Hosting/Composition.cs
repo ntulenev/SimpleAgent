@@ -65,8 +65,8 @@ internal static class Composition
                     "SimpleAgent__CodexEffort must contain a reasoning effort when supplied.")
                 .ValidateOnStart();
         }
-        CodexProvider CreateCodex(IServiceProvider services) =>
-            new(services.GetRequiredService<IOptions<CodexOptions>>(), createChat)
+        ISubscriptionProvider CreateCodex(IServiceProvider services) =>
+            new CodexProvider(services.GetRequiredService<IOptions<CodexOptions>>(), createChat)
             {
                 Checkpoint = checkpoint,
                 RequestLimit = command.Evaluation?.MaxRequests

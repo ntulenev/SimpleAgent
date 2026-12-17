@@ -12,7 +12,7 @@ namespace SimpleAgent.Hosting;
 internal sealed record ProviderIdentity(string Provider, string Model, string? AccountId = null)
 {
     internal static ProviderIdentity From(IChatClient client, OpenAiOptions options) =>
-        client.GetService<CodexProvider>()?.Identity ?? Api(options);
+        client.GetService<IProviderIdentitySource>()?.Identity ?? Api(options);
 
     internal static ProviderIdentity Api(OpenAiOptions options)
     {

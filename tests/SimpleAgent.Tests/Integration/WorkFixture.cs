@@ -10,7 +10,7 @@ namespace SimpleAgent.Tests;
 internal static class WorkFixture
 {
     internal static IHost Create(string root, ScriptedHandler handler, int requests = 24, bool priced = false,
-        string? config = null, CodexProvider? codex = null, SimpleAgent.Logic.RunOptions? run = null) =>
+        string? config = null, ISubscriptionProvider? codex = null, SimpleAgent.Logic.RunOptions? run = null) =>
         Composition.Build(Command.Parse(codex is null ? ["task", "start", "job", "Goal"]
             : ["chatgpt", "task", "start", "job", "Goal"]), new MemoryConfigurationSource
             {
