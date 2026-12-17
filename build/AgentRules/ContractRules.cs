@@ -275,7 +275,7 @@ internal static class ContractRules
         {
             return;
         }
-        foreach (var source in ReachingValues.Of(context, argument.Value))
+        foreach (var source in ReachingValues.Alternatives(context, argument.Value))
         {
             if (source is ILiteralOperation { IsImplicit: false, ConstantValue.Value: string method })
             {

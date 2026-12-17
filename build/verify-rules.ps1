@@ -2350,6 +2350,27 @@ internal sealed class Probe
     Invoke-Probe $false @('SAG021') @{ SAG021 = 3 }
     Invoke-Probe $true @('SAG021') @{ SAG021 = 3 }
 
+    # Detect conditional and switch RPC literals with SAG015.
+    Set-Content -LiteralPath $source -Value @'
+namespace SimpleAgent.Hosting;
+
+/// <summary>Checks an isolated rule boundary.</summary>
+internal sealed class CodexProtocol
+{
+    internal Task CallAsync(string method) => Task.CompletedTask;
+    internal Task RunAsync(bool resume) => CallAsync(resume ? "thread/resume" : "thread/start");
+    internal Task OpenAsync(bool resume) => CallAsync(resume switch
+    {
+        true => RESUME,
+        _ => "thread/start"
+    });
+
+    private const string RESUME = "thread/resume";
+}
+'@
+    Invoke-Probe $false @('SAG015') @{ SAG015 = 3 }
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

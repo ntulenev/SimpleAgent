@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.14.7** Detect conditional and switch RPC literals with SAG015.
+
 **v4.14.6** Track shared read aliases and explicit empty cancellation tokens with SAG021.
 
 **v4.14.5** Cover DNS and WebSocket access in model and desktop boundaries.
