@@ -208,7 +208,7 @@ internal static class DependencyRules
                 Path.Combine(root, "Hosting", "Composition.cs"), _pathComparison);
     }
 
-    private static bool IsLogger(ITypeSymbol type) =>
+    internal static bool IsLogger(ITypeSymbol type) =>
         type.Name == "ILogger" && type.ContainingNamespace.ToDisplayString() == "Microsoft.Extensions.Logging";
 
     private static void CheckLogger(SyntaxNodeAnalysisContext context)
@@ -227,7 +227,7 @@ internal static class DependencyRules
         }
     }
 
-    private static bool Guarded(ParameterSyntax parameter, IParameterSymbol arg, SemanticModel model)
+    internal static bool Guarded(ParameterSyntax parameter, IParameterSymbol arg, SemanticModel model)
     {
         SyntaxNode? owner = parameter.Parent?.Parent;
         if (owner is ConstructorDeclarationSyntax { Initializer: { } initializer }
