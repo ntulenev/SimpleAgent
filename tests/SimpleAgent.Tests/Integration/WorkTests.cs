@@ -1,3 +1,5 @@
+using SimpleAgent.Models.Runs;
+using SimpleAgent.Models.Tools;
 using SimpleAgent.Models.Tasks;
 using System.Diagnostics;
 using System.Text.Json;
@@ -18,6 +20,21 @@ namespace SimpleAgent.Tests;
 [Trait("Category", "Integration")]
 public sealed class WorkTests : WorkTestBase
 {
+    [Fact]
+    public void RequiredArgumentsFailBeforeRenderingOrOpeningStorage()
+    {
+        Assert.Throws<ArgumentNullException>("value", () => RequestedResult.RenderReport("Result:", null!, "a", "b"));
+        Assert.Throws<ArgumentNullException>("first", () => RequestedResult.RenderReport("Result:", "1", null!, "b"));
+        Assert.Throws<ArgumentNullException>("second", () => RequestedResult.RenderReport("Result:", "1", "a", null!));
+        var task = new AgentTask("Read", false, null);
+        Assert.Throws<ArgumentNullException>("name", () => task.OffersBuiltInTool(null!));
+        string root = Path.Combine(_root.FullName, "unused");
+        var database = new WorkDatabase(Options.Create(new WorkOptions { Root = root }));
+        Assert.Throws<ArgumentNullException>("name", () => new WorkRepository(database).Read(null!));
+        Assert.Throws<ArgumentNullException>("name", () => new WorkScheduler(database).Unschedule((string)null!));
+        Assert.False(Directory.Exists(root));
+    }
+
     [Fact]
     public void StoredTaskAndScheduleCannotDropTheirVersion()
     {

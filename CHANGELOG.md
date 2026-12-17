@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.12.2** Reject missing report values and task names before use.
+
 **v4.12.1** Separate account discovery from preference recovery and display read failures.
 
 **v4.12.0** Condition schedule removal and desktop cancellation on reviewed state.

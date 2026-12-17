@@ -15,7 +15,11 @@ internal sealed class WorkRepository : IWorkRepository
     }
 
     /// <inheritdoc/>
-    public WorkItem Read(string name) => _database.Execute(command => Read(command, name));
+    public WorkItem Read(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return _database.Execute(command => Read(command, name));
+    }
 
     /// <inheritdoc/>
     public WorkListing ReadAll() => _database.Execute(command =>

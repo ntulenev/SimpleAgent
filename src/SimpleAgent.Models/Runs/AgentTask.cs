@@ -329,7 +329,11 @@ public sealed class AgentTask
 
     /// <summary>Checks whether the turn offers a built-in operation under this name.</summary>
     /// <param name="name">The exact tool name to check.</param>
-    public bool OffersBuiltInTool(string name) => Tools.Contains(name) && !ExternalTools.ContainsKey(name);
+    public bool OffersBuiltInTool(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return Tools.Contains(name) && !ExternalTools.ContainsKey(name);
+    }
 
     /// <summary>Gets the number of new members that can still be opened across this task's archives.</summary>
     public int RemainingArchiveSlots => DocumentCatalog.MAX_OPEN_MEMBERS - (Documents?.MemberCount ?? 0);

@@ -68,12 +68,16 @@ internal sealed class WorkScheduler : IWorkScheduler
     });
 
     /// <inheritdoc/>
-    public void Unschedule(string name) => _database.Execute(command =>
+    public void Unschedule(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        _database.Execute(command =>
     {
         command.CommandText = "DELETE FROM schedules WHERE name=$name";
         command.Parameters.AddWithValue("$name", name);
         return command.ExecuteNonQuery();
     });
+    }
 
     /// <inheritdoc/>
     public void Unschedule(WorkSchedule snapshot)
