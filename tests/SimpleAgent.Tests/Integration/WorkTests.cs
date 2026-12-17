@@ -177,6 +177,22 @@ public sealed class WorkTests : WorkTestBase
         var done = task with { State = WorkState.Completed, Results = ["2", "2"] };
         WorkInvariants.Validate(done with { Evidence = [next] });
         Reject(done with { Evidence = [next, evidence with { Claims = [new WorkClaim("2", "2", "S2.1")] }] });
+        var plan = task with { Validate = true, Steps = ["Read source", "[calc:add F1.1 F1.1]", "Report"] };
+        var calc = WorkFormula.Parse(plan, plan.Steps, 1)!.Evaluate(plan)!;
+        var saved = WorkTransitions.Accept(plan, calc.Answer, calc.Evidence) with { State = WorkState.Paused };
+        Assert.Equal("4", WorkSnapshotCodec.Decode(WorkSnapshotCodec.Encode(saved), saved.Name).Results[1]);
+        Reject(saved with { Steps = ["Read source", "[calc:subtract F1.1 F1.1]", "Report"] });
+        Reject(saved with { Results = ["2", "999"] });
+        Reject(saved with
+        {
+            Results = ["2", "999"],
+            Evidence = [evidence, calc.Evidence with
+            {
+                Facts = [new WorkFact("F2.1", "S2.1", "999")],
+                Claims = [new WorkClaim("999", "999", "S2.1")],
+                Sources = [calc.Evidence.Sources[0] with { Excerpt = "999" }]
+            }]
+        });
         Reject(task with { Evidence = [evidence, evidence] });
         Reject(task with { Evidence = [new WorkEvidence { Step = 99 }] });
         Reject(task with { Evidence = [evidence with { Sources = [source, source] }] });

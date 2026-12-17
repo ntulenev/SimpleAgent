@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.10.6** Verify stored local arithmetic against its plan and operands.
+
 **v4.10.5** Reject references to later evidence in saved tasks.
 
 **v4.10.4** Validate cumulative Codex usage and resumed turn baselines.
