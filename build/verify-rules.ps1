@@ -2448,6 +2448,29 @@ internal sealed class CodexProtocol
     Invoke-Probe $false @('SAG015') @{ SAG015 = 1 }
     Invoke-Probe $true @()
 
+    # Audit coverage 19
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+
+namespace RuleSamples;
+
+/// <summary>Exercises the rule with matching and nonmatching cases.</summary>
+internal sealed class Probe
+{
+    internal void Register(IServiceCollection services)
+    {
+        services.AddOptions<Probe>().ValidateOnStart();
+        services.AddKeyedSingleton<Microsoft.Extensions.Options.IValidateOptions<Probe>>(
+            "key", (_, _) => throw new InvalidOperationException());
+        services.AddOptions<MemoryStream>().ValidateOnStart();
+        services.AddSingleton<Microsoft.Extensions.Options.IValidateOptions<MemoryStream>>(
+            _ => throw new InvalidOperationException());
+    }
+}
+'@
+    Invoke-Probe $false @('SAG004') @{ SAG004 = 1 }
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>
