@@ -222,12 +222,32 @@ internal static class DependencyRules
     internal static bool Guarded(ParameterSyntax parameter, IParameterSymbol arg, SemanticModel model)
     {
         SyntaxNode? owner = parameter.Parent?.Parent;
-        if (owner is ConstructorDeclarationSyntax { Initializer: { } initializer }
-            && initializer.ArgumentList.Arguments.Any(a =>
-                model.GetOperation(a) is IArgumentOperation { Parameter: { } target } && IsLogger(target.Type) &&
-                SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(a.Expression).Symbol, arg)))
+        if (owner is ConstructorDeclarationSyntax { Initializer: { } initializer })
         {
-            return true;
+            bool forwarded = false;
+            foreach (var syntax in initializer.ArgumentList.Arguments)
+            {
+                if (model.GetOperation(syntax) is not IArgumentOperation argument)
+                {
+                    return false;
+                }
+                if (argument.Parameter is { } target && IsLogger(target.Type)
+                    && SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(syntax.Expression).Symbol, arg))
+                {
+                    forwarded = true;
+                    continue;
+                }
+                if (!argument.Value.ConstantValue.HasValue
+                    && argument.Value.DescendantsAndSelf().OfType<IParameterReferenceOperation>()
+                        .Any(reference => SymbolEqualityComparer.Default.Equals(reference.Parameter, arg)))
+                {
+                    return false;
+                }
+            }
+            if (forwarded)
+            {
+                return true;
+            }
         }
 
         if (owner is BaseMethodDeclarationSyntax { Body: null, ExpressionBody: null }
