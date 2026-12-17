@@ -188,7 +188,12 @@ internal sealed class CodexChat : ISubscriptionAccount
             }
             var method = resume is null ? CodexProtocol.START_THREAD : CodexProtocol.RESUME_THREAD;
             var start = await _protocol.CallAsync(method, settings, token);
-            _thread = start.GetProperty(THREAD_KEY).GetProperty(CodexProtocol.ID_KEY).GetString();
+            var confirmed = start.GetProperty(THREAD_KEY).GetProperty(CodexProtocol.ID_KEY).GetString();
+            if (string.IsNullOrWhiteSpace(confirmed) || resume is not null && resume != confirmed)
+            {
+                throw new InvalidDataException("Codex did not confirm the requested thread.");
+            }
+            _thread = confirmed;
         }
 
         var request = new Dictionary<string, object?>
