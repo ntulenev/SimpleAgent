@@ -44,6 +44,7 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
     /// <inheritdoc/>
     public async ValueTask OpenAsync(AgentTask task, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(task);
         token.ThrowIfCancellationRequested();
         var identity = _identitySource is null ? ProviderIdentity.Api(_provider)
             : await _identitySource.ResolveIdentityAsync(token);

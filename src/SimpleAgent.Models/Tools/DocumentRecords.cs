@@ -48,6 +48,7 @@ public static class DocumentRecords
     /// <param name="truncated">Whether the host clipped the output.</param>
     public static IEnumerable<string> Complete(string tool, string text, IEnumerable<string> cells, bool truncated)
     {
+        ArgumentNullException.ThrowIfNull(cells);
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(tool);
         if (tool == ToolNames.TABLE_READ)
@@ -61,7 +62,11 @@ public static class DocumentRecords
 
     /// <summary>Checks for an explicit restriction to the current signed PDF version.</summary>
     /// <param name="question">Original request, before decomposition into individual reads.</param>
-    public static bool RequiresCurrentSignedPage(string question) => _current.IsMatch(question);
+    public static bool RequiresCurrentSignedPage(string question)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        return _current.IsMatch(question);
+    }
 
     private const string LF = "\n";
     private const char LINE_END = '\n';

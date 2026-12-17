@@ -18,6 +18,20 @@ namespace SimpleAgent.Tests;
 public sealed class DurableRunTests : IDisposable
 {
     [Fact]
+    public async Task RequiredInputsAreCheckedBeforeOpeningOrReturningAsync()
+    {
+        using var journal = Journal(false);
+        await Assert.ThrowsAsync<ArgumentNullException>("task", () => journal.OpenAsync(null!, default).AsTask());
+        Assert.Empty(_root.GetFiles());
+        Assert.Throws<ArgumentNullException>("cells", () =>
+            DocumentRecords.Complete(ToolNames.TABLE_READ, "", null!, false));
+        Assert.Empty(DocumentRecords.Complete(ToolNames.TABLE_READ, "", [], false));
+        var review = new ReviewDecision(ReviewVerdict.Correct, "fixed", "reason", []);
+        Assert.Throws<ArgumentNullException>("draft", () => ModelTurn.FromReview(new("r"), null!, review, 1));
+        Assert.Equal("fixed", ModelTurn.FromReview(new("r"), "draft", review, 1).Answer);
+    }
+
+    [Fact]
     public void ReadsLegacyCheckpointsAndKeepsEarlierReceiptsFrozen()
     {
         const string json = """
