@@ -18,8 +18,11 @@ internal sealed class WorkDispatcher : IWorkDispatcher
     }
 
     /// <inheritdoc/>
-    public bool HasDue(DateTimeOffset now, ScheduleTarget target) => _database.Execute(command =>
-        Select(command, now, target, null) is not null);
+    public bool HasDue(DateTimeOffset now, ScheduleTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        return _database.Execute(command => Select(command, now, target, null) is not null);
+    }
 
     // Probe before resolving the Codex account. Claims also require the exact owner and available quota.
     private (WorkSchedule Trigger, WorkItem Template)? Select(SqliteCommand command, DateTimeOffset now,
@@ -121,14 +124,17 @@ internal sealed class WorkDispatcher : IWorkDispatcher
     });
 
     /// <inheritdoc/>
-    public void Settle(WorkItem result) => _database.Execute(command =>
+    public void Settle(WorkItem result)
     {
-        command.CommandText = "UPDATE reservations SET calls=$calls WHERE name=$name";
-        command.Parameters.AddWithValue("$calls", result.Requests);
-        command.Parameters.AddWithValue("$name", result.Name);
-        return command.ExecuteNonQuery();
-    });
-
+        ArgumentNullException.ThrowIfNull(result);
+        _database.Execute(command =>
+        {
+            command.CommandText = "UPDATE reservations SET calls=$calls WHERE name=$name";
+            command.Parameters.AddWithValue("$calls", result.Requests);
+            command.Parameters.AddWithValue("$name", result.Name);
+            return command.ExecuteNonQuery();
+        });
+    }
     private readonly IWorkDatabase _database;
     private readonly WorkOptions _limits;
 }

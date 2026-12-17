@@ -6,13 +6,19 @@ namespace SimpleAgent.Skills;
 public sealed class LocalSkillLoader : ISkillLoader
 {
     /// <inheritdoc/>
-    public string Preview(string directory) => LocalSkillManifest.Read(directory);
+    public string Preview(string directory)
+    {
+        ArgumentNullException.ThrowIfNull(directory);
+        return LocalSkillManifest.Read(directory);
+    }
 
     /// <inheritdoc/>
     public async Task<string> ResolveAsync(string directory, string preview,
         Microsoft.Extensions.AI.IChatClient client, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(directory);
+        ArgumentNullException.ThrowIfNull(preview);
         ArgumentNullException.ThrowIfNull(client);
         RequireUnchanged(directory, preview);
         var agent = new ChatClientAgent(client);
@@ -35,6 +41,7 @@ public sealed class LocalSkillLoader : ISkillLoader
         CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(directory);
         ArgumentNullException.ThrowIfNull(agent);
         ArgumentNullException.ThrowIfNull(session);
         var root = LocalSkillManifest.Validate(directory);

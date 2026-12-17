@@ -95,6 +95,7 @@ public static class RequestedResult
     {
         ArgumentNullException.ThrowIfNull(answer);
         ArgumentNullException.ThrowIfNull(question);
+        ArgumentNullException.ThrowIfNull(records);
         if (records is not [var a, var b] || CodedRecord.Parse(a) is not { } left
             || CodedRecord.Parse(b) is not { } right || !_threeLines.IsMatch(question)
             || !left.Category.Equals(right.Category, StringComparison.OrdinalIgnoreCase)

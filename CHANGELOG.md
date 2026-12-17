@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.13.7** Validate task, comparison and skill inputs before side effects.
+
 **v4.13.6** Retain and verify complete table cells inside clipped observations.
 
 **v4.13.5** Require saved token totals to reconcile with a recorded legacy baseline.
