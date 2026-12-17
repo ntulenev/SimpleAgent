@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.IO;
 using System.Text.Json;
 
@@ -12,7 +13,7 @@ internal sealed class LibraryCatalog : ILibraryCatalog
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SimpleAgent", "libraries-v1.json"));
 
     /// <inheritdoc/>
-    public LibraryEntry[] Read()
+    public ImmutableArray<LibraryEntry> Read()
     {
         if (!File.Exists(_path))
         {
@@ -22,8 +23,8 @@ internal sealed class LibraryCatalog : ILibraryCatalog
         {
             throw new InvalidDataException("The library catalog is too large.");
         }
-        var entries = JsonSerializer.Deserialize<LibraryEntry[]>(File.ReadAllBytes(_path));
-        if (entries is null || entries.Any(entry => entry is null))
+        var entries = JsonSerializer.Deserialize<ImmutableArray<LibraryEntry>>(File.ReadAllBytes(_path));
+        if (entries.IsDefault || entries.Any(entry => entry is null))
         {
             throw new InvalidDataException("Invalid library catalog.");
         }
@@ -35,7 +36,7 @@ internal sealed class LibraryCatalog : ILibraryCatalog
     }
 
     /// <inheritdoc/>
-    public Task<LibraryEntry[]> SaveAsync(LibraryEntry entry, string? previous, CancellationToken token)
+    public Task<ImmutableArray<LibraryEntry>> SaveAsync(LibraryEntry entry, string? previous, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(entry);
         entry.Validate();
@@ -56,10 +57,11 @@ internal sealed class LibraryCatalog : ILibraryCatalog
     }
 
     /// <inheritdoc/>
-    public Task<LibraryEntry[]> DeleteAsync(string name, CancellationToken token) =>
+    public Task<ImmutableArray<LibraryEntry>> DeleteAsync(string name, CancellationToken token) =>
         WriteAsync([.. Read().Where(item => item.Name != name)], token);
 
-    private async Task<LibraryEntry[]> WriteAsync(LibraryEntry[] entries, CancellationToken token)
+    private async Task<ImmutableArray<LibraryEntry>> WriteAsync(ImmutableArray<LibraryEntry> entries,
+        CancellationToken token)
     {
         byte[] data = JsonSerializer.SerializeToUtf8Bytes(entries);
         if (data.Length > MAX_BYTES)

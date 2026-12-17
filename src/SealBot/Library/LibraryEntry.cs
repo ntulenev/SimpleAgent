@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.IO;
 using SimpleAgent.Models.Documents;
 
@@ -7,12 +8,12 @@ namespace SealBot;
 /// <param name="Name">The user-facing library name.</param>
 /// <param name="Documents">The absolute source paths in file selection order.</param>
 /// <param name="Skill">An optional path to the exact SKILL.md manifest.</param>
-internal sealed record LibraryEntry(string Name, string[] Documents, string? Skill)
+internal sealed record LibraryEntry(string Name, ImmutableArray<string> Documents, string? Skill)
 {
     internal void Validate()
     {
         if (string.IsNullOrWhiteSpace(Name) || Name.Length > MAX_NAME || Name.Any(char.IsControl)
-            || Documents is null || Documents.Length > KnowledgeBase.MAX_DOCUMENTS
+            || Documents.IsDefault || Documents.Length > KnowledgeBase.MAX_DOCUMENTS
             || (Documents.Length == 0 && Skill is null))
         {
             throw new ArgumentException("Give the library a name and choose documents or a skill.");

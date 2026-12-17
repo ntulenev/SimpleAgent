@@ -62,10 +62,8 @@ internal sealed class WorkEngine : IWorkEngine
         WorkItem.ValidateName(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(goal);
         ArgumentNullException.ThrowIfNull(setup);
-        ArgumentNullException.ThrowIfNull(setup.Files);
-        ArgumentNullException.ThrowIfNull(setup.Knowledge);
         var route = WorkRoute.Choose(goal, setup, _limits, _run);
-        var files = setup.Files.Concat(setup.Knowledge).ToArray();
+        var files = setup.Inputs.Concat(setup.References).ToArray();
         if (goal.Length > WorkItem.MAX_GOAL_LENGTH || files.Length > MAX_FILES
             || files.DistinctBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase).Count() != files.Length)
         {
@@ -111,7 +109,7 @@ internal sealed class WorkEngine : IWorkEngine
             ReviewPlan = setup.PlanOnly,
             Files = inputs.ToImmutable(),
             Web = setup.Web,
-            KnowledgeCount = setup.Knowledge.Length,
+            KnowledgeCount = setup.References.Count,
             Skill = skill,
             Notes = [.. notes],
             ConnectorId = setup.Mcp ? ConnectorId() : null,

@@ -185,7 +185,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
             PlanOnly = PlanOnly,
             Validate = Validate,
             Profile = string.IsNullOrWhiteSpace(Profile) ? null : Profile.Trim(),
-            Knowledge = _library?.Entry.Documents ?? [],
+            Knowledge = _library?.Entry.Documents.ToArray() ?? [],
             Preview = _library?.Preview,
             Skill = _library?.Entry.Skill is { } path ? Path.GetDirectoryName(path) : null
         };

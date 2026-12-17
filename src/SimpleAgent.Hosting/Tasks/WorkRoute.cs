@@ -22,17 +22,17 @@ public sealed record WorkRoute(WorkStrategy Strategy, string Reason)
             return null;
         }
         if (setup.Validate || setup.Parallel || setup.Web || setup.Mcp || setup.Profile is not null
-            || setup.Skill is not null || setup.Knowledge.Length != 0 || run.UseWorkflow)
+            || setup.Skill is not null || setup.References.Count != 0 || run.UseWorkflow)
         {
             throw new ArgumentException(
                 "Adaptive routing accepts local files and plan review. Use manual mode for other options.");
         }
-        if (setup.Files.Length != PAIR || !setup.Files.All(Supported))
+        if (setup.Inputs.Count != PAIR || !setup.Inputs.All(Supported))
         {
             return new(WorkStrategy.Single, "Use one session outside the supported two-document layout.");
         }
         if (!_evidence.IsMatch(goal) && !(RequestedResult.IsRequested(goal)
-            && setup.Files.All(path => DocumentRecords.Position(goal, Path.GetFileName(path)) >= 0)))
+            && setup.Inputs.All(path => DocumentRecords.Position(goal, Path.GetFileName(path)) >= 0)))
         {
             return new(WorkStrategy.Single, "No explicit request for record-level evidence.");
         }

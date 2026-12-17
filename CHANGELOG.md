@@ -2,6 +2,9 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.16** keeps saved library selections immutable, protects task inputs against caller mutation
+and shares read-only document lists across steps. Existing library JSON remains readable.
+
 **v3.1.15** guards required service dependencies and supports interface-based transcription and
 library catalogs. Existing public toolbox constructors continue to forward to the interface contract.
 

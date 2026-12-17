@@ -174,6 +174,23 @@ public sealed class LibraryTests : IDisposable
         Assert.Equal(2, _root.GetFiles().Length);
     }
 
+    [Fact]
+    public async Task EditingALegacySelectionPreservesTheOriginalDocumentSnapshotAsync()
+    {
+        var path = Path.Combine(_root.FullName, "old.md");
+        File.WriteAllText(CatalogPath, System.Text.Json.JsonSerializer.Serialize(new[]
+        {
+            new { Name = "History", Documents = new[] { path }, Skill = (string?)null }
+        }));
+        var editor = new LibraryViewModel(Catalog, "History", _ => true);
+        var original = Assert.Single(editor.Entries);
+        Assert.Throws<NotSupportedException>(() => ((IList<string>)editor.Files)[0] = "changed");
+        await editor.RemoveFile.ExecuteAsync(path);
+        Assert.Empty(editor.Files);
+        Assert.Equal(path, Assert.Single(original.Documents));
+        Assert.Equal(path, Assert.Single(Assert.Single(Catalog.Read()).Documents));
+    }
+
     public void Dispose() => _root.Delete(true);
 
     private string CatalogPath => Path.Combine(_root.FullName, "catalog.json");
