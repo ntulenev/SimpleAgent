@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.8.4** Guard direct argument returns and file operations in SAG012.
+
 **v4.8.3** Centralize required tool fields and verify serialized schemas.
 
 **v4.8.2** Route task validation using typed findings and fact identifiers.

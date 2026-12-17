@@ -19,6 +19,15 @@ namespace SimpleAgent.Tests;
 public sealed class WorkTestsValidation : WorkTestBase
 {
     [Fact]
+    public void MissingLeaseNameFailsBeforeCreatingTheStorageDirectory()
+    {
+        string root = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        var lease = new WorkLease(Options.Create(new WorkOptions { Root = root }));
+        Assert.Throws<ArgumentNullException>("name", () => lease.Acquire(null!));
+        Assert.False(Directory.Exists(root));
+    }
+
+    [Fact]
     public async Task ValidatedTaskRepairsOnceAndUsesPreviousEvidenceAsync()
     {
         var scripted = new ScriptedHandler(PLAN, Complete("bad", Message("unsupported")), Calculate(),

@@ -18,6 +18,7 @@ internal sealed class WorkLease : IWorkLease
     /// <inheritdoc/>
     public IDisposable Acquire(string name)
     {
+        ArgumentNullException.ThrowIfNull(name);
         WorkItem.ValidateName(name);
         Directory.CreateDirectory(_root);
         try

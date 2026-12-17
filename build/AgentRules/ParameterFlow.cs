@@ -58,7 +58,7 @@ internal static class ParameterFlow
             bool guarded = false;
             foreach (var operation in block.Operations)
             {
-                if (ReadsMember(operation, parameter, aliases))
+                if (UnsafeUse(operation, parameter, aliases))
                 {
                     return true;
                 }
@@ -93,7 +93,9 @@ internal static class ParameterFlow
             {
                 continue;
             }
-            if (block.BranchValue is { } test && ReadsMember(test, parameter, aliases))
+            if (block.BranchValue is { } test && (UnsafeUse(test, parameter, aliases)
+                || block.FallThroughSuccessor?.Semantics == ControlFlowBranchSemantics.Return
+                    && RefersTo(test, parameter, aliases)))
             {
                 return true;
             }
@@ -115,10 +117,14 @@ internal static class ParameterFlow
     private static HashSet<ISymbol> Copy(HashSet<ISymbol> symbols) =>
         new(symbols, SymbolEqualityComparer.Default);
 
-    private static bool ReadsMember(IOperation root, IParameterSymbol parameter, HashSet<ISymbol> aliases)
+    private static bool UnsafeUse(IOperation root, IParameterSymbol parameter, HashSet<ISymbol> aliases)
     {
         foreach (var operation in root.DescendantsAndSelf())
         {
+            if (aliases.Count != 0 && OpensFile(operation))
+            {
+                return true;
+            }
             var receiver = operation switch
             {
                 IMemberReferenceOperation member => member.Instance,
@@ -135,6 +141,19 @@ internal static class ParameterFlow
         }
         return false;
     }
+
+    private static bool OpensFile(IOperation operation) => operation switch
+    {
+        IInvocationOperation call when call.TargetMethod.ContainingType?.ToDisplayString() == "System.IO.File" =>
+            call.TargetMethod.Name.StartsWith("Open", StringComparison.Ordinal)
+                || call.TargetMethod.Name.StartsWith("Create", StringComparison.Ordinal)
+                || call.TargetMethod.Name.StartsWith("Write", StringComparison.Ordinal)
+                || call.TargetMethod.Name.StartsWith("Append", StringComparison.Ordinal),
+        IObjectCreationOperation creation when creation.Constructor?.Parameters.FirstOrDefault()?.Type.SpecialType
+            == SpecialType.System_String => creation.Type?.ToDisplayString() is "System.IO.FileStream"
+                or "System.IO.StreamReader" or "System.IO.StreamWriter",
+        _ => false
+    };
 
     private static bool RefersTo(IOperation? value, IParameterSymbol parameter, HashSet<ISymbol> aliases)
     {
