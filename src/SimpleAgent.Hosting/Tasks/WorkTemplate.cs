@@ -8,6 +8,8 @@ namespace SimpleAgent.Hosting;
 /// <summary>Renders a final answer by inserting committed facts and generating their citations locally.</summary>
 internal static class WorkTemplate
 {
+    internal static bool IsTemplateField(string? name) => name is TEMPLATE or DECISION;
+
     internal static WorkDraft? Render(WorkItem item, string response, WorkEvidence evidence)
     {
         if (!item.Validate || evidence.Step != item.Steps.Length || !item.Evidence.Any(step => !step.Facts.IsEmpty))

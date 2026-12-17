@@ -131,10 +131,10 @@ internal sealed class WorkPipeline : IWorkPipeline
     }
 
     private static bool CanRetryLookup(WorkItem item, WorkEvidence evidence) =>
-        item is { Validate: true, ConnectorId: null, Web: false, PendingDraft: null, State: WorkState.Running }
-        && evidence.NeedsLookup && evidence.Conflicts.IsEmpty && evidence.Step < item.Steps.Length
+        TaskWorkflows.CanRetryLookup(item, item.PendingDraft is not null, evidence.NeedsLookup,
+            !evidence.Conflicts.IsEmpty, evidence.Step, item.Budget)
         && WorkDocuments.Binding(item, item.Steps[evidence.Step - 1]) is not null
-        && item.Budget.Tools > 0 && WorkValidation.HasBudget(item);
+        && WorkValidation.HasBudget(item);
 
     private async Task<bool> AcceptAsync(WorkExecution work, string answer, WorkEvidence evidence,
         CancellationToken token)

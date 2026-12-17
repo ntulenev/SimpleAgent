@@ -8,6 +8,10 @@ public sealed class DesktopBoundaryTests
     [Fact]
     public void DesktopRunsWithoutTheCliOrItsImplementationAdapters()
     {
+        var fields = typeof(SubscriptionState).GetFields(
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        Assert.Contains(fields, field => field.FieldType == typeof(SimpleAgent.Hosting.ISubscriptionAccess));
+        Assert.DoesNotContain(fields, field => field.FieldType == typeof(Func<SimpleAgent.Hosting.CodexChat>));
         var references = typeof(MainWindow).Assembly.GetReferencedAssemblies().Select(item => item.Name);
         Assert.Contains("SimpleAgent.Hosting", references);
         Assert.DoesNotContain("Spectre.Console", references);

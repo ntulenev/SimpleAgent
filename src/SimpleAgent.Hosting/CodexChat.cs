@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace SimpleAgent.Hosting;
 
 /// <summary>Runs a model conversation through the local Codex App Server.</summary>
-internal sealed class CodexChat : IDisposable
+internal sealed class CodexChat : ISubscriptionAccount
 {
     internal CodexChat()
     {
@@ -17,6 +17,16 @@ internal sealed class CodexChat : IDisposable
         _protocol = new CodexProtocol(input, output);
         _openBrowser = openBrowser ?? OpenBrowser;
     }
+
+    Task ISubscriptionAccount.CheckAccountAsync(CancellationToken token) => CheckAccountAsync(token);
+    Task ISubscriptionAccount.LoginAsync(CancellationToken token) => LoginAsync(token);
+    Task ISubscriptionAccount.LogoutAsync(CancellationToken token) => LogoutAsync(token);
+    async Task<IReadOnlyList<ChatModel>> ISubscriptionAccount.ModelsAsync(CancellationToken token) =>
+        await ModelsAsync(token);
+    async Task<IReadOnlyList<ChatLimit>> ISubscriptionAccount.LimitsAsync(CancellationToken token) =>
+        await LimitsAsync(token);
+    string? ISubscriptionAccount.Account => Account;
+    string? ISubscriptionAccount.Plan => Plan;
 
     internal string? Account { get; private set; }
     internal string? Plan { get; private set; }

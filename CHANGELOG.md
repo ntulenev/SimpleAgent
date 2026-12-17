@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.14.0** Separate task snapshots, workflow decisions, step decoding and subscription access.
+
 **v4.13.9** Move the reviewer contract to Abstractions with binary forwarding.
 
 **v4.13.8** Resolve storage and skill services through shared registrations in integration tests.

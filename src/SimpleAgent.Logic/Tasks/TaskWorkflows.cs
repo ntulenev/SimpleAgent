@@ -7,6 +7,31 @@ namespace SimpleAgent.Logic;
 /// <summary>Orchestrates independent saved-task branches and routes validation results.</summary>
 internal static class TaskWorkflows
 {
+    internal static bool Concurrent(string step) => step.StartsWith(PREFIX, StringComparison.Ordinal);
+
+    internal static Task GatherStepsAsync(WorkSnapshot item, WorkBudget budget, int maxParallelism,
+        bool pending, Func<int, int, CancellationToken, Task> branch, CancellationToken token)
+    {
+        int start = item.Results.Length;
+        int width = Math.Min(maxParallelism, budget.Requests);
+        if (!item.Parallel || item.ConnectorId is not null || width < MIN_BRANCHES || pending
+            || start + 1 >= item.Steps.Length || !Concurrent(item.Steps[start + 1]))
+        {
+            return Task.CompletedTask;
+        }
+        int count = 1 + item.Steps.Skip(start + 1).Take(width - 1).TakeWhile(Concurrent).Count();
+        return GatherAsync(count, (index, cancellation) =>
+        {
+            int share = budget.Tools / count + (index < budget.Tools % count ? 1 : 0);
+            return branch(start + index + 1, share, cancellation);
+        }, token);
+    }
+
+    internal static bool CanRetryLookup(WorkSnapshot item, bool pending, bool lookup, bool conflicts,
+        int step, WorkBudget budget) =>
+        item is { Validate: true, ConnectorId: null, Web: false, State: WorkState.Running }
+        && !pending && lookup && !conflicts && step < item.Steps.Length && budget.Tools > 0;
+
     internal static async Task GatherAsync(int count, Func<int, CancellationToken, Task> branch,
         CancellationToken token)
     {
@@ -59,6 +84,8 @@ internal static class TaskWorkflows
             ?? throw new InvalidDataException("Task checks did not produce a decision.");
     }
 
+    private const int MIN_BRANCHES = 2;
+    internal const string PREFIX = "+ ";
     private const string PARALLEL = "parallel";
     private const string VALIDATE = "validate";
     private const string ROUTE = "route";
