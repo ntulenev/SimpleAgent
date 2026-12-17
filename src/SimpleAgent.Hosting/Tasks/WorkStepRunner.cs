@@ -9,13 +9,13 @@ namespace SimpleAgent.Hosting;
 /// <summary>Applies the saved policy, selects inputs and runs an isolated agent for one step.</summary>
 internal sealed class WorkStepRunner : IWorkStepRunner
 {
-    internal WorkStepRunner(IWorkStore store, IOptions<RunOptions> run,
+    internal WorkStepRunner(IWorkRepository repository, IOptions<RunOptions> run,
         Func<IRunObserver, IOptions<RunOptions>, IAgentRunner> createRunner)
     {
-        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(createRunner);
-        _store = store;
+        _repository = repository;
         _run = run.Value;
         _createRunner = createRunner;
     }
@@ -65,7 +65,7 @@ internal sealed class WorkStepRunner : IWorkStepRunner
         {
             var definitions = connected.Definitions.Where(tool => !tool.Destructive).ToArray();
             task = task.WithExternalTools(definitions);
-            consent = new WorkConsent(work, _store, definitions);
+            consent = new WorkConsent(work, _repository, definitions);
         }
         if (tools == 0)
         {
@@ -84,7 +84,7 @@ internal sealed class WorkStepRunner : IWorkStepRunner
         return WorkEvidence.Collect(item, result, work.Number);
     }
 
-    private readonly IWorkStore _store;
+    private readonly IWorkRepository _repository;
     private readonly RunOptions _run;
     private readonly Func<IRunObserver, IOptions<RunOptions>, IAgentRunner> _createRunner;
 }

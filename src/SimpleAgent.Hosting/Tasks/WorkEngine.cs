@@ -12,7 +12,9 @@ namespace SimpleAgent.Hosting;
 internal sealed class WorkEngine : IWorkEngine
 {
     /// <summary>Connects an isolated task executor to the configured model and read-only tools.</summary>
-    /// <param name="store">Local task storage.</param>
+    /// <param name="repository">Committed snapshots.</param>
+    /// <param name="lease">Exclusive execution rights.</param>
+    /// <param name="dispatcher">Compatible schedule lookup.</param>
     /// <param name="limits">New task limits.</param>
     /// <param name="model">Provider settings.</param>
     /// <param name="run">Research turn limits and host restrictions.</param>
@@ -20,12 +22,15 @@ internal sealed class WorkEngine : IWorkEngine
     /// <param name="pipeline">Runs and validates the pending plan.</param>
     /// <param name="resources">Verified input documents, memory and connector access.</param>
     /// <param name="logger">Reports failed notifications without including task data.</param>
-    public WorkEngine(IWorkStore store, IOptions<WorkOptions> limits, IOptions<OpenAiOptions> model,
+    public WorkEngine(IWorkRepository repository, IWorkLease lease, IWorkDispatcher dispatcher,
+        IOptions<WorkOptions> limits, IOptions<OpenAiOptions> model,
         IOptions<RunOptions> run, IChatClient provider, IWorkPipeline pipeline,
         IWorkResources resources, ILogger<WorkEngine> logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
-        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(lease);
+        ArgumentNullException.ThrowIfNull(dispatcher);
+        ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(limits);
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(run);
@@ -34,7 +39,9 @@ internal sealed class WorkEngine : IWorkEngine
         ArgumentNullException.ThrowIfNull(pipeline);
         _logger = logger;
         _resources = resources;
-        _store = store;
+        _lease = lease;
+        _dispatcher = dispatcher;
+        _repository = repository;
         _model = model;
         _limits = limits.Value;
         _run = run.Value;
@@ -69,7 +76,7 @@ internal sealed class WorkEngine : IWorkEngine
                 $"Use up to {MAX_FILES} distinct filenames and a goal of up to 4000 characters.");
         }
         WorkTransitions.RequireFileAccess(files.Length, _run.AgentPolicies);
-        using var lease = _store.Acquire(name);
+        using var lease = _lease.Acquire(name);
         var identity = await ResolveOwnerAsync(token);
         var inputs = await _resources.CaptureAsync(files, token);
         string? skill = null;
@@ -80,7 +87,7 @@ internal sealed class WorkEngine : IWorkEngine
                 _provider, token);
         }
         IReadOnlyList<string> notes = setup.Profile is { } profile ? _resources.Recall(profile, goal) : [];
-        var item = _store.Create(new WorkItem
+        var item = _repository.Create(new WorkItem
         {
             Name = name,
             Goal = goal,
@@ -118,8 +125,8 @@ internal sealed class WorkEngine : IWorkEngine
     private async Task<WorkItem> RestartAsync(string name, bool retry, bool replan, Action<WorkItem>? progress,
         CancellationToken token)
     {
-        using var lease = _store.Acquire(name);
-        var snapshot = _store.Get(name);
+        using var lease = _lease.Acquire(name);
+        var snapshot = _repository.Read(name);
         var target = Identity;
         if (snapshot.Model != target.Model || snapshot.Provider != target.Provider)
         {
@@ -131,7 +138,7 @@ internal sealed class WorkEngine : IWorkEngine
                 "Review this legacy task and use chatgpt task bind-account NAME --confirm.");
         }
         var identity = await ResolveOwnerAsync(token);
-        var item = _store.Change(name, saved =>
+        var item = _repository.Change(name, saved =>
             WorkTransitions.Restart(saved, identity, _run, _limits, retry, replan));
         return await ExecuteAsync(item, item.ReviewPlan, progress, token);
     }
@@ -139,7 +146,7 @@ internal sealed class WorkEngine : IWorkEngine
     private async Task<WorkItem> ExecuteAsync(WorkItem item, bool planOnly, Action<WorkItem>? progress,
         CancellationToken token)
     {
-        var work = new WorkExecution(_store, item,
+        var work = new WorkExecution(_repository, item,
             progress is null ? null : snapshot => Notify(progress, snapshot));
         string phase = WorkFailure.INPUT;
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -251,27 +258,29 @@ internal sealed class WorkEngine : IWorkEngine
         {
             return target;
         }
-        return _store.HasDue(now, target) && await source.CheckWorkerAccountAsync(token) is { } owner
+        return _dispatcher.HasDue(now, target) && await source.CheckWorkerAccountAsync(token) is { } owner
             ? target with { Owner = owner } : null;
     }
 
     async Task<WorkItem> IWorkEngine.BindAccountAsync(string name, CancellationToken token)
     {
-        using var lease = _store.Acquire(name);
-        var saved = _store.Get(name);
+        using var lease = _lease.Acquire(name);
+        var saved = _repository.Read(name);
         if (saved.Provider != ProviderIdentity.CODEX || saved.AccountId is not null
             || Identity.Provider != saved.Provider || Identity.Model != saved.Model)
         {
             throw new InvalidOperationException("Select an unbound Codex task and its original model.");
         }
         var owner = await ResolveOwnerAsync(token);
-        return _store.Change(name, item => item with { AccountId = owner.AccountId });
+        return _repository.Change(name, item => item with { AccountId = owner.AccountId });
     }
 
     private const int MAX_FILES = 8;
     private readonly IWorkResources _resources;
     private readonly ILogger<WorkEngine> _logger;
-    private readonly IWorkStore _store;
+    private readonly IWorkLease _lease;
+    private readonly IWorkDispatcher _dispatcher;
+    private readonly IWorkRepository _repository;
     private readonly WorkOptions _limits;
     private readonly IOptions<OpenAiOptions> _model;
     private readonly RunOptions _run;

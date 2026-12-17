@@ -15,7 +15,8 @@ public sealed class TasksTests : IDisposable
         using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
             .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
         var store = storeServices.GetRequiredService<IWorkStore>();
-        store.Create(Example());
+        var repository = storeServices.GetRequiredService<IWorkRepository>();
+        repository.Create(Example());
         var panel = new TasksViewModel(store, Catalog, (_, _) => throw new InvalidOperationException());
         Assert.True(panel.Creating);
         panel.Selected = Assert.Single(panel.Items);
@@ -49,7 +50,8 @@ public sealed class TasksTests : IDisposable
         using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
             .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
         var store = storeServices.GetRequiredService<IWorkStore>();
-        store.Create(Example() with { State = WorkState.Completed, Results = ["Receipt", "Final"] });
+        var repository = storeServices.GetRequiredService<IWorkRepository>();
+        repository.Create(Example() with { State = WorkState.Completed, Results = ["Receipt", "Final"] });
         string path = Path.Combine(_root.FullName, "answer.md");
         var panel = new TasksViewModel(store, Catalog, (_, _) =>
             throw new InvalidOperationException())
@@ -101,7 +103,8 @@ public sealed class TasksTests : IDisposable
         using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
             .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
         var store = storeServices.GetRequiredService<IWorkStore>();
-        store.Create(Example() with
+        var repository = storeServices.GetRequiredService<IWorkRepository>();
+        repository.Create(Example() with
         {
             State = WorkState.WaitingForInput,
             PendingDraft = new WorkDraft("Draft", new WorkEvidence { Questions = ["Which year?"] }, "Input")
@@ -124,7 +127,8 @@ public sealed class TasksTests : IDisposable
         using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
             .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
         var store = storeServices.GetRequiredService<IWorkStore>();
-        store.Create(Example() with
+        var repository = storeServices.GetRequiredService<IWorkRepository>();
+        repository.Create(Example() with
         {
             State = WorkState.Completed,
             Results = ["First", "Total 6"],
@@ -165,7 +169,8 @@ public sealed class TasksTests : IDisposable
         using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
             .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
         var store = storeServices.GetRequiredService<IWorkStore>();
-        store.Create(Example() with { Results = [], Requests = 1, Tokens = 23 });
+        var repository = storeServices.GetRequiredService<IWorkRepository>();
+        repository.Create(Example() with { Results = [], Requests = 1, Tokens = 23 });
         var panel = new TasksViewModel(store, Catalog, (_, _) => throw new InvalidOperationException());
         panel.Selected = Assert.Single(panel.Items);
         var board = panel.Board;
@@ -228,7 +233,8 @@ public sealed class TasksTests : IDisposable
         using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
             .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
         var store = storeServices.GetRequiredService<IWorkStore>();
-        store.Create(Example() with
+        var repository = storeServices.GetRequiredService<IWorkRepository>();
+        repository.Create(Example() with
         {
             Validate = true,
             Route = new WorkRoute(WorkStrategy.CheckedSequential, "One worker.")

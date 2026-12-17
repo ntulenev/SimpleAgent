@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.39** Keep raw task writes, leases and queue claims out of the public task store contract.
+
 **v3.1.38** Separate saved task preparation, step execution and failure classification while retaining shared budget accounting.
 
 **v3.1.37** SAG014 detects shallow snapshots that still share mutable collection elements with public callers.

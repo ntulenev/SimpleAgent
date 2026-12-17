@@ -11,7 +11,7 @@ internal interface IWorkDispatcher
     /// <summary>Claims the next eligible run if quota permits.</summary>
     /// <param name="now">Current time.</param>
     /// <param name="target">Optional worker capabilities.</param>
-    WorkItem? Take(DateTimeOffset now, ScheduleTarget? target);
+    WorkItem? Take(DateTimeOffset now, ScheduleTarget? target = null);
 
     /// <summary>Replaces reserved capacity with actual usage.</summary>
     /// <param name="result">Final run snapshot.</param>

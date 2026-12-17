@@ -110,6 +110,10 @@ runs pending steps, selects local results or model calls and validates the evide
 execution object for budget charges and checkpoints. [WorkFailurePolicy](../src/SimpleAgent.Hosting/Tasks/WorkFailurePolicy.cs)
 classifies failures before the engine saves the state and decides whether to propagate the exception.
 
+The CLI and desktop use IWorkStore for user actions and recovery. Execution holds IWorkLease
+and reads committed snapshots through IWorkRepository without attempting recovery. The worker
+uses IWorkDispatcher for atomic claims and quota settlement.
+
 ## SealBot desktop state
 
 [App](../src/SealBot/App.xaml.cs) supplies the Windows dialogs, palette and UI synchronization context.

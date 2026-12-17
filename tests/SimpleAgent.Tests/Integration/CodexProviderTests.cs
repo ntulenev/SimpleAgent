@@ -340,9 +340,10 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
             var limits = new WorkOptions { Root = root.FullName, MaxTools = 1 };
             using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
                 .AddSingleton(Options.Create(limits))).BuildServiceProvider();
-            var store = storeServices.GetRequiredService<IWorkStore>();
-            using var lease = store.Acquire("test");
-            var item = store.Create(new WorkItem
+            var repository = storeServices.GetRequiredService<IWorkRepository>();
+            var leases = storeServices.GetRequiredService<IWorkLease>();
+            using var lease = leases.Acquire("test");
+            var item = repository.Create(new WorkItem
             {
                 Name = "test",
                 Goal = "Convert a temperature",
@@ -355,7 +356,7 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
             using var output = new StringWriter();
             var provider = new CodexProvider(Defaults, () => Reply("""{"steps":["Convert"]}""", output));
             using var planner = new PlanningChatClient(provider, Options.Create(new OpenAiOptions { UseCodex = true }));
-            await WorkPlanner.PlanAsync(planner, new WorkExecution(store, item, null), default);
+            await WorkPlanner.PlanAsync(planner, new WorkExecution(repository, item, null), default);
             var turn = output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
                 .Select(line => JsonSerializer.Deserialize<JsonElement>(line))
                 .Single(line => line.GetProperty("method").GetString() == "turn/start");
@@ -642,8 +643,9 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
             using var host = WorkFixture.Create(root.FullName, new ScriptedHandler(), codex: provider);
             await host.StartAsync();
             var store = host.Services.GetRequiredService<IWorkStore>();
+            var repository = host.Services.GetRequiredService<IWorkRepository>();
             var engine = host.Services.GetRequiredService<IWorkEngine>();
-            store.Create(new WorkItem
+            repository.Create(new WorkItem
             {
                 Name = "old",
                 Goal = "Private",

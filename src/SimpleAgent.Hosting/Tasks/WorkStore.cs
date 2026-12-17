@@ -4,7 +4,7 @@ using Microsoft.Extensions.Options;
 namespace SimpleAgent.Hosting;
 
 /// <summary>Applies user actions and recovers interrupted tasks when presenting saved state.</summary>
-internal sealed class WorkStore : IWorkStore
+internal sealed class WorkStore : IWorkStore, IWorkDispatchSource
 {
     /// <summary>Coordinates task actions without opening the task database.</summary>
     /// <param name="options">Worker reservation limits.</param>
@@ -183,12 +183,7 @@ internal sealed class WorkStore : IWorkStore
     /// <inheritdoc/>
     public void Unschedule(string name) => _scheduler.Unschedule(name);
 
-    IDisposable IWorkStore.Acquire(string name) => _lease.Acquire(name);
-    WorkItem IWorkStore.Create(WorkItem item) => _repository.Create(item);
-    WorkItem IWorkStore.Change(string name, Func<WorkItem, WorkItem> change) => _repository.Change(name, change);
-    bool IWorkStore.HasDue(DateTimeOffset now, ScheduleTarget target) => _dispatcher.HasDue(now, target);
-    WorkItem? IWorkStore.Take(DateTimeOffset now, ScheduleTarget? target) => _dispatcher.Take(now, target);
-    void IWorkStore.Settle(WorkItem result) => _dispatcher.Settle(result);
+    IWorkDispatcher IWorkDispatchSource.Dispatcher => _dispatcher;
 
     private readonly WorkOptions _limits;
     private readonly IWorkRepository _repository;

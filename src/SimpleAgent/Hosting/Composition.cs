@@ -136,7 +136,8 @@ internal static class Composition
                 new ConsoleScheduleObserver(Console.Out, Console.Error));
             builder.Services.AddHostedService(sp => new ScheduleWorker(sp.GetRequiredService<IWorkStore>(),
                 sp.GetRequiredService<IWorkEngine>(), sp.GetRequiredService<ILogger<ScheduleWorker>>(),
-                TimeProvider.System, sp.GetRequiredService<IScheduleObserver>()));
+                TimeProvider.System, sp.GetRequiredService<IWorkDispatcher>(),
+                sp.GetRequiredService<IScheduleObserver>()));
         }
         if (command.Clarify)
         {
