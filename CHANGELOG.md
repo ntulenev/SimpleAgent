@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.14.14** Verify the resumed Codex thread before sending user content.
+
 **v4.14.13** Reject repeated Codex protocol fields before queuing events or charging usage.
 
 **v4.14.12** Keep ambiguous tool arguments intact for rejection by strict local and MCP validators.

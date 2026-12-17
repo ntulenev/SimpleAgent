@@ -535,12 +535,28 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
         Assert.Contains("budget exhausted", error.Message);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AChangedThreadCannotReceiveTheNextTurnAsync(bool checkpoint)
+    {
+        using var output = new StringWriter();
+        using var chat = Reply("OK", output);
+        var previous = CodexChat.BindThread("a@example.org", Guid.NewGuid().ToString());
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            chat.SendAsync("Private question", default, persist: true, previous: previous, checkpoint: checkpoint));
+        Assert.Contains("thread/resume", output.ToString());
+        Assert.DoesNotContain("turn/start", output.ToString());
+        Assert.DoesNotContain("Private question", output.ToString());
+        Assert.Null(chat.ThreadReference);
+    }
+
     [Fact]
     public async Task NamedThreadResumesWithNewInstructionsAsync()
     {
         using var output = new StringWriter();
         var provider = new CodexProvider(Defaults, () => Reply("OK", output));
-        string previous = Guid.NewGuid().ToString();
+        const string previous = "d88439ac-1f91-4c93-bdba-30a412545456";
         await provider.GetResponseAsync([new ChatMessage(ChatRole.User, "Hello")], new ChatOptions
         {
             ConversationId = CodexChat.BindThread("a@example.org", previous),
