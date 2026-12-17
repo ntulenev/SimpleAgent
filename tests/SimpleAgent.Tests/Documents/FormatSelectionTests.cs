@@ -24,6 +24,14 @@ public sealed class FormatSelectionTests
             AttachmentReader.ReadAsync(content, "bad.PDF", true, default));
     }
 
+    [Fact]
+    public void DownloadLimitsRequireAFileName()
+    {
+        var decoder = new DownloadDecoder();
+        Assert.Equal("name", Assert.Throws<ArgumentNullException>(() => decoder.Limit(null!)).ParamName);
+        Assert.True(decoder.Limit("valid.pdf") > 0);
+    }
+
     [Theory]
     [InlineData("local.zip")]
     [InlineData("private.docx")]

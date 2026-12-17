@@ -28,7 +28,11 @@ public sealed class McpToolSession : IMcpSession
         CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(options);
-        var servers = options.Value.Servers!;
+        ArgumentNullException.ThrowIfNull(transport);
+        if (options.Value is not { IsValid: true, Servers: { } servers })
+        {
+            throw new ArgumentException("Supply valid MCP server names and endpoints.", nameof(options));
+        }
         var session = new McpToolSession(transport());
         try
         {

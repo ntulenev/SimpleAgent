@@ -371,8 +371,7 @@ public static class AgentHost
                 } : null))
             .Validate(options => options.Servers is not null,
                 "The MCP config must contain a 'mcpServers' object.")
-            .Validate(options => options.Servers?.All(server => !string.IsNullOrWhiteSpace(server.Key)
-                && server.Value is { IsValid: true }) == true,
+            .Validate(options => options.IsValid,
                 "Each MCP server must specify either a command with optional args and env, " +
                 "or an HTTPS/loopback HTTP URL with optional headers.")
             .ValidateOnStart();
