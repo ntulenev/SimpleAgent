@@ -97,6 +97,14 @@ internal sealed class WorkExecution : IRunObserver
         {
             return;
         }
+        bool missing = !new TokenUsage(input, output, tokens).CanCharge;
+        if (missing)
+        {
+            // Persist an unchargeable response before stopping, including on cancellation.
+            tokens = null;
+            input = input is >= 0 ? input : null;
+            output = output is >= 0 ? output : null;
+        }
         var request = Item.Timeline[_position] with
         {
             Duration = Stopwatch.GetElapsedTime(_started),
@@ -108,7 +116,6 @@ internal sealed class WorkExecution : IRunObserver
             ToolErrors = errors
         };
         WorkTelemetry.Record(request);
-        bool missing = tokens is null or < 0;
         _owner.Commit(Update(request) with
         {
             MissingUsage = Item.MissingUsage
@@ -118,7 +125,7 @@ internal sealed class WorkExecution : IRunObserver
         }, false, _position);
         if (missing && !failed)
         {
-            throw new InvalidDataException("The provider omitted usage required for task budgeting.");
+            throw new InvalidDataException("The provider omitted valid usage required for task budgeting.");
         }
     }
 
