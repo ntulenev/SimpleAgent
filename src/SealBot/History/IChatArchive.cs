@@ -15,12 +15,15 @@ internal interface IChatArchive
     /// <summary>Loads a consistent snapshot of a chat at the selected revision.</summary>
     /// <param name="owner">Selected provider and account.</param>
     /// <param name="chat">Expected chat revision.</param>
-    SavedChat Read(ProviderIdentity owner, ChatHeader chat);
+    /// <param name="through">Last exchange to read, counting from one, or null for all.</param>
+    SavedChat Read(ProviderIdentity owner, ChatHeader chat, int? through = null);
     /// <summary>Commits a completed exchange and advances its chat revision atomically.</summary>
     /// <param name="owner">Selected provider and account.</param>
     /// <param name="current">Existing chat or null to start a new one.</param>
     /// <param name="turn">Question and final visible response.</param>
-    ChatHeader Append(ProviderIdentity owner, ChatHeader? current, ChatExchange turn);
+    /// <param name="origin">Existing prefix for a new branch, if any.</param>
+    ChatHeader Append(ProviderIdentity owner, ChatHeader? current, ChatExchange turn,
+        ChatOrigin? origin = null);
     /// <summary>Clones a confirmed conversation into an independent provider scope.</summary>
     /// <param name="from">Source owner.</param>
     /// <param name="to">Explicitly selected destination.</param>

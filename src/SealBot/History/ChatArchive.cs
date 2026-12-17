@@ -80,20 +80,21 @@ internal sealed class ChatArchive : IChatArchive
     }
 
     /// <inheritdoc/>
-    public SavedChat Read(ProviderIdentity owner, ChatHeader chat)
+    public SavedChat Read(ProviderIdentity owner, ChatHeader chat, int? through = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(chat);
         return Execute(command =>
         {
             using var transaction = command.Connection!.BeginTransaction(deferred: true);
+            command.Parameters.AddWithValue("$limit", through ?? int.MaxValue);
             command.Transaction = transaction;
             Match(command, owner, chat);
             command.CommandText = """
                 SELECT turns.id,question,answer,sources,turns.model,settings
                 FROM turns JOIN chats ON chats.id=turns.chat
                 LEFT JOIN inputs ON inputs.turn=turns.id
-                WHERE chats.id=$id AND owner=$owner AND revision=$revision ORDER BY turns.rowid
+                WHERE chats.id=$id AND owner=$owner AND revision=$revision ORDER BY turns.rowid LIMIT $limit
                 """;
             using var reader = command.ExecuteReader();
             var turns = ImmutableArray.CreateBuilder<ChatExchange>();
@@ -115,6 +116,10 @@ internal sealed class ChatArchive : IChatArchive
             }
             reader.Close();
             EnsureCurrent(turns.Count);
+            if (through is not null && turns.Count != through)
+            {
+                throw new InvalidOperationException("The selected exchange is unavailable.");
+            }
             if (turns[^1].Settings is { } active)
             {
                 turns[^1] = turns[^1] with { Files = ChatInputs.Read(command, Scope(owner), last, active) };
@@ -125,11 +130,17 @@ internal sealed class ChatArchive : IChatArchive
     }
 
     /// <inheritdoc/>
-    public ChatHeader Append(ProviderIdentity owner, ChatHeader? current, ChatExchange turn)
+    public ChatHeader Append(ProviderIdentity owner, ChatHeader? current, ChatExchange turn,
+        ChatOrigin? origin = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(turn);
-        return Save(owner, current, current?.Title ?? Title(turn.Question), [turn]);
+        if (origin is not null && current is not null)
+        {
+            throw new ArgumentException("Only a new chat can inherit messages.", nameof(origin));
+        }
+        string title = origin is null ? current?.Title ?? Title(turn.Question) : Title("Branch · " + turn.Question);
+        return Save(owner, current, title, [turn], origin);
     }
 
     /// <inheritdoc/>
@@ -144,7 +155,7 @@ internal sealed class ChatArchive : IChatArchive
     }
 
     private ChatHeader Save(ProviderIdentity owner, ChatHeader? current, string title,
-        ImmutableArray<ChatExchange> turns) => Execute(command =>
+        ImmutableArray<ChatExchange> turns, ChatOrigin? origin = null) => Execute(command =>
     {
         var header = current ?? new ChatHeader(Guid.NewGuid(), title, owner.Model, default, false, false, 0);
         using var transaction = command.Connection!.BeginTransaction();
@@ -174,6 +185,7 @@ internal sealed class ChatArchive : IChatArchive
                 """;
         }
         EnsureCurrent(command.ExecuteNonQuery());
+        origin?.CopyTo(command, header.Id, Scope(owner));
         const string insert = """
             INSERT INTO turns(chat,question,answer,sources,model) VALUES($id,$question,$answer,$sources,$model)
             """;

@@ -19,6 +19,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         _context = context;
         _session = createSession(this);
         History = new HistoryViewModel(archive, HistoryOwner, OpenSavedChatAsync, Refresh);
+        Branch = new ChatCommand(BranchAsync, () => Idle && History.Saving && !History.Temporary);
         ShowHistory = new ChatCommand(_ => History.ToggleAsync(), () => Idle);
         _subscription = new SubscriptionState(_session, SubscriptionPreferences.Local(settingsFolder),
             new SubscriptionAccess(createChat), () => _closing, Refresh,
@@ -141,12 +142,14 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         {
             _session.Mode = settings.Mode;
         }
+        int position = 0;
         foreach (var turn in chat.Turns)
         {
             string names = turn.Settings is { Names.IsEmpty: false } input
                 ? "\n\n📎 " + string.Join(" · ", input.Names) : string.Empty;
             Transcript.Message("You", turn.Question + names, MessageKind.User);
-            Transcript.Message($"SealBot · {turn.Model}", turn.Answer, MessageKind.Answer, turn.Question);
+            Transcript.Message($"SealBot · {turn.Model}", turn.Answer, MessageKind.Answer, turn.Question,
+                position: History.Saving ? ++position : null);
             if (!turn.Sources.IsEmpty)
             {
                 Transcript.Message("Sources", string.Join(Environment.NewLine, turn.Sources));
@@ -160,6 +163,27 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         {
             Transcript.Message("SealBot", $"Library “{expected}” was not loaded. Review it in Library before use.");
         }
+    }
+
+    private async Task BranchAsync(object? value)
+    {
+        if (value is not ChatMessage { Position: int position } answer ||
+            !Transcript.Entries.Any(entry => ReferenceEquals(entry, answer)))
+        {
+            return;
+        }
+        if ((Draft.Length > 0 || Files.Count > 0) && !History.Approve("Discard the draft and start a branch?"))
+        {
+            return;
+        }
+        await History.BranchAsync(position);
+        if (History.Notice.Length > 0)
+        {
+            Transcript.Message("SealBot", History.Notice, MessageKind.Error);
+            return;
+        }
+        Transcript.Message("SealBot", "New branch · Send a message to save it separately. The original stays intact.");
+        FocusRequested?.Invoke(false);
     }
 
     internal Task<ISubscriptionProvider?> TaskProviderAsync() => _subscription.TaskProviderAsync();
@@ -419,7 +443,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
             {
                 RefreshLimits();
             }
-            Transcript.Message("SealBot", answer, MessageKind.Answer, text);
+            int? savedPosition = null;
             if (History.Saving && !History.Temporary && HistoryOwner(false) is { } owner)
             {
                 var retained = _session.LocalFiles;
@@ -433,10 +457,15 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
                     Settings = ChatSettings.Capture(mode, _session.Library, retained)
                 };
                 await History.SaveAsync(turn, owner);
-                if (History.SaveFailed)
+                if (!History.SaveFailed)
                 {
-                    Transcript.Message("SealBot", History.Notice, MessageKind.Error);
+                    savedPosition = History.Count;
                 }
+            }
+            Transcript.Message("SealBot", answer, MessageKind.Answer, text, position: savedPosition);
+            if (History.SaveFailed && History.Saving && !History.Temporary)
+            {
+                Transcript.Message("SealBot", History.Notice, MessageKind.Error);
             }
         });
     }
@@ -470,7 +499,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     private void Refresh()
     {
         Notify(null);
-        foreach (var command in new[] { Send, Stop, NewChat, ShowHistory, ManageMemory, ManageLibrary,
+        foreach (var command in new[] { Send, Stop, NewChat, Branch, ShowHistory, ManageMemory, ManageLibrary,
             ManageTasks, Attach, RemoveFile,
                      UseExample, Connect, ToggleConnections, SwitchTheme, OpenProviders, OpenModels,
                      OpenEfforts, ReloadLimits, SelectProvider, ManageAccount })
@@ -544,6 +573,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     public ChatCommand Send { get; }
     public ChatCommand Stop { get; }
     public HistoryViewModel History { get; }
+    public ChatCommand Branch { get; }
     public ChatCommand ShowHistory { get; }
     public ChatCommand NewChat { get; }
     public ChatCommand Attach { get; }

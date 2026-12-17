@@ -1,0 +1,97 @@
+using System.IO;
+using SimpleAgent.Hosting;
+using SimpleAgent.Models.Runs;
+using Xunit;
+
+namespace SealBot.Tests;
+
+public sealed class ChatBranchTests : IDisposable
+{
+    [Fact]
+    public async Task BranchUsesOnlyTheSelectedPrefixAndKeepsItsOwnFileReferencesAsync()
+    {
+        var session = new ChatFixture();
+        var owner = session.ApiIdentity;
+        var store = ChatArchive.Open(_root.FullName);
+        var original = Seed(store, owner);
+        await using var model = session.CreateModel(new DesktopFixture(), store, _root.FullName);
+        await OpenAsync(model);
+        var answer = Answers(model).First();
+        await model.Branch.ExecuteAsync(answer);
+        Assert.Equal("New branch", model.History.Status);
+        Assert.Single(store.List(owner, false, ""));
+        Assert.Contains("First", session.Restored);
+        Assert.DoesNotContain("Later", session.Restored);
+        Assert.Equal("first.txt", Assert.Single(session.LocalFiles).Name);
+        Assert.True(model.AutoMode);
+        Assert.Empty(session.Requests);
+        model.Draft = "Alternative";
+        await model.Send.ExecuteAsync();
+        var branch = model.History.Active!;
+        Assert.NotEqual(original.Id, branch.Id);
+        Assert.Equal("Later", store.Read(owner, original).Turns[^1].Question);
+        store.Delete(owner, original);
+        var saved = store.Read(owner, branch);
+        Assert.Equal(["First", "Alternative"], saved.Turns.Select(turn => turn.Question));
+        Assert.Equal("first.txt", Assert.Single(store.Read(owner, branch, 1).Turns[0].Files).Name);
+        Assert.Single(store.List(owner, false, "First"));
+    }
+
+    [Fact]
+    public async Task BranchRejectsStaleOrForeignSourcesWithoutCreatingEmptyChatsAsync()
+    {
+        var session = new ChatFixture();
+        var owner = session.ApiIdentity;
+        var store = ChatArchive.Open(_root.FullName);
+        var original = Seed(store, owner);
+        await using var model = session.CreateModel(new DesktopFixture(), store, _root.FullName);
+        await OpenAsync(model);
+        var answer = Answers(model).First();
+        model.Draft = "Keep this";
+        await model.Branch.ExecuteAsync(answer);
+        Assert.Equal("Keep this", model.Draft);
+        model.Draft = "";
+        var other = new ProviderIdentity("other", "model");
+        var turn = new ChatExchange("Foreign", "No", [], "model");
+        var origin = new ChatOrigin(original, 1);
+        Assert.Throws<InvalidOperationException>(() => store.Append(other, null, turn, origin));
+        Assert.Empty(store.List(other, false, ""));
+        store.Edit(owner, original, "Renamed", false, false);
+        await model.Branch.ExecuteAsync(answer);
+        Assert.NotEmpty(model.History.Notice);
+        Assert.Equal(2, Answers(model).Count());
+        Assert.Throws<InvalidOperationException>(() => store.Append(owner, null, turn, origin));
+        Assert.Single(store.List(owner, false, ""));
+        await model.History.StartTemporary.ExecuteAsync();
+        Assert.False(model.Branch.CanExecute(answer));
+    }
+
+    private static ChatHeader Seed(IChatArchive store, ProviderIdentity owner)
+    {
+        var file = new ChatFile("first.txt", "original"u8.ToArray());
+        var header = store.Append(owner, null, new ChatExchange("First", "Earlier", ["source"], owner.Model)
+        {
+            Files = [file],
+            Settings = ChatSettings.Capture(ResearchMode.Auto, null, [file])
+        });
+        return store.Append(owner, header, new ChatExchange("Later", "Last", [], owner.Model)
+        {
+            Settings = ChatSettings.Capture(ResearchMode.Single, null, [])
+        });
+    }
+
+    private static async Task OpenAsync(ConversationViewModel model)
+    {
+        await model.History.InitializeAsync();
+        await model.ShowHistory.ExecuteAsync();
+        model.History.Selected = Assert.Single(model.History.Items);
+        await model.History.Open.ExecuteAsync();
+    }
+
+    private static IEnumerable<ChatMessage> Answers(ConversationViewModel model) =>
+        model.Transcript.Entries.OfType<ChatMessage>().Where(message => message.Kind == MessageKind.Answer);
+
+    public void Dispose() => _root.Delete(true);
+
+    private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory();
+}
