@@ -18,6 +18,36 @@ namespace SimpleAgent.Tests;
 [Trait("Category", "Integration")]
 public sealed class WorkTests : WorkTestBase
 {
+    [Fact]
+    public void ContradictoryUsageStopsRequestsAndCannotBeRestoredAsFree()
+    {
+        using var services = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
+        var repository = services.GetRequiredService<IWorkRepository>();
+        var item = repository.Create(new WorkItem
+        {
+            Name = "meter",
+            Goal = "Check",
+            Model = "m",
+            Provider = "local",
+            State = WorkState.Running,
+            Limits = new WorkOptions { MaxTokens = 7 }
+        });
+        var work = new WorkExecution(repository, item, null);
+        work.BeginRequest();
+        Assert.Throws<InvalidDataException>(() => work.Record(0, 4, 3, 0, 0));
+        Assert.Throws<InvalidOperationException>(() => work.BeginRequest());
+        var saved = repository.Read(item.Name);
+        Assert.True(saved.MissingUsage);
+        var row = Assert.Single(saved.Timeline);
+        Assert.Null(row.Total);
+        Assert.Throws<InvalidDataException>(() => WorkInvariants.Validate(saved with
+        {
+            Timeline = [row with { Total = 0 }]
+        }));
+        Assert.True(new SimpleAgent.Models.Runs.TokenUsage(null, null, 7).CanCharge);
+    }
+
     [Theory]
     [InlineData("WebSearch")]
     [InlineData("WebRead")]

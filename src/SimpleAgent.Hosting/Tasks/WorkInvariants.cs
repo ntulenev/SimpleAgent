@@ -1,3 +1,4 @@
+using SimpleAgent.Models.Runs;
 using System.Collections.Immutable;
 
 namespace SimpleAgent.Hosting;
@@ -101,6 +102,7 @@ internal static class WorkInvariants
             if (prefix < 0 || row.Number != prefix + index + 1 || row.Step <= 0
                 || row.Duration < TimeSpan.Zero || row.Tools < 0 || row.ToolErrors < 0 || row.ToolErrors > row.Tools
                 || row.Input < 0 || row.Output < 0 || row.Total > remaining || row.Tools > tools
+                || row.Total is >= 0 && !new TokenUsage(row.Input, row.Output, row.Total).CanCharge
                 || row.Duration.HasValue && row.Total is (null or < 0) && !item.MissingUsage
                 || !row.Duration.HasValue && (row.Total.HasValue || row.Input.HasValue || row.Output.HasValue))
             {

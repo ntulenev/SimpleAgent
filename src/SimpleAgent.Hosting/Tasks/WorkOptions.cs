@@ -1,3 +1,5 @@
+using SimpleAgent.Models.Runs;
+
 namespace SimpleAgent.Hosting;
 
 /// <summary>Limits shared across planning, all steps and retries of a saved task.</summary>
@@ -38,8 +40,7 @@ public sealed class WorkOptions
 
     internal decimal? Estimate(long? input, long? output, long? total)
     {
-        if (input is not >= 0 || output is not >= 0 || total is not >= 0
-            || input > total || total - input != output)
+        if (input is null || output is null || !new TokenUsage(input, output, total).CanCharge)
         {
             return null;
         }

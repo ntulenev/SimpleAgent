@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.0.9** Stop task execution on contradictory token counts.
+
 **v4.0.8** Require complete permissions in versioned task snapshots.
 
 **v4.0.7** Enforce namespace, partial type, timeout and protocol conventions.
