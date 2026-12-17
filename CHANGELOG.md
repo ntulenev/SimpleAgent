@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.12.10** Check diagnostic initializers and conditional aliases in SAG019.
+
 **v4.12.9** Cover direct socket access and desktop state in SAG018 and SAG020.
 
 **v4.12.8** Follow type-based DI factory registrations in SAG017.

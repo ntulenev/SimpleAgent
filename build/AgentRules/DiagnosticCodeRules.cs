@@ -11,6 +11,10 @@ internal static class DiagnosticCodeRules
     {
         var (member, value) = context.Operation switch
         {
+            IPropertyInitializerOperation property => (property.InitializedProperties.FirstOrDefault(), property.Value),
+            IFieldInitializerOperation field
+                when field.InitializedFields.FirstOrDefault() is { IsConst: false } targetField
+                => (targetField, field.Value),
             IArgumentOperation argument => ((ISymbol?)argument.Parameter, argument.Value),
             ISimpleAssignmentOperation { Target: IMemberReferenceOperation target } assignment =>
                 (target.Member, assignment.Value),

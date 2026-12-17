@@ -43,6 +43,7 @@ internal static class ReachingValues
         }
         var results = new List<IOperation>();
         var paths = new Stack<(BasicBlock Block, IOperation Value, int Before)>();
+        var captures = new HashSet<(int Block, CaptureId Id)>();
         var seen = new HashSet<(int, ISymbol, int)>();
         paths.Push((origin, value, value.Syntax.SpanStart));
         while (paths.Count > 0)
@@ -52,6 +53,27 @@ internal static class ReachingValues
             while (use is IConversionOperation cast)
             {
                 use = cast.Operand;
+            }
+            if (use is IFlowCaptureReferenceOperation reference)
+            {
+                if (!captures.Add((block.Ordinal, reference.Id)))
+                {
+                    continue;
+                }
+                var capture = block.Operations.SelectMany(op => op.DescendantsAndSelf())
+                    .OfType<IFlowCaptureOperation>().LastOrDefault(write => write.Id.Equals(reference.Id));
+                if (capture is not null)
+                {
+                    paths.Push((block, capture.Value, capture.Syntax.SpanStart));
+                }
+                else
+                {
+                    foreach (var edge in block.Predecessors.Where(edge => edge.Source.IsReachable))
+                    {
+                        paths.Push((edge.Source, use, int.MaxValue));
+                    }
+                }
+                continue;
             }
             if (use is not ILocalReferenceOperation local)
             {

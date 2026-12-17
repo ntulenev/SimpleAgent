@@ -37,7 +37,7 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
             if (!tests)
             {
                 start.RegisterOperationAction(DiagnosticCodeRules.Check, OperationKind.Argument,
-                    OperationKind.SimpleAssignment);
+                    OperationKind.SimpleAssignment, OperationKind.PropertyInitializer, OperationKind.FieldInitializer);
                 DocumentationRules.Register(start);
                 start.RegisterSyntaxNodeAction(CheckLiteral, SyntaxKind.NumericLiteralExpression,
                     SyntaxKind.CharacterLiteralExpression);
