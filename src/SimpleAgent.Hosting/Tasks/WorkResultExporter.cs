@@ -31,5 +31,4 @@ internal sealed class WorkResultExporter : IWorkResultExporter
         }
     }
 
-    internal static IWorkResultExporter Default { get; } = new WorkResultExporter();
 }

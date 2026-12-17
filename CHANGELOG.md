@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.12.4** Isolate standalone skill and result export factories.
+
 **v4.12.3** Move shared adapter contracts to Abstractions with assembly forwarders.
 
 **v4.12.2** Reject missing report values and task names before use.

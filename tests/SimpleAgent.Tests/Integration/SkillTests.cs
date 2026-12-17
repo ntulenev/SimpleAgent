@@ -14,6 +14,20 @@ namespace SimpleAgent.Tests;
 [Trait("Category", "Integration")]
 public sealed class SkillTests
 {
+    [Fact]
+    public void HostKeepsExplicitServicesIndependentOfStandaloneDefaults()
+    {
+        var builder = Host.CreateApplicationBuilder();
+        var loader = new FixtureSkillLoader();
+        var exporter = new FixtureResultExporter();
+        builder.Services.AddSingleton<SimpleAgent.Skills.ISkillLoader>(loader);
+        builder.Services.AddSingleton<IWorkResultExporter>(exporter);
+        AgentHost.Register(builder, true, false, null, () => new ScriptedHandler());
+        using var services = builder.Services.BuildServiceProvider();
+        Assert.Same(loader, services.GetRequiredService<SimpleAgent.Skills.ISkillLoader>());
+        Assert.Same(exporter, services.GetRequiredService<IWorkResultExporter>());
+    }
+
     [Theory]
     [InlineData("ask")]
     [InlineData("plan")]
