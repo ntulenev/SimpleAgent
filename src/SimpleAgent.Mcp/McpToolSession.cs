@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
@@ -31,13 +32,17 @@ public sealed class McpToolSession : IMcpSession
         var session = new McpToolSession(transport());
         try
         {
+            var definitions = ImmutableArray.CreateBuilder<ExternalToolDefinition>();
+            var names = ImmutableDictionary.CreateBuilder<string, ImmutableArray<string>>(StringComparer.Ordinal);
             foreach (var (name, server) in servers)
             {
                 token.ThrowIfCancellationRequested();
-                await session.DiscoverAsync(name, server!, token);
+                names.Add(name, await session.DiscoverAsync(name, server!, definitions, token));
             }
 
             token.ThrowIfCancellationRequested();
+            session.Definitions = definitions.ToImmutable();
+            session.ServerTools = names.ToImmutable();
             return session;
         }
         catch (Exception failure)
@@ -57,10 +62,16 @@ public sealed class McpToolSession : IMcpSession
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<ExternalToolDefinition> Definitions => _definitions;
+    public IReadOnlyList<ExternalToolDefinition> Definitions { get; private set; } =
+        ImmutableArray<ExternalToolDefinition>.Empty;
 
     /// <inheritdoc/>
-    public IReadOnlyDictionary<string, string[]> ConnectedServers => _servers;
+    public IReadOnlyDictionary<string, ImmutableArray<string>> ServerTools { get; private set; } =
+        ImmutableDictionary<string, ImmutableArray<string>>.Empty;
+
+    /// <inheritdoc />
+    public IReadOnlyDictionary<string, string[]> ConnectedServers =>
+        ServerTools.ToDictionary(pair => pair.Key, pair => pair.Value.ToArray(), StringComparer.Ordinal);
 
     /// <inheritdoc />
     public async Task<ToolExecution> ExecuteAsync(FunctionCall call, CancellationToken token)
@@ -143,7 +154,8 @@ public sealed class McpToolSession : IMcpSession
         }
     }
 
-    private async Task DiscoverAsync(string name, McpServerOptions config, CancellationToken token)
+    private async Task<ImmutableArray<string>> DiscoverAsync(string name, McpServerOptions config,
+        ImmutableArray<ExternalToolDefinition>.Builder definitions, CancellationToken token)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(_operationTimeout);
@@ -179,10 +191,10 @@ public sealed class McpToolSession : IMcpSession
                 continue;
             }
 
-            string alias = CreateAlias(name, tool.Name, _definitions.Count + 1);
+            string alias = CreateAlias(name, tool.Name, definitions.Count + 1);
             var hints = tool.ProtocolTool.Annotations;
             bool approve = config.RequireApproval || hints?.ReadOnlyHint != true || hints.DestructiveHint == true;
-            _definitions.Add(new ExternalToolDefinition(alias, tool.Description ?? $"Run {tool.Name} on {name}.",
+            definitions.Add(new ExternalToolDefinition(alias, tool.Description ?? $"Run {tool.Name} on {name}.",
                 tool.ProtocolTool.InputSchema.GetRawText())
             {
                 RequiresApproval = approve,
@@ -192,8 +204,7 @@ public sealed class McpToolSession : IMcpSession
             _tools.Add(alias, new ConnectedTool(client, tool.Name));
         }
 
-        _servers.Add(name, _tools.Values.Where(tool => ReferenceEquals(tool.Client, client))
-            .Select(tool => tool.Name).ToArray());
+        return [.. _tools.Values.Where(tool => ReferenceEquals(tool.Client, client)).Select(tool => tool.Name)];
     }
 
     private IClientTransport CreateTransport(string name, McpServerOptions config)
@@ -249,8 +260,6 @@ public sealed class McpToolSession : IMcpSession
     private static readonly Regex _invalidFunctionName = new("[^A-Za-z0-9_-]",
         RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
     private readonly List<McpClient> _clients = [];
-    private readonly Dictionary<string, string[]> _servers = [];
-    private readonly List<ExternalToolDefinition> _definitions = [];
     private readonly Dictionary<string, ConnectedTool> _tools = new(StringComparer.Ordinal);
     private readonly HttpClient _http;
 }

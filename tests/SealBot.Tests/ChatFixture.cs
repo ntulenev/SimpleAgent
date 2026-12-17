@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using SimpleAgent.Models.Runs;
 
 namespace SealBot.Tests;
@@ -24,7 +25,7 @@ internal sealed class ChatFixture : IChatSession
         {
             throw new InvalidOperationException("Bad configuration");
         }
-        Servers = new Dictionary<string, string[]> { ["Research"] = ["read", "list"] };
+        Servers = new Dictionary<string, ImmutableArray<string>> { ["Research"] = ["read", "list"] };
         return Task.CompletedTask;
     }
 
@@ -58,7 +59,7 @@ internal sealed class ChatFixture : IChatSession
         return ValueTask.CompletedTask;
     }
 
-    public IReadOnlyDictionary<string, string[]>? Servers { get; private set; }
+    public IReadOnlyDictionary<string, ImmutableArray<string>>? Servers { get; private set; }
     internal IChatFeedback Feedback { get; private set; } = null!;
     internal List<(string Text, string[] Files)> Requests { get; } = [];
     internal bool FailCancellation { get; init; }

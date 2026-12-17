@@ -14,7 +14,7 @@ public sealed class ChatSessionCleanupTests : IChatFeedback
         for (int i = 0; i < 50; i++)
         {
             chat.ResetConversation();
-            Assert.Same(tools.ConnectedServers, chat.Servers);
+            Assert.Same(tools.ServerTools, chat.Servers);
         }
         Assert.Equal(0, tools.Disposals);
         await chat.DisposeAsync();
@@ -35,7 +35,7 @@ public sealed class ChatSessionCleanupTests : IChatFeedback
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() => chat.ConnectAsync("second", default));
 
             Assert.Same(failure, error);
-            Assert.Same(first.ConnectedServers, chat.Servers);
+            Assert.Same(first.ServerTools, chat.Servers);
             Assert.Equal(0, first.Disposals);
         }
         Assert.Equal(1, first.Disposals);
@@ -63,7 +63,7 @@ public sealed class ChatSessionCleanupTests : IChatFeedback
             chat.ConnectAsync("second", cancel.Token));
 
         Assert.Equal(cancel.Token, failure.CancellationToken);
-        Assert.Same(first.ConnectedServers, chat.Servers);
+        Assert.Same(first.ServerTools, chat.Servers);
         Assert.Equal(0, first.Disposals);
         Assert.Equal(1, second.Disposals);
     }
@@ -80,7 +80,7 @@ public sealed class ChatSessionCleanupTests : IChatFeedback
             _failNotifications = true;
             await chat.ConnectAsync("second", default);
 
-            Assert.Same(second.ConnectedServers, chat.Servers);
+            Assert.Same(second.ServerTools, chat.Servers);
             Assert.Equal(1, first.Disposals);
             Assert.Equal(0, second.Disposals);
         }

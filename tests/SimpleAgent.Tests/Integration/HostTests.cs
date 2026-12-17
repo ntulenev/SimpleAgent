@@ -123,6 +123,11 @@ public sealed class HostTests
             };
             await File.WriteAllTextAsync(file, JsonSerializer.Serialize(settings));
             await using var session = await AgentHost.ConnectAsync(file, default);
+            var legacy = session.ConnectedServers;
+            legacy["orders"][0] = "changed";
+            Assert.Equal("echo.order", Assert.Single(session.ServerTools["orders"]));
+            Assert.NotSame(legacy, session.ConnectedServers);
+            Assert.False(session.Definitions is List<SimpleAgent.Models.Tools.ExternalToolDefinition>);
             Assert.Equal(["echo.order"], session.ConnectedServers["orders"]);
             var name = Assert.Single(session.Definitions).Name;
             Assert.NotNull((await session.ExecuteAsync(new FunctionCall(new("a"), name, "null"), default)).Error);
