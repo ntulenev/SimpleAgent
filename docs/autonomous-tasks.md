@@ -143,6 +143,8 @@ and review the changes before confirming again. CLI commands by name use the lat
 Schema 1 requires every stored limit and policy ceiling, including explicit null values for optional
 limits. Legacy snapshots without a version retain their original defaults.
 
+Versioned tasks also require explicit execution state, control flags, usage counters and progress history.
+
 The task saves these limits at creation. Resume, retry, replan and scheduled runs use the lower
 saved and current limits for requests, tokens, tools, active time and parallelism. Prior usage counts
 against the tightened limits. The per-step `SimpleAgent__MaxTurns` ceiling follows the same rule.

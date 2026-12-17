@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.7.2** Require explicit task state and execution controls on restore.
+
 **v4.7.1** Require persisted budget fields in versioned task snapshots.
 
 **v4.7.0** Bind desktop scheduling and restarts to the reviewed revision.
