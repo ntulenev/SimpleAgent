@@ -10,6 +10,24 @@ namespace SimpleAgent.Tests;
 public sealed class WorkConstraintTests
 {
     [Theory]
+    [InlineData("table_read", "not approved")]
+    [InlineData("pdf_read_page", "offset=0 end of page\nnot approved")]
+    public void OneSourceCannotReverseTheMeaningOfARecord(string tool, string excerpt)
+    {
+        var source = new WorkSource("S1.1", tool, "a.txt", excerpt, "", true) { Cells = ["not approved"] };
+        var evidence = new WorkEvidence { Step = 1, Sources = [source], Structured = true, Fulfilled = true };
+        Assert.Empty(WorkFactCodec.Extract("""{"facts":["approved"]}""", evidence, "a.txt", out _));
+        Assert.Single(WorkFactCodec.Extract("""{"facts":["not approved"]}""", evidence, "a.txt", out _));
+        var item = TaskFor("Read") with { Steps = ["[file:a.txt] Read", "Report"] };
+        var draft = new WorkDraft("approved", evidence with
+        {
+            Claims = [new WorkClaim("approved", "approved", source.Id)]
+        }, "");
+        Assert.NotEqual(WorkValidation.ACCEPT, WorkValidation.Check(item, draft));
+        Assert.Throws<InvalidDataException>(() => WorkSnapshotCodec.Encode(item with { PendingDraft = draft }));
+    }
+
+    [Theory]
     [InlineData("accept")]
     [InlineData("Sources disagree on the current value")]
     public async Task WordingCannotChangeTheConflictRouteAsync(string message)

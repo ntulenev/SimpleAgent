@@ -99,7 +99,7 @@ public sealed record WorkEvidence
                       where source.Document && source.Key == fact.SourceKey
                           && (assertion.Source == fact.Id || source.Covers(assertion.Source)
                               || assertion.Source == source.Tool)
-                          && source.Excerpt.Contains(fact.Quote, StringComparison.Ordinal)
+                          && source.SupportsQuote(fact.Quote)
                       select source.Key;
         return matches.Take(MAX_MATCHES).ToArray() is [var match] ? match : null;
     }

@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.10.1** Require complete table cells and PDF lines for checked evidence.
+
 **v4.10.0** Pass cancellation to asynchronous readers with SAG021.
 
 **v4.9.0** Keep direct I/O out of desktop view models with SAG020.

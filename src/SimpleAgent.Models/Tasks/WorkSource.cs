@@ -1,3 +1,4 @@
+using SimpleAgent.Models.Tools;
 using SimpleAgent.Models.Tasks;
 
 namespace SimpleAgent.Hosting;
@@ -34,8 +35,13 @@ public sealed record WorkSource(string Id, string Tool, string Origin, string Ex
     public System.Collections.Immutable.ImmutableArray<string> Cells { get; init; } = [];
 
     internal bool SupportsQuote(string quote) => !string.IsNullOrWhiteSpace(quote)
-        && (Tool == SimpleAgent.Models.Tools.ToolNames.CALCULATOR ? Excerpt == quote
-            : Excerpt.Contains(quote, StringComparison.Ordinal));
+        && (Tool switch
+        {
+            ToolNames.CALCULATOR => Excerpt == quote,
+            ToolNames.TABLE_READ or ToolNames.PDF_READ_PAGE =>
+                DocumentRecords.Complete(Tool, Excerpt, Cells, Truncated).Contains(quote, StringComparer.Ordinal),
+            _ => Excerpt.Contains(quote, StringComparison.Ordinal)
+        });
 
     internal bool Covers(string name) => Document && (Documents is null
         ? string.Equals(Origin, name, StringComparison.OrdinalIgnoreCase)

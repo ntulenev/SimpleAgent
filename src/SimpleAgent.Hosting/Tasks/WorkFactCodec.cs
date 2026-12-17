@@ -80,12 +80,12 @@ internal static class WorkFactCodec
                     return [];
                 }
                 var matches = evidence.Sources.Where(source => source.Covers(document)
+                    && (!signedPage || source.Tool == ToolNames.PDF_READ_PAGE && source.CurrentSignedPage)
                     && source.SupportsQuote(quote)).ToArray();
                 if (matches.Length > 1)
                 {
                     // Resolve only exact primary-source records from this bound revision. Keep the audit trail.
                     var primary = matches.Where(source => source.Documents is not { Length: > 1 }
-                        && (!signedPage || source.Tool == ToolNames.PDF_READ_PAGE && source.CurrentSignedPage)
                         && WorkRecord.Lines(source).Contains(quote, StringComparer.Ordinal));
                     matches = [.. primary.OrderBy(source => source.Truncated).Take(1)];
                 }
