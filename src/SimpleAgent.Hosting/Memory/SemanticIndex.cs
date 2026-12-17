@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 namespace SimpleAgent.Hosting;
 
 /// <summary>Ranks a bounded profile by cosine similarity, caching only local note embeddings in SQLite.</summary>
-internal sealed class SemanticIndex
+internal sealed class SemanticIndex : ISemanticIndex
 {
     internal SemanticIndex(IOptions<MemoryOptions> options, IEmbeddingGenerator<string, Embedding<float>> generator)
     {
@@ -19,9 +19,13 @@ internal sealed class SemanticIndex
         _generator = generator;
     }
 
-    internal async Task<IReadOnlyDictionary<long, float>> SearchAsync(string profile,
+    /// <inheritdoc/>
+    public async Task<IReadOnlyDictionary<long, float>> SearchAsync(string profile,
         IReadOnlyList<MemoryNote> notes, string question, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(profile);
+        ArgumentNullException.ThrowIfNull(notes);
+        ArgumentNullException.ThrowIfNull(question);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(TIMEOUT_SECONDS));
         try

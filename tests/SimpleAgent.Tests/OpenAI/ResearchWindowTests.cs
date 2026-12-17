@@ -123,7 +123,8 @@ public sealed class ResearchWindowTests
         var task = new AgentTask("Find invoice", false, null).WithExternalTools([.. remote.Definitions, selected]);
         var call = new FunctionCall(new("hidden"), "hidden", "{}");
         var scenario = new Scenario(new ModelTurn(new("a"), [call], "", [], 1));
-        await using var run = new RunContext(task, scenario, scenario, scenario, remote, null, 3, maxExternalTools: 1);
+        await using var run = new RunContext(task, scenario, scenario, scenario,
+            new RunToolDispatcher(scenario, remote, null), 3, maxExternalTools: 1);
         var (turn, _) = await run.RequestAsync(default);
         Assert.Same(selected, Assert.Single(turn.ExternalTools).Value);
         Assert.Contains("calculator", turn.Tools);

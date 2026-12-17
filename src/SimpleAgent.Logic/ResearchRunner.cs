@@ -100,7 +100,8 @@ public abstract class ResearchRunner : IAgentRunner
         {
             await _journal.OpenAsync(task, token);
         }
-        await using var run = new RunContext(task, _client, _observer, _tools, externalTools, clarification,
+        IRunToolDispatcher dispatcher = new RunToolDispatcher(_tools, externalTools, clarification);
+        await using var run = new RunContext(task, _client, _observer, _tools, dispatcher,
             workerTurns, _maxTokens, _maxExternalTools, _policies, _journal);
         try
         {

@@ -25,9 +25,25 @@ public sealed class LocalTools : ILocalTools
         IWebPageReader? pages = null, IOcrReader? ocr = null, IArchiveMemberReader? archives = null,
         IWorksheetQueryReader? queries = null,
         IEntityReader? entities = null)
+        : this(new LocalFunctionDispatcher(queries, reports), transcription, documents, pages, ocr, archives, entities)
     {
+    }
+
+    /// <summary>Connects the registered local dispatcher and the host's asynchronous adapters.</summary>
+    /// <param name="local">The synchronous function dispatcher.</param>
+    /// <param name="transcription">Audio transport.</param>
+    /// <param name="documents">Web document reader.</param>
+    /// <param name="pages">Web page reader.</param>
+    /// <param name="ocr">Scan reader.</param>
+    /// <param name="archives">Archive reader.</param>
+    /// <param name="entities">Entity reader.</param>
+    public LocalTools(ILocalFunctionDispatcher local, ITranscriptionClient? transcription,
+        IWebDocumentReader? documents, IWebPageReader? pages, IOcrReader? ocr, IArchiveMemberReader? archives,
+        IEntityReader? entities)
+    {
+        ArgumentNullException.ThrowIfNull(local);
         _entities = entities;
-        _local = new LocalFunctionDispatcher(queries, reports);
+        _local = local;
         _transcription = transcription;
         _documents = documents;
         _pages = pages;
@@ -108,7 +124,7 @@ public sealed class LocalTools : ILocalTools
         return await TranscriptionFunction.ExecuteAsync(call, attachment, allowance, _transcription, token);
     }
 
-    private readonly LocalFunctionDispatcher _local;
+    private readonly ILocalFunctionDispatcher _local;
     private readonly IEntityReader? _entities;
     private readonly IOcrReader? _ocr;
     private readonly IArchiveMemberReader? _archives;

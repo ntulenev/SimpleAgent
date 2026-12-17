@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.0.1** Inject semantic indexing and tool dispatch through contracts.
+
 **v4.0.0** Decouple orchestration and desktop skill selection from local storage.
 
 **v3.1.50** Validate download and MCP inputs at public boundaries.

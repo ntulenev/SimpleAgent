@@ -8,9 +8,12 @@ using SimpleAgent.Models.Turns;
 namespace SimpleAgent.Tools;
 
 /// <summary>Routes synchronous functions after validating the argument object and resolving document handles.</summary>
-internal sealed class LocalFunctionDispatcher
+public sealed class LocalFunctionDispatcher : ILocalFunctionDispatcher
 {
-    internal LocalFunctionDispatcher(IWorksheetQueryReader? queries, IReportWriter? reports)
+    /// <summary>Builds the local handler map for this host.</summary>
+    /// <param name="queries">The optional worksheet query reader.</param>
+    /// <param name="reports">The optional authorized report writer.</param>
+    public LocalFunctionDispatcher(IWorksheetQueryReader? queries, IReportWriter? reports)
     {
         _handlers = new Dictionary<string, Func<ToolInput, ToolExecution>>(StringComparer.Ordinal)
         {
@@ -53,7 +56,8 @@ internal sealed class LocalFunctionDispatcher
 
     private static FormatException Unavailable() => new("This tool is unavailable.");
 
-    internal ToolExecution Execute(FunctionCall call, Attachment? attachment, DocumentCatalog? catalog,
+    /// <inheritdoc/>
+    public ToolExecution Execute(FunctionCall call, Attachment? attachment, DocumentCatalog? catalog,
         CancellationToken token = default, bool requireTextHandle = false)
     {
         ArgumentNullException.ThrowIfNull(call);

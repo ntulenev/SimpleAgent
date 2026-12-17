@@ -16,7 +16,7 @@ internal sealed class MemoryStore : IMemoryWorkspace, ILocalRecall
         ActiveProfile = _options.MemoryProfile;
     }
 
-    internal MemoryStore(IOptions<MemoryOptions> options, SemanticIndex index) : this(options)
+    internal MemoryStore(IOptions<MemoryOptions> options, ISemanticIndex index) : this(options)
     {
         ArgumentNullException.ThrowIfNull(index);
         _index = index;
@@ -178,5 +178,5 @@ internal sealed class MemoryStore : IMemoryWorkspace, ILocalRecall
     private const int RECALL_LIMIT = 4;
     private static readonly Regex _terms = new(@"[\p{L}\p{N}]{3,}", RegexOptions.NonBacktracking);
     private readonly MemoryOptions _options;
-    private readonly SemanticIndex? _index;
+    private readonly ISemanticIndex? _index;
 }
