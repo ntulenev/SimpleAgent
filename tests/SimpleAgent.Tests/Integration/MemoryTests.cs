@@ -12,6 +12,17 @@ namespace SimpleAgent.Tests;
 [Trait("Category", "Integration")]
 public sealed class MemoryTests : IDisposable
 {
+    [Theory]
+    [InlineData(null)]
+    [InlineData("work")]
+    public async Task RecallAlwaysChecksTheQuestionBeforeAccessingMemoryAsync(string? profile)
+    {
+        IMemoryWorkspace store = Store(profile);
+        Assert.Throws<ArgumentNullException>("question", () => store.Recall(null!));
+        await Assert.ThrowsAsync<ArgumentNullException>("question", () => store.RecallAsync(null!, default));
+        Assert.Empty(await store.RecallAsync("empty", default));
+    }
+
     [Fact]
     public void NotesSurviveReopeningAndStayWithinTheirProfile()
     {

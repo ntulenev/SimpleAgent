@@ -53,6 +53,7 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
     /// <inheritdoc/>
     public void Open(AgentTask task)
     {
+        ArgumentNullException.ThrowIfNull(task);
         if (_identitySource is not null)
         {
             throw new InvalidOperationException("Open Codex checkpoints asynchronously to verify the account.");

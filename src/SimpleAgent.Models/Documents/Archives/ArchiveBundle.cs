@@ -29,8 +29,12 @@ public sealed class ArchiveBundle
 
     /// <summary>Looks up an exact file path from the archive listing.</summary>
     /// <param name="path">The case-sensitive path chosen by the model.</param>
-    public ArchiveMember Find(string path) => Members.FirstOrDefault(member => member.Path == path)
-        ?? throw new FormatException("Unknown ZIP member. Use archive_list for exact paths.");
+    public ArchiveMember Find(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        return Members.FirstOrDefault(member => member.Path == path)
+            ?? throw new FormatException("Unknown ZIP member. Use archive_list for exact paths.");
+    }
 
     /// <summary>Opens a read-only view of the originally supplied ZIP.</summary>
     public Stream OpenRead() => new MemoryStream(_bytes, writable: false);

@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.3.1** Guard required inputs before early returns and task operations.
+
 **v4.3.0** Inject per-run factories and make the execution engine own schedule claims.
 
 **v4.2.1** Move progress contracts to Abstractions and enforce desktop dependencies.

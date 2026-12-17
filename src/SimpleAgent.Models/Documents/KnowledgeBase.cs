@@ -28,6 +28,7 @@ public sealed class KnowledgeBase
     /// <param name="token">Cancels local ranking between passages.</param>
     public ImmutableArray<KnowledgePassage> Search(string question, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(question);
         token.ThrowIfCancellationRequested();
         var query = new EvidenceQuery(question);
         var matches = new List<(int Score, KnowledgePassage Passage)>();

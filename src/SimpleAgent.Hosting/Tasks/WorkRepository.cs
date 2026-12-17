@@ -56,6 +56,7 @@ internal sealed class WorkRepository : IWorkRepository
     /// <inheritdoc/>
     public WorkItem Change(string name, Func<WorkItem, WorkItem> change)
     {
+        ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(change);
         return _database.Execute(command =>
         {

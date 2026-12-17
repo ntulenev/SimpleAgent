@@ -156,6 +156,7 @@ internal sealed class WorkExecution : IRunObserver
     /// <inheritdoc/>
     public void ToolStarted(FunctionCall call)
     {
+        ArgumentNullException.ThrowIfNull(call);
         lock (_owner)
         {
             StartTool();
