@@ -60,7 +60,6 @@ public sealed class WorkTestsBudgets : WorkTestBase
         var output = new StringWriter();
         output.Dispose();
         using var worker = new ScheduleWorker(store, engine, logger, TimeProvider.System,
-            host.Services.GetRequiredService<IWorkDispatcher>(),
             new SimpleAgent.Terminal.ConsoleScheduleObserver(output, output));
 
         Assert.True(await worker.DispatchAsync(default));

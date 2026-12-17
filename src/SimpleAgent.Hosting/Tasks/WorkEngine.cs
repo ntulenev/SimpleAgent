@@ -23,8 +23,9 @@ internal sealed class WorkEngine : IWorkEngine
     /// <param name="resources">Verified input documents, memory and connector access.</param>
     /// <param name="skills">Reads and validates selected skill previews.</param>
     /// <param name="logger">Reports failed notifications without including task data.</param>
+    /// <param name="planning">Creates an isolated client for each planning request.</param>
     public WorkEngine(IWorkRepository repository, IWorkLease lease, IWorkDispatcher dispatcher,
-        IOptions<WorkOptions> limits, IOptions<OpenAiOptions> model,
+        IOptions<WorkOptions> limits, IOptions<OpenAiOptions> model, IPlanningClientFactory planning,
         IOptions<RunOptions> run, IChatClient provider, IWorkPipeline pipeline,
         IWorkResources resources, SimpleAgent.Skills.ISkillLoader skills, ILogger<WorkEngine> logger)
     {
@@ -35,10 +36,12 @@ internal sealed class WorkEngine : IWorkEngine
         ArgumentNullException.ThrowIfNull(limits);
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(planning);
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(resources);
         ArgumentNullException.ThrowIfNull(pipeline);
         ArgumentNullException.ThrowIfNull(skills);
+        _planning = planning;
         _skills = skills;
         _logger = logger;
         _resources = resources;
@@ -213,7 +216,7 @@ internal sealed class WorkEngine : IWorkEngine
         }
         else if (item.State == WorkState.Planning)
         {
-            using var planner = new PlanningChatClient(_provider, _model);
+            using var planner = _planning.Create();
             var steps = await WorkTelemetry.MeasureAsync(item.Steps.IsEmpty ? "plan" : "replan",
                 () => WorkPlanner.PlanAsync(planner, work, token));
             work.Save(work.Item with
@@ -254,6 +257,16 @@ internal sealed class WorkEngine : IWorkEngine
         _provider.GetService<IProviderIdentitySource>() is { } source
             ? await source.ResolveIdentityAsync(token) : Identity;
 
+    async ValueTask<WorkItem?> IWorkEngine.ClaimAsync(DateTimeOffset now, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var target = await ((IWorkEngine)this).ScheduleTargetAsync(now, token);
+        token.ThrowIfCancellationRequested();
+        return target is null ? null : _dispatcher.Take(now, target);
+    }
+
+    void IWorkEngine.Settle(WorkItem result) => _dispatcher.Settle(result);
+
     async ValueTask<ScheduleTarget?> IWorkEngine.ScheduleTargetAsync(DateTimeOffset now, CancellationToken token)
     {
         var target = ScheduleTarget.From(Identity, _run, _resources.AvailableConnectorId);
@@ -288,6 +301,7 @@ internal sealed class WorkEngine : IWorkEngine
     private readonly WorkOptions _limits;
     private readonly IOptions<OpenAiOptions> _model;
     private readonly RunOptions _run;
+    private readonly IPlanningClientFactory _planning;
     private readonly IChatClient _provider;
     private readonly IWorkPipeline _pipeline;
 }

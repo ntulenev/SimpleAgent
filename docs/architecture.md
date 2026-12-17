@@ -243,3 +243,10 @@ before updating or deleting an entry. Reopen the editor if another window change
 SealBot uses shared progress and diagnostic contracts in SimpleAgent.Abstractions. Their existing
 namespaces and type forwarders preserve compatibility. The desktop assembly references only Hosting,
 Abstractions, Models and Logic among the SimpleAgent assemblies.
+
+### Per-run services and scheduling
+
+The host injects a dispatcher factory for each independent run and a planning client factory for
+initial plans and repairs. Standalone constructors retain the default dispatcher. ScheduleWorker
+asks IWorkEngine to claim and settle work using the engine's queue. Engines without scheduling
+return no claims. Custom stores need only implement the public task operations.

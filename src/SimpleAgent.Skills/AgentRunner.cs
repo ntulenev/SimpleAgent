@@ -57,5 +57,22 @@ public sealed class AgentRunner : ResearchRunner
     /// <param name="journal">The journal when checkpoints are enabled.</param>
     public AgentRunner(IModelClient client, ILocalTools tools, IRunObserver observer, IOptions<RunOptions> options,
         ILogger<AgentRunner> logger, ISkillLoader skills, IReviewAgent? reviewer = null, IRunJournal? journal = null)
-        : base(client, tools, observer, options, logger, skills, reviewer, journal) { }
+        : this(client, tools, observer, options, logger, RunToolDispatcherFactory.Default, skills, reviewer, journal)
+    {
+    }
+
+    /// <summary>Connects a hosted run to its selected skill source and optional run modes.</summary>
+    /// <param name="client">The model provider.</param>
+    /// <param name="tools">The local function dispatcher.</param>
+    /// <param name="observer">The lifecycle observer.</param>
+    /// <param name="options">The validated run limits.</param>
+    /// <param name="logger">The run diagnostics logger.</param>
+    /// <param name="skills">Reads explicitly selected instructions.</param>
+    /// <param name="dispatchers">Creates isolated tool dispatchers.</param>
+    /// <param name="reviewer">The reviewer when team mode is active.</param>
+    /// <param name="journal">The journal when checkpoints are enabled.</param>
+    public AgentRunner(IModelClient client, ILocalTools tools, IRunObserver observer, IOptions<RunOptions> options,
+        ILogger<AgentRunner> logger, IRunToolDispatcherFactory dispatchers,
+        ISkillLoader skills, IReviewAgent? reviewer = null, IRunJournal? journal = null)
+        : base(client, tools, observer, options, logger, dispatchers, skills, reviewer, journal) { }
 }

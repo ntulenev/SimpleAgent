@@ -9,7 +9,7 @@ namespace SimpleAgent.Hosting;
 /// <summary>Obtains a bounded sequence from a stateless, tool-free structured model request.</summary>
 internal static class WorkPlanner
 {
-    internal static async Task<ImmutableArray<string>> PlanAsync(PlanningChatClient client, WorkExecution work,
+    internal static async Task<ImmutableArray<string>> PlanAsync(IChatClient client, WorkExecution work,
         CancellationToken token)
     {
         var item = work.Item;
@@ -87,7 +87,7 @@ internal static class WorkPlanner
     }
 
     private static async Task<(string? Text, int Messages, int Blocks)> RequestAsync(
-        PlanningChatClient client, WorkExecution work, string context,
+        IChatClient client, WorkExecution work, string context,
         string instructions, CancellationToken token)
     {
         var request = new ChatOptions
