@@ -48,7 +48,7 @@ internal sealed class WorkScheduler : IWorkScheduler
     public ScheduleListing InspectSchedules() => _database.Execute(command =>
     {
         command.CommandText = """
-            SELECT name,due,frequency,priority,body,generation,stamp FROM schedules ORDER BY due,name
+            SELECT name,due,frequency,priority,body,generation,stamp,rowid FROM schedules ORDER BY due,name
             """;
         using var reader = command.ExecuteReader();
         var rows = ImmutableArray.CreateBuilder<WorkSchedule>();
@@ -61,7 +61,7 @@ internal sealed class WorkScheduler : IWorkScheduler
             }
             else
             {
-                unreadable.Add(reader.GetString(reader.GetOrdinal("name")));
+                unreadable.Add(reader["name"] as string ?? WorkSnapshotCodec.UnnamedRow(reader));
             }
         }
         return new ScheduleListing(rows.ToImmutable(), unreadable.ToImmutable());

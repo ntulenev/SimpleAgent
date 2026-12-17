@@ -24,13 +24,17 @@ internal sealed class WorkRepository : IWorkRepository
     /// <inheritdoc/>
     public WorkListing ReadAll() => _database.Execute(command =>
     {
-        command.CommandText = "SELECT name, body, generation FROM jobs ORDER BY updated DESC";
+        command.CommandText = "SELECT name, body, generation, rowid FROM jobs ORDER BY updated DESC";
         using var rows = command.ExecuteReader();
         var items = ImmutableArray.CreateBuilder<WorkItem>();
         var unreadable = ImmutableArray.CreateBuilder<string>();
         while (rows.Read())
         {
-            string name = rows.GetString(0);
+            if (rows["name"] is not string name)
+            {
+                unreadable.Add(WorkSnapshotCodec.UnnamedRow(rows));
+                continue;
+            }
             try
             {
                 items.Add(WorkSnapshotCodec.ReadStored(rows, name));

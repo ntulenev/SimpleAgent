@@ -804,7 +804,8 @@ writes warnings to stderr. Replace the schedule from a reviewed plan or use `tas
 Before dispatch, SQLite reserves the entire per-run request limit against the worker's UTC day and
 month of dispatch. Database version 3 guards new reservation dates and counts on insert and update.
 If a stored date or an applicable count is invalid, dispatch stops before advancing the trigger.
-Existing rows remain available for inspection. Unused requests return at settlement. A crash retains the reservation. The
+Database version 4 requires text names on task and schedule writes. Listings identify older rows
+without a usable name by their SQLite row number. Existing rows remain available for inspection. Unused requests return at settlement. A crash retains the reservation. The
 settings are `SimpleAgent__Tasks__DailyRequests` (100) and `SimpleAgent__Tasks__MonthlyRequests`
 (1000). They exclude manual starts and resumes, and do not limit provider fees in dollars.
 

@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.15.2** Keep nameless SQLite rows visible for diagnosis without breaking task listings.
+
 **v4.15.1** Protect worker quotas against malformed SQLite reservation counters.
 
 **v4.15.0** Track hosted search attempts and errors on failed provider replies.

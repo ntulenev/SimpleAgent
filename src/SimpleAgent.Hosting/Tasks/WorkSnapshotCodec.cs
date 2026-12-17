@@ -98,6 +98,8 @@ internal static class WorkSnapshotCodec
         }
     }
 
+    internal static string UnnamedRow(SqliteDataReader row) => $"<invalid name, row {row["rowid"]}>";
+
     private static WorkSchedule Trigger(SqliteDataReader row)
     {
         if (row["name"] is not string name || row["due"] is not long ticks
