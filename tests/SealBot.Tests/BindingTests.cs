@@ -33,6 +33,16 @@ public sealed class BindingTests
             .Select(value => value.Split([' ', ',', '}'])[1].Replace("DataContext.", ""))
             .Distinct().Order();
         Assert.Equal(commands, bindings);
+        var history = XDocument.Load(Path.Combine(desktop, "Views", "HistoryPane.xaml"));
+        var historyCommands = typeof(HistoryViewModel).GetProperties()
+            .Where(property => typeof(ICommand).IsAssignableFrom(property.PropertyType))
+            .Select(property => property.Name).Order();
+        var historyBindings = history.Descendants().Where(node => node.Name.LocalName == "Button")
+            .Select(node => Assert.IsType<XAttribute>(node.Attribute("Command")).Value)
+            .Select(value => value.Split([' ', ',', '}'])[1])
+            .Where(name => !name.StartsWith("DataContext.", StringComparison.Ordinal))
+            .Distinct().Order();
+        Assert.Equal(historyCommands, historyBindings);
         Assert.Equal(["CloseWindow", "MinimizeWindow", "ToggleMaximized"],
             buttons.Attributes("Click").Select(attr => attr.Value).Order());
         Assert.All(buttons, button => Assert.True(button.Attribute("Command") != null

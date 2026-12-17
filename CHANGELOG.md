@@ -2,6 +2,9 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.16.0** Add searchable local SealBot conversations, temporary chats, Markdown export and explicit
+copies between providers. Reopen a chat offline and continue from its recent visible answers.
+
 **v4.15.20** Retain confirmed hosted searches across stream interruptions and partial final output without double counting.
 
 **v4.15.19** Recognize meaningful CDATA in XML summaries and parameter descriptions.

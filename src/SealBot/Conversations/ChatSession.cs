@@ -58,6 +58,17 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
     private IHost CreateHost(ISubscriptionProvider? provider) =>
         AgentHost.Desktop(this, this, Answers.AnswerView.ValidateReview, provider, _configure);
 
+    public ProviderIdentity ApiIdentity => AgentHost.DesktopApiIdentity(ApiHost);
+    public ImmutableArray<string> Sources { get; private set; } = [];
+
+    /// <inheritdoc/>
+    public void BeginLocalChat(string? context)
+    {
+        ClearContext();
+        _local = true;
+        _restored = context;
+    }
+
     public ChatLibrary? Library { get; set; }
 
     public ResearchMode Mode { get; set; }
@@ -71,7 +82,11 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
     /// <inheritdoc/>
     public void ResetConversation()
     {
-        CurrentHost.Services.GetRequiredService<IConversationStore>().Reset();
+        if (!_local)
+        {
+            CurrentHost.Services.GetRequiredService<IConversationStore>().Reset();
+        }
+        _local = false;
         ClearContext();
         Subscription?.ResetAccount();
     }
@@ -79,6 +94,9 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
     private void ClearContext()
     {
         _previous = null;
+        _fresh = true;
+        _restored = null;
+        Sources = [];
         _previousReview = null;
         _files = [];
         _usage = new RunUsage();
@@ -116,11 +134,11 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
             Detail("File", Path.GetFileName(path));
         }
 
-        var store = host.Services.GetRequiredService<IConversationStore>();
+        var store = _local ? null : host.Services.GetRequiredService<IConversationStore>();
         IReadOnlyList<Attachment> current = selected.Length == 0 ? _files : files;
         var task = Library is { } library
             ? library.CreateTask(text, current, _previous, token)
-            : AgentTask.ForChat(text, current, _previous ?? store.Load());
+            : AgentTask.ForChat(text, current, _previous ?? (_fresh ? null : store?.Load()));
         if (Library is { } active)
         {
             Detail("Library", $"{active.Entry.Name} · {task.Passages.Length} matching passages");
@@ -132,6 +150,10 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
                 task = task.WithSkill(await skills.ResolveAsync(directory, active.Preview!, client, token));
                 Detail("Skill", Path.GetFileName(directory));
             }
+        }
+        if (_restored is not null)
+        {
+            task = task.WithRestoredChat(_restored);
         }
         if (_previousReview is not null)
         {
@@ -154,13 +176,16 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         token.ThrowIfCancellationRequested();
         if (Library is null)
         {
-            store.Save(result.ResearchResponse);
+            store?.Save(result.ResearchResponse);
         }
         _previousReview = result.Answer != result.ResearchAnswer ? result.Answer : null;
         if (_previousReview is not null)
         {
             Detail("Review", "The next question will include the displayed answer.");
         }
+        Sources = [.. result.Sources.Select(source => $"{source.Title} · {source.Url}")];
+        _restored = null;
+        _fresh = false;
         _previous = result.ResearchResponse;
         _files = current;
         foreach (var source in result.Sources)
@@ -279,6 +304,9 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
     private readonly ChatConnections _connections;
     private readonly Stopwatch _modelTimer = new();
     private readonly Stopwatch _toolTimer = new();
+    private bool _fresh;
+    private bool _local;
+    private string? _restored;
     private ResponseId? _previous;
     private string? _previousReview;
     private RunUsage _usage = new();

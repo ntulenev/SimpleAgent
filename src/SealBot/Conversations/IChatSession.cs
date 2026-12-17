@@ -9,6 +9,13 @@ namespace SealBot;
 /// <summary>Provides the conversation and connection operations used by the desktop window.</summary>
 internal interface IChatSession : IAsyncDisposable
 {
+    ProviderIdentity ApiIdentity { get; }
+    ImmutableArray<string> Sources { get; }
+
+    /// <summary>Clears live context and bypasses the shared named checkpoint for this chat.</summary>
+    /// <param name="context">Visible messages to supply once, or null for a blank temporary conversation.</param>
+    void BeginLocalChat(string? context);
+
     ISubscriptionProvider? Subscription { get; set; }
     ChatLibrary? Library { get; set; }
     ISkillLoader Skills { get; }

@@ -56,6 +56,9 @@ dotnet run --project src/SimpleAgent -- ask --session trip --no-web "My train le
 dotnet run --project src/SimpleAgent -- ask --session trip --no-web "When should I arrive to be 20 minutes early?"
 ```
 
+[SealBot local history](sealbot.md#local-chat-history) stores completed desktop messages separately.
+Opening a saved chat or starting a temporary chat bypasses the named provider pointer.
+
 SealBot reads `SimpleAgent__SessionName` on startup. The CLI requires an explicit `--session`.
 Use 1–64 ASCII letters, digits, underscores or hyphens. Both hosts share the same per-user namespace.
 Use one writer per name. The last successful save wins. GAIA and demo runs stay isolated.

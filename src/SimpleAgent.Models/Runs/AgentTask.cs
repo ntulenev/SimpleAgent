@@ -131,6 +131,23 @@ public sealed class AgentTask
         return ChatTask(question, snapshots, snapshots.FirstOrDefault(), previous);
     }
 
+    /// <summary>Adds recent visible messages as reference text to a new provider conversation.</summary>
+    /// <param name="text">Local conversation excerpts without tool state or credentials.</param>
+    public AgentTask WithRestoredChat(string text)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        if (!IsChat || PreviousResponse is not null)
+        {
+            throw new InvalidOperationException("Restoring local context requires a fresh chat.");
+        }
+        var copy = (AgentTask)MemberwiseClone();
+        copy.RestoredChat = text;
+        return copy;
+    }
+
+    /// <summary>Gets local context for the first question after opening a saved chat.</summary>
+    public string? RestoredChat { get; private set; }
+
     /// <summary>Attaches the answer shown in chat when it differed from the worker conversation.</summary>
     /// <param name="answer">The reviewed answer visible to the user on the previous turn.</param>
     public AgentTask WithPreviousReview(string answer)
@@ -191,6 +208,7 @@ public sealed class AgentTask
         selected.HostValidatesEvidence = HostValidatesEvidence;
         selected.IsBackgroundStep = IsBackgroundStep;
         selected.PreviousReviewedAnswer = PreviousReviewedAnswer;
+        selected.RestoredChat = RestoredChat;
         selected.SkillInstructions = SkillInstructions;
         selected.Passages = Passages;
         return selected.WithExternalBindings(ExternalTools);
@@ -221,6 +239,7 @@ public sealed class AgentTask
         var task = (AgentTask)MemberwiseClone();
         task.PreviousResponse = previous;
         task.PreviousReviewedAnswer = null;
+        task.RestoredChat = null;
         return task;
     }
     /// <summary>Gets whether this task is a conversational desktop message.</summary>
