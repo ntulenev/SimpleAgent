@@ -1,0 +1,59 @@
+using System.Text.Json;
+
+namespace SimpleAgent.Hosting;
+
+/// <summary>Stores reviewed templates and their future triggers.</summary>
+internal sealed class WorkScheduler : IWorkScheduler
+{
+    /// <summary>Stores reviewed templates and their future triggers.</summary>
+    /// <param name="database">Connection and schema management.</param>
+    public WorkScheduler(IWorkDatabase database)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        _database = database;
+    }
+
+    /// <inheritdoc/>
+    public void Schedule(WorkSchedule schedule, WorkItem template)
+    {
+        ArgumentNullException.ThrowIfNull(schedule);
+        ArgumentNullException.ThrowIfNull(template);
+        _database.Execute(command =>
+        {
+            command.CommandText = """
+                INSERT INTO schedules(name,due,frequency,priority,body) VALUES($name,$due,$frequency,$priority,$body)
+                ON CONFLICT(name) DO UPDATE SET due=excluded.due,frequency=excluded.frequency,
+                priority=excluded.priority,body=excluded.body
+                """;
+            command.Parameters.AddWithValue("$name", schedule.Name);
+            command.Parameters.AddWithValue("$due", schedule.Due.UtcTicks);
+            command.Parameters.AddWithValue("$frequency", schedule.Frequency);
+            command.Parameters.AddWithValue("$priority", schedule.Priority);
+            command.Parameters.AddWithValue("$body", JsonSerializer.Serialize(template));
+            return command.ExecuteNonQuery();
+        });
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<WorkSchedule> Schedules() => _database.Execute(command =>
+    {
+        command.CommandText = "SELECT name,due,frequency,priority FROM schedules ORDER BY due,name";
+        using var reader = command.ExecuteReader();
+        var rows = new List<WorkSchedule>();
+        while (reader.Read())
+        {
+            rows.Add(WorkSnapshotCodec.Trigger(reader));
+        }
+        return rows;
+    });
+
+    /// <inheritdoc/>
+    public void Unschedule(string name) => _database.Execute(command =>
+    {
+        command.CommandText = "DELETE FROM schedules WHERE name=$name";
+        command.Parameters.AddWithValue("$name", name);
+        return command.ExecuteNonQuery();
+    });
+
+    private readonly IWorkDatabase _database;
+}

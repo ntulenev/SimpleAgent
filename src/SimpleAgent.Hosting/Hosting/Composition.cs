@@ -52,6 +52,7 @@ public static class AgentHost
         var apiKey = builder.Configuration[API_KEY_VARIABLE];
         RegisterMemory(builder);
         RegisterTasks(builder);
+        builder.Services.AddSingleton<ILocalRecall, MemoryStore>();
         builder.Services.AddTransient<IWorkResources, WorkResources>();
         builder.Services.AddTransient<IWorkEngine, WorkEngine>();
         builder.Services.AddTransient<IWorkStepRunner>(sp => new WorkStepRunner(
@@ -222,7 +223,17 @@ public static class AgentHost
             .Validate(options => options.IsValid, "Use positive task limits, up to 24 active hours and either " +
                 "both token prices between zero and one million USD per million tokens or neither.")
             .ValidateOnStart();
-        builder.Services.AddSingleton<IWorkStore, WorkStore>();
+        RegisterStorage(builder.Services);
+    }
+
+    internal static IServiceCollection RegisterStorage(IServiceCollection services)
+    {
+        services.AddSingleton<IWorkDatabase, WorkDatabase>();
+        services.AddSingleton<IWorkRepository, WorkRepository>();
+        services.AddSingleton<IWorkLease, WorkLease>();
+        services.AddSingleton<IWorkScheduler, WorkScheduler>();
+        services.AddSingleton<IWorkDispatcher, WorkDispatcher>();
+        return services.AddSingleton<IWorkStore, WorkStore>();
     }
 
     /// <summary>Registers local note management independently of model credentials.</summary>

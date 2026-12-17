@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 namespace SimpleAgent.Hosting;
 
 /// <summary>Stores bounded local notes with parameterized SQLite queries and profile-scoped deletion.</summary>
-internal sealed class MemoryStore : IMemoryWorkspace
+internal sealed class MemoryStore : IMemoryWorkspace, ILocalRecall
 {
     /// <summary>Captures the profile without opening the database until the first operation.</summary>
     /// <param name="options">Validated memory settings for the current host.</param>
@@ -143,7 +143,20 @@ internal sealed class MemoryStore : IMemoryWorkspace
         .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     /// <inheritdoc/>
-    public IReadOnlyList<MemoryNote> Notes() => Execute(command =>
+    public IReadOnlyList<MemoryNote> Notes() => Execute(ReadNotes);
+
+    IReadOnlyList<string> ILocalRecall.Recall(string profile, string question)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        ArgumentNullException.ThrowIfNull(profile);
+        if (!MemoryOptions.IsProfileName(profile))
+        {
+            throw new ArgumentException("Choose a valid profile name.", nameof(profile));
+        }
+        return Rank(question, MemoryDatabase.Execute(_options, profile, ReadNotes), null);
+    }
+
+    private static IReadOnlyList<MemoryNote> ReadNotes(SqliteCommand command)
     {
         command.CommandText = "SELECT id,kind,body FROM notes WHERE profile=$profile ORDER BY id DESC LIMIT $capacity";
         command.Parameters.AddWithValue("$capacity", CAPACITY);
@@ -154,7 +167,7 @@ internal sealed class MemoryStore : IMemoryWorkspace
             result.Add(new MemoryNote(rows.GetInt64(0), rows.GetString(1), rows.GetString(BODY_COLUMN)));
         }
         return result;
-    });
+    }
 
     private T Execute<T>(Func<SqliteCommand, T> operation) =>
         MemoryDatabase.Execute(_options,

@@ -338,7 +338,9 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
         try
         {
             var limits = new WorkOptions { Root = root.FullName, MaxTools = 1 };
-            IWorkStore store = new WorkStore(Options.Create(limits));
+            using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
+                .AddSingleton(Options.Create(limits))).BuildServiceProvider();
+            var store = storeServices.GetRequiredService<IWorkStore>();
             using var lease = store.Acquire("test");
             var item = store.Create(new WorkItem
             {

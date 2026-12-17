@@ -18,6 +18,46 @@ namespace SimpleAgent.Tests;
 [Trait("Category", "Integration")]
 public sealed class WorkTests : IDisposable
 {
+    [Fact]
+    public void LocalTaskRecallDoesNotSwitchTheInteractiveProfile()
+    {
+        using var host = Build(new ScriptedHandler());
+        var interactive = host.Services.GetRequiredService<IMemoryWorkspace>();
+        var recall = host.Services.GetRequiredService<ILocalRecall>();
+        interactive.SelectProfile("team");
+        interactive.Add("fact", "Shared note");
+        interactive.SelectProfile("personal");
+        interactive.Add("fact", "Private note");
+        Assert.Equal("[fact] Shared note", Assert.Single(recall.Recall("team", "note")));
+        Assert.Equal("personal", interactive.ActiveProfile);
+        Assert.Throws<ArgumentException>(() => recall.Recall("../team", "note"));
+    }
+
+    [Fact]
+    public void RawReadsLeaveInterruptedTasksUntouchedUntilRecovery()
+    {
+        using var host = Build(new ScriptedHandler());
+        var repository = host.Services.GetRequiredService<IWorkRepository>();
+        var store = host.Services.GetRequiredService<IWorkStore>();
+        var item = repository.Create(new WorkItem
+        {
+            Name = "orphan",
+            Goal = "Compare",
+            Model = "m",
+            Provider = "local",
+            State = WorkState.Running,
+            Limits = new WorkOptions()
+        });
+        Assert.Equal(WorkState.Running, Assert.Single(repository.ReadAll().Items).State);
+        Assert.Equal(WorkState.Running, repository.Read(item.Name).State);
+        using (host.Services.GetRequiredService<IWorkLease>().Acquire(item.Name))
+        {
+            Assert.Equal(WorkState.Running, store.Get(item.Name).State);
+        }
+        Assert.Equal(WorkState.Paused, store.Get(item.Name).State);
+        Assert.Equal("Interrupted", repository.Read(item.Name).Error);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
@@ -120,7 +160,9 @@ public sealed class WorkTests : IDisposable
     [InlineData(null)]
     public void CancelledBranchesSettleOnceWithoutPublishingResults(long? tokens)
     {
-        IWorkStore store = new WorkStore(Options.Create(new WorkOptions { Root = _root.FullName }));
+        using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
+        var store = storeServices.GetRequiredService<IWorkStore>();
         using var lease = store.Acquire("stop");
         var item = store.Create(new WorkItem
         {
@@ -989,7 +1031,9 @@ public sealed class WorkTests : IDisposable
     [InlineData(false)]
     public async Task ConsentIsBoundToOneLiveCallAsync(bool grant)
     {
-        IWorkStore store = new WorkStore(Options.Create(new WorkOptions { Root = _root.FullName }));
+        using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
+        var store = storeServices.GetRequiredService<IWorkStore>();
         using var lease = store.Acquire("task");
         var item = store.Create(new WorkItem
         {
@@ -1101,7 +1145,9 @@ public sealed class WorkTests : IDisposable
     [InlineData(1, 1)]
     public async Task SimultaneousBranchesUseSeparateTimelineSlotsAsync(int? ceiling, int expected)
     {
-        IWorkStore store = new WorkStore(Options.Create(new WorkOptions { Root = _root.FullName }));
+        using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
+        var store = storeServices.GetRequiredService<IWorkStore>();
         using var lease = store.Acquire("graph");
         var item = store.Create(new WorkItem
         {
@@ -1148,7 +1194,9 @@ public sealed class WorkTests : IDisposable
             DailyRequests = 5,
             MonthlyRequests = 10
         };
-        IWorkStore store = new WorkStore(Options.Create(limits));
+        using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(limits))).BuildServiceProvider();
+        var store = storeServices.GetRequiredService<IWorkStore>();
         var now = new DateTimeOffset(2026, 12, 10, 9, 0, 0, TimeSpan.Zero);
         foreach (var name in new[] { "slow", "urgent" })
         {
@@ -1169,7 +1217,9 @@ public sealed class WorkTests : IDisposable
         var first = store.Take(now)!;
         Assert.Equal("urgent", first.ScheduledBy);
         Assert.Equal(now.AddDays(6), store.Schedules().Single(row => row.Name == "urgent").Due);
-        IWorkStore reopened = new WorkStore(Options.Create(limits));
+        using var reopenedServices = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(limits))).BuildServiceProvider();
+        var reopened = reopenedServices.GetRequiredService<IWorkStore>();
         Assert.Null(reopened.Take(now));
         Assert.Equal("slow", reopened.Take(now.AddDays(1))!.ScheduledBy);
         Assert.Null(reopened.Take(now.AddDays(7)));
@@ -1182,7 +1232,9 @@ public sealed class WorkTests : IDisposable
     public void ReopensInterruptedScheduleWithoutReusingConsentOrShiftingUtcCadence()
     {
         var settings = Options.Create(new WorkOptions { Root = _root.FullName });
-        IWorkStore store = new WorkStore(settings);
+        using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(settings)).BuildServiceProvider();
+        var store = storeServices.GetRequiredService<IWorkStore>();
         var due = new DateTimeOffset(2027, 3, 27, 9, 0, 0, TimeSpan.FromHours(1));
         store.Create(new WorkItem
         {
@@ -1203,7 +1255,9 @@ public sealed class WorkTests : IDisposable
             store.Change(run.Name, item => item with { State = WorkState.Running, Approval = pending });
         }
 
-        IWorkStore reopened = new WorkStore(settings);
+        using var reopenedServices = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(settings)).BuildServiceProvider();
+        var reopened = reopenedServices.GetRequiredService<IWorkStore>();
         var interrupted = reopened.Get(run.Name);
         Assert.Equal(WorkState.Paused, interrupted.State);
         Assert.Null(interrupted.Approval);
@@ -1483,7 +1537,9 @@ public sealed class WorkTests : IDisposable
     public void DispatchReservesOnlyTheTighterLimitsAndPreservesSavedRates()
     {
         var original = new WorkOptions { Root = _root.FullName, InputUsdPerMillion = 2, OutputUsdPerMillion = 3 };
-        IWorkStore store = new WorkStore(Options.Create(original));
+        using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(original))).BuildServiceProvider();
+        var store = storeServices.GetRequiredService<IWorkStore>();
         var now = DateTimeOffset.UtcNow;
         store.Create(new WorkItem
         {
@@ -1507,7 +1563,9 @@ public sealed class WorkTests : IDisposable
             MaxTokens = 55,
             MaxTools = 4
         };
-        IWorkStore worker = new WorkStore(Options.Create(current));
+        using var workerServices = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(current))).BuildServiceProvider();
+        var worker = workerServices.GetRequiredService<IWorkStore>();
         var run = worker.Take(now)!;
         Assert.Equal(2, run.Budget.Requests);
         Assert.Equal(3, run.Limits.MaxMinutes);
@@ -1975,7 +2033,9 @@ public sealed class WorkTests : IDisposable
     [Fact]
     public void RecoveryWaitsForTheExecutorLockWithoutCallingTheProvider()
     {
-        IWorkStore store = new WorkStore(Options.Create(new WorkOptions { Root = _root.FullName }));
+        using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
+        var store = storeServices.GetRequiredService<IWorkStore>();
         using (store.Acquire("test"))
         {
             store.Create(new WorkItem

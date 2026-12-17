@@ -34,13 +34,17 @@ public sealed class ReleaseReadinessTests : IDisposable
             command.ExecuteNonQuery();
         }
         var options = Options.Create(new WorkOptions { Root = _root.FullName });
-        var store = new WorkStore(options);
+        using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(options)).BuildServiceProvider();
+        var store = storeServices.GetRequiredService<IWorkStore>();
         var item = store.Get("earlier");
         Assert.Equal(WorkState.Paused, item.State);
         Assert.Equal(new WorkRoute(WorkStrategy.CheckedSequential, "ordered"), item.Route);
         Assert.Null(item.Route!.FallbackFrom);
         store.Cancel(item.Name);
-        var saved = new WorkStore(options).Get(item.Name);
+        using var savedServices = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(options)).BuildServiceProvider();
+        var saved = savedServices.GetRequiredService<IWorkStore>().Get(item.Name);
         Assert.Equal(WorkState.Cancelled, saved.State);
         Assert.Equal((9, 3, 131L, 2), (saved.Limits.MaxRequests, saved.Requests, saved.Tokens, saved.Tools));
         Assert.Equal("kept", Assert.Single(saved.Results));
