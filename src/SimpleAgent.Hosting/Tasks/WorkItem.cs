@@ -85,6 +85,9 @@ public sealed record WorkItem
     public ImmutableArray<string> Notes { get; init; } = [];
     /// <summary>Gets the fingerprint of explicitly enabled MCP settings, without their credentials.</summary>
     public string? ConnectorId { get; init; }
+    [JsonInclude]
+    internal Guid Attempt { get; init; }
+
     /// <summary>Gets a single pending operation for an active executor.</summary>
     public WorkApproval? Approval { get; init; }
     /// <summary>Gets whether planning must stop for review before executing a worker.</summary>

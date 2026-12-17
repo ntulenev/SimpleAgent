@@ -1153,6 +1153,42 @@ public sealed class WorkTests : IDisposable
     }
 
     [Fact]
+    public async Task DirectResumeRevokesTheInterruptedApprovalAsync()
+    {
+        var handler = new ScriptedHandler(PLAN, Complete("a", Message("One")), Complete("b", Message("Two")));
+        using var host = Build(handler);
+        await host.StartAsync();
+        var store = host.Services.GetRequiredService<IWorkStore>();
+        var repository = host.Services.GetRequiredService<IWorkRepository>();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        var plan = await engine.StartAsync("resume", "Check", [], false, true, null, default);
+        var attempt = Guid.NewGuid();
+        var stale = new WorkApproval(Guid.NewGuid(), "old", "{}") { Attempt = attempt };
+        repository.Change(plan.Name, item => item with
+        {
+            State = WorkState.Running, Attempt = attempt, Approval = stale
+        });
+        bool accepted = false;
+        var result = await engine.ContinueAsync(plan.Name, false, snapshot =>
+        {
+            try
+            {
+                store.Decide(snapshot.Name, stale.Id, true);
+                accepted = true;
+            }
+            catch (InvalidOperationException)
+            {
+                // A stale request must be rejected even during the first progress notification.
+            }
+        }, default);
+        Assert.False(accepted);
+        Assert.NotEqual(attempt, result.Attempt);
+        Assert.Equal(WorkState.Completed, result.State);
+        Assert.Null(store.Get(plan.Name).Approval);
+        await host.StopAsync();
+    }
+
+    [Fact]
     public async Task OnlyTheMatchingMcpWorkerClaimsTheFrozenPlanAsync()
     {
         using var limit = new CancellationTokenSource(_mcpTimeout);

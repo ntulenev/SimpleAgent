@@ -5,4 +5,8 @@ namespace SimpleAgent.Hosting;
 /// <param name="Tool">Server and tool name.</param>
 /// <param name="Arguments">Exact JSON arguments.</param>
 /// <param name="Granted">Null until the user decides.</param>
-public sealed record WorkApproval(Guid Id, string Tool, string Arguments, bool? Granted = null);
+public sealed record WorkApproval(Guid Id, string Tool, string Arguments, bool? Granted = null)
+{
+    [System.Text.Json.Serialization.JsonInclude]
+    internal Guid Attempt { get; init; }
+}

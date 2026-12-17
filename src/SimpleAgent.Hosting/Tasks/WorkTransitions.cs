@@ -53,6 +53,8 @@ internal static class WorkTransitions
         return saved with
         {
             State = state,
+            Attempt = Guid.NewGuid(),
+            Approval = null,
             ReviewPlan = replan || saved.ReviewPlan,
             Error = null,
             Failure = null,

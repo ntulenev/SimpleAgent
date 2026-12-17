@@ -26,15 +26,20 @@ internal sealed class WorkConsent : IUserClarification, IToolApproval
         {
             return false;
         }
-        var pending = new WorkApproval(Guid.NewGuid(), definition.Origin ?? definition.Name, call.Arguments);
-        _work.Save(_work.Item with { Approval = pending });
+        var attempt = _work.Item.Attempt == Guid.Empty ? Guid.NewGuid() : _work.Item.Attempt;
+        var pending = new WorkApproval(Guid.NewGuid(), definition.Origin ?? definition.Name, call.Arguments)
+        {
+            Attempt = attempt
+        };
+        _work.Save(_work.Item with { Attempt = attempt, Approval = pending });
         try
         {
             while (true)
             {
                 token.ThrowIfCancellationRequested();
                 var current = _repository.Read(_work.Item.Name);
-                if (current.Approval?.Id != pending.Id || current.State != WorkState.Running)
+                if (current.Attempt != attempt || current.Approval?.Id != pending.Id
+                    || current.State != WorkState.Running)
                 {
                     return false;
                 }
