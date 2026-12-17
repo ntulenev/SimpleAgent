@@ -165,7 +165,8 @@ internal static class ContractRules
             CheckCollection(context, method.ReturnType, node.Identifier);
         }
         else if (method.ReturnType.SpecialType != SpecialType.System_String
-            && (method.ReturnType is IArrayTypeSymbol || method.ReturnType is INamedTypeSymbol { IsGenericType: true })
+            && (method.ReturnType is IArrayTypeSymbol or INamedTypeSymbol { IsGenericType: true }
+                || method.ReturnType.SpecialType == SpecialType.System_Collections_IEnumerable)
             && SnapshotRules.ExposesStorage(context, node.ExpressionBody, node.Body))
         {
             context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.Collection, node.Identifier.GetLocation()));
