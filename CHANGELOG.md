@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.7.6** Reject impossible request measurements and unverifiable prices.
+
 **v4.7.5** Validate pending plan graphs and reply history before execution.
 
 **v4.7.4** Correlate Codex messages and usage with the acknowledged turn.
