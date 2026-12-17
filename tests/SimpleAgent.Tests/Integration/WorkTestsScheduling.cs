@@ -111,9 +111,10 @@ public sealed class WorkTestsScheduling : WorkTestBase
             command.Parameters.AddWithValue("$body", WorkSnapshotCodec.Encode(item));
             command.ExecuteNonQuery();
         }
-        var settings = Options.Create(new WorkOptions { Root = _root.FullName });
-        var first = new WorkScheduler(new WorkDatabase(settings));
-        var second = new WorkScheduler(new WorkDatabase(settings));
+        using var firstHost = Storage(_root.FullName);
+        using var secondHost = Storage(_root.FullName);
+        var first = firstHost.GetRequiredService<IWorkScheduler>();
+        var second = secondHost.GetRequiredService<IWorkScheduler>();
         var reviewed = Assert.Single(first.InspectSchedules().Items);
         second.Schedule(reviewed, item);
         Assert.Throws<InvalidOperationException>(() => first.Unschedule(reviewed));

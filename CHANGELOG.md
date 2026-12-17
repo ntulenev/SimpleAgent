@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.13.8** Resolve storage and skill services through shared registrations in integration tests.
+
 **v4.13.7** Validate task, comparison and skill inputs before side effects.
 
 **v4.13.6** Retain and verify complete table cells inside clipped observations.

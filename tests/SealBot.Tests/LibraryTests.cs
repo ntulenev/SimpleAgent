@@ -236,7 +236,7 @@ public sealed class LibraryTests : IDisposable
     private string CatalogPath => Path.Combine(_root.FullName, "catalog.json");
     private static SimpleAgent.Abstractions.IAttachmentLoader Loader =>
         SimpleAgent.Hosting.AgentHost.StandaloneAttachments;
-    private static ISkillLoader Skills => new LocalSkillLoader();
+    private static ISkillLoader Skills => SkillFixture.Loader;
     private LibraryCatalog Catalog => new(CatalogPath);
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory();
 }

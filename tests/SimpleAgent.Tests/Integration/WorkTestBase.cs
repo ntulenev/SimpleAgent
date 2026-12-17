@@ -17,6 +17,10 @@ namespace SimpleAgent.Tests;
 
 public abstract class WorkTestBase : IDisposable
 {
+    private protected static ServiceProvider Storage(string root) =>
+        AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(new WorkOptions { Root = root }))).BuildServiceProvider();
+
     private protected static string Calculate() =>
         Complete("calc", Call("calc", SimpleAgent.Models.Tools.ToolNames.CALCULATOR,
             """{"operation":"multiply","left":2,"right":3}"""));

@@ -53,7 +53,7 @@ public static class AgentHost
         RegisterMemory(builder);
         RegisterTasks(builder);
         builder.Services.AddSingleton<ILocalRecall, MemoryStore>();
-        builder.Services.TryAddSingleton<SimpleAgent.Skills.ISkillLoader, SimpleAgent.Skills.LocalSkillLoader>();
+        RegisterSkills(builder.Services);
         builder.Services.AddTransient<IWorkResources, WorkResources>();
         builder.Services.AddTransient<IPlanningClientFactory, PlanningClientFactory>();
         builder.Services.AddTransient<IWorkPipeline, WorkPipeline>();
@@ -237,6 +237,9 @@ public static class AgentHost
     }
 
     internal static IAttachmentLoader StandaloneAttachments => AttachmentLoaderFactory.Default;
+
+    internal static void RegisterSkills(IServiceCollection services) =>
+        services.TryAddSingleton<SimpleAgent.Skills.ISkillLoader, SimpleAgent.Skills.LocalSkillLoader>();
 
     internal static IServiceCollection RegisterStorage(IServiceCollection services)
     {

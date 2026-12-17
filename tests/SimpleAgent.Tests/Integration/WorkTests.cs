@@ -48,18 +48,21 @@ public sealed class WorkTests : WorkTestBase
         var task = new AgentTask("Read", false, null);
         Assert.Throws<ArgumentNullException>("name", () => task.OffersBuiltInTool(null!));
         string root = Path.Combine(_root.FullName, "unused");
-        var database = new WorkDatabase(Options.Create(new WorkOptions { Root = root }));
-        Assert.Throws<ArgumentNullException>("name", () => new WorkRepository(database).Read(null!));
-        Assert.Throws<ArgumentNullException>("name", () => new WorkScheduler(database).Unschedule((string)null!));
+        using var services = Storage(root);
+        var repository = services.GetRequiredService<IWorkRepository>();
+        var schedules = services.GetRequiredService<IWorkScheduler>();
+        Assert.Throws<ArgumentNullException>("name", () => repository.Read(null!));
+        Assert.Throws<ArgumentNullException>("name", () => schedules.Unschedule((string)null!));
         Assert.False(Directory.Exists(root));
     }
 
     [Fact]
     public void StoredTaskAndScheduleCannotDropTheirVersion()
     {
-        var database = new WorkDatabase(Options.Create(new WorkOptions { Root = _root.FullName }));
-        var repository = new WorkRepository(database);
-        var schedules = new WorkScheduler(database);
+        using var services = Storage(_root.FullName);
+        var database = services.GetRequiredService<IWorkDatabase>();
+        var repository = services.GetRequiredService<IWorkRepository>();
+        var schedules = services.GetRequiredService<IWorkScheduler>();
         var item = repository.Create(new WorkItem
         {
             Name = "budget",

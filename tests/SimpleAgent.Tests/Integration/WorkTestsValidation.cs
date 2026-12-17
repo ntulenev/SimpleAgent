@@ -22,7 +22,8 @@ public sealed class WorkTestsValidation : WorkTestBase
     public void MissingLeaseNameFailsBeforeCreatingTheStorageDirectory()
     {
         string root = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
-        var lease = new WorkLease(Options.Create(new WorkOptions { Root = root }));
+        using var services = Storage(root);
+        var lease = services.GetRequiredService<IWorkLease>();
         Assert.Throws<ArgumentNullException>("name", () => lease.Acquire(null!));
         Assert.False(Directory.Exists(root));
     }
