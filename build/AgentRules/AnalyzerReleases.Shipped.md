@@ -1,3 +1,11 @@
+## Release 4.6.0
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
+SAG019 | Repository | Error | Name diagnostic codes
+
 ## Release 4.5.0
 
 ### New Rules

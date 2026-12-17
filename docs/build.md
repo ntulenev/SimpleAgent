@@ -144,4 +144,5 @@ The analyzer bootstraps itself so its own source receives the checks. [The verif
 | SAG016 | Reserve partial types for XAML and source-generated declarations, including GeneratedRegex. A .xaml.cs suffix alone does not qualify. IDE0161 requires file-scoped namespaces and IDE0065 puts using directives before them. |
 | SAG017 | Resolve implementations registered in this compilation through DI. The configured composition type, registration callbacks and dedicated factories returning the service interface can construct them. |
 | SAG018 | Move filesystem, HTTP and database operations out of the Models assembly and SimpleAgent.Models namespaces. In-memory streams and path manipulation are allowed. |
+| SAG019 | Name literal string code arguments on Issue, Failure, Error, Diagnostic, Rejection and Repair types. Test inputs, messages and ordinary codes are exempt. |
 | IDE1006 | Prefix interface names with I. The repository naming rules also check private fields and constants. |

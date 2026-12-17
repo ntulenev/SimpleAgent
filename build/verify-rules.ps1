@@ -1461,6 +1461,39 @@ internal static class Data
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # Audit 21 - Name literal string code arguments on Issue, Failure, Error, Diagnostic, Rejection and Repair types.
+    Set-Content -LiteralPath $source -Value @'
+namespace Sample;
+
+/// <summary>Stores an observed planning failure.</summary>
+/// <param name="Code">Stable rule identifier.</param>
+internal sealed record PlanIssue(string Code)
+{
+    internal static PlanIssue Invalid(string code) => new(code);
+    internal static PlanIssue Parse() => Invalid("bad_input");
+    internal static PlanIssue Other() => new("unknown");
+}
+'@
+    Invoke-Probe $false @('SAG019') -Counts @{ SAG019 = 2 }
+    Invoke-Probe $true @()
+    Set-Content -LiteralPath $source -Value @'
+namespace Sample;
+
+/// <summary>Stores an observed planning failure.</summary>
+/// <param name="Code">Stable rule identifier.</param>
+internal sealed record PlanIssue(string Code)
+{
+    internal static PlanIssue Invalid(string code) => new(code);
+    internal static PlanIssue Parse() => Invalid(BAD_INPUT);
+    internal static PlanIssue Other() => new(UNKNOWN);
+
+    private const string BAD_INPUT = "bad_input";
+    private const string UNKNOWN = "unknown";
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>
