@@ -124,6 +124,9 @@ a policy retain their original migration path and acquire a version when a polic
 A total alone is accepted. If both input and output are present they must add up to the total.
 Contradictory reports stop execution as missing usage and cannot replenish a budget on restart.
 
+Saved evidence must refer to a completed step, with distinct source and fact identifiers and
+resolvable references. A rejected draft belongs to the next step. Legacy steps may omit findings.
+
 The task saves these limits at creation. Resume, retry, replan and scheduled runs use the lower
 saved and current limits for requests, tokens, tools, active time and parallelism. Prior usage counts
 against the tightened limits. The per-step `SimpleAgent__MaxTurns` ceiling follows the same rule.

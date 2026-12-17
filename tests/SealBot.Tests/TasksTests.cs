@@ -107,7 +107,8 @@ public sealed class TasksTests : IDisposable
         repository.Create(Example() with
         {
             State = WorkState.WaitingForInput,
-            PendingDraft = new WorkDraft("Draft", new WorkEvidence { Questions = ["Which year?"] }, "Input")
+            PendingDraft = new WorkDraft("Draft", new WorkEvidence { Step = 2, Questions = ["Which year?"] },
+                "Input")
         });
         var panel = new TasksViewModel(store, Catalog, (_, _) => throw new InvalidOperationException());
         panel.Selected = Assert.Single(panel.Items);
