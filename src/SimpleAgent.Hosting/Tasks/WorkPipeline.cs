@@ -97,6 +97,15 @@ internal sealed class WorkPipeline : IWorkPipeline
                 work.Save(fallback, boundary: true);
                 continue;
             }
+            if (result.Evidence.Malformed)
+            {
+                return work.Save(work.Item with
+                {
+                    State = WorkState.NeedsReview,
+                    Buffered = [],
+                    Error = "Invalid step response. Review the plan before resuming."
+                });
+            }
             if (!result.Evidence.Questions.IsEmpty && !CanRetryLookup(work.Item, result.Evidence))
             {
                 work.Save(work.Item with
