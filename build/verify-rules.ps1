@@ -2533,6 +2533,31 @@ internal sealed class Probe
     Invoke-Probe $false @('SAG012') @{ SAG012 = 2 }
     Invoke-Probe $true @()
 
+    # Audit coverage 22
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+
+namespace RuleSamples;
+
+/// <summary>Exercises the rule with matching and nonmatching cases.</summary>
+internal sealed class Probe
+{
+    /// <summary>Exposes a list in one arm.</summary>
+    public IReadOnlyList<int> Read() => _list.Count switch { 0 => [], _ => _list };
+
+    /// <summary>Exposes a segment.</summary>
+    public IReadOnlyList<int> Segment() => new ArraySegment<int>(_items);
+
+    /// <summary>Copies the array.</summary>
+    public IReadOnlyList<int> Copy() => new ArraySegment<int>(_items.ToArray());
+
+    private readonly List<int> _list = [];
+    private readonly int[] _items = [];
+}
+'@
+    Invoke-Probe $false @('SAG014') @{ SAG014 = 2 }
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

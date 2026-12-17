@@ -38,6 +38,12 @@ internal static class SnapshotRules
                 return Shares(context, conversion.Operand, depth + 1);
             case ICoalesceOperation fallback:
                 return Shares(context, fallback.Value, depth + 1) || Shares(context, fallback.WhenNull, depth + 1);
+            case ISwitchExpressionOperation selection:
+                return selection.Arms.Any(arm => Shares(context, arm.Value, depth + 1));
+            case IObjectCreationOperation segment when segment.Type is INamedTypeSymbol
+            { Name: "ArraySegment", Arity: 1 } type && type.ContainingNamespace.ToDisplayString() == "System":
+                return segment.Arguments.Any(arg => arg.Parameter?.Type is IArrayTypeSymbol
+                    && Shares(context, arg.Value, depth + 1));
             case IConditionalOperation choice:
                 return Shares(context, choice.WhenTrue, depth + 1) || Shares(context, choice.WhenFalse, depth + 1);
             case ILocalReferenceOperation local:
