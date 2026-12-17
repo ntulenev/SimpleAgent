@@ -52,6 +52,7 @@ public static class AgentHost
         var apiKey = builder.Configuration[API_KEY_VARIABLE];
         RegisterMemory(builder);
         RegisterTasks(builder);
+        builder.Services.AddTransient<IWorkResources, WorkResources>();
         builder.Services.AddTransient<IWorkEngine, WorkEngine>();
         builder.Services.AddTransient<IWorkStepRunner>(sp => new WorkStepRunner(
             sp.GetRequiredService<IWorkStore>(), sp.GetRequiredService<IOptions<RunOptions>>(),

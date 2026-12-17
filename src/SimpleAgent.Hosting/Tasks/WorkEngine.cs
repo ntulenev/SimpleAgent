@@ -1,9 +1,6 @@
-using System.Collections.Immutable;
-using System.Text.Json;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
 using SimpleAgent.Logic;
-using SimpleAgent.Mcp;
 using SimpleAgent.Models.Documents;
 using SimpleAgent.Models.Runs;
 using SimpleAgent.OpenAI;
@@ -20,22 +17,19 @@ internal sealed class WorkEngine : IWorkEngine
     /// <param name="run">Research turn limits and host restrictions.</param>
     /// <param name="provider">Shared model connection.</param>
     /// <param name="steps">Isolated worker for sequential and parallel plan steps.</param>
-    /// <param name="memory">Storage settings for each task's own memory store.</param>
-    /// <param name="connections">Validated external tool allowlist for background tasks.</param>
+    /// <param name="resources">Verified input documents, memory and connector access.</param>
     public WorkEngine(IWorkStore store, IOptions<WorkOptions> limits, IOptions<OpenAiOptions> model,
         IOptions<RunOptions> run, IChatClient provider, IWorkStepRunner steps,
-        IOptions<MemoryOptions> memory, IOptions<WorkConnections> connections)
+        IWorkResources resources)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(limits);
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(provider);
-        ArgumentNullException.ThrowIfNull(memory);
-        ArgumentNullException.ThrowIfNull(connections);
+        ArgumentNullException.ThrowIfNull(resources);
         ArgumentNullException.ThrowIfNull(steps);
-        _memory = memory;
-        _connections = connections.Value;
+        _resources = resources;
         _store = store;
         _model = model;
         _limits = limits.Value;
@@ -73,11 +67,7 @@ internal sealed class WorkEngine : IWorkEngine
         RequireFileAccess(files.Length, _run.AgentPolicies);
         using var lease = _store.Acquire(name);
         var identity = await ResolveOwnerAsync(token);
-        var inputs = ImmutableArray.CreateBuilder<WorkFile>();
-        foreach (var path in files)
-        {
-            inputs.Add(await WorkFile.CaptureAsync(path, token));
-        }
+        var inputs = await _resources.CaptureAsync(files, token);
         string? skill = null;
         if (setup.Skill is { } directory)
         {
@@ -85,13 +75,7 @@ internal sealed class WorkEngine : IWorkEngine
             skill = await SelectedSkill.ResolveAsync(directory, setup.Preview ?? SelectedSkill.Preview(directory),
                 _provider, token);
         }
-        IReadOnlyList<string> notes = [];
-        if (setup.Profile is { } profile)
-        {
-            var memory = new MemoryStore(_memory);
-            memory.SelectProfile(profile);
-            notes = memory.Recall(goal);
-        }
+        IReadOnlyList<string> notes = setup.Profile is { } profile ? _resources.Recall(profile, goal) : [];
         var item = _store.Create(new WorkItem
         {
             Name = name,
@@ -107,12 +91,12 @@ internal sealed class WorkEngine : IWorkEngine
                 || route?.Strategy is WorkStrategy.CheckedSequential or WorkStrategy.CheckedParallel,
             UseWorkflow = _run.UseWorkflow,
             ReviewPlan = setup.PlanOnly,
-            Files = inputs.ToImmutable(),
+            Files = inputs,
             Web = setup.Web,
             KnowledgeCount = setup.References.Count,
             Skill = skill,
             Notes = [.. notes],
-            ConnectorId = setup.Mcp ? ConnectorId() : null,
+            ConnectorId = setup.Mcp ? _resources.ConnectorId() : null,
             State = WorkState.Planning,
             Updated = DateTimeOffset.UtcNow
         });
@@ -192,19 +176,6 @@ internal sealed class WorkEngine : IWorkEngine
         return await ExecuteAsync(item, item.ReviewPlan, progress, token);
     }
 
-    private McpOptions Connections()
-    {
-        if (_run.AgentPolicies.ExternalMcp == ToolPermission.Deny)
-        {
-            throw new InvalidOperationException("External tools are disabled by the host.");
-        }
-        return _connections.Settings
-            ?? throw new InvalidOperationException("Set SimpleAgent__Tasks__McpConfig to a trusted allowlist.");
-    }
-
-    private string ConnectorId() => Convert.ToHexString(
-        System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(Connections())));
-
     private static void RequireFileAccess(int count, AgentPolicies permissions)
     {
         if (count > 0 && permissions.FileRead != ToolPermission.Allow)
@@ -228,23 +199,9 @@ internal sealed class WorkEngine : IWorkEngine
             }
             deadline.CancelAfter(remaining);
             work.Save(work.Item);
-            var files = new List<Attachment>();
-            foreach (var file in item.Files)
-            {
-                using var guard = File.OpenRead(file.Path);
-                if (await WorkFile.CaptureAsync(file.Path, deadline.Token) != file)
-                {
-                    throw new InvalidDataException("An input changed. Restore the original document.");
-                }
-                files.Add(await AgentHost.LoadAttachmentAsync(file.Path, deadline.Token));
-            }
-            deadline.Token.ThrowIfCancellationRequested();
-            if (item.ConnectorId is not null && item.ConnectorId != ConnectorId())
-            {
-                throw new InvalidOperationException("Restore the task MCP configuration.");
-            }
+            var files = await _resources.LoadAsync(item.Files, deadline.Token);
             await using var connections = item.ConnectorId is null ? null
-                : await McpToolSession.OpenAsync(Options.Create(Connections()), deadline.Token);
+                : await _resources.ConnectAsync(item.ConnectorId, deadline.Token);
             work.External = connections;
             if (item.KnowledgeCount > 0)
             {
@@ -493,8 +450,7 @@ internal sealed class WorkEngine : IWorkEngine
     }
 
     private const int MAX_FILES = 8;
-    private readonly IOptions<MemoryOptions> _memory;
-    private readonly WorkConnections _connections;
+    private readonly IWorkResources _resources;
     private readonly IWorkStore _store;
     private readonly WorkOptions _limits;
     private readonly IOptions<OpenAiOptions> _model;

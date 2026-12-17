@@ -92,7 +92,7 @@ internal static class WorkPlanner
     {
         var request = new ChatOptions
         {
-            ResponseFormat = WorkPlanStep.SchemaFor(work.Item),
+            ResponseFormat = WorkPlanCodec.SchemaFor(work.Item),
             MaxOutputTokens = OUTPUT_LIMIT
         };
         work.BeginRequest(planning: true);
@@ -159,7 +159,7 @@ internal static class WorkPlanner
             throw WorkPlanIssue.Invalid("plan_steps", "Too many pending steps.");
         }
         var pending = count > 0 && steps[0].ValueKind == JsonValueKind.Object
-            ? WorkPlanStep.Compile(steps, item)
+            ? WorkPlanStep.Compile(WorkPlanCodec.Decode(steps, item.Results.Length), item)
             : steps.Deserialize<ImmutableArray<string>>(_legacy);
         WorkItem.ValidateSteps(pending);
         var plan = item.Steps.Take(item.Results.Length).Concat(pending).ToImmutableArray();

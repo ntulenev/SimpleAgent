@@ -4,20 +4,53 @@ using SimpleAgent.Hosting;
 
 namespace SealBot;
 
-/// <summary>Routes text chat independently of the research session and its persistent stores.</summary>
-internal sealed partial class ConversationViewModel
+/// <summary>Owns provider selection, account checks, model preferences and subscription limits.</summary>
+internal sealed class SubscriptionState
 {
-    internal async Task RestoreProviderAsync()
+    internal SubscriptionState(IChatSession session, string? settingsFolder, Func<CodexChat>? createChat,
+        Func<bool> closing, Action refresh, Action preferenceError)
     {
-        if (!Idle)
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(closing);
+        ArgumentNullException.ThrowIfNull(refresh);
+        ArgumentNullException.ThrowIfNull(preferenceError);
+        _session = session;
+        _closing = closing;
+        _refresh = refresh;
+        _preferenceError = preferenceError;
+        _folder = settingsFolder ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SealBot");
+        _preferencesPath = Path.Combine(_folder, "models.json");
+        _providerFile = Path.Combine(_folder, "provider.txt");
+        _preferences = ModelPreferences.Load(_preferencesPath);
+        _createChat = createChat ?? (() => new CodexChat());
+        _provider = new CodexProvider(Options.Create(new CodexOptions()), _createChat);
+    }
+
+    internal void Cancel()
+    {
+        _metadata?.Cancel();
+        _metadata = null;
+    }
+
+    internal void InvalidateAccount()
+    {
+        Account = Plan = null;
+        ConnectionHint = "Check ChatGPT sign-in";
+        ReloadCatalog();
+    }
+
+    internal async Task RestoreProviderAsync(bool idle)
+    {
+        if (!idle)
         {
             _restored.TrySetResult();
             return;
         }
 
         string? saved = null;
-        _restoring = true;
-        Refresh();
+        Restoring = true;
+        _refresh();
         using var check = new CancellationTokenSource(TimeSpan.FromSeconds(CHECK_SECONDS));
         _metadata = check;
         try
@@ -37,12 +70,12 @@ internal sealed partial class ConversationViewModel
         finally
         {
             _metadata = null;
-            _restoring = false;
+            Restoring = false;
             ApiMode = saved != CHATGPT_MODE && (saved == API_MODE || Account is null);
-            if (!_closing)
+            if (!_closing())
             {
                 _session.Subscription = ApiMode ? null : _provider;
-                Refresh();
+                _refresh();
                 ReloadCatalog();
             }
             _restored.TrySetResult();
@@ -73,53 +106,8 @@ internal sealed partial class ConversationViewModel
         return provider;
     }
 
-    private void RequestSwitch(bool api)
+    internal void Switch(bool api)
     {
-        CloseMenuRequested?.Invoke();
-        if (ApiMode != api && ((!Transcript.HasContent && Files.Count == 0) ||
-            ConfirmSwitch?.Invoke() == true))
-        {
-            SwitchProvider(api);
-        }
-    }
-
-    private async Task RequestAccountAsync()
-    {
-        if (Account is null)
-        {
-            RequestSwitch(false);
-        }
-        else
-        {
-            CloseMenuRequested?.Invoke();
-            if (ConfirmLogout?.Invoke() != true)
-            {
-                return;
-            }
-        }
-        await ChangeAccountAsync();
-    }
-
-    internal bool SwitchProvider(bool api)
-    {
-        if (!Idle || api == ApiMode)
-        {
-            return false;
-        }
-
-        string draft = Draft;
-        if (Transcript.HasContent)
-        {
-            if (!Reset())
-            {
-                return false;
-            }
-        }
-        else
-        {
-            ClearView();
-        }
-        Draft = draft;
         ApiMode = api;
         _session.Subscription = api ? null : _provider;
         SavePreference(() =>
@@ -128,34 +116,25 @@ internal sealed partial class ConversationViewModel
             File.WriteAllText(_providerFile, api ? API_MODE : CHATGPT_MODE);
         });
         ReloadCatalog();
-        return true;
     }
 
-    internal Task ChangeAccountAsync()
+    internal async Task ChangeAccountAsync(Action reset, CancellationToken token)
     {
-        if (!Idle || (ApiMode && Account is null))
+        using var client = _createChat();
+        if (Account is null)
         {
-            return Task.CompletedTask;
+            await client.LoginAsync(token);
         }
-
-        return RunAsync(async token =>
+        else
         {
-            using var client = _createChat();
-            if (Account is null)
+            await client.LogoutAsync(token);
+            if (!ApiMode)
             {
-                await client.LoginAsync(token);
+                reset();
             }
-            else
-            {
-                await client.LogoutAsync(token);
-                if (!ApiMode)
-                {
-                    Reset();
-                }
-            }
-            SetAccount(client);
-            ReloadCatalog();
-        });
+        }
+        SetAccount(client);
+        ReloadCatalog();
     }
 
     private void SetAccount(CodexChat client)
@@ -165,7 +144,7 @@ internal sealed partial class ConversationViewModel
         ConnectionHint = Account is null ? "Not signed in" : "Signed in";
     }
 
-    private async Task PrepareSubscriptionAsync(CancellationToken token)
+    internal async Task PrepareSubscriptionAsync(CancellationToken token)
     {
         if (Account is null)
         {
@@ -182,6 +161,7 @@ internal sealed partial class ConversationViewModel
         _provider.Model = Model?.Id;
         _provider.Effort = Effort;
     }
+
     private void ReloadCatalog()
     {
         _metadata?.Cancel();
@@ -196,11 +176,11 @@ internal sealed partial class ConversationViewModel
 
     internal void RefreshLimits()
     {
-        if (!ApiMode && !_closing && Account is not null)
+        if (!ApiMode && !_closing() && Account is not null)
         {
             _loading = LoadCatalogAsync();
         }
-        Refresh();
+        _refresh();
     }
 
     private async Task LoadCatalogAsync()
@@ -245,7 +225,7 @@ internal sealed partial class ConversationViewModel
             if (_metadata == timeout)
             {
                 _metadata = null;
-                Refresh();
+                _refresh();
             }
         }
     }
@@ -257,12 +237,12 @@ internal sealed partial class ConversationViewModel
             ?? models.FirstOrDefault(m => m.Default) ?? models.FirstOrDefault();
         Model = model;
         Effort = model is null ? null : _preferences.Resolve(model.Id, model.Efforts, model.DefaultEffort);
-        Refresh();
+        _refresh();
     }
 
     internal void ChooseModel(ChatModel model, string? effort = null)
     {
-        if (!Idle || ApiMode || !Models.Contains(model))
+        if (ApiMode || !Models.Contains(model))
         {
             return;
         }
@@ -270,7 +250,7 @@ internal sealed partial class ConversationViewModel
         Effort = effort is not null && model.Efforts.Contains(effort)
             ? effort : _preferences.Resolve(model.Id, model.Efforts, model.DefaultEffort);
         SavePreference(() => _preferences.Save(_preferencesPath, model.Id, Effort));
-        Refresh();
+        _refresh();
     }
 
     private void SavePreference(Action save)
@@ -281,24 +261,12 @@ internal sealed partial class ConversationViewModel
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Transcript.Message("SealBot", "Could not save your preferences. Changes apply to this session only.");
+            _preferenceError();
         }
     }
 
-    internal event Action? ProvidersRequested;
-    internal event Action? ModelsRequested;
-    internal event Action? EffortsRequested;
-    internal event Action? CloseMenuRequested;
-    internal event Func<bool>? ConfirmSwitch;
-    internal event Func<bool>? ConfirmLogout;
-    public ChatCommand OpenProviders { get; }
-    public ChatCommand OpenModels { get; }
-    public ChatCommand OpenEfforts { get; }
-    public ChatCommand SelectProvider { get; }
-    public ChatCommand ManageAccount { get; }
-    public ChatCommand ReloadLimits { get; }
+    internal bool Restoring { get; private set; }
     public bool ApiMode { get; private set; } = true;
-    internal bool ApiVerified { get; private set; }
     internal string? Account { get; private set; }
     internal string? Plan { get; private set; }
     internal string ConnectionHint { get; private set; } = "Not signed in";
@@ -312,9 +280,12 @@ internal sealed partial class ConversationViewModel
     private const string CHATGPT_MODE = "chatgpt";
     private const int CHECK_SECONDS = 10;
     private const int METADATA_SECONDS = 20;
+    private readonly IChatSession _session;
+    private readonly Func<bool> _closing;
+    private readonly Action _refresh;
+    private readonly Action _preferenceError;
     private readonly CodexProvider _provider;
     private readonly Func<CodexChat> _createChat;
-    private bool _restoring;
     private readonly TaskCompletionSource _restored = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private CancellationTokenSource? _metadata;
     private Task _loading = Task.CompletedTask;

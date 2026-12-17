@@ -10,52 +10,30 @@ namespace SimpleAgent.Hosting;
 /// <param name="Divisor">Document input for a subsequent division, when requested.</param>
 internal sealed record WorkExpression(ArithmeticOperation Operation, string Left, string Right, string? Divisor)
 {
-    internal static WorkExpression Read(WorkItem item, ImmutableArray<string> reads, System.Text.Json.JsonElement node)
+    internal static WorkExpression Read(WorkItem item, ImmutableArray<string> reads, WorkExpressionInput input)
     {
-        const string operation = "operation";
-        const string left = "left";
-        const string right = "right";
-        const int fields = 3;
-        const int outerFields = 4;
-        const string invalid = "Use approved input filenames and a single nested sum or difference.";
-        InvalidDataException Error() => WorkPlanIssue.Invalid("formula_expression", invalid, READS + 1);
-        string Field(System.Text.Json.JsonElement value)
+        InvalidDataException Error() => WorkPlanIssue.Invalid("formula_expression",
+            "Use approved input filenames and a single nested sum or difference.", READS + 1);
+
+        string Field(string name)
         {
             for (int i = 0; i < reads.Length; i++)
             {
-                if (WorkDocuments.Binding(item, reads[i]) is { } file && value.ValueEquals(file))
+                if (WorkDocuments.Binding(item, reads[i]) == name)
                 {
                     return WorkFact.Reference(i + 1, 1);
                 }
             }
             throw Error();
         }
-        try
-        {
-            var inner = node.GetProperty(left);
-            if (node.EnumerateObject().Count() != outerFields || inner.EnumerateObject().Count() != fields
-                || !node.GetProperty(operation).ValueEquals("divide"))
-            {
-                throw Error();
-            }
-            var op = inner.GetProperty(operation).GetString() switch
-            {
-                "subtract" => ArithmeticOperation.Subtract,
-                "add" => ArithmeticOperation.Add,
-                _ => throw Error()
-            };
-            string a = Field(inner.GetProperty(left));
-            string b = Field(inner.GetProperty(right));
-            if (a == b || op != WorkConstraints.Read(item)?.Dividend)
-            {
-                throw Error();
-            }
-            return new(op, a, b, Field(node.GetProperty(right)));
-        }
-        catch (Exception error) when (error is KeyNotFoundException or InvalidOperationException)
+
+        string a = Field(input.Left);
+        string b = Field(input.Right);
+        if (a == b || input.Operation != WorkConstraints.Read(item)?.Dividend)
         {
             throw Error();
         }
+        return new(input.Operation, a, b, Field(input.Divisor));
     }
 
     internal IEnumerable<string> Steps()
