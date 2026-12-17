@@ -3,13 +3,13 @@ namespace SimpleAgent.Hosting;
 /// <summary>Serializes state changes in SQLite and excludes duplicate executors across processes.</summary>
 public interface IWorkStore
 {
-    /// <summary>Lists the saved tasks in most recently updated order.</summary>
+    /// <summary>Recovers interrupted runs and lists tasks by last update.</summary>
     IReadOnlyList<WorkItem> List();
 
     /// <summary>Lists readable snapshots together with any names excluded by decoding errors.</summary>
     WorkListing Inspect() => new([.. List()], []);
 
-    /// <summary>Reads the latest committed task state.</summary>
+    /// <summary>Reads task state and pauses interrupted runs without a live executor.</summary>
     /// <param name="name">The local task name.</param>
     WorkItem Get(string name);
 
@@ -53,7 +53,7 @@ public interface IWorkStore
     internal WorkItem? Take(DateTimeOffset now, ScheduleTarget? target = null);
     internal bool HasDue(DateTimeOffset now, ScheduleTarget target);
     internal void Settle(WorkItem result);
-    internal FileStream Acquire(string name);
+    internal IDisposable Acquire(string name);
     internal WorkItem Create(WorkItem item);
     internal WorkItem Change(string name, Func<WorkItem, WorkItem> change);
 }

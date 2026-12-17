@@ -1,0 +1,83 @@
+using System.Collections.Immutable;
+using Microsoft.Data.Sqlite;
+
+namespace SimpleAgent.Hosting;
+
+/// <summary>Reads committed task snapshots and applies atomic changes without executor recovery.</summary>
+internal sealed class WorkRepository : IWorkRepository
+{
+    /// <summary>Reads committed task snapshots and applies atomic changes without executor recovery.</summary>
+    /// <param name="database">Connection and schema management.</param>
+    public WorkRepository(IWorkDatabase database)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        _database = database;
+    }
+
+    /// <inheritdoc/>
+    public WorkItem Read(string name) => _database.Execute(command => Read(command, name));
+
+    /// <inheritdoc/>
+    public WorkListing ReadAll() => _database.Execute(command =>
+    {
+        command.CommandText = "SELECT name, body FROM jobs ORDER BY updated DESC";
+        using var rows = command.ExecuteReader();
+        var items = ImmutableArray.CreateBuilder<WorkItem>();
+        var unreadable = ImmutableArray.CreateBuilder<string>();
+        while (rows.Read())
+        {
+            string name = rows.GetString(0);
+            string body = rows.GetString(1);
+            try
+            {
+                items.Add(WorkSnapshotCodec.Decode(body, name));
+            }
+            catch (InvalidDataException)
+            {
+                unreadable.Add(name);
+            }
+        }
+        return new WorkListing(items.ToImmutable(), unreadable.ToImmutable());
+    });
+
+    /// <inheritdoc/>
+    public WorkItem Create(WorkItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return _database.Execute(command =>
+        {
+            command.CommandText = "INSERT OR IGNORE INTO jobs(name,body,updated) VALUES($name,$body,$updated)";
+            command.Parameters.AddWithValue("$name", item.Name);
+            WorkSnapshotCodec.Bind(command, item);
+            return command.ExecuteNonQuery() == 1 ? item : throw new InvalidOperationException("Task already exists.");
+        });
+    }
+
+    /// <inheritdoc/>
+    public WorkItem Change(string name, Func<WorkItem, WorkItem> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        return _database.Execute(command =>
+        {
+            using var transaction = command.Connection!.BeginTransaction();
+            command.Transaction = transaction;
+            var item = change(Read(command, name)) with { Updated = DateTimeOffset.UtcNow };
+            command.CommandText = "UPDATE jobs SET body=$body, updated=$updated WHERE name=$name";
+            WorkSnapshotCodec.Bind(command, item);
+            command.ExecuteNonQuery();
+            transaction.Commit();
+            return item;
+        });
+    }
+
+    private static WorkItem Read(SqliteCommand command, string name)
+    {
+        WorkItem.ValidateName(name);
+        command.CommandText = "SELECT body FROM jobs WHERE name=$name";
+        command.Parameters.AddWithValue("$name", name);
+        return command.ExecuteScalar() is string json ? WorkSnapshotCodec.Decode(json, name)
+            : throw new KeyNotFoundException("Task not found.");
+    }
+
+    private readonly IWorkDatabase _database;
+}

@@ -12,7 +12,9 @@ public sealed class TasksTests : IDisposable
     [Fact]
     public async Task EditAndCancelOperateOnlyOnTheSelectedTaskAsync()
     {
-        IWorkStore store = new WorkStore(Options.Create(new WorkOptions { Root = _root.FullName }));
+        using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
+        var store = storeServices.GetRequiredService<IWorkStore>();
         store.Create(Example());
         var panel = new TasksViewModel(store, Catalog, (_, _) => throw new InvalidOperationException());
         Assert.True(panel.Creating);
@@ -44,7 +46,9 @@ public sealed class TasksTests : IDisposable
     [Fact]
     public async Task OnlyCompletedTasksCanExportToANewFileAsync()
     {
-        IWorkStore store = new WorkStore(Options.Create(new WorkOptions { Root = _root.FullName }));
+        using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
+        var store = storeServices.GetRequiredService<IWorkStore>();
         store.Create(Example() with { State = WorkState.Completed, Results = ["Receipt", "Final"] });
         string path = Path.Combine(_root.FullName, "answer.md");
         var panel = new TasksViewModel(store, Catalog, (_, _) =>
@@ -70,7 +74,9 @@ public sealed class TasksTests : IDisposable
     [Fact]
     public async Task ClosingTheDeskCancelsItsWorkerAndWaitsForShutdownAsync()
     {
-        IWorkStore store = new WorkStore(Options.Create(new WorkOptions { Root = _root.FullName }));
+        using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
+        var store = storeServices.GetRequiredService<IWorkStore>();
         var worker = new WaitingWorker();
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
         builder.Services.AddSingleton(store);
@@ -92,7 +98,9 @@ public sealed class TasksTests : IDisposable
     [Fact]
     public async Task AnsweringAQuestionLeavesTaskPausedAsync()
     {
-        IWorkStore store = new WorkStore(Options.Create(new WorkOptions { Root = _root.FullName }));
+        using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
+        var store = storeServices.GetRequiredService<IWorkStore>();
         store.Create(Example() with
         {
             State = WorkState.WaitingForInput,
@@ -113,7 +121,9 @@ public sealed class TasksTests : IDisposable
     [Fact]
     public async Task NavigatesFromReportToMatchedSourceAndResetsBetweenTasksAsync()
     {
-        IWorkStore store = new WorkStore(Options.Create(new WorkOptions { Root = _root.FullName }));
+        using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
+        var store = storeServices.GetRequiredService<IWorkStore>();
         store.Create(Example() with
         {
             State = WorkState.Completed,
@@ -152,7 +162,9 @@ public sealed class TasksTests : IDisposable
     [Fact]
     public async Task DashboardSchedulesOnlyReviewedPlansAndRemovesFutureRunsAsync()
     {
-        IWorkStore store = new WorkStore(Options.Create(new WorkOptions { Root = _root.FullName }));
+        using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
+        var store = storeServices.GetRequiredService<IWorkStore>();
         store.Create(Example() with { Results = [], Requests = 1, Tokens = 23 });
         var panel = new TasksViewModel(store, Catalog, (_, _) => throw new InvalidOperationException());
         panel.Selected = Assert.Single(panel.Items);
@@ -181,7 +193,9 @@ public sealed class TasksTests : IDisposable
     [Fact]
     public async Task AdaptiveUsesOnlyLocalFilesAndPreservesManualChoicesAsync()
     {
-        IWorkStore store = new WorkStore(Options.Create(new WorkOptions { Root = _root.FullName }));
+        using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
+        var store = storeServices.GetRequiredService<IWorkStore>();
         var panel = new TasksViewModel(store, Catalog, (_, _) => throw new InvalidOperationException())
         {
             Parallel = true,
@@ -211,7 +225,9 @@ public sealed class TasksTests : IDisposable
     [Fact]
     public async Task ShowsPersistedStrategyAndResetsOnNewTaskAsync()
     {
-        IWorkStore store = new WorkStore(Options.Create(new WorkOptions { Root = _root.FullName }));
+        using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
+        var store = storeServices.GetRequiredService<IWorkStore>();
         store.Create(Example() with
         {
             Validate = true,

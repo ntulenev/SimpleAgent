@@ -11,10 +11,10 @@ namespace SimpleAgent.Hosting;
 internal sealed class WorkResources : IWorkResources
 {
     /// <summary>Uses the host settings for this task's resource access.</summary>
-    /// <param name="memory">Storage settings for isolated memory lookups.</param>
+    /// <param name="memory">Local profile search independent of interactive memory.</param>
     /// <param name="connections">Validated task connector settings.</param>
     /// <param name="run">Current host permissions.</param>
-    public WorkResources(IOptions<MemoryOptions> memory, IOptions<WorkConnections> connections,
+    public WorkResources(ILocalRecall memory, IOptions<WorkConnections> connections,
         IOptions<RunOptions> run)
     {
         ArgumentNullException.ThrowIfNull(memory);
@@ -55,12 +55,7 @@ internal sealed class WorkResources : IWorkResources
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> Recall(string profile, string goal)
-    {
-        var memory = new MemoryStore(_memory);
-        memory.SelectProfile(profile);
-        return memory.Recall(goal);
-    }
+    public IReadOnlyList<string> Recall(string profile, string goal) => _memory.Recall(profile, goal);
 
     /// <inheritdoc/>
     public Task<IMcpSession> ConnectAsync(string expected, CancellationToken token)
@@ -87,7 +82,7 @@ internal sealed class WorkResources : IWorkResources
     public string ConnectorId() => Convert.ToHexString(
         System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(Connections())));
 
-    private readonly IOptions<MemoryOptions> _memory;
+    private readonly ILocalRecall _memory;
     private readonly WorkConnections _connections;
     private readonly RunOptions _run;
 }

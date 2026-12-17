@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.29** Separate snapshot reads, exclusive leases, schedule management and atomic quota claims behind the existing task API.
+
 **v3.1.28** Task ownership, planning sessions and journals resolve account capabilities through interfaces. Desktop provider construction now belongs to host composition.
 
 **v3.1.27** Bind, validate and evaluate calculations using typed fact IDs. Existing formula and operand snapshots keep their scalar JSON representation.
