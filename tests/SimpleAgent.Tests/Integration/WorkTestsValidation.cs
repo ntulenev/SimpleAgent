@@ -108,6 +108,9 @@ public sealed class WorkTestsValidation : WorkTestBase
         Assert.Equal("Which period?", store.Get("guide").Question);
         Assert.Throws<ArgumentException>(() => store.Answer(waiting, " "));
         Assert.Throws<InvalidOperationException>(() => store.Answer(waiting with { Requests = 0 }, "stale"));
+        var stale = waiting with { Revision = waiting.Revision - 1 };
+        Assert.Throws<InvalidOperationException>(() => store.Answer(stale, "stale"));
+        Assert.Empty(store.Get("guide").Replies);
         var saved = store.Answer(waiting, "December");
         Assert.Equal(WorkState.Paused, saved.State);
         Assert.Empty(next.Requests);

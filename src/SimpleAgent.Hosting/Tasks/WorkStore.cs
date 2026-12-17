@@ -167,7 +167,8 @@ internal sealed class WorkStore : IWorkStore
         using var lease = _lease.Acquire(snapshot.Name);
         return _repository.Change(snapshot.Name, item =>
         {
-            if (item.Question is not { } question || question != snapshot.Question || item.Updated != snapshot.Updated
+            item.RequireCurrent(snapshot);
+            if (item.Question is not { } question || question != snapshot.Question
                 || item.Requests != snapshot.Requests)
             {
                 throw new InvalidOperationException("Refresh the task before answering a pending question.");
