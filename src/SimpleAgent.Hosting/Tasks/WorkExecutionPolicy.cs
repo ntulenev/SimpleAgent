@@ -27,6 +27,12 @@ internal sealed class WorkExecutionPolicy
         };
     }
 
+    internal bool IsValid => Permissions is { MaxToolCalls: null or > 0 }
+        && Enum.IsDefined(Permissions.WebSearch) && Enum.IsDefined(Permissions.WebRead)
+        && Enum.IsDefined(Permissions.FileRead) && Enum.IsDefined(Permissions.FileWrite)
+        && Enum.IsDefined(Permissions.ExternalMcp) && MaxTurns is null or > 0
+        && MaxTokens is null or > 0 && MaxExternalTools is null or > 0;
+
     internal RunOptions ForStep(WorkBudget budget, int maxTurns, int tools, bool external, bool web)
     {
         return new RunOptions
@@ -48,9 +54,10 @@ internal sealed class WorkExecutionPolicy
 
     private static ToolPermission Strictest(ToolPermission current, ToolPermission? prior) => (current, prior) switch
     {
-        (ToolPermission.Deny, _) or (_, ToolPermission.Deny) => ToolPermission.Deny,
-        (ToolPermission.RequireApproval, _) or (_, ToolPermission.RequireApproval) => ToolPermission.RequireApproval,
-        _ => ToolPermission.Allow
+        (ToolPermission.Allow, null or ToolPermission.Allow) => ToolPermission.Allow,
+        (ToolPermission.RequireApproval, null or ToolPermission.Allow or ToolPermission.RequireApproval)
+            or (ToolPermission.Allow, ToolPermission.RequireApproval) => ToolPermission.RequireApproval,
+        _ => ToolPermission.Deny
     };
 
     private static int? Minimum(int? current, int? prior) =>
