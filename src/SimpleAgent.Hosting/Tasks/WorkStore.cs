@@ -36,7 +36,11 @@ internal sealed class WorkStore : IWorkStore
     }
 
     /// <inheritdoc/>
-    public WorkItem Get(string name) => Recover(_repository.Read(name));
+    public WorkItem Get(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return Recover(_repository.Read(name));
+    }
 
     private WorkItem Recover(WorkItem snapshot)
     {
@@ -61,11 +65,19 @@ internal sealed class WorkStore : IWorkStore
     }
 
     /// <inheritdoc/>
-    public WorkItem Pause(string name) => _repository.Change(name, item => item.Active
+    public WorkItem Pause(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return _repository.Change(name, item => item.Active
         ? item with { State = WorkState.Pausing } : throw new InvalidOperationException("The task is not running."));
+    }
 
     /// <inheritdoc/>
-    public WorkItem Cancel(string name) => _repository.Change(name, CancelCurrent);
+    public WorkItem Cancel(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return _repository.Change(name, CancelCurrent);
+    }
 
     /// <inheritdoc/>
     public WorkItem Cancel(WorkItem snapshot)
@@ -108,6 +120,7 @@ internal sealed class WorkStore : IWorkStore
 
     private WorkItem EditPending(string name, IEnumerable<string> pending, WorkItem? expected)
     {
+        ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(pending);
         using var lease = _lease.Acquire(name);
         return _repository.Change(name, item =>
@@ -232,7 +245,11 @@ internal sealed class WorkStore : IWorkStore
     public ScheduleListing InspectSchedules() => _scheduler.InspectSchedules();
 
     /// <inheritdoc/>
-    public void Unschedule(string name) => _scheduler.Unschedule(name);
+    public void Unschedule(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        _scheduler.Unschedule(name);
+    }
 
     /// <inheritdoc/>
     public void Unschedule(WorkSchedule snapshot)

@@ -7,7 +7,11 @@ public static class RequestedResult
 {
     /// <summary>Recognizes an explicit labelled answer template.</summary>
     /// <param name="question">Original user instruction.</param>
-    public static bool IsRequested(string question) => _format.IsMatch(question);
+    public static bool IsRequested(string question)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        return _format.IsMatch(question);
+    }
 
     /// <summary>Checks the requested label, scalar type and ordered evidence lines.</summary>
     /// <param name="question">Original instruction specifying a labelled result and exact records.</param>
@@ -70,8 +74,14 @@ public static class RequestedResult
     /// <param name="value">Decision without a display label.</param>
     /// <param name="first">Complete record from the first source.</param>
     /// <param name="second">Complete record from the second source.</param>
-    public static string RenderReport(string prefix, string value, string first, string second) =>
-        $"{prefix} {value}\n{first}\n{second}";
+    public static string RenderReport(string prefix, string value, string first, string second)
+    {
+        ArgumentNullException.ThrowIfNull(prefix);
+        ArgumentNullException.ThrowIfNull(value);
+        ArgumentNullException.ThrowIfNull(first);
+        ArgumentNullException.ThrowIfNull(second);
+        return $"{prefix} {value}\n{first}\n{second}";
+    }
 
     internal static string? ReportLabel(string question) =>
         _threeLines.IsMatch(question) && _format.Match(question) is { Success: true } match
@@ -113,7 +123,11 @@ public static class RequestedResult
 
     /// <summary>Recognizes an explicit missing value in the final field of a record.</summary>
     /// <param name="value">Trimmed field text from the source.</param>
-    public static bool IsUnavailable(string value) => _missing.Contains(value);
+    public static bool IsUnavailable(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return _missing.Contains(value);
+    }
 
     private const char LINE_END = '\n';
     private const char PIPE = '|';

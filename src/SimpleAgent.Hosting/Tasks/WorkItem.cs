@@ -24,6 +24,7 @@ public sealed record WorkItem
 
     internal static void ValidateName(string name)
     {
+        ArgumentNullException.ThrowIfNull(name);
         if (!MemoryOptions.IsProfileName(name))
         {
             throw new ArgumentException("Use 1–64 ASCII letters, digits, hyphens or underscores for the task name.");
