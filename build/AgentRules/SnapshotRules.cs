@@ -49,6 +49,13 @@ internal static class SnapshotRules
                 "ReadOnlyCollection" or "ReadOnlyDictionary"
                 && wrapper.Type.ContainingNamespace.ToDisplayString() == "System.Collections.ObjectModel":
                 return wrapper.Arguments.Any(arg => Shares(context, arg.Value, depth + 1));
+            case IInvocationOperation factory when factory.TargetMethod.Name == "FromResult"
+                && factory.TargetMethod.ContainingType.ToDisplayString() is "System.Threading.Tasks.Task"
+                    or "System.Threading.Tasks.ValueTask":
+                return factory.Arguments.Any(arg => Shares(context, arg.Value, depth + 1));
+            case IObjectCreationOperation task when task.Type is INamedTypeSymbol { Name: "ValueTask", Arity: 1 }
+                && task.Type.ContainingNamespace.ToDisplayString() == "System.Threading.Tasks":
+                return task.Arguments.Any(arg => Shares(context, arg.Value, depth + 1));
             case IInvocationOperation view when IsView(view):
                 return Shares(context, view.Instance, depth + 1)
                     || view.Arguments.Any(arg => Shares(context, arg.Value, depth + 1))

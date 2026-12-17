@@ -2239,6 +2239,31 @@ internal sealed class Probe
     Invoke-Probe $false @('SAG012') @{ SAG012 = 3 }
     Invoke-Probe $true @()
 
+    # Check non-generic and asynchronous collection returns with SAG014.
+    Set-Content -LiteralPath $source -Value @'
+namespace Example;
+
+/// <summary>Checks an isolated rule boundary.</summary>
+internal sealed class Probe
+{
+    /// <summary>Exposes storage through a non-generic contract.</summary>
+    public System.Collections.IEnumerable Read() => _values;
+
+    /// <summary>Exposes storage inside a task.</summary>
+    public Task<IReadOnlyList<string>> ReadAsync() => Task.FromResult<IReadOnlyList<string>>(_values);
+
+    /// <summary>Exposes storage inside a value task.</summary>
+    public ValueTask<IReadOnlyList<string>> OpenAsync() => new(_values);
+
+    /// <summary>Returns a copy.</summary>
+    public Task<string[]> CopyAsync() => Task.FromResult(_values.ToArray());
+
+    private readonly List<string> _values = [];
+}
+'@
+    Invoke-Probe $false @('SAG014') @{ SAG014 = 3 }
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>
