@@ -4,14 +4,15 @@ using System.Text.Json;
 namespace SealBot;
 
 /// <summary>Maintains a small local list of named libraries without reopening their sources at startup.</summary>
-internal sealed class LibraryCatalog
+internal sealed class LibraryCatalog : ILibraryCatalog
 {
     internal LibraryCatalog(string path) => _path = path;
 
-    internal static LibraryCatalog Local() => new(Path.Combine(
+    internal static ILibraryCatalog Local() => new LibraryCatalog(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SimpleAgent", "libraries-v1.json"));
 
-    internal LibraryEntry[] Read()
+    /// <inheritdoc/>
+    public LibraryEntry[] Read()
     {
         if (!File.Exists(_path))
         {
@@ -33,8 +34,10 @@ internal sealed class LibraryCatalog
         return entries;
     }
 
-    internal Task<LibraryEntry[]> SaveAsync(LibraryEntry entry, string? previous, CancellationToken token)
+    /// <inheritdoc/>
+    public Task<LibraryEntry[]> SaveAsync(LibraryEntry entry, string? previous, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(entry);
         entry.Validate();
         token.ThrowIfCancellationRequested();
         var existing = Read();
@@ -52,7 +55,8 @@ internal sealed class LibraryCatalog
         return WriteAsync([.. remaining.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)], token);
     }
 
-    internal Task<LibraryEntry[]> DeleteAsync(string name, CancellationToken token) =>
+    /// <inheritdoc/>
+    public Task<LibraryEntry[]> DeleteAsync(string name, CancellationToken token) =>
         WriteAsync([.. Read().Where(item => item.Name != name)], token);
 
     private async Task<LibraryEntry[]> WriteAsync(LibraryEntry[] entries, CancellationToken token)

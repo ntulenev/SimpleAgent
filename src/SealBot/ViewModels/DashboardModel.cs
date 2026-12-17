@@ -10,6 +10,8 @@ internal sealed class DashboardModel : INotifyPropertyChanged
 {
     internal DashboardModel(IWorkStore store, TasksViewModel tasks)
     {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(tasks);
         _store = store;
         _tasks = tasks;
         Refresh = new ChatCommand(_ => Load(), () => true);
@@ -87,7 +89,7 @@ internal sealed class DashboardModel : INotifyPropertyChanged
         Schedules = _store.Schedules();
         if (Resources)
         {
-            var entries = LibraryCatalog.Local().Read();
+            var entries = _tasks.Libraries.Read();
             ResourcesText = string.Join("\n\n", entries.Select(entry => Page == SKILLS
                 ? $"{entry.Name}\n{entry.Skill ?? "No skill selected"}"
                 : $"{entry.Name}\n{string.Join("\n", entry.Documents.Select(Path.GetFileName))}"));

@@ -12,6 +12,9 @@ internal sealed partial class ConversationViewModel : INotifyPropertyChanged, IC
     internal ConversationViewModel(Func<IChatFeedback, IChatSession> createSession, IDesktopActions desktop,
         SynchronizationContext context, string? settingsFolder = null, Func<CodexChat>? createChat = null)
     {
+        ArgumentNullException.ThrowIfNull(createSession);
+        ArgumentNullException.ThrowIfNull(desktop);
+        ArgumentNullException.ThrowIfNull(context);
         _folder = settingsFolder ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SealBot");
         _preferencesPath = Path.Combine(_folder, "models.json");
@@ -119,10 +122,12 @@ internal sealed partial class ConversationViewModel : INotifyPropertyChanged, IC
     private void OpenLibrary()
     {
         ConnectionsOpen = false;
-        LibraryRequested?.Invoke(CreateLibraryEditor(LibraryCatalog.Local()));
+        LibraryRequested?.Invoke(CreateLibraryEditor(Libraries));
     }
 
-    internal LibraryViewModel CreateLibraryEditor(LibraryCatalog catalog) =>
+    internal ILibraryCatalog Libraries => _desktop.Libraries;
+
+    internal LibraryViewModel CreateLibraryEditor(ILibraryCatalog catalog) =>
         new(catalog, _session.Library?.Entry.Name, ApplyLibrary);
 
     private bool ApplyLibrary(ChatLibrary? library)

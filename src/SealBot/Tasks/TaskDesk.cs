@@ -9,14 +9,19 @@ namespace SealBot;
 /// <summary>Runs a single research worker for the lifetime of the app, independent of the task window.</summary>
 internal sealed class TaskDesk : BackgroundService, IAsyncDisposable, IResponseProgress
 {
-    internal TaskDesk() : this(AgentHost.DesktopTasks) { }
-
-    internal TaskDesk(Func<Task<CodexProvider?>> provider) : this() => _provider = provider;
-
-    internal TaskDesk(Func<IResponseProgress, IHost> create)
+    internal TaskDesk(ILibraryCatalog catalog, Func<Task<CodexProvider?>> provider)
+        : this(catalog, AgentHost.DesktopTasks)
     {
+        ArgumentNullException.ThrowIfNull(provider);
+        _provider = provider;
+    }
+
+    internal TaskDesk(ILibraryCatalog catalog, Func<IResponseProgress, IHost> create)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(create);
         _host = create(this);
-        Model = new TasksViewModel(_host.Services.GetRequiredService<IWorkStore>(), ScheduleAsync);
+        Model = new TasksViewModel(_host.Services.GetRequiredService<IWorkStore>(), catalog, ScheduleAsync);
     }
 
     private async Task<WorkItem> ScheduleAsync(Func<IWorkEngine, Task<WorkItem>> action, CancellationToken token)

@@ -9,6 +9,8 @@ internal sealed class MemoryViewModel : INotifyPropertyChanged
 {
     internal MemoryViewModel(IMemoryWorkspace store, Func<bool> reset)
     {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(reset);
         _store = store;
         _reset = reset;
         _profile = store.ActiveProfile ?? string.Empty;

@@ -14,7 +14,7 @@ public sealed class TasksTests : IDisposable
     {
         IWorkStore store = new WorkStore(Options.Create(new WorkOptions { Root = _root.FullName }));
         store.Create(Example());
-        var panel = new TasksViewModel(store, (_, _) => throw new InvalidOperationException());
+        var panel = new TasksViewModel(store, Catalog, (_, _) => throw new InvalidOperationException());
         Assert.True(panel.Creating);
         panel.Selected = Assert.Single(panel.Items);
         Assert.Equal(0.5, panel.Progress);
@@ -47,7 +47,7 @@ public sealed class TasksTests : IDisposable
         IWorkStore store = new WorkStore(Options.Create(new WorkOptions { Root = _root.FullName }));
         store.Create(Example() with { State = WorkState.Completed, Results = ["Receipt", "Final"] });
         string path = Path.Combine(_root.FullName, "answer.md");
-        var panel = new TasksViewModel(store, (_, _) =>
+        var panel = new TasksViewModel(store, Catalog, (_, _) =>
             throw new InvalidOperationException())
         { PickOutput = () => path };
         panel.Selected = Assert.Single(panel.Items);
@@ -75,7 +75,7 @@ public sealed class TasksTests : IDisposable
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
         builder.Services.AddSingleton(store);
         builder.Services.AddSingleton<IWorkEngine>(worker);
-        var desk = new TaskDesk(_ => builder.Build());
+        var desk = new TaskDesk(Catalog, _ => builder.Build());
         await desk.StartAsync(default);
         desk.Model.Name = "study";
         desk.Model.Goal = "Compare";
@@ -98,7 +98,7 @@ public sealed class TasksTests : IDisposable
             State = WorkState.WaitingForInput,
             PendingDraft = new WorkDraft("Draft", new WorkEvidence { Questions = ["Which year?"] }, "Input")
         });
-        var panel = new TasksViewModel(store, (_, _) => throw new InvalidOperationException());
+        var panel = new TasksViewModel(store, Catalog, (_, _) => throw new InvalidOperationException());
         panel.Selected = Assert.Single(panel.Items);
         Assert.False(panel.Resume.CanExecute(null));
         Assert.False(panel.Answer.CanExecute(null));
@@ -128,7 +128,7 @@ public sealed class TasksTests : IDisposable
                 new WorkEvidence { Step = 2, Claims = [new WorkClaim("Total 6", "6", "S1.1")] }
             ]
         });
-        var panel = new TasksViewModel(store, (_, _) => throw new InvalidOperationException());
+        var panel = new TasksViewModel(store, Catalog, (_, _) => throw new InvalidOperationException());
         panel.Selected = Assert.Single(panel.Items);
         Assert.True(panel.ShowOverview);
         panel.Section = "Findings";
@@ -154,7 +154,7 @@ public sealed class TasksTests : IDisposable
     {
         IWorkStore store = new WorkStore(Options.Create(new WorkOptions { Root = _root.FullName }));
         store.Create(Example() with { Results = [], Requests = 1, Tokens = 23 });
-        var panel = new TasksViewModel(store, (_, _) => throw new InvalidOperationException());
+        var panel = new TasksViewModel(store, Catalog, (_, _) => throw new InvalidOperationException());
         panel.Selected = Assert.Single(panel.Items);
         var board = panel.Board;
         board.Page = "Automations";
@@ -182,7 +182,7 @@ public sealed class TasksTests : IDisposable
     public async Task AdaptiveUsesOnlyLocalFilesAndPreservesManualChoicesAsync()
     {
         IWorkStore store = new WorkStore(Options.Create(new WorkOptions { Root = _root.FullName }));
-        var panel = new TasksViewModel(store, (_, _) => throw new InvalidOperationException())
+        var panel = new TasksViewModel(store, Catalog, (_, _) => throw new InvalidOperationException())
         {
             Parallel = true,
             Web = true,
@@ -217,7 +217,7 @@ public sealed class TasksTests : IDisposable
             Validate = true,
             Route = new WorkRoute(WorkStrategy.CheckedSequential, "One worker.")
         });
-        var panel = new TasksViewModel(store, (_, _) => throw new InvalidOperationException());
+        var panel = new TasksViewModel(store, Catalog, (_, _) => throw new InvalidOperationException());
         panel.Selected = Assert.Single(panel.Items);
         Assert.True(panel.Adaptive);
         Assert.Contains("Checked sequential", panel.RouteDescription);
@@ -240,6 +240,8 @@ public sealed class TasksTests : IDisposable
         Results = ["Receipt"],
         State = WorkState.Paused
     };
+
+    private ILibraryCatalog Catalog => new LibraryCatalog(Path.Combine(_root.FullName, "libraries.json"));
 
     public void Dispose() => _root.Delete(true);
 

@@ -19,6 +19,8 @@ internal sealed class WebDocumentReader : IWebReader, IBrowserTransport, IDispos
 
     internal WebDocumentReader(IDownloadDecoder decoder, HttpMessageHandler transport)
     {
+        ArgumentNullException.ThrowIfNull(decoder);
+        ArgumentNullException.ThrowIfNull(transport);
         _decoder = decoder;
         _http = new HttpClient(transport);
     }

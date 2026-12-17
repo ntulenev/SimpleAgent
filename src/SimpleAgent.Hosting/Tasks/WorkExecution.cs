@@ -11,6 +11,8 @@ internal sealed class WorkExecution : IRunObserver
 {
     internal WorkExecution(IWorkStore store, WorkItem item, Action<WorkItem>? progress)
     {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(item);
         _store = store;
         _item = item;
         _owner = this;

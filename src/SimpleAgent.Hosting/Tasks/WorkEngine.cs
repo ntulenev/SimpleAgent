@@ -26,6 +26,11 @@ internal sealed class WorkEngine : IWorkEngine
         IOptions<RunOptions> run, IChatClient provider, IWorkStepRunner steps,
         IOptions<MemoryOptions> memory, IOptions<WorkConnections> connections)
     {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(limits);
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(memory);
         ArgumentNullException.ThrowIfNull(connections);
         ArgumentNullException.ThrowIfNull(steps);

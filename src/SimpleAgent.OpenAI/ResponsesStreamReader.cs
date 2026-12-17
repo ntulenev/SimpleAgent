@@ -9,6 +9,8 @@ internal sealed class ResponsesStreamReader
 {
     internal ResponsesStreamReader(IResponseProgress trace, IResponseDeserializer parser)
     {
+        ArgumentNullException.ThrowIfNull(trace);
+        ArgumentNullException.ThrowIfNull(parser);
         _trace = trace;
         _parser = parser;
     }

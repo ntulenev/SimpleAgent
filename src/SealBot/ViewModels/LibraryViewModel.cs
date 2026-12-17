@@ -9,8 +9,10 @@ namespace SealBot;
 /// <summary>Edits saved selections and activates a fully loaded library only after confirmation.</summary>
 internal sealed class LibraryViewModel : INotifyPropertyChanged
 {
-    internal LibraryViewModel(LibraryCatalog catalog, string? active, Func<ChatLibrary?, bool> apply)
+    internal LibraryViewModel(ILibraryCatalog catalog, string? active, Func<ChatLibrary?, bool> apply)
     {
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(apply);
         _catalog = catalog;
         _apply = apply;
         _active = active;
@@ -243,7 +245,7 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
     }
 
     private string? _active;
-    private readonly LibraryCatalog _catalog;
+    private readonly ILibraryCatalog _catalog;
     private readonly Func<ChatLibrary?, bool> _apply;
     private LibraryEntry? _selected;
     private string _name = string.Empty;

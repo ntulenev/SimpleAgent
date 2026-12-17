@@ -32,6 +32,8 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
     internal ChatSession(IChatFeedback feedback, Func<string, CancellationToken, Task<IMcpSession>> connect,
         Action<IServiceCollection>? configure = null)
     {
+        ArgumentNullException.ThrowIfNull(feedback);
+        ArgumentNullException.ThrowIfNull(connect);
         _feedback = feedback;
         _connections = new ChatConnections(feedback, connect);
         _configure = configure;

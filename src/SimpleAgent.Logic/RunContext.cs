@@ -12,6 +12,10 @@ internal sealed class RunContext : IAsyncDisposable
         IExternalTools? externalTools, IUserClarification? clarification, int maxTurns, long? maxTokens = null,
         int? maxExternalTools = null, AgentPolicies? policies = null, IRunJournal? journal = null)
     {
+        ArgumentNullException.ThrowIfNull(task);
+        ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(observer);
+        ArgumentNullException.ThrowIfNull(tools);
         _journal = journal;
         _task = task;
         _client = client;

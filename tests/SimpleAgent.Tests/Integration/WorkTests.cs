@@ -1114,6 +1114,22 @@ public sealed class WorkTests : IDisposable
     }
 
     [Fact]
+    public void TaskEngineRejectsEachMissingDependencyBeforeStartingWork()
+    {
+        using var host = Build(new ScriptedHandler());
+        var constructor = Assert.Single(typeof(WorkEngine).GetConstructors());
+        var parameters = constructor.GetParameters();
+        var services = parameters.Select(p => host.Services.GetRequiredService(p.ParameterType)).ToArray();
+        foreach (var parameter in parameters)
+        {
+            var args = services.ToArray();
+            args[parameter.Position] = null!;
+            var error = Assert.Throws<System.Reflection.TargetInvocationException>(() => constructor.Invoke(args));
+            Assert.Equal(parameter.Name, Assert.IsType<ArgumentNullException>(error.InnerException).ParamName);
+        }
+    }
+
+    [Fact]
     public async Task ClosedWorkerOutputPreservesDispatchAndSettlementAsync()
     {
         var handler = new ScriptedHandler(PLAN, Complete("one", Message("First")), Complete("two", Message("Done")));

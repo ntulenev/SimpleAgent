@@ -6,7 +6,11 @@ namespace SimpleAgent.OpenAI;
 /// <summary>Reports SDK response headers without collecting request bodies or authentication data.</summary>
 internal sealed class ResponseDiagnosticsPolicy : PipelinePolicy
 {
-    internal ResponseDiagnosticsPolicy(IResponseProgress trace) => _diagnostics = trace as IResponseDiagnostics;
+    internal ResponseDiagnosticsPolicy(IResponseProgress trace)
+    {
+        ArgumentNullException.ThrowIfNull(trace);
+        _diagnostics = trace as IResponseDiagnostics;
+    }
 
     /// <inheritdoc/>
     public override void Process(PipelineMessage message, IReadOnlyList<PipelinePolicy> pipeline, int index)
