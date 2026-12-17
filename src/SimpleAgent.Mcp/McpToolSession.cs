@@ -90,7 +90,8 @@ public sealed class McpToolSession : IMcpSession
         Dictionary<string, JsonElement>? arguments;
         try
         {
-            arguments = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(call.Arguments);
+            using var payload = JsonDocument.Parse(call.Arguments, _strictJson);
+            arguments = payload.RootElement.Deserialize<Dictionary<string, JsonElement>>();
         }
         catch (JsonException)
         {
@@ -254,6 +255,7 @@ public sealed class McpToolSession : IMcpSession
         Win32Exception or IOException or InvalidOperationException or UnauthorizedAccessException or
         ArgumentException or JsonException or FormatException or NotSupportedException;
 
+    private static readonly JsonDocumentOptions _strictJson = new() { AllowDuplicateProperties = false };
     private const string CLEANUP_ERROR = "McpToolSession.CleanupError";
     private const string TEXT_BLOCK_SEPARATOR = "\n";
     private const int MAX_FUNCTION_NAME_LENGTH = 64;

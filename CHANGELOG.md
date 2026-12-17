@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.12.14** Reject duplicate Codex decisions, MCP arguments and usage counters.
+
 **v4.12.13** Stop task execution on malformed step control fields.
 
 **v4.12.12** Require named Codex RPC methods with SAG015.

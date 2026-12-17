@@ -28,6 +28,15 @@ public sealed class ResponseDiagnosticsTests
         Assert.Null(Assert.IsType<FailedUsage>(error.Data[typeof(FailedUsage)]).Total);
     }
 
+    [Theory]
+    [InlineData("""{"usage":{"total_tokens":999,"total_tokens":7}}""")]
+    [InlineData("""{"usage":{"total_tokens":7},"usage":{"total_tokens":999}}""")]
+    public void AmbiguousCountersAreUnchargeable(string text)
+    {
+        using var document = JsonDocument.Parse(text);
+        Assert.False(ResponseUsage.Read(document.RootElement).CanCharge);
+    }
+
     [Fact]
     public void InvalidChargesCannotReplenishThePlanningBudget()
     {

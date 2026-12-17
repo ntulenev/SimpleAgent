@@ -469,6 +469,18 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
         }
     }
 
+    [Theory]
+    [InlineData("""{"action":"__final_answer__","action":"read","arguments":"{}","answer":"ok"}""")]
+    [InlineData("""{"action":"read","arguments":"{\"x\":1,\"x\":2}","answer":"ok"}""")]
+    public async Task RejectsAmbiguousDecisionsBeforeIssuingACallAsync(string decision)
+    {
+        using var output = new StringWriter();
+        using var provider = new CodexProvider(Defaults, () => Reply(decision, output));
+        var options = new ChatOptions { Tools = [AIFunctionFactory.Create((int x) => x, "read")] };
+        await Assert.ThrowsAnyAsync<JsonException>(() => provider.GetResponseAsync(
+            [new ChatMessage(ChatRole.User, "Read")], options, default));
+    }
+
     [Fact]
     public async Task UnadvertisedToolsCannotExecuteAsync()
     {

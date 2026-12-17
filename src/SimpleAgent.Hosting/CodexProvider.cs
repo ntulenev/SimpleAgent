@@ -136,7 +136,7 @@ internal sealed class CodexProvider : ISubscriptionProvider
 
     private static ChatMessage Decode(string output, List<string> names)
     {
-        using var document = JsonDocument.Parse(output);
+        using var document = JsonDocument.Parse(output, _strictJson);
         var root = document.RootElement;
         string? name = root.GetProperty(ACTION_KEY).GetString();
         if (name is null || !names.Contains(name))
@@ -149,9 +149,9 @@ internal sealed class CodexProvider : ISubscriptionProvider
             return new ChatMessage(ChatRole.Assistant,
                 answer.ValueKind == JsonValueKind.String ? answer.GetString() : answer.GetRawText());
         }
-        var arguments = JsonSerializer.Deserialize<Dictionary<string, object?>>(
-            root.GetProperty(ARGUMENTS_KEY).GetString() ?? "{}") ?? throw new InvalidDataException(
-                "Invalid arguments.");
+        using var payload = JsonDocument.Parse(root.GetProperty(ARGUMENTS_KEY).GetString() ?? "{}", _strictJson);
+        var arguments = payload.RootElement.Deserialize<Dictionary<string, object?>>()
+            ?? throw new InvalidDataException("Invalid arguments.");
         return new ChatMessage(ChatRole.Assistant,
             [new FunctionCallContent(Guid.NewGuid().ToString("N"), name, arguments)]);
     }
@@ -301,6 +301,7 @@ internal sealed class CodexProvider : ISubscriptionProvider
     private string? _accountId;
     private int _requests;
 
+    private static readonly JsonDocumentOptions _strictJson = new() { AllowDuplicateProperties = false };
     private const string ACTION_KEY = "action";
     private const string ANSWER_KEY = "answer";
     private const string ARGUMENTS_KEY = "arguments";
