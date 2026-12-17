@@ -19,6 +19,42 @@ namespace SimpleAgent.Tests;
 public sealed class WorkTestsBudgets : WorkTestBase
 {
     [Fact]
+    public void EstimatesRequireReproducibleChargesAtTheSavedRates()
+    {
+        var rates = new WorkOptions { InputUsdPerMillion = 2, OutputUsdPerMillion = 3 };
+        var row = new WorkRequest
+        {
+            Number = 1,
+            Step = 3,
+            Duration = TimeSpan.Zero,
+            Total = 3,
+            Input = 1,
+            Output = 2,
+            EstimatedUsd = rates.Estimate(1, 2, 3)
+        };
+        var item = new WorkItem
+        {
+            Name = "cost",
+            Goal = "Test",
+            Model = "m",
+            Provider = "local",
+            Limits = rates,
+            State = WorkState.Paused,
+            Steps = ["replanned"],
+            Requests = 1,
+            Tokens = 3
+        };
+        WorkItem Read(WorkRequest entry) => WorkSnapshotCodec.Decode(
+            System.Text.Json.JsonSerializer.Serialize(item with { Timeline = [entry] }), item.Name);
+        Assert.Equal(0.000008m, Read(row).EstimatedUsd);
+        Assert.Null(Read(row with { EstimatedUsd = null, Output = null }).EstimatedUsd);
+        Assert.Throws<InvalidDataException>(() => Read(row with { Step = 99 }));
+        Assert.Throws<InvalidDataException>(() => Read(row with { EstimatedUsd = -123 }));
+        Assert.Throws<InvalidDataException>(() => Read(row with { EstimatedUsd = 5 }));
+        Assert.Throws<InvalidDataException>(() => Read(row with { Input = null }));
+    }
+
+    [Fact]
     public void WorkSetupKeepsAnIndependentCopyOfBothInputGroups()
     {
         string[] paths = ["first", "second"];

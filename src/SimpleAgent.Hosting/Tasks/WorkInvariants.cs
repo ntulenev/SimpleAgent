@@ -174,7 +174,10 @@ internal static class WorkInvariants
         for (int index = 0; index < item.Timeline.Length; index++)
         {
             var row = item.Timeline[index];
-            if (prefix < 0 || row.Number != prefix + index + 1 || row.Step <= 0
+            // Replanning can shorten the current plan. Earlier request numbers keep their original step.
+            if (prefix < 0 || row.Number != prefix + index + 1 || row.Step is <= 0 or > WorkItem.MAX_STEPS
+                || row.EstimatedUsd is { } cost && (cost < 0
+                    || cost != item.Limits.Estimate(row.Input, row.Output, row.Total))
                 || row.Duration < TimeSpan.Zero || row.Tools < 0 || row.ToolErrors < 0 || row.ToolErrors > row.Tools
                 || row.Input < 0 || row.Output < 0 || row.Total > remaining || row.Tools > tools
                 || row.Total is >= 0 && !new TokenUsage(row.Input, row.Output, row.Total).CanCharge
