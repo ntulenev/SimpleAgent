@@ -11,6 +11,30 @@ namespace SealBot.Tests;
 public sealed class SubscriptionTests
 {
     [Fact]
+    public async Task AdapterMutationsCannotChangeTheDisplayedCatalogAsync()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var output = new StringWriter();
+            await using var model = Create(folder.FullName, new ChatFixture(), output);
+            await model.RestoreProviderAsync();
+            var efforts = new List<string> { "high" };
+            var selected = new ChatModel("example", "Example", true) { Efforts = [.. efforts] };
+            var models = new List<ChatModel> { selected };
+            model.ApplyModels(models);
+            models.Clear();
+            efforts.Clear();
+            Assert.Same(selected, Assert.Single(model.Models));
+            Assert.Equal("high", Assert.Single(model.Model!.Efforts));
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task BrokenPreferencesStillDiscoverSubscriptionAndRequireExplicitChoicesAsync()
     {
         var folder = Directory.CreateTempSubdirectory();

@@ -6,6 +6,6 @@ namespace SimpleAgent.Hosting;
 /// <param name="Default">Whether the server selects this model by default.</param>
 internal sealed record ChatModel(string Id, string Name, bool Default)
 {
-    internal string[] Efforts { get; init; } = [];
+    internal System.Collections.Immutable.ImmutableArray<string> Efforts { get; init; } = [];
     internal string? DefaultEffort { get; init; }
 }
