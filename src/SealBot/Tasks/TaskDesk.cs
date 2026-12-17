@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using SimpleAgent.Hosting;
 using SimpleAgent.OpenAI;
+using SimpleAgent.Skills;
 
 namespace SealBot;
 
@@ -23,6 +24,8 @@ internal sealed class TaskDesk : BackgroundService, IAsyncDisposable, IResponseP
         _host = create(this);
         Model = new TasksViewModel(_host.Services.GetRequiredService<IWorkStore>(), catalog, ScheduleAsync);
     }
+
+    internal ISkillLoader Skills => _host.Services.GetRequiredService<ISkillLoader>();
 
     private async Task<WorkItem> ScheduleAsync(Func<IWorkEngine, Task<WorkItem>> action, CancellationToken token)
     {

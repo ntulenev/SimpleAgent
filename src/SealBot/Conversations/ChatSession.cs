@@ -12,6 +12,7 @@ using SimpleAgent.Models.Runs;
 using SimpleAgent.Models.Tools;
 using SimpleAgent.Models.Turns;
 using SimpleAgent.OpenAI;
+using SimpleAgent.Skills;
 
 namespace SealBot;
 
@@ -40,6 +41,8 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         _connections = new ChatConnections(feedback, connect);
         _configure = configure;
     }
+
+    public ISkillLoader Skills => CurrentHost.Services.GetRequiredService<ISkillLoader>();
 
     public IMemoryWorkspace Memory => ApiHost.Services.GetRequiredService<IMemoryWorkspace>();
 
@@ -120,7 +123,8 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
             {
                 string directory = Path.GetDirectoryName(skill)!;
                 var client = host.Services.GetRequiredService<Microsoft.Extensions.AI.IChatClient>();
-                task = task.WithSkill(await SelectedSkill.ResolveAsync(directory, active.Preview!, client, token));
+                var skills = host.Services.GetRequiredService<ISkillLoader>();
+                task = task.WithSkill(await skills.ResolveAsync(directory, active.Preview!, client, token));
                 Detail("Skill", Path.GetFileName(directory));
             }
         }

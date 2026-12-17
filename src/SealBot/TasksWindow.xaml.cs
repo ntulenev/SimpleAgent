@@ -1,5 +1,6 @@
 using System.Windows;
 using Microsoft.Win32;
+using SimpleAgent.Skills;
 
 namespace SealBot;
 
@@ -29,13 +30,14 @@ internal partial class TasksWindow : Window
         }
     }
 
-    internal TasksWindow(TasksViewModel model)
+    internal TasksWindow(TasksViewModel model, ISkillLoader skills)
     {
+        ArgumentNullException.ThrowIfNull(skills);
         InitializeComponent();
         model.Board.Page = "Tasks";
         model.PickLibrary = (active, apply) =>
         {
-            var editor = new LibraryViewModel(model.Libraries, active, apply);
+            var editor = new LibraryViewModel(model.Libraries, skills, active, apply);
             new LibraryWindow(editor) { Owner = this }.ShowDialog();
         };
         model.PickFiles = () =>

@@ -4,6 +4,7 @@ using SimpleAgent.Logic;
 using SimpleAgent.Models.Documents;
 using SimpleAgent.Models.Runs;
 using SimpleAgent.Models.Turns;
+using SimpleAgent.Skills;
 
 namespace SealBot;
 
@@ -13,11 +14,13 @@ namespace SealBot;
 /// <param name="Preview">The skill text explicitly approved in the editor.</param>
 internal sealed record ChatLibrary(LibraryEntry Entry, KnowledgeBase Knowledge, string? Preview)
 {
-    internal static async Task<ChatLibrary> OpenAsync(LibraryEntry entry, string? preview, CancellationToken token)
+    internal static async Task<ChatLibrary> OpenAsync(LibraryEntry entry, string? preview, ISkillLoader skills,
+        CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(skills);
         token.ThrowIfCancellationRequested();
         entry.Validate();
-        if (entry.Skill is not null && SelectedSkill.Preview(Path.GetDirectoryName(entry.Skill)!) != preview)
+        if (entry.Skill is not null && skills.Preview(Path.GetDirectoryName(entry.Skill)!) != preview)
         {
             throw new InvalidOperationException("The skill changed. Select it again to review the new text.");
         }

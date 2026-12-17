@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <ProjectReference Include="../SimpleAgent.Logic/SimpleAgent.Logic.csproj" />
+    <ProjectReference Include="../SimpleAgent.Abstractions/SimpleAgent.Abstractions.csproj" />
     <PackageReference Include="Microsoft.Agents.AI.Harness" />
   </ItemGroup>
 </Project>

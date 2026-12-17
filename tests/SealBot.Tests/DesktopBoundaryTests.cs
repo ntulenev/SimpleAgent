@@ -16,5 +16,6 @@ public sealed class DesktopBoundaryTests
         Assert.DoesNotContain("SimpleAgent.Documents", references);
         Assert.DoesNotContain("SimpleAgent.Mcp", references);
         Assert.DoesNotContain("SimpleAgent.Tools", references);
+        Assert.DoesNotContain("SimpleAgent.Skills", references);
     }
 }

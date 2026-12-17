@@ -18,6 +18,6 @@ public static class SelectedSkill
         Microsoft.Extensions.AI.IChatClient client, CancellationToken token) =>
         Default.ResolveAsync(directory, preview, client, token);
 
-    // Direct callers of the original public constructors can still select a skill without a host.
+    // Standalone constructors retain local discovery outside the orchestration assembly.
     internal static ISkillLoader Default { get; } = new LocalSkillLoader();
 }

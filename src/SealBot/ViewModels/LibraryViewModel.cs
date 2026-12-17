@@ -4,16 +4,20 @@ using System.IO;
 using System.Text.Json;
 using SimpleAgent.Logic;
 using SimpleAgent.Models.Documents;
+using SimpleAgent.Skills;
 
 namespace SealBot;
 
 /// <summary>Edits saved selections and activates a fully loaded library only after confirmation.</summary>
 internal sealed class LibraryViewModel : INotifyPropertyChanged
 {
-    internal LibraryViewModel(ILibraryCatalog catalog, string? active, Func<ChatLibrary?, bool> apply)
+    internal LibraryViewModel(ILibraryCatalog catalog, ISkillLoader skills, string? active,
+        Func<ChatLibrary?, bool> apply)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(apply);
+        ArgumentNullException.ThrowIfNull(skills);
+        _skills = skills;
         _catalog = catalog;
         _apply = apply;
         _active = active;
@@ -47,7 +51,7 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
         Preview = null;
         if (path is not null)
         {
-            Preview = SelectedSkill.Preview(Path.GetDirectoryName(path)!);
+            Preview = _skills.Preview(Path.GetDirectoryName(path)!);
         }
         Message = string.Empty;
         Refresh();
@@ -91,7 +95,7 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
         }
         await RunAsync("Reading documents…", async token =>
         {
-            var library = await Task.Run(() => ChatLibrary.OpenAsync(entry, preview, token), token);
+            var library = await Task.Run(() => ChatLibrary.OpenAsync(entry, preview, _skills, token), token);
             Entries = await _catalog.SaveAsync(entry, _selected?.Name, token);
             _selected = entry;
             token.ThrowIfCancellationRequested();
@@ -246,6 +250,7 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
     }
 
     private string? _active;
+    private readonly ISkillLoader _skills;
     private readonly ILibraryCatalog _catalog;
     private readonly Func<ChatLibrary?, bool> _apply;
     private LibraryEntry? _selected;
