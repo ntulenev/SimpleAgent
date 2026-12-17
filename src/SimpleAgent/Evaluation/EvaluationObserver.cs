@@ -50,6 +50,7 @@ internal sealed class EvaluationObserver : IEvaluationObserver
     /// <inheritdoc/>
     public void ModelFinished(ModelTurn response)
     {
+        ArgumentNullException.ThrowIfNull(response);
         _usage.Include(response.Tokens);
         if (_sources is not null && response.Review is null)
         {
@@ -79,6 +80,7 @@ internal sealed class EvaluationObserver : IEvaluationObserver
     /// <inheritdoc/>
     public void ToolFinished(ToolExecution result)
     {
+        ArgumentNullException.ThrowIfNull(result);
         _calls[^1] = _calls[^1] with { Status = result.Error is null ? "completed" : "failed", Error = result.Error };
         if (result.Error is null)
         {

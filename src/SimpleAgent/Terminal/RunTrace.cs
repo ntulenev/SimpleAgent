@@ -25,6 +25,9 @@ internal sealed class RunTrace : IRunTrace
     /// <inheritdoc/>
     public void Begin(Command command, AgentTask task, string model)
     {
+        ArgumentNullException.ThrowIfNull(task);
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(command);
         _clock.Restart();
         _waiting = command.Demo ? "Reading replay…" : "Waiting for OpenAI…";
         string modelLabel = command.Demo ? "bundled model events" : model;
@@ -107,6 +110,7 @@ internal sealed class RunTrace : IRunTrace
     /// <inheritdoc/>
     public void ModelFinished(ModelTurn response)
     {
+        ArgumentNullException.ThrowIfNull(response);
         Detail("Received", $"{response.Id.Value} · {_stage.Elapsed.TotalMilliseconds:N0} ms");
         if (response.Review is { } review)
         {
@@ -144,6 +148,7 @@ internal sealed class RunTrace : IRunTrace
     /// <inheritdoc/>
     public void CheckpointObserved(TaskCheckpoint checkpoint, int remainingTurns)
     {
+        ArgumentNullException.ThrowIfNull(checkpoint);
         string turns = remainingTurns == 1 ? "model turn" : "model turns";
         Stage("Checkpoint", $"{(checkpoint.Verified ? "Verified" : "Retry")} · {remainingTurns} {turns} left");
         Detail("Requirement", checkpoint.Requirement);
@@ -159,6 +164,7 @@ internal sealed class RunTrace : IRunTrace
     /// <inheritdoc/>
     public void Finish(RunResult result)
     {
+        ArgumentNullException.ThrowIfNull(result);
         Emit(TraceKind.Answer, string.Empty, result.Answer);
         var calculations = result.Executions.Where(item => item.Call.Name == ToolNames.CALCULATOR)
             .Select(item => item.Calculation?.Equation ?? $"Failed · {item.Error}");

@@ -11,6 +11,7 @@ internal sealed class RunChatClient : IChatClient
 {
     internal RunChatClient(RunContext run)
     {
+        ArgumentNullException.ThrowIfNull(run);
         _run = run;
         Middleware = new ToolInvocationMiddleware(run);
     }

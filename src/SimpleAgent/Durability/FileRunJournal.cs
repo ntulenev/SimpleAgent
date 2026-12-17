@@ -134,6 +134,7 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
     /// <inheritdoc/>
     public void Record(ModelTurn turn)
     {
+        ArgumentNullException.ThrowIfNull(turn);
         EnsureSettled();
         _current = new SavedTurn(turn.Id.Value, [.. turn.Calls], turn.Answer, [.. turn.Sources],
             turn.Tokens, [.. turn.SearchStatuses]);
@@ -173,6 +174,7 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
     /// <inheritdoc/>
     public void Record(ToolExecution result, bool denied)
     {
+        ArgumentNullException.ThrowIfNull(result);
         var call = result.Call;
         Verify(call);
         if (_state.PendingEffect is { } pending && pending != call.Id.Value)

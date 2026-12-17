@@ -28,6 +28,8 @@ public sealed class TranscriptionClient : SimpleAgent.Abstractions.ITranscriptio
     /// <inheritdoc/>
     public async Task<ToolExecution> TranscribeAsync(FunctionCall call, VoiceNote audio, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(audio);
+        ArgumentNullException.ThrowIfNull(call);
         token.ThrowIfCancellationRequested();
         if (_options.ChatEndpoint is not null)
         {

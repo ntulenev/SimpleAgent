@@ -16,7 +16,11 @@ internal sealed class MemoryStore : IMemoryWorkspace
         ActiveProfile = _options.MemoryProfile;
     }
 
-    internal MemoryStore(IOptions<MemoryOptions> options, SemanticIndex index) : this(options) => _index = index;
+    internal MemoryStore(IOptions<MemoryOptions> options, SemanticIndex index) : this(options)
+    {
+        ArgumentNullException.ThrowIfNull(index);
+        _index = index;
+    }
 
     /// <inheritdoc/>
     public string? ActiveProfile { get; private set; }

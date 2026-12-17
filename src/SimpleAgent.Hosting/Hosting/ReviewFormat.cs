@@ -16,6 +16,9 @@ internal sealed class ReviewFormat(Func<string, string, bool>? validateWidgets =
     /// <inheritdoc/>
     public ReviewDecision Read(string text, IReadOnlyDictionary<int, string> visible, AgentTask task)
     {
+        ArgumentNullException.ThrowIfNull(task);
+        ArgumentNullException.ThrowIfNull(visible);
+        ArgumentNullException.ThrowIfNull(text);
         ReviewPayload? payload;
         try
         {

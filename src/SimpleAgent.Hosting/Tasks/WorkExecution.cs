@@ -161,9 +161,12 @@ internal sealed class WorkExecution : IRunObserver
     }
 
     /// <inheritdoc/>
-    public void ModelFinished(ModelTurn response) =>
+    public void ModelFinished(ModelTurn response)
+    {
+        ArgumentNullException.ThrowIfNull(response);
         Record(response.Tokens, response.InputTokens, response.OutputTokens, response.SearchStatuses.Length,
             response.SearchStatuses.Count(status => status is "failed" or "incomplete"));
+    }
 
     /// <inheritdoc/>
     public void ToolStarted(FunctionCall call)

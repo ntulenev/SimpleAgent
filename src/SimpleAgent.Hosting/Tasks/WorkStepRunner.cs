@@ -24,6 +24,8 @@ internal sealed class WorkStepRunner : IWorkStepRunner
     public async Task<(string Answer, WorkEvidence Evidence)> RunAsync(WorkExecution work,
         IReadOnlyList<Attachment> files, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(work);
+        ArgumentNullException.ThrowIfNull(files);
         var item = work.Item;
         var budget = item.Budget;
         if (budget.Requests <= 0 || budget.Tokens <= 0)
