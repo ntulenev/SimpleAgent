@@ -88,7 +88,17 @@ internal sealed class CodexProtocol : IDisposable
             {
                 var line = await _input!.ReadLineAsync(token)
                     ?? throw new IOException("Codex App Server exited. Check your Codex CLI installation.");
-                message = JsonSerializer.Deserialize<JsonElement>(line);
+                try
+                {
+                    using var document = JsonDocument.Parse(line, _messageOptions);
+                    message = document.RootElement.Clone();
+                }
+                catch (JsonException error)
+                {
+                    Tokens = null;
+                    SimpleAgent.Models.Runs.FailedUsage.Attach(error, null, null, null);
+                    throw;
+                }
             }
             if (message.TryGetProperty(ID_KEY, out var key))
             {
@@ -249,6 +259,7 @@ internal sealed class CodexProtocol : IDisposable
     }
 
     internal long? Tokens { get; private set; }
+    private static readonly JsonDocumentOptions _messageOptions = new() { AllowDuplicateProperties = false };
     internal const string LOGOUT = "account/logout";
     internal const string LIST_MODELS = "model/list";
     internal const string READ_LIMITS = "account/rateLimits/read";

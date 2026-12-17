@@ -5,6 +5,31 @@ namespace SimpleAgent.Tests;
 
 public sealed class CodexProtocolTests
 {
+    [Theory]
+    [InlineData("""{"method":"item/completed","params":{"item":{"text":"answer","text":"read"}}}""")]
+    [InlineData("""{"id":1,"id":2,"result":{}}""")]
+    public async Task RejectsAmbiguousMessagesBeforeAcknowledgementAsync(string line)
+    {
+        using var protocol = new CodexProtocol(new StringReader(line), TextWriter.Null);
+        await Assert.ThrowsAnyAsync<System.Text.Json.JsonException>(() =>
+            protocol.CallAsync(CodexProtocol.START_TURN, new { }, default));
+    }
+
+    [Fact]
+    public async Task DuplicateUsageCannotReplaceOrReuseAnEarlierCountAsync()
+    {
+        const string input = """
+            {"method":"thread/tokenUsage/updated","params":{"tokenUsage":{"total":{"totalTokens":5}}}}
+            {"method":"thread/tokenUsage/updated","params":{"tokenUsage":{"total":{"totalTokens":200,"totalTokens":7}}}}
+            """;
+        using var protocol = new CodexProtocol(new StringReader(input), TextWriter.Null);
+        protocol.BeginTurn(false);
+        var error = await Assert.ThrowsAnyAsync<System.Text.Json.JsonException>(() =>
+            protocol.ReceiveAsync(null, null, default));
+        Assert.Null(protocol.Tokens);
+        Assert.True(error.Data.Contains(typeof(SimpleAgent.Models.Runs.FailedUsage)));
+    }
+
     [Fact]
     public async Task EarlyEventsSurviveTheTurnAcknowledgementInOrderAsync()
     {
