@@ -11,11 +11,15 @@ internal sealed class ModelPreferences
         try
         {
             var saved = JsonSerializer.Deserialize<ModelPreferences>(File.ReadAllText(path));
-            return saved?.Levels is null ? new() : saved;
+            return saved?.Levels is null ? new() { ReadFailed = true } : saved;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return new();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            return new();
+            return new() { ReadFailed = true };
         }
     }
 
@@ -27,6 +31,7 @@ internal sealed class ModelPreferences
             next.Levels[id] = level;
         }
         SubscriptionPreferences.Publish(path, JsonSerializer.Serialize(next));
+        ReadFailed = false;
         Selected = next.Selected;
         Levels = next.Levels;
     }
@@ -41,6 +46,7 @@ internal sealed class ModelPreferences
         return standard is not null && supported.Contains(standard) ? standard : null;
     }
 
+    internal bool ReadFailed { get; private set; }
     public string? Selected { get; set; }
     public Dictionary<string, string> Levels { get; set; } = [];
 }
