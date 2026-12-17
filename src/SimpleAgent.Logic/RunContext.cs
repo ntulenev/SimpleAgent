@@ -9,13 +9,14 @@ namespace SimpleAgent.Logic;
 internal sealed class RunContext : IAsyncDisposable
 {
     internal RunContext(AgentTask task, IModelClient client, IRunObserver observer, ILocalTools tools,
-        IExternalTools? externalTools, IUserClarification? clarification, int maxTurns, long? maxTokens = null,
+        IRunToolDispatcher dispatcher, int maxTurns, long? maxTokens = null,
         int? maxExternalTools = null, AgentPolicies? policies = null, IRunJournal? journal = null)
     {
         ArgumentNullException.ThrowIfNull(task);
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(observer);
         ArgumentNullException.ThrowIfNull(tools);
+        ArgumentNullException.ThrowIfNull(dispatcher);
         _journal = journal;
         _task = task;
         _client = client;
@@ -25,7 +26,7 @@ internal sealed class RunContext : IAsyncDisposable
         _policies = policies ?? new AgentPolicies();
         _remainingCalls = _policies.MaxToolCalls;
         _budget = new TokenBudget(maxTokens);
-        _dispatcher = new RunToolDispatcher(tools, externalTools, clarification);
+        _dispatcher = dispatcher;
         _allowance = new AttachmentAllowance(task.OffersBuiltInTool(ToolNames.OPEN_DOCUMENT));
         _webSession = _allowance.WebDocumentsEnabled ? tools.StartWebSession() : null;
     }
@@ -243,7 +244,7 @@ internal sealed class RunContext : IAsyncDisposable
     private readonly IModelClient _client;
     private readonly TokenBudget _budget;
     private readonly IRunObserver _observer;
-    private readonly RunToolDispatcher _dispatcher;
+    private readonly IRunToolDispatcher _dispatcher;
     private readonly AttachmentAllowance _allowance;
     private readonly IInteractiveWebSession? _webSession;
     private readonly AgentPolicies _policies;

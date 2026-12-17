@@ -61,7 +61,8 @@ public sealed class PolicyTests
     {
         var scenario = new Scenario(new ModelTurn(new("turn"), [], "ok", [], 4, ["completed"]));
         var task = new AgentTask("Find", true, null);
-        await using var run = new RunContext(task, scenario, scenario, scenario, null, null, 2,
+        await using var run = new RunContext(task, scenario, scenario, scenario,
+            new RunToolDispatcher(scenario, null, null), 2,
             policies: new() { MaxToolCalls = 1 });
         var (turn, _) = await run.RequestAsync(default);
         Assert.Equal(1, turn.RemainingToolCalls);
@@ -83,7 +84,8 @@ public sealed class PolicyTests
             ExternalMcp = ToolPermission.Deny
         };
         var scenario = Batch();
-        await using var run = new RunContext(task, scenario, scenario, scenario, tools, null, 2, policies: policies);
+        await using var run = new RunContext(task, scenario, scenario, scenario,
+            new RunToolDispatcher(scenario, tools, null), 2, policies: policies);
         var (turn, _) = await run.RequestAsync(default);
         Assert.Empty(turn.ExternalTools);
         foreach (string name in new[] { "web_search", "read_file", "open_document", "publish" })

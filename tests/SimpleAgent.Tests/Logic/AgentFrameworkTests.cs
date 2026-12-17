@@ -109,7 +109,8 @@ public sealed class AgentFrameworkTests
         var scenario = new Scenario(new ModelTurn(new("failed"), [], "", [], 2, ["failed"]),
             new ModelTurn(new("recovered"), [], "done", [], 3));
         var task = new AgentTask("Search", true, null);
-        await using var run = new RunContext(task, scenario, scenario, scenario, null, null, 3);
+        await using var run = new RunContext(task, scenario, scenario, scenario,
+            new RunToolDispatcher(scenario, null, null), 3);
         var chat = new RunChatClient(run);
         var agent = ResearchRunner.CreateHarness(chat, 3);
         using var telemetry = agent.GetService<OpenTelemetryAgent>();
@@ -138,7 +139,8 @@ public sealed class AgentFrameworkTests
     {
         var scenario = new Scenario(new ModelTurn(new("failed"), [], "", [], 2, ["failed"]));
         var task = new AgentTask("Search", true, null);
-        await using var run = new RunContext(task, scenario, scenario, scenario, null, null, 3);
+        await using var run = new RunContext(task, scenario, scenario, scenario,
+            new RunToolDispatcher(scenario, null, null), 3);
         using var chat = new RunChatClient(run);
         var first = await chat.GetResponseAsync(task.Question);
         Assert.IsType<ToolContinuation>(Assert.Single(first.Messages).RawRepresentation);
@@ -186,7 +188,8 @@ public sealed class AgentFrameworkTests
     {
         var scenario = new Scenario(new ModelTurn(new("final"), [], "done", [], 3));
         var task = new AgentTask("Read", false, null);
-        await using var run = new RunContext(task, scenario, scenario, scenario, null, null, 1);
+        await using var run = new RunContext(task, scenario, scenario, scenario,
+            new RunToolDispatcher(scenario, null, null), 1);
         using var chat = new RunChatClient(run);
         var response = await chat.GetStreamingResponseAsync(task.Question).ToChatResponseAsync();
         Assert.Equal("done", response.Text);
@@ -201,7 +204,8 @@ public sealed class AgentFrameworkTests
         var call = new FunctionCall(new("expected"), ToolNames.READ_FILE, "{}");
         var scenario = new Scenario(new ModelTurn(new("origin"), [call], "", [], 1));
         var task = new AgentTask("Read", false, Attachment.FromUtf8("a.txt", "A"u8));
-        await using var run = new RunContext(task, scenario, scenario, scenario, null, null, 2);
+        await using var run = new RunContext(task, scenario, scenario, scenario,
+            new RunToolDispatcher(scenario, null, null), 2);
         using var chat = new RunChatClient(run);
         await Assert.ThrowsAsync<InvalidDataException>(() => chat.GetResponseAsync("Another question"));
         var response = await chat.GetResponseAsync(task.Question);

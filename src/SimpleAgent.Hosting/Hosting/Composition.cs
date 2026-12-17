@@ -182,6 +182,8 @@ public static class AgentHost
         builder.Services.AddSingleton<IArchiveMemberReader, ArchiveReader>();
         builder.Services.AddSingleton<IEntityReader>(_ => WebAdapters.Entities());
         builder.Services.AddSingleton<IWorksheetQueryReader, SqliteWorksheetReader>();
+        builder.Services.AddSingleton<ILocalFunctionDispatcher>(sp => new LocalFunctionDispatcher(
+            sp.GetRequiredService<IWorksheetQueryReader>(), sp.GetService<IReportWriter>()));
         builder.Services.AddSingleton<ILocalTools>(sp =>
         {
             var reader = web && !demo ? sp.GetRequiredService<IWebReader>() : null;
@@ -189,9 +191,8 @@ public static class AgentHost
                 ? (ITranscriptionClient)sp.GetRequiredService<Microsoft.Extensions.AI.IChatClient>()
                 : new TranscriptionClient(sp.GetRequiredService<IModelConnection>().Http,
                     sp.GetRequiredService<IOptions<OpenAiOptions>>(), sp.GetRequiredService<IResponseProgress>());
-            return new LocalTools(transcription, sp.GetService<IReportWriter>(), reader, reader,
+            return new LocalTools(sp.GetRequiredService<ILocalFunctionDispatcher>(), transcription, reader, reader,
                 sp.GetRequiredService<IOcrReader>(), sp.GetRequiredService<IArchiveMemberReader>(),
-                sp.GetRequiredService<IWorksheetQueryReader>(),
                 reader is null ? null : sp.GetRequiredService<IEntityReader>());
         });
         builder.Services.AddSingleton<IAgentRunner, AgentRunner>();
@@ -262,16 +263,17 @@ public static class AgentHost
             var http = sp.GetRequiredService<IHttpClientFactory>().CreateClient(EMBEDDING_CLIENT);
             return LocalEmbeddings.Create(http, options.MemoryEmbeddingEndpoint!, options.MemoryEmbeddingModel!);
         });
+        builder.Services.AddSingleton<ISemanticIndex>(sp =>
+        {
+            var generator = sp.GetRequiredKeyedService<Microsoft.Extensions.AI.IEmbeddingGenerator<string,
+                Microsoft.Extensions.AI.Embedding<float>>>(EMBEDDING_CLIENT);
+            return new SemanticIndex(sp.GetRequiredService<IOptions<MemoryOptions>>(), generator);
+        });
         builder.Services.AddSingleton<IMemoryWorkspace>(sp =>
         {
             var options = sp.GetRequiredService<IOptions<MemoryOptions>>();
-            if (options.Value.MemoryEmbeddingEndpoint is null)
-            {
-                return new MemoryStore(options);
-            }
-            var generator = sp.GetRequiredKeyedService<Microsoft.Extensions.AI.IEmbeddingGenerator<string,
-                Microsoft.Extensions.AI.Embedding<float>>>(EMBEDDING_CLIENT);
-            return new MemoryStore(options, new SemanticIndex(options, generator));
+            return options.Value.MemoryEmbeddingEndpoint is null
+                ? new MemoryStore(options) : new MemoryStore(options, sp.GetRequiredService<ISemanticIndex>());
         });
         builder.Services.AddSingleton<IMemoryStore>(sp => sp.GetRequiredService<IMemoryWorkspace>());
     }

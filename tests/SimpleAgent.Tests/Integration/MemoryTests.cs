@@ -140,6 +140,8 @@ public sealed class MemoryTests : IDisposable
         var workspace = host.Services.GetRequiredService<IMemoryWorkspace>();
         Assert.Same(workspace, host.Services.GetRequiredService<IMemoryStore>());
         Assert.True(workspace.SemanticEnabled);
+        var index = host.Services.GetRequiredService<ISemanticIndex>();
+        Assert.Same(index, host.Services.GetRequiredService<ISemanticIndex>());
         workspace.SelectProfile(null);
         Assert.Empty(await workspace.RecallAsync("railway", default));
         await host.StopAsync();

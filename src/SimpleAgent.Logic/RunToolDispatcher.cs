@@ -6,7 +6,7 @@ using SimpleAgent.Models.Turns;
 namespace SimpleAgent.Logic;
 
 /// <summary>Routes calls within one run using the permissions sent with each model turn.</summary>
-internal sealed class RunToolDispatcher
+internal sealed class RunToolDispatcher : IRunToolDispatcher
 {
     internal RunToolDispatcher(ILocalTools local, IExternalTools? external, IUserClarification? clarification)
     {
@@ -16,11 +16,16 @@ internal sealed class RunToolDispatcher
         _clarification = clarification;
     }
 
-    internal bool CanClarify => _clarification is not null;
+    /// <inheritdoc/>
+    public bool CanClarify => _clarification is not null;
 
-    internal async Task<ToolExecution> ExecuteAsync(AgentTask turn, FunctionCall call, AttachmentAllowance allowance,
+    /// <inheritdoc/>
+    public async Task<ToolExecution> ExecuteAsync(AgentTask turn, FunctionCall call, AttachmentAllowance allowance,
         IInteractiveWebSession? webSession, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(turn);
+        ArgumentNullException.ThrowIfNull(call);
+        ArgumentNullException.ThrowIfNull(allowance);
         token.ThrowIfCancellationRequested();
         if (!turn.Tools.Contains(call.Name))
         {
