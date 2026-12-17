@@ -1335,6 +1335,42 @@ internal sealed class Guard
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # Audit 17 - The rule follows both inputs of deferred unions, concatenations, joins, grouping and ordering.
+    Set-Content -LiteralPath $source -Value @'
+namespace Sample;
+
+/// <summary>Checks both sources of deferred sequences.</summary>
+internal sealed class Labels
+{
+    /// <summary>Gets the display names.</summary>
+    public IEnumerable<string> Names => _names.Append(string.Empty);
+
+    /// <summary>Gets the other names.</summary>
+    public IEnumerable<string> Other => Array.Empty<string>().Concat(_names);
+
+    private readonly List<string> _names = [];
+}
+'@
+    Invoke-Probe $false @('SAG014')
+    Invoke-Probe $true @()
+    Set-Content -LiteralPath $source -Value @'
+namespace Sample;
+
+/// <summary>Checks both sources of deferred sequences.</summary>
+internal sealed class Labels
+{
+    /// <summary>Gets the display names.</summary>
+    public IEnumerable<string> Names => _names.ToArray().Append(string.Empty);
+
+    /// <summary>Gets the other names.</summary>
+    public IEnumerable<string> Other => Array.Empty<string>().Concat(_names.ToArray());
+
+    private readonly List<string> _names = [];
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

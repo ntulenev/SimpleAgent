@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.3.6** Detect shared storage in deferred and multi-source sequences.
+
 **v4.3.5** Keep null guards tied to the original parameter value.
 
 **v4.3.4** Track reaching assignments for service types and loggers.

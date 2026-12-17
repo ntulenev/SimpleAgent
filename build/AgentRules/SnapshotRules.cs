@@ -44,7 +44,8 @@ internal static class SnapshotRules
                 && wrapper.Type.ContainingNamespace.ToDisplayString() == "System.Collections.ObjectModel":
                 return wrapper.Arguments.Any(arg => Shares(context, arg.Value, depth + 1));
             case IInvocationOperation view when IsView(view):
-                return Shares(context, view.Instance ?? view.Arguments.FirstOrDefault()?.Value, depth + 1)
+                return Shares(context, view.Instance, depth + 1)
+                    || view.Arguments.Any(arg => Shares(context, arg.Value, depth + 1))
                     || Nested(view.Type) && ShallowCopy(context, view, depth);
             case IObjectCreationOperation creation when Nested(creation.Type):
                 return creation.Arguments.Any(arg => Nested(arg.Value.Type));
@@ -66,7 +67,11 @@ internal static class SnapshotRules
         }
         return method.ContainingType.ToDisplayString() == "System.Linq.Enumerable"
             && method.Name is "Where" or "Select" or "SelectMany" or "AsEnumerable" or "Skip" or "Take"
-                or "Distinct" or "OrderBy" or "OrderByDescending" or "Reverse" or "Cast" or "OfType";
+                or "Distinct" or "OrderBy" or "OrderByDescending" or "Reverse" or "Cast" or "OfType"
+                or "Append" or "Prepend" or "Concat" or "Union" or "Intersect" or "Except" or "Zip"
+                or "SkipWhile" or "TakeWhile" or "ThenBy" or "ThenByDescending" or "DistinctBy" or "GroupBy"
+                or "UnionBy" or "IntersectBy" or "ExceptBy" or "GroupJoin" or "Join" or "DefaultIfEmpty"
+                or "SkipLast" or "TakeLast" or "Chunk" or "Order" or "OrderDescending";
     }
 
     private static bool SharedElement(SyntaxNodeAnalysisContext context, IOperation value, int depth)
