@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.7.9** Check required inputs before returning values or opening journals.
+
 **v4.7.8** Correlate buffered Codex sign-in completions by login identifier.
 
 **v4.7.7** Validate token accounting across research planning and review.

@@ -75,6 +75,8 @@ public sealed class ModelTurn
     /// <param name="tokens">Reported usage for this review.</param>
     public static ModelTurn FromReview(ResponseId id, string draft, ReviewDecision decision, int? tokens)
     {
+        ArgumentNullException.ThrowIfNull(id);
+        ArgumentNullException.ThrowIfNull(draft);
         ArgumentNullException.ThrowIfNull(decision);
         string answer = decision.Verdict == ReviewVerdict.Correct
             ? decision.Correction ?? throw new ArgumentException("Missing correction.", nameof(decision)) : draft;

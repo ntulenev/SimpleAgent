@@ -16,6 +16,7 @@ public interface IRunJournal
     /// <param name="token">Cancels provider verification.</param>
     ValueTask OpenAsync(AgentTask task, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(task);
         token.ThrowIfCancellationRequested();
         Open(task);
         return ValueTask.CompletedTask;
