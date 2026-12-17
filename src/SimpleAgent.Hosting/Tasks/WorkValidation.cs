@@ -8,24 +8,25 @@ namespace SimpleAgent.Hosting;
 /// <summary>Routes drafts through a local workflow using content-free labels.</summary>
 internal static class WorkValidation
 {
-    internal static async Task<string> RouteAsync(WorkItem item, WorkDraft draft, CancellationToken token)
+    internal static async Task<WorkDecision> RouteAsync(WorkItem item, WorkDraft draft, CancellationToken token)
     {
         Func<string, string> check = _ => Check(item, draft);
-        Func<string, string> decide = reason => reason switch
+        Func<string, WorkDecision> decide = reason => new(reason switch
         {
-            ACCEPT => ACCEPT,
-            INPUT_MISMATCH => REVIEW,
-            _ when WorkReadRepair.CannotRetry(item, reason) => REVIEW,
-            _ when item.PendingDraft is not null || !HasBudget(item) || item.State == WorkState.Pausing => REVIEW,
-            CONFLICT => REPLAN,
-            _ => REPAIR
-        };
+            ACCEPT => WorkAction.Accept,
+            INPUT_MISMATCH => WorkAction.Review,
+            _ when WorkReadRepair.CannotRetry(item, reason) => WorkAction.Review,
+            _ when item.PendingDraft is not null || !HasBudget(item)
+                || item.State == WorkState.Pausing => WorkAction.Review,
+            CONFLICT => WorkAction.Replan,
+            _ => WorkAction.Repair
+        }, reason);
         var verify = check.BindAsExecutor("validate");
         var route = decide.BindAsExecutor("route");
         var graph = new WorkflowBuilder(verify).AddEdge(verify, route).WithOutputFrom(route).Build();
         await using var completed = await InProcessExecution.RunAsync(graph, "start", cancellationToken: token);
         token.ThrowIfCancellationRequested();
-        return completed.OutgoingEvents.OfType<WorkflowOutputEvent>().SingleOrDefault()?.Data as string
+        return completed.OutgoingEvents.OfType<WorkflowOutputEvent>().SingleOrDefault()?.Data as WorkDecision
             ?? throw new InvalidDataException("Task checks did not produce a decision.");
     }
 
@@ -276,8 +277,5 @@ internal static class WorkValidation
     private const string NUMBER = @"[-+]?\d+(?:[.,]\d+)?";
     private const string CONFLICT = "Conflicting sources";
     internal const string ACCEPT = "accept";
-    internal const string REPAIR = "repair";
-    internal const string REPLAN = "replan";
-    internal const string REVIEW = "review";
     private static readonly System.Text.RegularExpressions.Regex _numbers = new(NUMBER);
 }

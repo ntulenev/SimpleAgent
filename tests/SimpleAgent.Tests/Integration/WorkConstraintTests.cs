@@ -10,6 +10,17 @@ namespace SimpleAgent.Tests;
 public sealed class WorkConstraintTests
 {
     [Fact]
+    public void TerminalCompletionWinsOverLateFailureOrPause()
+    {
+        var completed = TaskFor("Report") with { Steps = ["Report"], Results = ["done"], State = WorkState.Completed };
+        foreach (var state in new[] { WorkState.Failed, WorkState.Paused, WorkState.Running })
+        {
+            var late = completed with { State = state, Results = [] };
+            Assert.Same(completed, WorkTransitions.Commit(completed, late, true, null, TimeSpan.Zero));
+        }
+    }
+
+    [Fact]
     public void SavedFormulaPreservesScalarOperandsAndRejectsSourceIds()
     {
         const string json = """{"Operation":0,"Left":"F1.1","Right":"F2.1"}""";
@@ -225,9 +236,14 @@ public sealed class WorkConstraintTests
                 "A2 | licence | expired | Ava\nA3 | licence | valid | Yasmin", "", true)]
         };
         var draft = new WorkDraft("malformed", evidence, string.Empty);
-        Assert.Equal(expected, await WorkValidation.RouteAsync(item, draft, default));
-        Assert.Equal("review", await WorkValidation.RouteAsync(item with { PendingDraft = draft }, draft, default));
-        var issue = WorkReadRepair.Describe(item, evidence, WorkValidation.Check(item, draft));
+        var decision = await WorkValidation.RouteAsync(item, draft, default);
+        Assert.Equal(expected == "repair" ? WorkAction.Repair : WorkAction.Review, decision.Action);
+        Assert.Equal(WorkValidation.Check(item, draft), decision.Reason);
+        var repeated = await WorkValidation.RouteAsync(item with { PendingDraft = draft }, draft, default);
+        Assert.Equal(WorkAction.Review, repeated.Action);
+        var rejected = WorkTransitions.Reject(item, draft, decision);
+        Assert.Equal(decision.Reason, rejected.Error);
+        var issue = rejected.PendingDraft!.Issue;
         Assert.Equal(new WorkRepair("invalid_rows", null, "licence", "valid"), issue);
         var retry = item with { PendingDraft = draft with { Issue = issue } };
         Assert.Null(WorkReadRepair.Issue(retry, "b.txt"));

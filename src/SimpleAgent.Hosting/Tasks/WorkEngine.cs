@@ -68,14 +68,14 @@ internal sealed class WorkEngine : IWorkEngine
             throw new ArgumentException(
                 $"Use up to {MAX_FILES} distinct filenames and a goal of up to 4000 characters.");
         }
-        RequireFileAccess(files.Length, _run.AgentPolicies);
+        WorkTransitions.RequireFileAccess(files.Length, _run.AgentPolicies);
         using var lease = _store.Acquire(name);
         var identity = await ResolveOwnerAsync(token);
         var inputs = await _resources.CaptureAsync(files, token);
         string? skill = null;
         if (setup.Skill is { } directory)
         {
-            RequireFileAccess(1, _run.AgentPolicies);
+            WorkTransitions.RequireFileAccess(1, _run.AgentPolicies);
             skill = await SelectedSkill.ResolveAsync(directory, setup.Preview ?? SelectedSkill.Preview(directory),
                 _provider, token);
         }
@@ -132,65 +132,8 @@ internal sealed class WorkEngine : IWorkEngine
         }
         var identity = await ResolveOwnerAsync(token);
         var item = _store.Change(name, saved =>
-        {
-            if (saved.State == WorkState.WaitingForInput)
-            {
-                throw new InvalidOperationException("Answer the pending question before continuing.");
-            }
-            if (saved.State is WorkState.Completed or WorkState.Cancelled
-                || !replan && retry != (saved.State == WorkState.Failed))
-            {
-                throw new InvalidOperationException("Use retry for a failed task or resume for an unfinished task.");
-            }
-            if (saved.AccountId != identity.AccountId)
-            {
-                throw new InvalidOperationException("Restore the original task account.");
-            }
-            if (!replan && saved.State == WorkState.Failed && !saved.Steps.IsEmpty
-                && saved.Results.Length >= saved.Steps.Length)
-            {
-                throw new InvalidOperationException("All steps are recorded. Review the results before replanning.");
-            }
-            var policy = WorkExecutionPolicy.Capture(_run, saved.Policy);
-            if (_run.UseWorkflow && saved.Route is not null)
-            {
-                throw new InvalidOperationException("Adaptive plans cannot run on a host requiring workflow mode.");
-            }
-            saved = saved with
-            {
-                Limits = saved.Limits.Restrict(_limits),
-                Policy = policy,
-                UseWorkflow = saved.UseWorkflow || _run.UseWorkflow
-            };
-            if (saved.Validate && !WorkValidation.HasBudget(saved))
-            {
-                throw new InvalidOperationException("The saved task has no remaining budget.");
-            }
-            RequireFileAccess(saved.Files.Length, policy.Permissions);
-            if (saved.ConnectorId is not null && policy.Permissions.ExternalMcp == ToolPermission.Deny)
-            {
-                throw new InvalidOperationException("External tools are disabled for this task.");
-            }
-            var state = replan || saved.ReviewPlan || saved.Steps.IsEmpty
-                ? WorkState.Planning : WorkState.Running;
-            return saved with
-            {
-                State = state,
-                ReviewPlan = replan || saved.ReviewPlan,
-                Error = null,
-                Failure = null,
-                Route = replan && saved.Route?.Strategy == WorkStrategy.Single ? null : saved.Route
-            };
-        });
+            WorkTransitions.Restart(saved, identity, _run, _limits, retry, replan));
         return await ExecuteAsync(item, item.ReviewPlan, progress, token);
-    }
-
-    private static void RequireFileAccess(int count, AgentPolicies permissions)
-    {
-        if (count > 0 && permissions.FileRead != ToolPermission.Allow)
-        {
-            throw new InvalidOperationException("Autonomous document tasks require permitted file reads.");
-        }
     }
 
     private async Task<WorkItem> ExecuteAsync(WorkItem item, bool planOnly, Action<WorkItem>? progress,
@@ -360,17 +303,7 @@ internal sealed class WorkEngine : IWorkEngine
                 {
                     continue;
                 }
-                var results = work.Item.Results.Add(result.Answer);
-                var state = results.Length == work.Item.Steps.Length ? WorkState.Completed : WorkState.Running;
-                work.Save(work.Item with
-                {
-                    Results = results,
-                    Evidence = work.Item.Evidence.Add(result.Evidence),
-                    State = state,
-                    PendingDraft = null,
-                    Error = null,
-                    Buffered = work.Item.Buffered.RemoveAll(entry => entry.Evidence.Step == results.Length)
-                }, boundary: true);
+                work.Save(WorkTransitions.Accept(work.Item, result.Answer, result.Evidence), boundary: true);
             }
             return work.Item;
         }
@@ -415,28 +348,12 @@ internal sealed class WorkEngine : IWorkEngine
         var item = work.Item;
         var draft = new WorkDraft(answer, evidence, string.Empty);
         var decision = await WorkValidation.RouteAsync(item, draft, token);
-        if (decision == WorkValidation.ACCEPT)
+        if (decision.Action == WorkAction.Accept)
         {
             return true;
         }
-        string reason = WorkValidation.Check(item, draft);
-        draft = draft with { Reason = reason, Issue = WorkReadRepair.Describe(item, evidence, reason) };
-        bool repair = decision == WorkValidation.REPAIR;
-        bool replan = decision == WorkValidation.REPLAN;
-        if (repair && WorkFallback.Sequential(item, evidence.Step) is { } ordered)
-        {
-            item = ordered;
-        }
-        work.Save(item with
-        {
-            PendingDraft = draft,
-            Error = draft.Reason,
-            Rejections = item.Rejections + 1,
-            Buffered = replan ? [] : item.Buffered.RemoveAll(entry => entry.Evidence.Step == evidence.Step),
-            Repairs = item.Repairs + (repair ? 1 : 0),
-            State = repair ? WorkState.Running : replan ? WorkState.Planning : WorkState.NeedsReview
-        }, boundary: true);
-        if (replan && work.Item.Active)
+        work.Save(WorkTransitions.Reject(item, draft, decision), boundary: true);
+        if (decision.Action == WorkAction.Replan && work.Item.Active)
         {
             using var planner = new PlanningChatClient(_provider, _model);
             var revised = await WorkTelemetry.MeasureAsync("replan",
