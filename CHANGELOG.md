@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.37** SAG014 detects shallow snapshots that still share mutable collection elements with public callers.
+
 **v3.1.36** SAG012 follows required arguments across branches so discards and late checks cannot hide unguarded member reads.
 
 **v3.1.35** Reject invalid saved plans, counters and inconsistent completion states before recovery or execution.

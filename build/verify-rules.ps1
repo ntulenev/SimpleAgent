@@ -922,6 +922,45 @@ internal sealed class Parser
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Shares the stored arrays with callers.</summary>
+internal sealed class Snapshot
+{
+    public IReadOnlyDictionary<string, string[]> Groups =>
+        _groups.ToDictionary(pair => pair.Key, pair => pair.Value);
+
+    public IReadOnlyList<string[]> Rows
+    {
+        get
+        {
+            var copy = _rows.ToArray();
+            return copy;
+        }
+    }
+
+    public IReadOnlyDictionary<string, string[]> Copy => new Dictionary<string, string[]>(_groups);
+
+    private readonly Dictionary<string, string[]> _groups = [];
+    private readonly List<string[]> _rows = [];
+}
+'@
+    Invoke-Probe $false @('SAG014') -Counts @{ SAG014 = 3 }
+    Invoke-Probe $true @()
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Copies each mutable row.</summary>
+internal sealed class Snapshot
+{
+    public IReadOnlyList<string[]> Rows => _rows.Select(row => row.ToArray()).ToArray();
+    public IReadOnlyDictionary<string, string[]> Groups =>
+        _groups.ToDictionary(pair => pair.Key, pair => pair.Value.ToArray());
+
+    private readonly Dictionary<string, string[]> _groups = [];
+    private readonly List<string[]> _rows = [];
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

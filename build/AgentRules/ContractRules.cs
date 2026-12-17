@@ -171,11 +171,7 @@ internal static class ContractRules
         {
             return;
         }
-        var value = node.ExpressionBody?.Expression ?? getter?.ExpressionBody?.Expression
-            ?? (getter?.Body?.Statements.FirstOrDefault() is ReturnStatementSyntax statement
-                ? statement.Expression : null);
-        if (value is not null && context.SemanticModel.GetSymbolInfo(value, context.CancellationToken).Symbol
-            is IFieldSymbol field && Mutable(field.Type))
+        if (SnapshotRules.ExposesStorage(context, node, getter))
         {
             context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.Collection, node.Identifier.GetLocation()));
         }
@@ -190,7 +186,7 @@ internal static class ContractRules
         }
     }
 
-    private static bool Mutable(ITypeSymbol type)
+    internal static bool Mutable(ITypeSymbol type)
     {
         if (type is IArrayTypeSymbol)
         {
