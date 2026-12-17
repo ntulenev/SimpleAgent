@@ -24,6 +24,7 @@ internal static class WorkInvariants
         }
 
         ValidateUsage(item);
+        ValidateBuffer(item);
         if (!item.Steps.IsEmpty)
         {
             WorkItem.ValidateSteps(item.Steps);
@@ -37,6 +38,51 @@ internal static class WorkInvariants
         {
             throw new InvalidDataException("The saved task state does not match the plan.");
         }
+    }
+
+    private static void ValidateBuffer(WorkItem item)
+    {
+        if (item.Buffered.IsEmpty)
+        {
+            return;
+        }
+        int start = item.Results.Length;
+        int end = start + 1;
+        while (end < item.Steps.Length && WorkGraph.Concurrent(item.Steps[end]))
+        {
+            end++;
+        }
+        bool parallel = item.Parallel && start < item.Steps.Length &&
+            (end > start + 1 || start > 0 && WorkGraph.Concurrent(item.Steps[start]));
+        var seen = new HashSet<int>();
+        foreach (var draft in item.Buffered)
+        {
+            int step = draft.Evidence.Step;
+            if (item.ConnectorId is not null || !seen.Add(step) || step <= start || step >= item.Steps.Length
+                || item.Evidence.Any(entry => entry.Step == step)
+                || !(parallel && step <= end && HasReceipt(item, step) || Recovered(item, draft)))
+            {
+                throw new InvalidDataException("A saved result does not belong to the pending task group.");
+            }
+        }
+    }
+
+    private static bool HasReceipt(WorkItem item, int step) =>
+        item.Timeline.Any(row => !row.Planning && row.Step == step && row.Duration.HasValue);
+
+    private static bool Recovered(WorkItem item, WorkDraft draft)
+    {
+        // Adaptive fallback can reuse a finished branch or facts recovered from the direct read.
+        int step = draft.Evidence.Step;
+        return !item.Parallel && item.Validate && item.Route?.Strategy == WorkStrategy.CheckedSequential
+            && step <= item.Files.Length && WorkDocuments.Binding(item, item.Steps[step - 1]) is not null
+            && item.Route.FallbackFrom switch
+            {
+                WorkStrategy.CheckedParallel => HasReceipt(item, step),
+                WorkStrategy.Single => draft.Evidence.RecoveredRows && !draft.Evidence.Facts.IsEmpty
+                    && !draft.Evidence.Sources.IsEmpty && HasReceipt(item, 1),
+                _ => false
+            };
     }
 
     private static void ValidateUsage(WorkItem item)
