@@ -56,6 +56,17 @@ public sealed class ChatCommandTests
     }
 
     [Fact]
+    public async Task InvalidInputCannotOpenAClarificationAsync()
+    {
+        await using var model = new ChatFixture().CreateModel(new DesktopFixture());
+        await Assert.ThrowsAsync<ArgumentNullException>("question", () => model.AskAsync(null!, default));
+        Assert.Throws<ArgumentNullException>("label", () => model.Report(null!, null, "trace"));
+        Assert.Throws<ArgumentNullException>("trace", () => model.Report("label", null, null!));
+        Assert.Empty(model.Transcript.Entries);
+        Assert.False(model.Busy);
+    }
+
+    [Fact]
     public async Task ClarificationResumesTheSameRequestAndKeepsAllMessagesAsync()
     {
         var chat = new ChatFixture { Clarify = true };
