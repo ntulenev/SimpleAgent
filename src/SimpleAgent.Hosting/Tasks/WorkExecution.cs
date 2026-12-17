@@ -131,6 +131,7 @@ internal sealed class WorkExecution : IRunObserver
     /// <inheritdoc/>
     public void ModelFailed(FailedUsage usage)
     {
+        ArgumentNullException.ThrowIfNull(usage);
         lock (_owner)
         {
             RecordUsage(usage.Total, usage.Input, usage.Output, 0, 0, failed: true);

@@ -15,7 +15,11 @@ function Invoke-Probe([bool]$testProject, [string[]]$expected, [hashtable]$Count
     if ($MSBuildPath) {
         $output = & $MSBuildPath $project -restore -nologo -p:Configuration=Release @properties 2>&1
     } else {
-        $output = & dotnet build $project -c Release --nologo @properties 2>&1
+        # Sources and compiler properties vary between probes. The project and package graph stay fixed.
+        if (Test-Path -LiteralPath (Join-Path $probe 'obj/project.assets.json')) {
+            $properties += @('--no-restore', '--no-dependencies')
+        }
+        $output = & dotnet build $project -c Release --nologo -m:1 @properties 2>&1
     }
     $code = $LASTEXITCODE
     $log = $output -join [Environment]::NewLine
@@ -50,7 +54,7 @@ try {
     <AgentCompositionType>$(ProbeCompositionType)</AgentCompositionType>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.Extensions.AI.Abstractions" />
   </ItemGroup>
 </Project>
@@ -409,7 +413,11 @@ internal static class Notes
 {
     /// <summary>Returns the note length.</summary>
     /// <param name="text">The note content.</param>
-    public static int Length(string text) => text.Length;
+    public static int Length(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return text.Length;
+    }
 }
 '@
     Invoke-Probe $false @()
@@ -675,6 +683,187 @@ public sealed record Messages
     private const string USAGE = "usage";
 }
 '@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
+    # A primary constructor must guard the interface it stores. Legacy overloads remain supported.
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Exposes an unchecked dependency.</summary>
+/// <param name="reader">Input source.</param>
+internal sealed class Worker(IReader reader)
+{
+    internal IReader Source => reader;
+
+    /// <summary>Normalizes an input.</summary>
+    /// <param name="value">Input text.</param>
+    public string Normalize(string value) => value.Trim();
+}
+'@
+    Invoke-Probe $false @('SAG012') -Counts @{ SAG012 = 2 }
+    Invoke-Probe $true @()
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Checks dependencies during initialization.</summary>
+/// <param name="reader">Input source.</param>
+internal sealed class Worker(IReader reader)
+{
+    internal IReader Source { get; } = reader ?? throw new ArgumentNullException(nameof(reader));
+
+    /// <summary>Normalizes an optional input.</summary>
+    /// <param name="value">Input text.</param>
+    public string? Normalize(string? value) => value?.Trim();
+}
+'@
+    Invoke-Probe $false @()
+
+    Set-Content -LiteralPath $service -Value @'
+using Microsoft.Extensions.DependencyInjection;
+/// <summary>Registers a reader whose class name differs from the contract.</summary>
+internal sealed class DiskReader : IReader
+{
+    internal static void Register(IServiceCollection services) => services.AddSingleton<IReader, DiskReader>();
+}
+'@
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Requests a concrete registration.</summary>
+internal sealed class Worker
+{
+    internal Worker(DiskReader reader) => ArgumentNullException.ThrowIfNull(reader);
+}
+'@
+    Invoke-Probe $false @('SAG013')
+    Invoke-Probe $true @('SAG013')
+    Set-Content -LiteralPath $service -Value @'
+/// <summary>Models a reader with no DI registration.</summary>
+internal sealed class DiskReader : IReader { }
+'@
+    Invoke-Probe $false @()
+
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+/// <summary>Configures input.</summary>
+internal sealed class Input
+{
+    internal static void Configure(IServiceCollection services) => services.AddOptions<Input>().ValidateOnStart();
+}
+'@
+    Invoke-Probe $false @('SAG004')
+    Set-Content -LiteralPath $service -Value @'
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.DependencyInjection;
+/// <summary>Provides validation from another file.</summary>
+internal sealed class Check : IValidateOptions<Input>
+{
+    /// <inheritdoc />
+    public ValidateOptionsResult Validate(string? name, Input options) => ValidateOptionsResult.Success;
+    internal static void Register(IServiceCollection services) =>
+        services.AddSingleton<IValidateOptions<Input>, Check>();
+}
+'@
+    Invoke-Probe $false @()
+    Set-Content -LiteralPath $service -Value ''
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+/// <summary>Validates data annotations at startup.</summary>
+internal sealed class Input
+{
+    internal static void Configure(IServiceCollection services) =>
+        services.AddOptions<Input>().ValidateDataAnnotations().ValidateOnStart();
+}
+'@
+    Invoke-Probe $false @()
+
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Returns a mutable array inside a read-only collection.</summary>
+internal interface ISnapshot
+{
+    IReadOnlyDictionary<string, string[]> Groups { get; }
+}
+'@
+    Invoke-Probe $false @('SAG014')
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Leaks its mutable backing field.</summary>
+internal sealed class Snapshot
+{
+    public IReadOnlyList<string> Groups => _groups;
+    private readonly List<string> _groups = [];
+}
+'@
+    Invoke-Probe $false @('SAG014')
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Detaches returned arrays from stored values.</summary>
+internal sealed class Snapshot
+{
+    public IReadOnlyDictionary<string, string[]> Groups =>
+        _groups.ToDictionary(pair => pair.Key, pair => pair.Value.ToArray());
+    private readonly Dictionary<string, List<string>> _groups = [];
+}
+'@
+    Invoke-Probe $false @()
+
+    Set-Content -LiteralPath $service -Value @'
+using System.Text.Json;
+namespace SimpleAgent.Tools;
+/// <summary>Checks local arguments.</summary>
+internal static class JsonFields
+{
+    internal static string Required(this JsonElement value, string key) => value.GetProperty(key).ToString();
+}
+'@
+    Set-Content -LiteralPath $source -Value @'
+using System.Text.Json;
+using SimpleAgent.Tools;
+/// <summary>Serializes a payload with unnamed fields.</summary>
+internal sealed class Message
+{
+    internal string Encode(JsonElement input)
+    {
+        var fields = new Dictionary<string, string> { ["input"] = input.Required("query") };
+        fields["kind"] = string.Empty;
+        return JsonSerializer.Serialize(fields);
+    }
+}
+'@
+    Invoke-Probe $false @('SAG015') -Counts @{ SAG015 = 3 }
+    Invoke-Probe $true @()
+    Set-Content -LiteralPath $source -Value @'
+using System.Text.Json;
+using SimpleAgent.Tools;
+/// <summary>Names protocol fields and keeps local map keys independent.</summary>
+internal sealed class Message
+{
+    internal string Encode(JsonElement input)
+    {
+        var map = new Dictionary<string, string> { ["local"] = input.Required(QUERY) };
+        var fields = new Dictionary<string, string> { [QUERY] = map["local"] };
+        return JsonSerializer.Serialize(fields);
+    }
+
+    private const string QUERY = "query";
+}
+'@
+    Invoke-Probe $false @()
+
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Missing interface prefix.</summary>
+internal interface DataSource { }
+'@
+    Invoke-Probe $false @('IDE1006')
+    Invoke-Probe $true @('IDE1006')
+
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Exercises task-returning local functions.</summary>
+internal sealed class Fetcher
+{
+    internal Task RunAsync()
+    {
+        Task Fetch() => Task.CompletedTask;
+        return Fetch();
+    }
+}
+'@
+    Invoke-Probe $false @('SAG011')
+    Invoke-Probe $true @('SAG011')
+    Set-Content -LiteralPath $source -Value ((Get-Content -LiteralPath $source -Raw).Replace('Fetch()', 'FetchAsync()'))
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 

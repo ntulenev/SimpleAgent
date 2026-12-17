@@ -480,6 +480,7 @@ public sealed class ToolExecution
     /// <param name="location">Page or table description, empty for an entire file.</param>
     public ToolExecution WithDocument(string name, string location)
     {
+        ArgumentNullException.ThrowIfNull(location);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         var copy = WithOrigin(location.Length == 0 ? name : $"{name} · {location}");
         copy.DocumentName = name;

@@ -15,6 +15,9 @@ public static class RequestedResult
     /// <param name="records">Verified rows, one per named file in the requested order.</param>
     public static bool Supported(string question, string answer, IReadOnlyList<string> records)
     {
+        ArgumentNullException.ThrowIfNull(answer);
+        ArgumentNullException.ThrowIfNull(records);
+        ArgumentNullException.ThrowIfNull(question);
         var requested = _format.Match(question);
         if (!requested.Success)
         {

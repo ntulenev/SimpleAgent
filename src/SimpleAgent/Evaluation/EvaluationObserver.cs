@@ -18,6 +18,7 @@ internal sealed class EvaluationObserver : IEvaluationObserver
     /// <inheritdoc/>
     public void BeginTask(DatasetRow row)
     {
+        ArgumentNullException.ThrowIfNull(row);
         _arguments = row.ExpectedArguments;
         _sources = row.ExpectedSources;
         _missing = row.ExpectedEvidence?.ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -68,6 +69,7 @@ internal sealed class EvaluationObserver : IEvaluationObserver
     /// <inheritdoc/>
     public void ToolStarted(FunctionCall call)
     {
+        ArgumentNullException.ThrowIfNull(call);
         _calls.Add(new(StartedTurns, call.Name, "local", "started", null));
         if (_arguments is not null)
         {
@@ -118,7 +120,7 @@ internal sealed class EvaluationObserver : IEvaluationObserver
     public int StartedTurns { get; private set; }
     public int CompletedTurns => _usage.Turns;
     public long? Tokens => StartedTurns == CompletedTurns ? _usage.Tokens : null;
-    public IReadOnlyList<ToolAttempt> Calls => _calls;
+    public IReadOnlyList<ToolAttempt> Calls => _calls.ToArray();
 
     private JsonElement[]? _arguments;
     private string[]? _sources;

@@ -10,19 +10,23 @@ internal static class ContractRules
 {
     internal static void Register(CompilationStartAnalysisContext start, bool tests)
     {
-        start.RegisterSyntaxNodeAction(CheckName, SyntaxKind.MethodDeclaration);
+        start.RegisterSyntaxNodeAction(CheckName, SyntaxKind.MethodDeclaration, SyntaxKind.LocalFunctionStatement);
+        RegistrationRules.Register(start, tests);
         start.RegisterSyntaxNodeAction(ctx => CheckParameter(ctx, tests), SyntaxKind.Parameter);
         if (!tests)
         {
             start.RegisterSyntaxNodeAction(CheckKeys, SyntaxKind.CompilationUnit);
+            start.RegisterSyntaxNodeAction(PayloadRules.Check, SyntaxKind.CompilationUnit);
             start.RegisterSyntaxNodeAction(CheckProperty, SyntaxKind.PropertyDeclaration);
         }
     }
 
     private static void CheckName(SyntaxNodeAnalysisContext context)
     {
-        var node = (MethodDeclarationSyntax)context.Node;
-        if (node.Identifier.ValueText.EndsWith("Async", StringComparison.Ordinal)
+        var node = context.Node;
+        var name = node is MethodDeclarationSyntax declaration
+            ? declaration.Identifier : ((LocalFunctionStatementSyntax)node).Identifier;
+        if (name.ValueText.EndsWith("Async", StringComparison.Ordinal)
             || context.SemanticModel.GetDeclaredSymbol(node, context.CancellationToken) is not IMethodSymbol method
             || method.ReturnsVoid || method.IsOverride || !method.ExplicitInterfaceImplementations.IsEmpty
             || method.ReturnType is not INamedTypeSymbol result || !AsyncResult(result)
@@ -40,7 +44,7 @@ internal static class ContractRules
                 return;
             }
         }
-        context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.AsyncName, node.Identifier.GetLocation(),
+        context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.AsyncName, name.GetLocation(),
             method.Name));
     }
 
@@ -55,7 +59,8 @@ internal static class ContractRules
     {
         var node = (ParameterSyntax)context.Node;
         var owner = node.Parent?.Parent;
-        if (owner is not (ConstructorDeclarationSyntax or MethodDeclarationSyntax or RecordDeclarationSyntax)
+        if (owner is not (ConstructorDeclarationSyntax or MethodDeclarationSyntax or RecordDeclarationSyntax
+                or ClassDeclarationSyntax or StructDeclarationSyntax)
             || context.SemanticModel.GetDeclaredSymbol(node, context.CancellationToken) is not IParameterSymbol arg)
         {
             return;
@@ -66,7 +71,19 @@ internal static class ContractRules
         {
             CheckCollection(context, arg.Type, node.Identifier);
         }
-        if (owner is not ConstructorDeclarationSyntax constructor)
+        if (owner is MethodDeclarationSyntax method)
+        {
+            if (!tests && arg.ContainingSymbol.DeclaredAccessibility == Accessibility.Public && arg.Type.IsReferenceType
+                && arg.RefKind == RefKind.None && !arg.IsOptional
+                && arg.NullableAnnotation == NullableAnnotation.NotAnnotated
+                && !DependencyRules.IsLogger(arg.Type) && DereferencedFirst(context, method, arg))
+            {
+                context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.RequiredService, node.GetLocation(),
+                    arg.Name));
+            }
+            return;
+        }
+        if (owner is not (ConstructorDeclarationSyntax or ClassDeclarationSyntax or StructDeclarationSyntax))
         {
             return;
         }
@@ -79,7 +96,7 @@ internal static class ContractRules
             && implementation.AllInterfaces.FirstOrDefault(contract => contract.Name == "I" + implementation.Name)
                 is { } service)
         {
-            if (!Forwarded(constructor, arg, service, context.SemanticModel))
+            if (!Forwarded(owner, arg, service, context.SemanticModel))
             {
                 context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.ConcreteService,
                     node.GetLocation(), service.Name));
@@ -87,16 +104,55 @@ internal static class ContractRules
         }
         if (!tests && arg.Type.TypeKind == TypeKind.Interface && !arg.IsOptional
             && arg.NullableAnnotation != NullableAnnotation.Annotated && !DependencyRules.IsLogger(arg.Type)
-            && !Forwarded(constructor, arg, arg.Type, context.SemanticModel)
-            && !DependencyRules.Guarded(node, arg, context.SemanticModel))
+            && !Forwarded(owner, arg, arg.Type, context.SemanticModel)
+            && !(owner is TypeDeclarationSyntax primary
+                ? GuardedInitializer(primary, arg, context.SemanticModel)
+                : DependencyRules.Guarded(node, arg, context.SemanticModel)))
         {
             context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.RequiredService, node.GetLocation(),
                 arg.Name));
         }
     }
 
-    private static bool Forwarded(ConstructorDeclarationSyntax owner, IParameterSymbol arg, ITypeSymbol contract,
-        SemanticModel model) => owner.Initializer is { } initializer && initializer.ArgumentList.Arguments.Any(a =>
+    private static bool DereferencedFirst(SyntaxNodeAnalysisContext context, MethodDeclarationSyntax method,
+        IParameterSymbol arg)
+    {
+        SyntaxNode? body = (SyntaxNode?)method.Body ?? method.ExpressionBody;
+        var first = body?.DescendantNodes(n => n is not (LocalFunctionStatementSyntax
+                or AnonymousFunctionExpressionSyntax))
+            .OfType<IdentifierNameSyntax>().FirstOrDefault(n => n.Identifier.ValueText == arg.Name
+                && SymbolEqualityComparer.Default.Equals(arg,
+                    context.SemanticModel.GetSymbolInfo(n, context.CancellationToken).Symbol));
+        return first?.Parent is MemberAccessExpressionSyntax access && access.Expression == first
+            && !access.Ancestors().Any(n => n is InvocationExpressionSyntax
+            { Expression: IdentifierNameSyntax { Identifier.ValueText: "nameof" } });
+    }
+
+    private static bool GuardedInitializer(TypeDeclarationSyntax owner, IParameterSymbol arg, SemanticModel model)
+    {
+        foreach (var use in owner.DescendantNodes().OfType<IdentifierNameSyntax>())
+        {
+            if (use.Identifier.ValueText != arg.Name
+                || !SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(use).Symbol, arg))
+            {
+                continue;
+            }
+            if (use.Ancestors().Any(n => n is InvocationExpressionSyntax
+                { Expression: IdentifierNameSyntax { Identifier.ValueText: "nameof" } }))
+            {
+                continue;
+            }
+            return use.Parent is BinaryExpressionSyntax { Right: ThrowExpressionSyntax } guard
+                && guard.IsKind(SyntaxKind.CoalesceExpression) && guard.Left == use
+                && guard.FirstAncestorOrSelf<EqualsValueClauseSyntax>()?.Parent
+                    is PropertyDeclarationSyntax or VariableDeclaratorSyntax { Parent.Parent: FieldDeclarationSyntax };
+        }
+        return false;
+    }
+
+    internal static bool Forwarded(SyntaxNode owner, IParameterSymbol arg, ITypeSymbol contract,
+        SemanticModel model) => owner is ConstructorDeclarationSyntax { Initializer: { } initializer }
+        && initializer.ArgumentList.Arguments.Any(a =>
             model.GetOperation(a) is Microsoft.CodeAnalysis.Operations.IArgumentOperation { Parameter: { } target }
             && (SymbolEqualityComparer.Default.Equals(target.Type, contract)
                 || SymbolEqualityComparer.Default.Equals(target.Type, arg.Type))
@@ -106,26 +162,61 @@ internal static class ContractRules
     private static void CheckProperty(SyntaxNodeAnalysisContext context)
     {
         var node = (PropertyDeclarationSyntax)context.Node;
-        if (node.AccessorList?.Accessors.Any(a => a.IsKind(SyntaxKind.GetAccessorDeclaration)
-            && a.Body is null && a.ExpressionBody is null) == true
-            && context.SemanticModel.GetDeclaredSymbol(node, context.CancellationToken) is IPropertySymbol property
+        if (context.SemanticModel.GetDeclaredSymbol(node, context.CancellationToken) is not IPropertySymbol property)
+        {
+            return;
+        }
+        var getter = node.AccessorList?.Accessors.FirstOrDefault(a => a.IsKind(SyntaxKind.GetAccessorDeclaration));
+        if (getter is { Body: null, ExpressionBody: null }
             && (property.ContainingType.TypeKind == TypeKind.Interface
                 || property.ContainingType is { IsRecord: true, DeclaredAccessibility: Accessibility.Public }
                     && !property.ContainingType.Name.EndsWith("Options", StringComparison.Ordinal)
                     && property.DeclaredAccessibility == Accessibility.Public))
         {
-            CheckCollection(context, property.Type, node.Identifier);
+            // Existing MCP implementations supply arrays. New consumers use ServerTools.
+            if (property.Name != "ConnectedServers"
+                || property.ContainingType.ToDisplayString() != "SimpleAgent.Mcp.IMcpSession")
+            {
+                CheckCollection(context, property.Type, node.Identifier);
+            }
+        }
+        if (property.DeclaredAccessibility != Accessibility.Public
+            || property.ContainingType.Name.EndsWith("Options", StringComparison.Ordinal))
+        {
+            return;
+        }
+        var value = node.ExpressionBody?.Expression ?? getter?.ExpressionBody?.Expression
+            ?? (getter?.Body?.Statements.FirstOrDefault() is ReturnStatementSyntax statement
+                ? statement.Expression : null);
+        if (value is not null && context.SemanticModel.GetSymbolInfo(value, context.CancellationToken).Symbol
+            is IFieldSymbol field && Mutable(field.Type))
+        {
+            context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.Collection, node.Identifier.GetLocation()));
         }
     }
 
     private static void CheckCollection(SyntaxNodeAnalysisContext context, ITypeSymbol type, SyntaxToken token)
     {
-        if (type is IArrayTypeSymbol && token.Parent is not ParameterSyntax { Parent.Parent: MethodDeclarationSyntax }
-            || type.Name is "List" or "Dictionary" or "HashSet" or "IList" or "IDictionary" or "ICollection"
-                && type.ContainingNamespace.ToDisplayString() == COLLECTIONS)
+        if (Mutable(type) && !(type is IArrayTypeSymbol
+            && token.Parent is ParameterSyntax { Parent.Parent: MethodDeclarationSyntax }))
         {
             context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.Collection, token.GetLocation()));
         }
+    }
+
+    private static bool Mutable(ITypeSymbol type)
+    {
+        if (type is IArrayTypeSymbol)
+        {
+            return true;
+        }
+        if (type is not INamedTypeSymbol collection || !collection.IsGenericType
+            || collection.ContainingNamespace.ToDisplayString() is not (COLLECTIONS or "System.Collections.Immutable"))
+        {
+            return false;
+        }
+        return collection.Name is "List" or "Dictionary" or "HashSet" or "IList" or "IDictionary" or "ICollection"
+            || collection.TypeArguments.Any(Mutable);
     }
 
     private static void CheckKeys(SyntaxNodeAnalysisContext context)
@@ -135,20 +226,21 @@ internal static class ContractRules
         {
             if (call.Expression is not MemberAccessExpressionSyntax access
                 || access.Name.Identifier.ValueText is not ("GetProperty" or "TryGetProperty"
-                    or "WriteString" or "WritePropertyName")
+                    or "WriteString" or "WritePropertyName" or "Required")
                 || call.ArgumentList.Arguments.FirstOrDefault()?.Expression is not LiteralExpressionSyntax literal
                 || !literal.IsKind(SyntaxKind.StringLiteralExpression)
                 || context.SemanticModel.GetSymbolInfo(call, context.CancellationToken).Symbol
                     is not IMethodSymbol method
                 || method.ContainingType.ToDisplayString() is not ("System.Text.Json.JsonElement"
-                    or "System.Text.Json.Utf8JsonWriter"))
+                    or "System.Text.Json.Utf8JsonWriter" or "SimpleAgent.Tools.JsonFields"
+                    or "SimpleAgent.OpenAI.JsonFields"))
             {
                 continue;
             }
 
             var owner = call.FirstAncestorOrSelf<TypeDeclarationSyntax>();
             string key = literal.Token.ValueText;
-            if (!seen.Add((owner?.SpanStart ?? 0, method.ContainingType.Name, key)))
+            if (method.Name == "Required" || !seen.Add((owner?.SpanStart ?? 0, method.ContainingType.Name, key)))
             {
                 context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.JsonKey, literal.GetLocation(), key));
             }

@@ -11,6 +11,8 @@ public static class CalculationRequest
     /// <param name="answer">Proposed answer including any subsequent evidence lines.</param>
     public static decimal? RequiredValue(string question, string answer)
     {
+        ArgumentNullException.ThrowIfNull(answer);
+        ArgumentNullException.ThrowIfNull(question);
         if (!_requested.IsMatch(question) || _negative.IsMatch(question))
         {
             return null;

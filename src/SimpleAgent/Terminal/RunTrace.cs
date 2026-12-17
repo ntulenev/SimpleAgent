@@ -121,6 +121,7 @@ internal sealed class RunTrace : IRunTrace
     /// <inheritdoc/>
     public void ToolStarted(FunctionCall call)
     {
+        ArgumentNullException.ThrowIfNull(call);
         string kind = call.Name switch
         {
             ToolNames.ASK_USER => "user input",

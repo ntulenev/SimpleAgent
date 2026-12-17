@@ -21,6 +21,7 @@ internal sealed class GaiaEvaluator(bool? correct, IReadOnlyList<ToolAttempt> ca
         ChatConfiguration? chatConfiguration = null, IEnumerable<EvaluationContext>? additionalContext = null,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(modelResponse);
         cancellationToken.ThrowIfCancellationRequested();
         var names = calls.Select(call => call.Name).ToHashSet(StringComparer.Ordinal);
         double? success = calls.Count == 0 ? null : calls.Count(c => c.Status == "completed") / (double)calls.Count;
