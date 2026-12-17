@@ -12,13 +12,13 @@ using static SimpleAgent.Tests.ResponseFrames;
 namespace SimpleAgent.Tests;
 
 [Trait("Category", "Web")]
-public sealed class InteractivePageTests
+public sealed class InteractivePageTests(ReaderFixture readers) : IClassFixture<ReaderFixture>
 {
     [Fact]
     public async Task InteractiveTimetableRetainsSelectionsAndCountsFailedAttemptsAcrossCallsAsync()
     {
         var site = new InteractiveFixtureSite(Path.Combine(AppContext.BaseDirectory, "interactive-site"));
-        using var reader = new WebDocumentReader(new DownloadDecoder(), site);
+        using var reader = new WebDocumentReader(readers.Downloads, site);
         var url = new Uri("https://north-quay.example.org/departures.html");
         await using var browser = reader.StartSession();
         var overview = await browser.ReadAsync(url, [], "York", default);
@@ -46,7 +46,7 @@ public sealed class InteractivePageTests
     [Fact]
     public async Task InteractiveWorkbookLinkFeedsTheExistingXlsxReaderAsync()
     {
-        using var reader = new WebDocumentReader(new DownloadDecoder(),
+        using var reader = new WebDocumentReader(readers.Downloads,
             new InteractiveFixtureSite(Path.Combine(AppContext.BaseDirectory,
             "interactive-site")));
         await using var browser = reader.StartSession();
@@ -75,7 +75,7 @@ public sealed class InteractivePageTests
                 fetch('https://127.0.0.1/private').catch(()=>{});}</script>
             """;
         var http = new DocumentHandler(_ => Body(Encoding.UTF8.GetBytes(html), "text/html"));
-        using var reader = new WebDocumentReader(new DownloadDecoder(), http);
+        using var reader = new WebDocumentReader(readers.Downloads, http);
         await using var session = reader.StartSession();
         var first = await session.ReadAsync(_pageUrl, [], "Garden", default);
         Assert.DoesNotContain("Garden platform", first.Text);
@@ -101,7 +101,7 @@ public sealed class InteractivePageTests
             response.Headers.TryAddWithoutValidation("Content-Security-Policy", "script-src 'self'");
             return response;
         });
-        using var reader = new WebDocumentReader(new DownloadDecoder(), http);
+        using var reader = new WebDocumentReader(readers.Downloads, http);
         await using var session = reader.StartSession();
         var result = await session.ReadAsync(_pageUrl, [], "Visible", default);
         Assert.Contains("Evidence · Visible", result.Text);
@@ -116,7 +116,7 @@ public sealed class InteractivePageTests
             """[{"kind":"select","label":"Day","value":"Sunday"}],"find":"York"}""";
         var responses = new ScriptedHandler(Complete("a", Call("invalid", ToolNames.INTERACT_WEB_PAGE, "{}"),
             Call("read", ToolNames.INTERACT_WEB_PAGE, args)), Complete("b", Message("22:36")));
-        using var reader = new WebDocumentReader(new DownloadDecoder(),
+        using var reader = new WebDocumentReader(readers.Downloads,
             new InteractiveFixtureSite(Path.Combine(AppContext.BaseDirectory, "interactive-site")));
         using var run = new Session(responses, pages: reader);
         var result = await run.ConsoleSession.RunAsync(SimpleAgent.Hosting.Command.Parse(["ask",
@@ -135,7 +135,7 @@ public sealed class InteractivePageTests
         var responses = new ScriptedHandler(Complete("a", Call("batch", ToolNames.INTERACT_WEB_PAGE, args)),
             Complete("b", Message("Done")));
         var http = new DocumentHandler(_ => throw new InvalidOperationException());
-        using var reader = new WebDocumentReader(new DownloadDecoder(), http);
+        using var reader = new WebDocumentReader(readers.Downloads, http);
         using var session = new Session(responses, pages: reader);
         var command = SimpleAgent.Hosting.Command.Parse(["ask", "Browse"]);
         var result = await session.ConsoleSession.RunAsync(command, default);
@@ -154,7 +154,7 @@ public sealed class InteractivePageTests
     public async Task DisabledOrMalformedInteractionNeverLoadsAPageAsync()
     {
         var http = new DocumentHandler(_ => throw new InvalidOperationException());
-        using var reader = new WebDocumentReader(new DownloadDecoder(), http);
+        using var reader = new WebDocumentReader(readers.Downloads, http);
         await using var session = reader.StartSession();
         await Assert.ThrowsAsync<InvalidDataException>(() => session.ReadAsync(new Uri("http://127.0.0.1"),
             [], "", default));

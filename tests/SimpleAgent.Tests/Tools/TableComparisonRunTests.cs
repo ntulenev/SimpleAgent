@@ -9,12 +9,12 @@ using static SimpleAgent.Tests.ResponseFrames;
 namespace SimpleAgent.Tests;
 
 [Trait("Category", "Tools")]
-public sealed class TableComparisonRunTests
+public sealed class TableComparisonRunTests(ReaderFixture readers) : IClassFixture<ReaderFixture>
 {
     [Fact]
     public async Task ComparesLocalWorkbookAndRemoteCsvOnlyAfterHandleIsAdvertisedAsync()
     {
-        using var reader = new WebDocumentReader(new DownloadDecoder(), new DocumentHandler(_ =>
+        using var reader = new WebDocumentReader(readers.Downloads, new DocumentHandler(_ =>
             Body("Zone,Count\nMoor,200\nRidge,424"u8.ToArray(), "text/csv")));
         var left = new
         {

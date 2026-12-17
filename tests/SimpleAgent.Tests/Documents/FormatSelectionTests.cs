@@ -8,7 +8,7 @@ using Xunit;
 namespace SimpleAgent.Tests;
 
 [Trait("Category", "Documents")]
-public sealed class FormatSelectionTests
+public sealed class FormatSelectionTests(ReaderFixture readers) : IClassFixture<ReaderFixture>
 {
     [Fact]
     public async Task SuppliedHandlersPrecedeBuiltInsWithoutChangingTheStandaloneDispatcherAsync()
@@ -50,7 +50,7 @@ public sealed class FormatSelectionTests
     [Fact]
     public void DownloadLimitsRequireAFileName()
     {
-        var decoder = new DownloadDecoder();
+        var decoder = readers.Downloads;
         Assert.Equal("name", Assert.Throws<ArgumentNullException>(() => decoder.Limit(null!)).ParamName);
         Assert.True(decoder.Limit("valid.pdf") > 0);
     }
@@ -60,5 +60,5 @@ public sealed class FormatSelectionTests
     [InlineData("private.docx")]
     [InlineData("unknown.txt")]
     public void DownloadPolicyRejectsLocalOnlyFormats(string name) =>
-        Assert.Throws<InvalidDataException>(() => new DownloadDecoder().Limit(name));
+        Assert.Throws<InvalidDataException>(() => readers.Downloads.Limit(name));
 }

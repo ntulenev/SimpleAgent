@@ -14,7 +14,7 @@ using static SimpleAgent.Tests.ResponseFrames;
 namespace SimpleAgent.Tests;
 
 [Trait("Category", "Web")]
-public sealed class HistoricalPageTests
+public sealed class HistoricalPageTests(ReaderFixture readers) : IClassFixture<ReaderFixture>
 {
     [Theory]
     [InlineData("20210114235959", "Thu, 14 Jan 2021 23:59:59 GMT")]
@@ -41,7 +41,7 @@ public sealed class HistoricalPageTests
             Assert.Equal($"https://arquivo.pt/noFrame/replay/{stamp}id_/{page}", url.AbsoluteUri);
             return ArchiveReplay("<p>$18<br>Adults</p>", header);
         });
-        using var reader = new WebDocumentReader(new DownloadDecoder(), http);
+        using var reader = new WebDocumentReader(readers.Downloads, http);
         var capture = await reader.ReadArchivedPageAsync(new(page), ArchivePeriod.Parse("2021-01-01", "2021-01-14"),
             "Adults", default);
         Assert.Equal(page, capture.Original.AbsoluteUri);
@@ -65,7 +65,7 @@ public sealed class HistoricalPageTests
         var http = new DocumentHandler(url => url.Host == "arquivo.pt"
             ? new(HttpStatusCode.ServiceUnavailable) : url.AbsolutePath.StartsWith("/cdx/", StringComparison.Ordinal)
                 ? ArchiveIndex(index) : ArchiveReplay("<p>Director: Jo Lee</p>", "Thu, 07 Jan 2021 00:00:00 GMT"));
-        using var reader = new WebDocumentReader(new DownloadDecoder(), http);
+        using var reader = new WebDocumentReader(readers.Downloads, http);
         var capture = await reader.ReadArchivedPageAsync(new(original), ArchivePeriod.Parse("2021-01-01", "2021-01-31"),
             "Director", default);
         Assert.Equal(3, http.Urls.Count);
@@ -83,7 +83,7 @@ public sealed class HistoricalPageTests
             """;
         var http = new DocumentHandler(url => url.Host == "web.archive.org" ? ArchiveIndex("[]")
             : url.AbsolutePath == "/wayback/cdx" ? ArchiveIndex(row) : ArchiveReplay("<p>Adults $99</p>", replayDate));
-        using var reader = new WebDocumentReader(new DownloadDecoder(), http);
+        using var reader = new WebDocumentReader(readers.Downloads, http);
         var failure = await Assert.ThrowsAsync<InvalidDataException>(() => reader.ReadArchivedPageAsync(
             new("https://museum.example/visit"), ArchivePeriod.Parse("2021-01-07", "2021-01-07"), "Adults", default));
         Assert.Contains("did not confirm", failure.Message);
@@ -111,7 +111,7 @@ public sealed class HistoricalPageTests
             """;
         var http = new DocumentHandler(url => url.AbsolutePath == "/wayback/cdx" ? ArchiveIndex(row)
             : ArchiveReplay("<p>April</p><p>Adults $20</p>", "Thu, 07 Jan 2021 00:00:00 GMT"));
-        using var reader = new WebDocumentReader(new DownloadDecoder(), http);
+        using var reader = new WebDocumentReader(readers.Downloads, http);
         var responses = new ScriptedHandler(Complete("a", PageCall("one", "April"), PageCall("two", "April"),
             Call("three", ToolNames.READ_ARCHIVED_PAGE, args), Call("four", ToolNames.READ_ARCHIVED_PAGE, args)),
             Complete("b", Message("Done")));
