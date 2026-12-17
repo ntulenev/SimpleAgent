@@ -2316,6 +2316,40 @@ internal sealed class DetailsViewModel
     Invoke-Probe $false @('SAG020') @{ SAG020 = 1 }
     Invoke-Probe $true @()
 
+    # Track shared read aliases and explicit empty cancellation tokens with SAG021.
+    Set-Content -LiteralPath $source -Value @'
+namespace Example;
+
+/// <summary>Checks an isolated rule boundary.</summary>
+internal sealed class Probe
+{
+    internal Task<string> EmptyAsync(TextReader reader, CancellationToken token) =>
+        reader.ReadToEndAsync(CancellationToken.None).WaitAsync(token);
+
+    internal Task<string> DefaultAsync(TextReader reader, CancellationToken token) =>
+        reader.ReadToEndAsync(default).WaitAsync(token);
+
+    internal Task<string?> SharedAsync(TextReader reader, CancellationToken token)
+    {
+        var read = reader.ReadLineAsync();
+        Observe(read);
+        var alias = read;
+        return alias.WaitAsync(token);
+    }
+
+    internal Task<string?> AloneAsync(TextReader reader, CancellationToken token)
+    {
+        var read = reader.ReadLineAsync();
+        var alias = read;
+        return alias.WaitAsync(token);
+    }
+
+    private static void Observe(Task task) { }
+}
+'@
+    Invoke-Probe $false @('SAG021') @{ SAG021 = 3 }
+    Invoke-Probe $true @('SAG021') @{ SAG021 = 3 }
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>
