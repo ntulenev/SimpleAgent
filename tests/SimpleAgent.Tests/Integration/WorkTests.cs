@@ -18,6 +18,40 @@ namespace SimpleAgent.Tests;
 [Trait("Category", "Integration")]
 public sealed class WorkTests : IDisposable
 {
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task ProgressFailuresCannotUndoCommittedStepsAsync(int count)
+    {
+        var handler = new ScriptedHandler(PLAN, Complete("one", Message("First")), Complete("two", Message("Done")));
+        using var host = Build(handler);
+        await host.StartAsync();
+        var store = host.Services.GetRequiredService<IWorkStore>();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        bool failed = false;
+        var item = await engine.StartAsync("notify", "Report", [], false, false, snapshot =>
+        {
+            if (snapshot.Results.Length == count)
+            {
+                failed = true;
+                throw new IOException("Closed output");
+            }
+        }, default);
+        Assert.True(failed);
+        Assert.Equal(WorkState.Completed, item.State);
+        Assert.Equal(WorkState.Completed, store.Get(item.Name).State);
+        Assert.Equal(2, item.Results.Length);
+        Assert.Equal(3, handler.Requests.Count);
+
+        // A previous release could record Failed after the last result had already been committed.
+        store.Change(item.Name, saved => saved with { State = WorkState.Failed });
+        await Assert.ThrowsAsync<InvalidOperationException>(() => engine.ContinueAsync(item.Name, true, null, default));
+        Assert.Equal(3, handler.Requests.Count);
+        Assert.Equal(2, store.Get(item.Name).Results.Length);
+        await host.StopAsync();
+    }
+
     [Fact]
     public async Task OfflinePlanDescribesLocalToolsWithoutCallingThemAsync()
     {

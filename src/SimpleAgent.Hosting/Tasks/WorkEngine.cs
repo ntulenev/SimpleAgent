@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
 using SimpleAgent.Logic;
@@ -18,10 +19,12 @@ internal sealed class WorkEngine : IWorkEngine
     /// <param name="provider">Shared model connection.</param>
     /// <param name="steps">Isolated worker for sequential and parallel plan steps.</param>
     /// <param name="resources">Verified input documents, memory and connector access.</param>
+    /// <param name="logger">Reports failed notifications without including task data.</param>
     public WorkEngine(IWorkStore store, IOptions<WorkOptions> limits, IOptions<OpenAiOptions> model,
         IOptions<RunOptions> run, IChatClient provider, IWorkStepRunner steps,
-        IWorkResources resources)
+        IWorkResources resources, ILogger<WorkEngine> logger)
     {
+        ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(limits);
         ArgumentNullException.ThrowIfNull(model);
@@ -29,6 +32,7 @@ internal sealed class WorkEngine : IWorkEngine
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(resources);
         ArgumentNullException.ThrowIfNull(steps);
+        _logger = logger;
         _resources = resources;
         _store = store;
         _model = model;
@@ -142,6 +146,11 @@ internal sealed class WorkEngine : IWorkEngine
             {
                 throw new InvalidOperationException("Restore the original task account.");
             }
+            if (!replan && saved.State == WorkState.Failed && !saved.Steps.IsEmpty
+                && saved.Results.Length >= saved.Steps.Length)
+            {
+                throw new InvalidOperationException("All steps are recorded. Review the results before replanning.");
+            }
             var policy = WorkExecutionPolicy.Capture(_run, saved.Policy);
             if (_run.UseWorkflow && saved.Route is not null)
             {
@@ -187,7 +196,27 @@ internal sealed class WorkEngine : IWorkEngine
     private async Task<WorkItem> ExecuteAsync(WorkItem item, bool planOnly, Action<WorkItem>? progress,
         CancellationToken token)
     {
-        var work = new WorkExecution(_store, item, progress);
+        void Notify(WorkItem snapshot)
+        {
+            try
+            {
+                progress?.Invoke(snapshot);
+            }
+            catch (Exception error)
+            {
+                // A notification runs after commit. Even a failed log sink must leave that commit intact.
+                try
+                {
+                    _logger.LogWarning("Task progress notification failed with {Category}", error.GetType().Name);
+                }
+                catch (Exception)
+                {
+                    // The diagnostic sink may share the same closed output stream.
+                }
+            }
+        }
+
+        var work = new WorkExecution(_store, item, progress is null ? null : Notify);
         string phase = WorkFailure.INPUT;
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         try
@@ -451,6 +480,7 @@ internal sealed class WorkEngine : IWorkEngine
 
     private const int MAX_FILES = 8;
     private readonly IWorkResources _resources;
+    private readonly ILogger<WorkEngine> _logger;
     private readonly IWorkStore _store;
     private readonly WorkOptions _limits;
     private readonly IOptions<OpenAiOptions> _model;
