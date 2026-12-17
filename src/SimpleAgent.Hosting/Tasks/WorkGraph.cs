@@ -6,7 +6,7 @@ namespace SimpleAgent.Hosting;
 /// <summary>Executes bounded independent branches before the next ordered dependency barrier.</summary>
 internal static class WorkGraph
 {
-    internal static bool Concurrent(string step) => step.StartsWith(PREFIX, StringComparison.Ordinal);
+    internal static bool Concurrent(string step) => TaskWorkflows.Concurrent(step);
 
     internal static void Validate(WorkItem item, ImmutableArray<string> steps)
     {
@@ -38,19 +38,9 @@ internal static class WorkGraph
         CancellationToken token)
     {
         var item = work.Item;
-        int start = item.Results.Length;
-        int width = Math.Min(item.Limits.MaxParallelism, item.Budget.Requests);
-        if (!item.Parallel || item.ConnectorId is not null || width < MIN_BRANCHES || item.PendingDraft is not null
-            || !item.Buffered.IsEmpty || start + 1 >= item.Steps.Length || !Concurrent(item.Steps[start + 1]))
+        async Task BranchAsync(int number, int share, CancellationToken cancellation)
         {
-            return;
-        }
-        int count = 1 + item.Steps.Skip(start + 1).Take(width - 1).TakeWhile(Concurrent).Count();
-        int remaining = item.Budget.Tools;
-        async Task BranchAsync(int index, CancellationToken cancellation)
-        {
-            int share = remaining / count + (index < remaining % count ? 1 : 0);
-            var child = new WorkExecution(work, start + index + 1, share);
+            var child = new WorkExecution(work, number, share);
             try
             {
                 var result = await WorkTelemetry.MeasureAsync("step", () => run(child, cancellation));
@@ -58,14 +48,14 @@ internal static class WorkGraph
             }
             catch (Exception error)
             {
-                error.Data[typeof(WorkFailure)] = start + index + 1;
+                error.Data[typeof(WorkFailure)] = number;
                 throw;
             }
         }
 
-        await TaskWorkflows.GatherAsync(count, BranchAsync, token);
+        await TaskWorkflows.GatherStepsAsync(item, item.Budget, item.Limits.MaxParallelism,
+            item.PendingDraft is not null || !item.Buffered.IsEmpty, BranchAsync, token);
     }
 
-    private const int MIN_BRANCHES = 2;
-    internal const string PREFIX = "+ ";
+    internal const string PREFIX = TaskWorkflows.PREFIX;
 }

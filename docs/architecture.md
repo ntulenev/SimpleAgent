@@ -289,3 +289,13 @@ Register overrides before AgentHost.Register to replace the host defaults.
 
 The IReviewAgent contract lives in SimpleAgent.Abstractions. SimpleAgent.Logic forwards the original
 type and retains the review orchestration and implementation.
+
+## Saved task boundaries
+
+WorkSnapshot in Models owns the immutable plan, results and usage history. WorkItem keeps the host-specific
+policy, export API and evidence. Logic applies acceptance, rejection and late settlement through TaskTransitions.
+TaskWorkflows selects parallel groups and allocates tool budgets. Hosting validates documents, reads step JSON
+through WorkEnvelopeCodec and persists the resulting changes. The serialized property names remain unchanged.
+
+SealBot's SubscriptionState uses ISubscriptionAccess for account sessions and model selection. Each session
+owns a separate connection. The desktop keeps cancellation and preference handling in the UI.

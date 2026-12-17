@@ -12,6 +12,10 @@ public sealed class ProjectBoundaryTests
     {
         var models = typeof(SimpleAgent.Models.Tasks.SourceId).Assembly;
         Assert.Same(models, typeof(SimpleAgent.Hosting.WorkSource).Assembly);
+        Assert.Same(models, typeof(SimpleAgent.Hosting.WorkSnapshot).Assembly);
+        Assert.Same(typeof(SimpleAgent.Hosting.WorkSnapshot), typeof(SimpleAgent.Hosting.WorkItem).BaseType);
+        Assert.Same(typeof(SimpleAgent.Logic.ResearchRunner).Assembly,
+            typeof(SimpleAgent.Logic.TaskTransitions).Assembly);
         Assert.Same(models, typeof(SimpleAgent.Hosting.WorkBudget).Assembly);
         Assert.Same(models, typeof(SimpleAgent.Hosting.WorkRequest).Assembly);
         var logic = typeof(SimpleAgent.Logic.TaskWorkflows).Assembly;

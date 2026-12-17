@@ -77,16 +77,12 @@ internal static class WorkTransitions
 
     internal static WorkItem Accept(WorkItem item, string answer, WorkEvidence evidence)
     {
-        var results = item.Results.Add(answer);
-        var state = results.Length == item.Steps.Length ? WorkState.Completed : WorkState.Running;
-        return item with
+        var accepted = TaskTransitions.Accept(item, answer);
+        return accepted with
         {
-            Results = results,
             Evidence = item.Evidence.Add(evidence),
-            State = state,
             PendingDraft = null,
-            Error = null,
-            Buffered = item.Buffered.RemoveAll(entry => entry.Evidence.Step == results.Length)
+            Buffered = item.Buffered.RemoveAll(entry => entry.Evidence.Step == accepted.Results.Length)
         };
     }
 
@@ -101,44 +97,13 @@ internal static class WorkTransitions
         {
             item = ordered;
         }
-        return item with
+        return TaskTransitions.Reject(item, decision) with
         {
             PendingDraft = draft,
-            Error = draft.Reason,
-            Rejections = item.Rejections + 1,
-            Buffered = replan ? [] : item.Buffered.RemoveAll(entry => entry.Evidence.Step == evidence.Step),
-            Repairs = item.Repairs + (repair ? 1 : 0),
-            State = repair ? WorkState.Running : replan ? WorkState.Planning : WorkState.NeedsReview
+            Buffered = replan ? [] : item.Buffered.RemoveAll(entry => entry.Evidence.Step == evidence.Step)
         };
     }
 
-    internal static WorkItem Commit(WorkItem saved, WorkItem next, bool boundary, int? settlement, TimeSpan elapsed)
-    {
-        if (saved.State == WorkState.Completed)
-        {
-            return saved;
-        }
-        if (saved.State == WorkState.Cancelled)
-        {
-            // In-flight requests can still report usage. Never accept a step or another reservation here.
-            if (settlement is not { } slot || slot >= saved.Timeline.Length
-                || saved.Timeline[slot].Duration.HasValue
-                || saved.Timeline[slot].Number != next.Timeline[slot].Number)
-            {
-                return saved;
-            }
-            var receipt = next.Timeline[slot];
-            return saved with
-            {
-                Timeline = saved.Timeline.SetItem(slot, receipt),
-                Tokens = receipt.Total is >= 0 ? checked(saved.Tokens + receipt.Total.Value) : saved.Tokens,
-                MissingUsage = saved.MissingUsage || receipt.Total is null or < 0,
-                Tools = checked(saved.Tools + receipt.Tools),
-                Elapsed = elapsed
-            };
-        }
-        var state = saved.State == WorkState.Pausing && next.Active
-            ? boundary ? WorkState.Paused : WorkState.Pausing : next.State;
-        return next with { State = state, Elapsed = elapsed };
-    }
+    internal static WorkItem Commit(WorkItem saved, WorkItem next, bool boundary, int? settlement, TimeSpan elapsed) =>
+        TaskTransitions.Commit(saved, next, boundary, settlement, elapsed);
 }

@@ -6,7 +6,8 @@ namespace SealBot;
 /// <summary>Owns provider selection, account checks, model preferences and subscription limits.</summary>
 internal sealed class SubscriptionState
 {
-    internal SubscriptionState(IChatSession session, ISubscriptionPreferences preferences, Func<CodexChat>? createChat,
+    internal SubscriptionState(IChatSession session, ISubscriptionPreferences preferences,
+        ISubscriptionAccess access,
         Func<bool> closing, Action refresh, Action preferenceError)
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -14,13 +15,14 @@ internal sealed class SubscriptionState
         ArgumentNullException.ThrowIfNull(refresh);
         ArgumentNullException.ThrowIfNull(preferenceError);
         ArgumentNullException.ThrowIfNull(preferences);
+        ArgumentNullException.ThrowIfNull(access);
         _session = session;
         _closing = closing;
         _refresh = refresh;
         _preferenceError = preferenceError;
         _preferences = preferences;
-        _createChat = createChat ?? (() => new CodexChat());
-        _provider = AgentHost.CreateSubscription(_createChat);
+        _access = access;
+        _provider = access.CreateProvider();
     }
 
     internal void Cancel()
@@ -61,7 +63,7 @@ internal sealed class SubscriptionState
                 ChooseProvider = true;
             }
             ChooseNewModel = _preferences.ModelReadFailed;
-            using var probe = _createChat();
+            using var probe = _access.Open();
             await probe.CheckAccountAsync(check.Token);
             SetAccount(probe);
         }
@@ -100,7 +102,7 @@ internal sealed class SubscriptionState
         {
             return null;
         }
-        var provider = AgentHost.CreateSubscription(_createChat, Model?.Id, Effort);
+        var provider = _access.CreateProvider(Model?.Id, Effort);
         if (Account is { } account)
         {
             provider.BindAccount(account);
@@ -119,7 +121,7 @@ internal sealed class SubscriptionState
 
     internal async Task ChangeAccountAsync(Action reset, CancellationToken token)
     {
-        using var client = _createChat();
+        using var client = _access.Open();
         if (Account is null)
         {
             await client.LoginAsync(token);
@@ -136,7 +138,7 @@ internal sealed class SubscriptionState
         ReloadCatalog();
     }
 
-    private void SetAccount(CodexChat client)
+    private void SetAccount(ISubscriptionAccount client)
     {
         Account = client.Account;
         Plan = client.Plan;
@@ -147,7 +149,7 @@ internal sealed class SubscriptionState
     {
         if (Account is null)
         {
-            using var client = _createChat();
+            using var client = _access.Open();
             await client.LoginAsync(token);
             SetAccount(client);
             ReloadCatalog();
@@ -189,7 +191,7 @@ internal sealed class SubscriptionState
         _metadata = timeout;
         try
         {
-            using var client = _createChat();
+            using var client = _access.Open();
             await client.CheckAccountAsync(timeout.Token);
             if (client.Account != Account || _metadata != timeout)
             {
@@ -286,7 +288,7 @@ internal sealed class SubscriptionState
     private readonly Action _refresh;
     private readonly Action _preferenceError;
     private readonly ISubscriptionProvider _provider;
-    private readonly Func<CodexChat> _createChat;
+    private readonly ISubscriptionAccess _access;
     private readonly TaskCompletionSource _restored = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private CancellationTokenSource? _metadata;
     private Task _loading = Task.CompletedTask;
