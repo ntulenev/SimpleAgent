@@ -20,6 +20,7 @@ internal sealed class WorkExecutionPolicy
                 ExternalMcp = Strictest(current.ExternalMcp, prior?.ExternalMcp),
                 MaxToolCalls = Minimum(current.MaxToolCalls, prior?.MaxToolCalls)
             },
+            MaxTurns = Minimum(run.MaxTurns, saved?.MaxTurns),
             MaxTokens = run.MaxTokens is { } tokens && saved?.MaxTokens is { } previous
                 ? Math.Min(tokens, previous) : run.MaxTokens ?? saved?.MaxTokens,
             MaxExternalTools = Minimum(run.MaxExternalTools, saved?.MaxExternalTools)
@@ -31,7 +32,7 @@ internal sealed class WorkExecutionPolicy
         return new RunOptions
         {
             MaxExternalTools = MaxExternalTools,
-            MaxTurns = Math.Min(budget.Requests, maxTurns),
+            MaxTurns = Math.Min(budget.Requests, Math.Min(MaxTurns ?? maxTurns, maxTurns)),
             MaxTokens = budget.Tokens,
             AgentPolicies = new AgentPolicies
             {
@@ -57,6 +58,9 @@ internal sealed class WorkExecutionPolicy
 
     /// <summary>Gets the combined tool permissions.</summary>
     public required AgentPolicies Permissions { get; init; }
+
+    /// <summary>Gets the per-step turn limit, absent on plans created before version 3.1.14.</summary>
+    public int? MaxTurns { get; init; }
 
     /// <summary>Gets the cumulative token ceiling across task steps.</summary>
     public long? MaxTokens { get; init; }

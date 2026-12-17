@@ -23,6 +23,19 @@ public sealed class WorkOptions
     /// <summary>Gets the optional price in USD per million output tokens for this model.</summary>
     public decimal? OutputUsdPerMillion { get; init; }
 
+    internal WorkOptions Restrict(WorkOptions host) => new()
+    {
+        MaxParallelism = Math.Min(MaxParallelism, host.MaxParallelism),
+        MaxRequests = Math.Min(MaxRequests, host.MaxRequests),
+        MaxTokens = Math.Min(MaxTokens, host.MaxTokens),
+        MaxTools = Math.Min(MaxTools, host.MaxTools),
+        MaxMinutes = Math.Min(MaxMinutes, host.MaxMinutes),
+        DailyRequests = host.DailyRequests,
+        MonthlyRequests = host.MonthlyRequests,
+        InputUsdPerMillion = InputUsdPerMillion,
+        OutputUsdPerMillion = OutputUsdPerMillion
+    };
+
     internal decimal? Estimate(long? input, long? output, long? total)
     {
         if (input is not >= 0 || output is not >= 0 || total is not >= 0

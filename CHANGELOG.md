@@ -2,6 +2,9 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.14** applies the tighter saved and current task limits on resume, retry, replan and
+scheduled dispatch. Older plans adopt the host turn limit on their first run after upgrade.
+
 **v3.1.13** isolates CLI notifications from scheduled runs. A closed output stream no longer
 interrupts dispatch or prevents settlement of the worker's request reservation.
 
