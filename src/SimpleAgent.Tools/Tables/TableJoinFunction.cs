@@ -67,7 +67,7 @@ internal static class TableJoinFunction
         DocumentCatalog? catalog)
     {
         var (sheet, range, label) = TableFunctions.ReadSource(input, local, catalog);
-        string key = input.Required("key_column");
+        string key = input.Required(JsonFields.KEY_COLUMN);
         var columns = input.GetProperty(COLUMNS_KEY).EnumerateArray().Select(column =>
             column.GetString() ?? throw new FormatException("Expected a column header."));
         return (new JoinSource(sheet, range, key, columns), $"{label} ({key})");

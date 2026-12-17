@@ -22,7 +22,7 @@ internal static class EntityLookupFunction
         try
         {
             using var json = JsonDocument.Parse(call.Arguments);
-            string entity = json.RootElement.Required("entity");
+            string entity = json.RootElement.Required(JsonFields.ENTITY);
             if (!allowance.TryLookupEntity())
             {
                 return ToolExecution.Failed(call, "The task's entity lookup limit has been reached.");
@@ -31,7 +31,7 @@ internal static class EntityLookupFunction
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
             deadline.CancelAfter(_deadline);
             var args = json.RootElement;
-            string property = args.Required("property");
+            string property = args.Required(JsonFields.PROPERTY);
             if (call.Name == ToolNames.ENTITY_LOOKUP && property == SEARCH)
             {
                 return ToolExecution.FromEntity(call, await reader.SearchAsync(entity, deadline.Token));
@@ -39,7 +39,7 @@ internal static class EntityLookupFunction
 
             var requested = EntityProperty.Parse(property);
             bool path = call.Name == ToolNames.ENTITY_PATH;
-            var via = path ? EntityProperty.Parse(args.Required("via")) : null;
+            var via = path ? EntityProperty.Parse(args.Required(JsonFields.VIA)) : null;
             bool compare = path && args.GetProperty(INCLUDE_ROOT_KEY).GetBoolean();
             EntityId id;
             if (EntityId.LooksLikeIdentifier(entity.Trim()))

@@ -151,7 +151,7 @@ public sealed class WebPageTests
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
         });
         using var reader = new WebDocumentReader(new DownloadDecoder(), http);
-        Task<ToolExecution> Read(AttachmentAllowance budget, string suffix, string find) =>
+        Task<ToolExecution> ReadAsync(AttachmentAllowance budget, string suffix, string find) =>
             WebReadFunction.ExecuteAsync(new FunctionCall(new ToolCallId("read"), ToolNames.READ_WEB_PAGE,
                 JsonSerializer.Serialize(new
                 {
@@ -159,11 +159,11 @@ public sealed class WebPageTests
                     find
                 })), budget, reader, null, default);
         var run = new AttachmentAllowance(true);
-        Assert.Contains("download limit", (await Read(run, "#first", "one")).Error);
-        Assert.Contains("web search", (await Read(run, "#second", "two")).Error);
+        Assert.Contains("download limit", (await ReadAsync(run, "#first", "one")).Error);
+        Assert.Contains("web search", (await ReadAsync(run, "#second", "two")).Error);
         Assert.Single(http.Urls);
-        await Read(run, "?page=2", "two");
-        await Read(new AttachmentAllowance(true), "", "one");
+        await ReadAsync(run, "?page=2", "two");
+        await ReadAsync(new AttachmentAllowance(true), "", "one");
         Assert.Equal(3, http.Urls.Count);
     }
 

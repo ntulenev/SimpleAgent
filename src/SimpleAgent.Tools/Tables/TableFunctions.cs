@@ -17,7 +17,7 @@ internal static class TableFunctions
             return ListSheets(call, file);
         }
 
-        var sheet = FindSheet(file, args.Required("sheet"));
+        var sheet = FindSheet(file, args.Required(JsonFields.SHEET));
         var reference = args.GetProperty(RANGE_KEY).GetString();
         string? document = args.TryGetProperty(DOCUMENT_KEY, out var handle) ? handle.GetString() : null;
         string source = $"{(document is null or "local" ? file.Name : document)}/{sheet.Name}";
@@ -83,8 +83,9 @@ internal static class TableFunctions
         JsonElement args, TableSheet sheet, CellRange range, string source)
     {
         var filters = args.GetProperty(FILTERS_KEY).EnumerateArray().Select(f =>
-            new TableFilter(f.Required("column"), f.Required("op"), f.Required("value"))).ToArray();
-        string operationName = args.Required("operation");
+            new TableFilter(f.Required(JsonFields.COLUMN), f.Required(JsonFields.OP),
+                    f.Required(JsonFields.VALUE))).ToArray();
+        string operationName = args.Required(JsonFields.OPERATION);
         var operation = TableQuery.ParseOperation(operationName);
         string? value = args.GetProperty(VALUE_COLUMN_KEY).GetString();
         string? group = args.GetProperty(GROUP_BY_KEY).GetString();
@@ -94,7 +95,7 @@ internal static class TableFunctions
         string aggregate = $"{operationName} {value}".TrimEnd();
         var checkpoint = group is null ? null : TaskCheckpoint.ForGroups(source,
             $"Highest {aggregate} by {group}" + string.Concat(args.GetProperty(FILTERS_KEY).EnumerateArray().Select(f =>
-                $" · {f.Required("column")} {f.Required("op")} {f.Required("value")}")),
+                $" · {f.Required(JsonFields.COLUMN)} {f.Required(JsonFields.OP)} {f.Required(JsonFields.VALUE)}")),
             valuesByGroup);
         return (matched, data, aggregate, checkpoint);
     }
@@ -188,14 +189,14 @@ internal static class TableFunctions
     internal static (TableSheet Sheet, CellRange Range, string Source) ReadSource(JsonElement input,
         Attachment? local, DocumentCatalog? catalog, bool includeFileName = false)
     {
-        var handle = DocumentHandle.Parse(input.Required("document"));
+        var handle = DocumentHandle.Parse(input.Required(DOCUMENT_KEY));
         var file = handle == DocumentHandle.Local ? local : catalog?.ResolveFile(handle);
         if (file is null || file.Sheets.IsEmpty)
         {
             throw new FormatException($"No spreadsheet is available for '{handle.Value}' in this turn.");
         }
 
-        var sheet = FindSheet(file, input.Required("sheet"));
+        var sheet = FindSheet(file, input.Required(JsonFields.SHEET));
         var range = CellRange.Resolve(input.GetProperty(RANGE_KEY).GetString(), sheet.Rows, sheet.Columns);
         string origin = includeFileName ? $"{handle.Value}/{file.Name}" : handle.Value;
         string source = $"{origin}/{sheet.Name}!{range}";

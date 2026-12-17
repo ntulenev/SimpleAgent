@@ -23,7 +23,7 @@ internal static class WebReadFunction
         try
         {
             using var args = JsonDocument.Parse(call.Arguments);
-            if (!Uri.TryCreate(args.RootElement.Required("url"), UriKind.Absolute, out var address) ||
+            if (!Uri.TryCreate(args.RootElement.Required(JsonFields.URL), UriKind.Absolute, out var address) ||
                 address.Scheme != Uri.UriSchemeHttps)
             {
                 throw new FormatException("Expected an absolute public HTTPS document URL.");
@@ -32,7 +32,7 @@ internal static class WebReadFunction
             var url = new UriBuilder(address) { Fragment = string.Empty }.Uri;
             if (call.Name is ToolNames.READ_WEB_PAGE or ToolNames.READ_ARCHIVED_PAGE)
             {
-                string find = args.RootElement.Required("find");
+                string find = args.RootElement.Required(JsonFields.FIND);
                 if (pages is null)
                 {
                     return ToolExecution.Failed(call, "The page reader is unavailable.");
@@ -52,8 +52,8 @@ internal static class WebReadFunction
 
                 if (call.Name == ToolNames.READ_ARCHIVED_PAGE)
                 {
-                    var period = ArchivePeriod.Parse(args.RootElement.Required("from"),
-                        args.RootElement.Required("to"));
+                    var period = ArchivePeriod.Parse(args.RootElement.Required(JsonFields.FROM),
+                        args.RootElement.Required(JsonFields.TO));
                     var archived = await pages.ReadArchivedPageAsync(url, period, find, token);
                     return ToolExecution.FromArchivedPage(call, archived);
                 }

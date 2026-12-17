@@ -150,7 +150,7 @@ public sealed class SubscriptionTests
                         DirectoryPath = folder.FullName
                     }))), new DesktopFixture(), new SynchronizationContext(), folder.FullName,
                 () => ChatServer(email, thread, output));
-            static async Task Send(ConversationViewModel model)
+            static async Task SendAsync(ConversationViewModel model)
             {
                 model.Draft = "Hello";
                 await model.Send.ExecuteAsync();
@@ -159,7 +159,7 @@ public sealed class SubscriptionTests
             await using (var first = Open("alpha", firstAccount, firstThread))
             {
                 await first.RestoreProviderAsync();
-                await Send(first);
+                await SendAsync(first);
             }
             var codex = new ConversationStore(alpha, true);
             Assert.Equal(CodexChat.BindThread(firstAccount, firstThread), codex.Load()?.Value);
@@ -172,21 +172,21 @@ public sealed class SubscriptionTests
             {
                 await second.RestoreProviderAsync();
                 output.GetStringBuilder().Clear();
-                await Send(second);
+                await SendAsync(second);
                 Assert.Contains("\"method\":\"thread/start\"", output.ToString());
                 Assert.DoesNotContain("thread/resume", output.ToString());
                 Assert.DoesNotContain(firstThread, output.ToString());
                 Assert.Equal(CodexChat.BindThread(secondAccount, secondThread), codex.Load()?.Value);
 
                 output.GetStringBuilder().Clear();
-                await Send(second);
+                await SendAsync(second);
                 Assert.Contains("\"method\":\"thread/resume\"", output.ToString());
                 Assert.Contains(secondThread, output.ToString());
 
                 await second.NewChat.ExecuteAsync();
                 Assert.Null(codex.Load());
                 output.GetStringBuilder().Clear();
-                await Send(second);
+                await SendAsync(second);
                 Assert.Contains("\"method\":\"thread/start\"", output.ToString());
                 Assert.DoesNotContain("thread/resume", output.ToString());
             }

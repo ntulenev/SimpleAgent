@@ -19,7 +19,7 @@ internal static class DataQueryFunction
             var (sheet, range, label) = TableFunctions.ReadSource(source, local, catalog, includeFileName: true);
             return new QuerySource(sheet, range, label);
         });
-        var query = new WorksheetQuery(args.Required("sql"), sources);
+        var query = new WorksheetQuery(args.Required(JsonFields.SQL), sources);
         var result = reader.Execute(query, token);
         string output = TableFunctions.SerializeResult(new
         {
