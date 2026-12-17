@@ -26,6 +26,12 @@ internal static class ResponseUsage
         if (response.ValueKind == JsonValueKind.Object)
         {
             response.TryGetProperty(JsonFields.USAGE, out usage);
+            if (response.EnumerateObject().Count(entry => entry.NameEquals(JsonFields.USAGE)) > 1
+                || usage.ValueKind == JsonValueKind.Object
+                    && usage.EnumerateObject().GroupBy(entry => entry.Name).Any(group => group.Count() > 1))
+            {
+                return new TokenUsage(null, null, INVALID);
+            }
         }
         long? Count(string key)
         {
