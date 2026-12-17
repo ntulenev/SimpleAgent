@@ -1019,6 +1019,47 @@ internal sealed class Parser
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Exposes mutable backing collections.</summary>
+internal sealed class Views
+{
+    public IReadOnlyDictionary<string, string[]> Groups => _groups.ToDictionary(x => x.Key, x =>
+    {
+        var same = x.Value;
+        return same;
+    });
+    public IReadOnlyList<string> Shared => _names.AsReadOnly();
+    public IEnumerable<string> Names => _names.Where(name => name.Length > 0);
+
+    private readonly Dictionary<string, string[]> _groups = [];
+    private readonly List<string> _names = [];
+}
+'@
+    Invoke-Probe $false @('SAG014') -Counts @{ SAG014 = 3 }
+    Invoke-Probe $true @()
+
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Freezes values before returning them.</summary>
+internal sealed class Views
+{
+    public IReadOnlyDictionary<string, string[]> Groups => _groups.ToDictionary(x => x.Key, x =>
+    {
+        var copy = x.Value.ToArray();
+        return copy;
+    });
+    public IEnumerable<string> Names => _names.Where(name => name.Length > 0).ToArray();
+    public IReadOnlyList<string> Shared => _names.ToList().AsReadOnly();
+    public System.Collections.ObjectModel.ReadOnlyObservableCollection<string> Visible => new(_observable);
+
+    private readonly System.Collections.ObjectModel.ObservableCollection<string> _observable = [];
+
+    private readonly Dictionary<string, string[]> _groups = [];
+    private readonly List<string> _names = [];
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>
