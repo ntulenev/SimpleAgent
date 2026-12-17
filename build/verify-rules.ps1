@@ -1682,6 +1682,47 @@ internal static class Reader
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # Regression 21 - Inspect diagnostic code assignments and local values
+    Set-Content -LiteralPath $source -Value @'
+namespace Probe;
+
+/// <summary>Reports a validation error.</summary>
+/// <param name="Code">Stable code.</param>
+internal sealed record PlanIssue(string Code)
+{
+    internal PlanIssue Replace() => this with { Code = "bad_data" };
+
+    internal static PlanIssue From(string input)
+    {
+        string code = "unknown";
+        return new PlanIssue(code);
+    }
+}
+'@
+    Invoke-Probe $false @('SAG019') -Counts @{ SAG019 = 2 }
+    Invoke-Probe $true @()
+    Set-Content -LiteralPath $source -Value @'
+namespace Probe;
+
+/// <summary>Reports a validation error.</summary>
+/// <param name="Code">Stable code.</param>
+internal sealed record PlanIssue(string Code)
+{
+    internal PlanIssue Replace() => this with { Code = BAD_DATA };
+
+    internal static PlanIssue From(string input)
+    {
+        string code = input == "invalid" ? BAD_DATA : UNKNOWN;
+        return new PlanIssue(code);
+    }
+
+    private const string BAD_DATA = "bad_data";
+    private const string UNKNOWN = "unknown";
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

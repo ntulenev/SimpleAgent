@@ -36,7 +36,8 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
                 && bool.TryParse(flag, out bool enabled) && enabled;
             if (!tests)
             {
-                start.RegisterOperationAction(DiagnosticCodeRules.Check, OperationKind.Argument);
+                start.RegisterOperationAction(DiagnosticCodeRules.Check, OperationKind.Argument,
+                    OperationKind.SimpleAssignment);
                 DocumentationRules.Register(start);
                 start.RegisterSyntaxNodeAction(CheckLiteral, SyntaxKind.NumericLiteralExpression,
                     SyntaxKind.CharacterLiteralExpression);
