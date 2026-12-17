@@ -2290,6 +2290,32 @@ internal sealed class Probe
     Invoke-Probe $false @('SAG017') @{ SAG017 = 3 }
     Invoke-Probe $true @('SAG017') @{ SAG017 = 3 }
 
+    # Cover DNS and WebSocket access in model and desktop boundaries.
+    Set-Content -LiteralPath $source -Value @'
+namespace SimpleAgent.Models.Tasks;
+
+/// <summary>Checks an isolated rule boundary.</summary>
+internal sealed class Source
+{
+    internal object Open() => new System.Net.WebSockets.ClientWebSocket();
+    internal Uri Address() => new("https://example.org");
+}
+'@
+    Invoke-Probe $false @('SAG018') @{ SAG018 = 1 }
+    Invoke-Probe $true @('SAG018') @{ SAG018 = 1 }
+    Set-Content -LiteralPath $source -Value @'
+namespace SealBot;
+
+/// <summary>Checks an isolated rule boundary.</summary>
+internal sealed class DetailsViewModel
+{
+    internal object Load() => System.Net.Dns.GetHostAddresses("example.org");
+    internal bool Parse(string address) => System.Net.IPAddress.TryParse(address, out _);
+}
+'@
+    Invoke-Probe $false @('SAG020') @{ SAG020 = 1 }
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

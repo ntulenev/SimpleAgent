@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.14.5** Cover DNS and WebSocket access in model and desktop boundaries.
+
 **v4.14.4** Follow conditional DI factories and check fixture composition across assemblies.
 
 **v4.14.3** Check non-generic and asynchronous collection returns with SAG014.
