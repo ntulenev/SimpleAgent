@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.35** Reject invalid saved plans, counters and inconsistent completion states before recovery or execution.
+
 **v3.1.34** Isolate malformed schedule entries during selection and list their names in the dashboard and CLI.
 
 **v3.1.33** Leave scheduled MCP tasks pending until a worker has the matching task connector configuration.

@@ -9,6 +9,7 @@ internal static class WorkTransitions
     internal static WorkItem Restart(WorkItem saved, ProviderIdentity identity, RunOptions run,
         WorkOptions limits, bool retry, bool replan)
     {
+        WorkInvariants.Validate(saved);
         if (saved.State == WorkState.WaitingForInput)
         {
             throw new InvalidOperationException("Answer the pending question before continuing.");

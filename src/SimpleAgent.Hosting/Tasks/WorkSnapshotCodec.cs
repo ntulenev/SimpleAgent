@@ -11,12 +11,11 @@ internal static class WorkSnapshotCodec
         try
         {
             var item = JsonSerializer.Deserialize<WorkItem>(json);
-            if (item is null || item.Name != name || !MemoryOptions.IsProfileName(name)
-                || item.Limits is null || item.Steps.IsDefault || item.Results.IsDefault
-                || item.Results.Length > item.Steps.Length || !Enum.IsDefined(item.State))
+            if (item is null || item.Name != name)
             {
                 throw new InvalidDataException("Invalid saved task.");
             }
+            WorkInvariants.Validate(item);
             return item;
         }
         catch (Exception error) when (error is JsonException or ArgumentException)

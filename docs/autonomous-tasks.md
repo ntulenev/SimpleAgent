@@ -740,7 +740,7 @@ requiring file reads or MCP when the worker forbids that resource. A worker also
 when its task connector configuration is absent or has a different fingerprint. The due time stays unchanged
 until a compatible worker claims the plan. Other eligible plans can run in the meantime.
 
-If a saved task cannot be decoded, task lists show the other tasks and report the unreadable name.
+If a saved task cannot be decoded or its state contradicts its plan, task lists show the other tasks and report the unreadable name.
 The original row stays in SQLite. Opening or running it fails until the saved data is repaired.
 
 Workers skip damaged schedule rows and continue in priority order. The dashboard and
