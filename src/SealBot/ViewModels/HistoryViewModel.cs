@@ -64,6 +64,8 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
     internal void Detach()
     {
         Active = null;
+        _origin = null;
+        Count = 0;
         Items = [];
         Selected = null;
         Visible = false;
@@ -77,10 +79,28 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
     {
         await _open(chat);
         Active = chat?.Header;
+        Count = chat?.Turns.Length ?? 0;
         Temporary = temporary;
         Visible = false;
         Notify();
     }
+
+    internal Task BranchAsync(int count) => RunAsync(async () =>
+    {
+        if (!Saving || Temporary || (Active ?? _origin?.Source) is not { } source || count < 1 || count > Count)
+        {
+            throw new InvalidOperationException("Reopen a saved chat before branching.");
+        }
+        var owner = Current;
+        var prefix = await Task.Run(() => _archive!.Read(owner, source, count));
+        if (owner == Current)
+        {
+            await StartAsync(prefix, false);
+            Active = null;
+            _origin = new ChatOrigin(source, count);
+            Notify();
+        }
+    });
 
     internal async Task SaveAsync(ChatExchange turn, ProviderIdentity owner)
     {
@@ -91,7 +111,9 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         }
         try
         {
-            Active = await Task.Run(() => _archive.Append(owner, Active, turn));
+            Active = await Task.Run(() => _archive.Append(owner, Active, turn, _origin));
+            _origin = null;
+            Count++;
             if (Visible)
             {
                 await LoadAsync();
@@ -191,6 +213,10 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         var owner = Current;
         var updated = await Task.Run(() => _archive!.Edit(owner, chat, title ?? chat.Title,
             togglePin ? !chat.Pinned : chat.Pinned, toggleArchive ? !chat.Archived : chat.Archived));
+        if (_origin?.Source.Id == updated.Id)
+        {
+            _origin = _origin with { Source = updated };
+        }
         if (Active?.Id == updated.Id)
         {
             Active = updated;
@@ -208,7 +234,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         }
         var owner = Current;
         await Task.Run(() => _archive!.ForgetFiles(owner, chat));
-        if (Active?.Id == chat.Id)
+        if ((Active ?? _origin?.Source)?.Id == chat.Id)
         {
             await StartAsync(null, false);
         }
@@ -225,7 +251,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         }
         var owner = Current;
         await Task.Run(() => _archive!.Delete(owner, chat));
-        if (Active?.Id == chat.Id)
+        if ((Active ?? _origin?.Source)?.Id == chat.Id)
         {
             await StartAsync(null, false);
         }
@@ -270,6 +296,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
     internal event Func<string, bool>? Confirm;
     internal event Func<string?>? ExportPath;
+    internal int Count { get; private set; }
     internal ChatHeader? Active { get; private set; }
     public bool Working { get; private set; }
     public bool Visible { get; private set; }
@@ -299,7 +326,8 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
     public string ListLabel => _archived ? "Recent chats" : "Archived chats";
     public string Heading => _archived ? "Archived" : "Chat history";
     public string Retention => Saving ? "Turn saving off" : "Enable saving";
-    public string Status => !Saving ? "History off" : Temporary ? "Temporary chat" : "Local history";
+    public string Status => !Saving ? "History off" : Temporary ? "Temporary chat"
+        : _origin is null ? "Local history" : "New branch";
     public ChatCommand ChangeSaving { get; }
     public ChatCommand Search { get; }
     public ChatCommand SwitchList { get; }
@@ -312,6 +340,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
     public ChatCommand Rename { get; }
     public ChatCommand Export { get; }
     public ChatCommand Copy { get; }
+    private ChatOrigin? _origin;
     private ChatHeader? _selected;
     private bool _archived;
     private readonly Func<bool, ProviderIdentity?> _owner;

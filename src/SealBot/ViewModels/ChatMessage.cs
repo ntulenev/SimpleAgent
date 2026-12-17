@@ -6,4 +6,7 @@ namespace SealBot;
 /// <param name="Kind">The role and presentation of the message.</param>
 /// <param name="Question">The original prompt for topic-specific cards.</param>
 /// <param name="Connecting">Whether an error belongs to MCP discovery.</param>
-internal sealed record ChatMessage(string Author, string Text, MessageKind Kind, string Question, bool Connecting);
+internal sealed record ChatMessage(string Author, string Text, MessageKind Kind, string Question, bool Connecting)
+{
+    internal int? Position { get; init; }
+}

@@ -50,6 +50,13 @@ internal sealed class MessageBubble : ContentControl
             var copy = CopyButton(copyText);
             DockPanel.SetDock(copy, Dock.Right);
             header.Children.Add(copy);
+            if (item.Position is not null)
+            {
+                var actions = new ContentPresenter { Content = item };
+                actions.SetResourceReference(ContentPresenter.ContentTemplateProperty, ACTIONS_TEMPLATE);
+                DockPanel.SetDock(actions, Dock.Right);
+                header.Children.Add(actions);
+            }
             header.Children.Add(Label(author, "Accent", true));
             block.Children.Add(header);
             block.Children.Add(view);
@@ -133,6 +140,7 @@ internal sealed class MessageBubble : ContentControl
     }
 
     private static readonly Duration _fadeTime = TimeSpan.FromMilliseconds(160);
+    private const string ACTIONS_TEMPLATE = "SavedAnswerActions";
     private const double MESSAGE_FONT_SIZE = 16;
     private const double LABEL_FONT_SIZE = 13;
     private const double MAX_BUBBLE_WIDTH = 570;

@@ -114,6 +114,14 @@ share the list. API key rotation does not change the endpoint's history. Each ex
 Switch providers and open that copy to continue. Only sending a message shares the recent context.
 The destination must be available, including a signed-in account for ChatGPT.
 
+### Branch from a saved answer
+
+Choose **Branch** beside an answer to start an independent conversation up to and including that
+answer. Later messages are excluded. SealBot restores the files and research settings from that point.
+Your first successful follow-up saves the new branch in history. Leaving before sending creates
+no duplicate. Once saved, either conversation can be deleted without removing files used by the other.
+Branching is unavailable in temporary chats and when saving is off.
+
 ### What gets stored
 
 When you send new attachments, choose **Yes** to save copies with the chat or **No** to use them
