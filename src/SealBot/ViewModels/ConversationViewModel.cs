@@ -1,13 +1,12 @@
 using System.ComponentModel;
 using System.IO;
-using Microsoft.Extensions.Options;
 using SimpleAgent.Hosting;
 using SimpleAgent.Models.Runs;
 
 namespace SealBot;
 
 /// <summary>Coordinates one desktop conversation and its commands on the caller's synchronization context.</summary>
-internal sealed partial class ConversationViewModel : INotifyPropertyChanged, IChatFeedback, IAsyncDisposable
+internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedback, IAsyncDisposable
 {
     internal ConversationViewModel(Func<IChatFeedback, IChatSession> createSession, IDesktopActions desktop,
         SynchronizationContext context, string? settingsFolder = null, Func<CodexChat>? createChat = null)
@@ -15,17 +14,14 @@ internal sealed partial class ConversationViewModel : INotifyPropertyChanged, IC
         ArgumentNullException.ThrowIfNull(createSession);
         ArgumentNullException.ThrowIfNull(desktop);
         ArgumentNullException.ThrowIfNull(context);
-        _folder = settingsFolder ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SealBot");
-        _preferencesPath = Path.Combine(_folder, "models.json");
-        _providerFile = Path.Combine(_folder, "provider.txt");
-        _preferences = ModelPreferences.Load(_preferencesPath);
-        _createChat = createChat ?? (() => new CodexChat());
-        _provider = new CodexProvider(Options.Create(new CodexOptions()), _createChat);
         _desktop = desktop;
         _context = context;
         _session = createSession(this);
-        Send = new ChatCommand(_ => SubmitAsync(), () => !_restoring && !ReadOnly && !string.IsNullOrWhiteSpace(Draft));
+        _subscription = new SubscriptionState(_session, settingsFolder, createChat, () => _closing, Refresh,
+            () => Transcript.Message("SealBot",
+                "Could not save your preferences. Changes apply to this session only."));
+        Send = new ChatCommand(_ => SubmitAsync(), () => !_subscription.Restoring
+            && !ReadOnly && !string.IsNullOrWhiteSpace(Draft));
         Stop = new ChatCommand(_ => Cancel(), () => Busy && !_state.Stopping && !_closing);
         NewChat = new ChatCommand(_ => Reset(), () => Idle);
         ManageTasks = new ChatCommand(_ => TasksRequested?.Invoke(), () => !_closing);
@@ -104,10 +100,86 @@ internal sealed partial class ConversationViewModel : INotifyPropertyChanged, IC
         }
         finally
         {
-            _metadata?.Cancel();
-            _metadata = null;
+            _subscription.Cancel();
             await _session.DisposeAsync();
         }
+    }
+
+    internal Task RestoreProviderAsync() => _subscription.RestoreProviderAsync(Idle);
+
+    internal Task<CodexProvider?> TaskProviderAsync() => _subscription.TaskProviderAsync();
+
+    internal void RefreshLimits() => _subscription.RefreshLimits();
+
+    internal void ApplyModels(IReadOnlyList<ChatModel> models) => _subscription.ApplyModels(models);
+
+    internal void ChooseModel(ChatModel model, string? effort = null)
+    {
+        if (Idle)
+        {
+            _subscription.ChooseModel(model, effort);
+        }
+    }
+
+    private void RequestSwitch(bool api)
+    {
+        CloseMenuRequested?.Invoke();
+        if (ApiMode != api && ((!Transcript.HasContent && Files.Count == 0) ||
+            ConfirmSwitch?.Invoke() == true))
+        {
+            SwitchProvider(api);
+        }
+    }
+
+    private async Task RequestAccountAsync()
+    {
+        if (Account is null)
+        {
+            RequestSwitch(false);
+        }
+        else
+        {
+            CloseMenuRequested?.Invoke();
+            if (ConfirmLogout?.Invoke() != true)
+            {
+                return;
+            }
+        }
+        await ChangeAccountAsync();
+    }
+
+    internal bool SwitchProvider(bool api)
+    {
+        if (!Idle || api == ApiMode)
+        {
+            return false;
+        }
+
+        string draft = Draft;
+        if (Transcript.HasContent)
+        {
+            if (!Reset())
+            {
+                return false;
+            }
+        }
+        else
+        {
+            ClearView();
+        }
+        Draft = draft;
+        _subscription.Switch(api);
+        return true;
+    }
+
+    internal Task ChangeAccountAsync()
+    {
+        if (!Idle || (ApiMode && Account is null))
+        {
+            return Task.CompletedTask;
+        }
+
+        return RunAsync(token => _subscription.ChangeAccountAsync(() => Reset(), token));
     }
 
     private void UsePrompt(object? prompt)
@@ -266,7 +338,7 @@ internal sealed partial class ConversationViewModel : INotifyPropertyChanged, IC
             }
             else
             {
-                await PrepareSubscriptionAsync(token);
+                await _subscription.PrepareSubscriptionAsync(token);
             }
             var answer = await Task.Run(() => _session.SendAsync(text, paths, token), token);
             if (ApiMode)
@@ -307,9 +379,7 @@ internal sealed partial class ConversationViewModel : INotifyPropertyChanged, IC
         {
             if (Reset())
             {
-                Account = Plan = null;
-                ConnectionHint = "Check ChatGPT sign-in";
-                ReloadCatalog();
+                _subscription.InvalidateAccount();
             }
             Transcript.Message("SealBot", ex.GetBaseException().Message, MessageKind.Error);
         }
@@ -373,6 +443,30 @@ internal sealed partial class ConversationViewModel : INotifyPropertyChanged, IC
     public event PropertyChangedEventHandler? PropertyChanged;
     internal event Action<bool>? FocusRequested;
     internal event Action? DraftReset;
+    internal event Action? ProvidersRequested;
+    internal event Action? ModelsRequested;
+    internal event Action? EffortsRequested;
+    internal event Action? CloseMenuRequested;
+    internal event Func<bool>? ConfirmSwitch;
+    internal event Func<bool>? ConfirmLogout;
+    public ChatCommand OpenProviders { get; }
+    public ChatCommand OpenModels { get; }
+    public ChatCommand OpenEfforts { get; }
+    public ChatCommand SelectProvider { get; }
+    public ChatCommand ManageAccount { get; }
+    public ChatCommand ReloadLimits { get; }
+    internal bool ApiVerified { get; private set; }
+    public bool ApiMode => _subscription.ApiMode;
+    internal string? Account => _subscription.Account;
+    internal string? Plan => _subscription.Plan;
+    internal string ConnectionHint => _subscription.ConnectionHint;
+    internal string LimitsHint => _subscription.LimitsHint;
+    internal bool Loading => _subscription.Loading;
+    internal IReadOnlyList<ChatLimit> Limits => _subscription.Limits;
+    internal IReadOnlyList<ChatModel> Models => _subscription.Models;
+    internal ChatModel? Model => _subscription.Model;
+    internal string? Effort => _subscription.Effort;
+
     internal event Action<MemoryViewModel>? MemoryRequested;
     internal event Action<LibraryViewModel>? LibraryRequested;
     internal void SetTaskActivity(bool active)
@@ -427,7 +521,7 @@ internal sealed partial class ConversationViewModel : INotifyPropertyChanged, IC
     public bool Dark => _desktop.IsDark;
     public string ThemeAction => Dark ? "Switch to light theme" : "Switch to dark theme";
     public bool Busy => _state.Busy;
-    public bool Idle => !Busy && !_closing && !_restoring;
+    public bool Idle => !Busy && !_closing && !_subscription.Restoring;
     public bool ReadOnly => _closing || (Busy && !_state.Waiting);
     public bool ShowSend => !Busy || _state.Waiting;
     public bool Thinking => Busy && !_state.Connecting && !_state.Waiting && !_state.Stopping;
@@ -473,6 +567,7 @@ internal sealed partial class ConversationViewModel : INotifyPropertyChanged, IC
 
     private readonly ConversationState _state = new();
     private string? _memoryProfile;
+    private readonly SubscriptionState _subscription;
     private readonly IChatSession _session;
     private readonly IDesktopActions _desktop;
     private readonly SynchronizationContext _context;

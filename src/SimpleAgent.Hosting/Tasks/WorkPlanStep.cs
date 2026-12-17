@@ -1,27 +1,22 @@
 using System.Collections.Immutable;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using Microsoft.Extensions.AI;
 using SimpleAgent.Models.Tools;
 
 namespace SimpleAgent.Hosting;
 
 /// <summary>Compiles a structured planner step to the stable editor and checkpoint format.</summary>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record WorkPlanStep
 {
-    internal static ImmutableArray<string> Compile(JsonElement steps, WorkItem item)
+    internal static ImmutableArray<string> Compile(ImmutableArray<WorkPlanStep> steps, WorkItem item)
     {
         var pending = ImmutableArray.CreateBuilder<string>();
         var available = item.Evidence.SelectMany(entry => entry.Facts).Select(fact => fact.Id)
             .ToHashSet(StringComparer.Ordinal);
-        foreach (var (index, value) in steps.EnumerateArray().Index())
+        foreach (var (index, step) in steps.Index())
         {
             int number = item.Results.Length + pending.Count + 1;
-            if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty(KIND, out var kind)
-                && kind.ValueKind == JsonValueKind.String && kind.GetString() == EXPRESSION)
+            if (step.Expression is { } input)
             {
-                if (steps.GetArrayLength() != EXPRESSION_STEPS || number != EXPRESSION_INDEX
+                if (steps.Length != EXPRESSION_STEPS || number != EXPRESSION_INDEX
                     || !item.Results.IsEmpty || item.FixedOperands || item.Files.Length != DOCUMENTS
                     || WorkConstraints.Read(item) is not { Result: WorkResultKind.Integer, Dividend: not null }
                     || WorkFinalizer.Unsupported(item.Goal) || item.Skill is not null || !item.Notes.IsEmpty
@@ -29,12 +24,11 @@ internal sealed record WorkPlanStep
                 {
                     throw WorkPlanIssue.Invalid("formula_position", "Use an expression after two file reads.", number);
                 }
-                var expression = WorkExpression.Read(item, pending.ToImmutable(), value);
+                var expression = WorkExpression.Read(item, pending.ToImmutable(), input);
                 pending.AddRange(expression.Steps());
                 continue;
             }
-            var step = ReadStep(value, number);
-            pending.Add(step.Format(item, number, index + 1 == steps.GetArrayLength(), available));
+            pending.Add(step.Format(item, number, index + 1 == steps.Length, available));
             if (step.Kind == READ)
             {
                 available.UnionWith(WorkFact.References(number));
@@ -71,34 +65,6 @@ internal sealed record WorkPlanStep
             : plan;
     }
 
-    private static WorkPlanStep ReadStep(JsonElement value, int number)
-    {
-        if (value.ValueKind != JsonValueKind.Object)
-        {
-            throw WorkPlanIssue.Invalid("step_shape", "Expected a typed step.", number);
-        }
-        WorkPlanStep step;
-        try
-        {
-            step = value.Deserialize<WorkPlanStep>(_options)!;
-        }
-        catch (JsonException)
-        {
-            throw WorkPlanIssue.Invalid("step_shape", "Invalid typed step fields.", number);
-        }
-        int fields = step.Kind switch
-        {
-            READ or CALCULATE => INPUT_FIELDS,
-            RESEARCH => RESEARCH_FIELDS,
-            _ => ANSWER_FIELDS
-        };
-        if (value.EnumerateObject().Count() != fields)
-        {
-            throw WorkPlanIssue.Invalid("step_shape", "Unexpected step fields.", number);
-        }
-        return step;
-    }
-
     private string Format(WorkItem item, int number, bool last, HashSet<string> available)
     {
         if (last != (Kind == ANSWER))
@@ -107,7 +73,7 @@ internal sealed record WorkPlanStep
         }
         if (Kind == CALCULATE)
         {
-            if (!item.Validate || Operation is null || !_operations.Contains(Operation)
+            if (!item.Validate || Operation is null || !Operations.Contains(Operation)
                 || Instruction is not null || File is not null || Parallel is not null)
             {
                 throw WorkPlanIssue.Invalid("formula_operation", "Use a supported checked operation.", number);
@@ -143,7 +109,7 @@ internal sealed record WorkPlanStep
 
     private static void ValidateOperand(string? id, HashSet<string> available, int number, string code)
     {
-        if (id is null || !_operands.Contains(id))
+        if (id is null || !Operands.Contains(id))
         {
             throw WorkPlanIssue.Invalid(code, "Expected a fact ID such as F1.1.", number);
         }
@@ -153,65 +119,7 @@ internal sealed record WorkPlanStep
         }
     }
 
-    private static object Variant(string kind, object fields)
-    {
-        var properties = new Dictionary<string, object> { [KIND] = new { type = "string", @enum = new[] { kind } } };
-        foreach (var field in JsonSerializer.SerializeToElement(fields).EnumerateObject())
-        {
-            properties.Add(field.Name, field.Value);
-        }
-        return new { type = "object", properties, required = properties.Keys.ToArray(), additionalProperties = false };
-    }
-
-    private static ChatResponseFormat CreateSchema(string[]? names = null)
-    {
-        var text = new { type = "string" };
-        var flag = new { type = "boolean" };
-        var operand = new { type = "string", @enum = _operands };
-        var operation = new { type = "string", @enum = _operations };
-        object[] variants =
-        [
-            Variant(READ, new { file = text, instruction = text, parallel = flag }),
-            Variant(RESEARCH, new { instruction = text, parallel = flag }),
-            Variant(CALCULATE, new { operation, left = operand, right = operand }),
-            Variant(ANSWER, new { instruction = text })
-        ];
-        if (names is not null)
-        {
-            var field = new { type = "string", @enum = names };
-            var left = new
-            {
-                type = "object",
-                additionalProperties = false,
-                required = new[] { "operation", "left", "right" },
-                properties = new
-                {
-                    operation = new { type = "string", @enum = new[] { "add", "subtract" } },
-                    left = field,
-                    right = field
-                }
-            };
-            variants = [.. variants, Variant(EXPRESSION, new
-            {
-                operation = new { type = "string", @enum = new[] { "divide" } }, left, right = field
-            })];
-        }
-        return ChatResponseFormat.ForJsonSchema(JsonSerializer.SerializeToElement(new
-        {
-            type = "object",
-            additionalProperties = false,
-            required = new[] { "steps" },
-            properties = new { steps = new { type = "array", items = new { anyOf = variants } } }
-        }), "research_steps");
-    }
-
-    internal static ChatResponseFormat SchemaFor(WorkItem item) =>
-        item.Files.Length == DOCUMENTS && item.Results.IsEmpty && !item.FixedOperands && item.Skill is null
-        && item.Notes.IsEmpty && item.Replies.IsEmpty && item.KnowledgeCount == 0
-            && !WorkFinalizer.Unsupported(item.Goal)
-        && WorkConstraints.Read(item) is { Result: WorkResultKind.Integer, Dividend: not null }
-            ? CreateSchema([.. WorkDocuments.Names(item)]) : Schema;
-
+    internal WorkExpressionInput? Expression { get; init; }
     public required string Kind { get; init; }
     public string? File { get; init; }
     public string? Instruction { get; init; }
@@ -220,31 +128,20 @@ internal sealed record WorkPlanStep
     public string? Left { get; init; }
     public string? Right { get; init; }
 
-    private const string EXPRESSION = "expression";
-    private const int DOCUMENTS = 2;
+    internal const string EXPRESSION = "expression";
+    internal const int DOCUMENTS = 2;
     private const int EXPRESSION_INDEX = 3;
     private const int EXPRESSION_STEPS = 4;
     private const int FINAL_PAIR = 2;
     private const int MIN_COMPARISON_STEPS = DOCUMENTS + FINAL_PAIR;
-    private const int INPUT_FIELDS = 4;
-    private const int RESEARCH_FIELDS = 3;
-    private const int ANSWER_FIELDS = 2;
     private const int CALCULATION_AND_ANSWER = 2;
-    private const string KIND = "kind";
-    private const string READ = "read";
-    private const string RESEARCH = "research";
-    private const string CALCULATE = "calculate";
-    private const string ANSWER = "answer";
-    private static readonly JsonSerializerOptions _options = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        AllowDuplicateProperties = false,
-        AllowTrailingCommas = true
-    };
+    internal const string READ = "read";
+    internal const string RESEARCH = "research";
+    internal const string CALCULATE = "calculate";
+    internal const string ANSWER = "answer";
     private static readonly string[] _comparisonStarts = ["Compare ", "Match ", "Сравни ", "Сопоставь "];
-    private static readonly string[] _operations =
+    internal static readonly ImmutableArray<string> Operations =
         [.. Enum.GetNames<ArithmeticOperation>().Select(name => name.ToLowerInvariant())];
-    private static readonly string[] _operands =
+    internal static readonly ImmutableArray<string> Operands =
         [.. Enumerable.Range(1, WorkItem.MAX_STEPS - CALCULATION_AND_ANSWER).SelectMany(WorkFact.References)];
-    internal static readonly ChatResponseFormat Schema = CreateSchema();
 }

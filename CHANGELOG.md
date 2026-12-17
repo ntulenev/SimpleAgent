@@ -2,6 +2,9 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.17** separates plan decoding from validation, isolates task resources and gives SealBot
+a dedicated subscription controller. Saved plans and provider preference formats are unchanged.
+
 **v3.1.16** keeps saved library selections immutable, protects task inputs against caller mutation
 and shares read-only document lists across steps. Existing library JSON remains readable.
 

@@ -703,6 +703,10 @@ through the host factory and selects the inputs for each branch. `WorkPromptBuil
 step instructions and committed evidence. `WorkExecutionPolicy` combines host and saved restrictions,
 and `WorkBudget` derives the remaining allowance from the latest persisted usage.
 
+`WorkPlanCodec` decodes the wire format into typed steps. `WorkPlanStep` validates the resulting
+instructions and binds expressions to approved reads. `IWorkResources` isolates file verification,
+profile lookups and MCP sessions from execution. The stored editor and checkpoint formats are unchanged.
+
 ## Schedule worker
 
 The CLI hosts a separate .NET BackgroundService that can run with SealBot closed. Create a paused
