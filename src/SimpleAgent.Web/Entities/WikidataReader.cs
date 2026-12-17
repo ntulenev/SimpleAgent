@@ -38,7 +38,7 @@ internal sealed class WikidataReader : IEntityReader, IDisposable
         int limit = EntityLookupResult.MAX_CANDIDATES;
         var labels = await GetAsync($"action=wbsearchentities&language=en&limit={limit}&search={term}", token);
         var ranked = await SearchDescriptionsAsync(term, token);
-        var exact = labels.GetProperty("search").EnumerateArray().Select(hit => IdOf(hit, "id")).ToArray();
+        var exact = labels.GetProperty(SEARCH_KEY).EnumerateArray().Select(hit => IdOf(hit, "id")).ToArray();
         if (exact.Length == 0 && ranked.Length == 0)
         {
             // Models sometimes append the relation they intend to follow to the entity name.
@@ -70,14 +70,14 @@ internal sealed class WikidataReader : IEntityReader, IDisposable
         var response = await GetAsync($"action=wbgetclaims&entity={id.Value}&property={property.Code}", token);
         var links = new List<(EntityId Id, string? Year)>();
         int total = 0;
-        var claims = response.GetProperty("claims");
+        var claims = response.GetProperty(CLAIMS_KEY);
         if (claims.ValueKind == JsonValueKind.Object && claims.TryGetProperty(property.Code, out var statements))
         {
             foreach (var claim in statements.EnumerateArray())
             {
-                if (claim.GetProperty("rank").GetString() == "deprecated" ||
-                    !claim.GetProperty("mainsnak").TryGetProperty("datavalue", out var data) ||
-                    data.GetProperty("type").GetString() != "wikibase-entityid")
+                if (claim.GetProperty(RANK_KEY).GetString() == "deprecated" ||
+                    !claim.GetProperty(MAINSNAK_KEY).TryGetProperty(DATAVALUE_KEY, out var data) ||
+                    data.GetProperty(TYPE_KEY).GetString() != "wikibase-entityid")
                 {
                     continue;
                 }
@@ -85,7 +85,7 @@ internal sealed class WikidataReader : IEntityReader, IDisposable
                 total++;
                 if (links.Count < EntityLookupResult.MAX_RELATIONS)
                 {
-                    links.Add((IdOf(data.GetProperty("value"), "id"), StatementYears(claim)));
+                    links.Add((IdOf(data.GetProperty(VALUE_KEY), "id"), StatementYears(claim)));
                 }
             }
         }
@@ -100,7 +100,7 @@ internal sealed class WikidataReader : IEntityReader, IDisposable
         int limit = EntityLookupResult.MAX_CANDIDATES;
         var full = await GetAsync($"action=query&list=search&srnamespace=0&srlimit={limit}&srprop=&srsearch=" +
             escapedTerm, token);
-        return full.GetProperty("query").GetProperty("search").EnumerateArray().Select(hit => IdOf(hit, "title"))
+        return full.GetProperty(QUERY_KEY).GetProperty(SEARCH_KEY).EnumerateArray().Select(hit => IdOf(hit, "title"))
             .ToArray();
     }
 
@@ -112,9 +112,9 @@ internal sealed class WikidataReader : IEntityReader, IDisposable
         var json = await GetAsync($"action=wbgetentities&ids={joined}&props={fields}" +
             "&languages=en|mul&languagefallback=1", token);
         Dictionary<EntityId, EntityItem> items = [];
-        foreach (var entity in json.GetProperty("entities").EnumerateObject())
+        foreach (var entity in json.GetProperty(ENTITIES_KEY).EnumerateObject())
         {
-            if (entity.Value.TryGetProperty("missing", out _))
+            if (entity.Value.TryGetProperty(MISSING_KEY, out _))
             {
                 throw new FormatException($"Wikidata item {entity.Name} was not found.");
             }
@@ -132,9 +132,9 @@ internal sealed class WikidataReader : IEntityReader, IDisposable
         token.ThrowIfCancellationRequested();
         byte[] bytes = await _http.GetByteArrayAsync($"?format=json&maxlag=5&{parameters}", token);
         using var document = JsonDocument.Parse(bytes);
-        if (document.RootElement.TryGetProperty("error", out var error))
+        if (document.RootElement.TryGetProperty(ERROR_KEY, out var error))
         {
-            throw new InvalidDataException($"Wikidata returned {error.GetProperty("code").GetString()}.");
+            throw new InvalidDataException($"Wikidata returned {error.GetProperty(CODE_KEY).GetString()}.");
         }
 
         return document.RootElement.Clone();
@@ -144,16 +144,16 @@ internal sealed class WikidataReader : IEntityReader, IDisposable
         new(value.GetProperty(key).GetString() ?? throw new InvalidDataException("Wikidata item ID is missing."));
 
     private static string? EnglishTitle(JsonElement item) =>
-        item.TryGetProperty("sitelinks", out var links) && links.ValueKind == JsonValueKind.Object &&
-        links.TryGetProperty("enwiki", out var article) ? article.GetProperty("title").GetString() : null;
+        item.TryGetProperty(SITELINKS_KEY, out var links) && links.ValueKind == JsonValueKind.Object &&
+        links.TryGetProperty(ENWIKI_KEY, out var article) ? article.GetProperty(TITLE_KEY).GetString() : null;
 
     private static string? English(JsonElement value, string key) =>
         value.TryGetProperty(key, out var entries) && entries.ValueKind == JsonValueKind.Object &&
-        entries.TryGetProperty("en", out var item) ? item.GetProperty("value").GetString() : null;
+        entries.TryGetProperty(EN_KEY, out var item) ? item.GetProperty(VALUE_KEY).GetString() : null;
 
     private static string? StatementYears(JsonElement claim)
     {
-        if (!claim.TryGetProperty("qualifiers", out var qualifiers) ||
+        if (!claim.TryGetProperty(QUALIFIERS_KEY, out var qualifiers) ||
             !qualifiers.TryGetProperty(POINT_IN_TIME, out var dates))
         {
             return null;
@@ -162,14 +162,14 @@ internal sealed class WikidataReader : IEntityReader, IDisposable
         List<string> years = [];
         foreach (var date in dates.EnumerateArray())
         {
-            if (!date.TryGetProperty("datavalue", out var data))
+            if (!date.TryGetProperty(DATAVALUE_KEY, out var data))
             {
                 continue;
             }
 
-            var value = data.GetProperty("value");
-            if (value.GetProperty("precision").GetInt32() >= YEAR_PRECISION &&
-                value.GetProperty("time").GetString() is { Length: > 1 } stamp)
+            var value = data.GetProperty(VALUE_KEY);
+            if (value.GetProperty(PRECISION_KEY).GetInt32() >= YEAR_PRECISION &&
+                value.GetProperty(TIME_KEY).GetString() is { Length: > 1 } stamp)
             {
                 int end = stamp.IndexOf(DATE_SEPARATOR, 1);
                 if (end > 1)
@@ -196,4 +196,24 @@ internal sealed class WikidataReader : IEntityReader, IDisposable
     private const int MAX_RESPONSE_BYTES = 512 * 1024;
     private static readonly Uri _endpoint = new("https://www.wikidata.org/w/api.php");
     private readonly HttpClient _http;
+
+    private const string CLAIMS_KEY = "claims";
+    private const string CODE_KEY = "code";
+    private const string DATAVALUE_KEY = "datavalue";
+    private const string ENTITIES_KEY = "entities";
+    private const string ENWIKI_KEY = "enwiki";
+    private const string EN_KEY = "en";
+    private const string ERROR_KEY = "error";
+    private const string MAINSNAK_KEY = "mainsnak";
+    private const string MISSING_KEY = "missing";
+    private const string PRECISION_KEY = "precision";
+    private const string QUALIFIERS_KEY = "qualifiers";
+    private const string QUERY_KEY = "query";
+    private const string RANK_KEY = "rank";
+    private const string SEARCH_KEY = "search";
+    private const string SITELINKS_KEY = "sitelinks";
+    private const string TIME_KEY = "time";
+    private const string TITLE_KEY = "title";
+    private const string TYPE_KEY = "type";
+    private const string VALUE_KEY = "value";
 }

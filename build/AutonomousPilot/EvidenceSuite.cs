@@ -2,7 +2,7 @@ using SimpleAgent.Models.Tools;
 
 namespace AutonomousPilot;
 
-/// <summary>Fresh paired cases for measuring the three strategies underlying adaptive routing.</summary>
+/// <summary>Checks evidence from two files for each answer, including registrations and collections.</summary>
 internal static class EvidenceSuite
 {
     internal static readonly Case[] Cases =

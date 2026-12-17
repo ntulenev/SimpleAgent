@@ -6,7 +6,7 @@ namespace SealBot.Tests;
 public sealed class TradeoffsCardTests
 {
     [Fact]
-    public Task LocalizesBothColumnsAndCopiesDifferentListLengths() => AnswerViewTests.OnDesktop(() =>
+    public Task LocalizesBothColumnsAndCopiesDifferentListLengthsAsync() => AnswerViewTests.OnDesktopAsync(() =>
     {
         AnswerView.Create("""
             ```tradeoffs

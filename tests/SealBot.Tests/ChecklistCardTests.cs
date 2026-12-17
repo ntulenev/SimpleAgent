@@ -8,7 +8,7 @@ namespace SealBot.Tests;
 public sealed class ChecklistCardTests
 {
     [Fact]
-    public Task CheckingTasksChangesProgressAndCopiedText() => AnswerViewTests.OnDesktop(() =>
+    public Task CheckingTasksChangesProgressAndCopiedTextAsync() => AnswerViewTests.OnDesktopAsync(() =>
     {
         var view = AnswerView.Create("""
             ```checklist
@@ -33,7 +33,7 @@ public sealed class ChecklistCardTests
     });
 
     [Fact]
-    public Task CopyUsesRestoredChecklistValuesInSourceOrder() => AnswerViewTests.OnDesktop(() =>
+    public Task CopyUsesRestoredChecklistValuesInSourceOrderAsync() => AnswerViewTests.OnDesktopAsync(() =>
     {
         const string answer = """
             ```checklist

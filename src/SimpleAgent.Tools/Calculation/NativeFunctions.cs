@@ -21,7 +21,7 @@ public static class NativeFunctions
     {
         var function = Get(input.Call.Name);
         var arguments = new AIFunctionArguments();
-        foreach (var parameter in function.JsonSchema.GetProperty("properties").EnumerateObject())
+        foreach (var parameter in function.JsonSchema.GetProperty(PROPERTIES_KEY).EnumerateObject())
         {
             var value = input.Arguments.GetProperty(parameter.Name);
             if (value.ValueKind == JsonValueKind.Null)
@@ -87,4 +87,6 @@ public static class NativeFunctions
     private static readonly AIFunction _convert = Create(ConvertUnits, ToolNames.UNIT_CONVERT,
         "Convert a measurement between compatible units before comparing quantities. Temperatures are " +
         "absolute, oz is mass, US gal is liquid, and d is a fixed 24 hours. Supply canonical symbols.");
+
+    private const string PROPERTIES_KEY = "properties";
 }

@@ -6,7 +6,7 @@ namespace SealBot.Tests;
 public sealed class NumericCardTests
 {
     [Fact]
-    public Task DisplaysLocalizedConversionAndWorking() => AnswerViewTests.OnDesktop(() =>
+    public Task DisplaysLocalizedConversionAndWorkingAsync() => AnswerViewTests.OnDesktopAsync(() =>
     {
         var card = Assert.IsType<NumericCard>(AnswerWidget.Parse("result",
             """{"label":"72 °F","value":"22,2 °C","details":"(72 − 32) × 5/9"}"""));
@@ -18,7 +18,7 @@ public sealed class NumericCardTests
     [InlineData(0, 0, 0)]
     [InlineData(1, 4, 0.25)]
     [InlineData(42, 42, 1)]
-    public Task BarsShareOneScale(int first, int second, double expected) => AnswerViewTests.OnDesktop(() =>
+    public Task BarsShareOneScaleAsync(int first, int second, double expected) => AnswerViewTests.OnDesktopAsync(() =>
     {
         var card = Assert.IsType<NumericCard>(AnswerWidget.Parse("bars", $$$"""
             {"title":"Orders","items":[{"label":"A","value":{{{first}}}},{"label":"B","value":{{{second}}}}]}

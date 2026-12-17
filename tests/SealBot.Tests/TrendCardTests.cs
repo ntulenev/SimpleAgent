@@ -7,7 +7,7 @@ namespace SealBot.Tests;
 public sealed class TrendCardTests
 {
     [Fact]
-    public Task ResizesAndKeepsSignedValuesAlignedWithTheirLabels() => AnswerViewTests.OnDesktop(() =>
+    public Task ResizesAndKeepsSignedValuesAlignedWithTheirLabelsAsync() => AnswerViewTests.OnDesktopAsync(() =>
     {
         var card = Assert.IsType<TrendCard>(AnswerWidget.Parse("trend", """
             {"title":"°C","items":[{"label":"Mon","value":-3},{"label":"Tue","value":0},{"label":"Wed","value":3}]}

@@ -8,7 +8,7 @@ namespace SealBot.Tests;
 public sealed class SportsCardTests
 {
     [Fact]
-    public Task RendersMatchAndCopiesScoreFactsAndSourceAsync() => AnswerViewTests.OnDesktop(() =>
+    public Task RendersMatchAndCopiesScoreFactsAndSourceAsync() => AnswerViewTests.OnDesktopAsync(() =>
     {
         var view = AnswerView.Create("""
             ```sports
@@ -34,7 +34,7 @@ public sealed class SportsCardTests
     });
 
     [Fact]
-    public Task ShowsRulesWithoutInventingAResultAsync() => AnswerViewTests.OnDesktop(() =>
+    public Task ShowsRulesWithoutInventingAResultAsync() => AnswerViewTests.OnDesktopAsync(() =>
     {
         var card = Assert.IsType<SportsCard>(AnswerWidget.Parse("sports",
             """{"sport":"Tennis","title":"Scoring","summary":"Love means zero points."}"""));
@@ -45,7 +45,8 @@ public sealed class SportsCardTests
     [Theory]
     [InlineData(480, true)]
     [InlineData(481, false)]
-    public Task AllowsLongerExplanationsThanLabelsAsync(int length, bool expected) => AnswerViewTests.OnDesktop(() =>
+    public Task AllowsLongerExplanationsThanLabelsAsync(int length, bool expected) =>
+        AnswerViewTests.OnDesktopAsync(() =>
     {
         var brief = new SportsBrief("Football", "Offside", new string('a', length), null, null);
         Assert.Equal(expected, brief.IsValid);
@@ -58,7 +59,7 @@ public sealed class SportsCardTests
     [InlineData("""{"sport":"Running","title":"Race","summary":"Final","facts":[null]}""")]
     [InlineData("""{"sport":"Running","title":"Race","summary":"Final","facts":[{"label":"Time","value":""}]}""")]
     [InlineData("""{"sport":"Running","title":"Race","summary":"Final","url":"https://example.org"}""")]
-    public Task KeepsInvalidSportsBlockReadableAsync(string json) => AnswerViewTests.OnDesktop(() =>
+    public Task KeepsInvalidSportsBlockReadableAsync(string json) => AnswerViewTests.OnDesktopAsync(() =>
     {
         var view = AnswerView.Create($"```sports\n{json}\n```", out var copy);
         Assert.IsType<Paragraph>(view.Document.Blocks.FirstBlock);
@@ -68,7 +69,7 @@ public sealed class SportsCardTests
     [Theory]
     [InlineData(6, true)]
     [InlineData(7, false)]
-    public Task LimitsSupportingFactsAsync(int count, bool expected) => AnswerViewTests.OnDesktop(() =>
+    public Task LimitsSupportingFactsAsync(int count, bool expected) => AnswerViewTests.OnDesktopAsync(() =>
     {
         var facts = Enumerable.Repeat(new { label = "Lap", value = "1:30" }, count);
         var json = System.Text.Json.JsonSerializer.Serialize(

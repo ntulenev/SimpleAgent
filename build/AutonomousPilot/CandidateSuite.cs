@@ -2,7 +2,7 @@ using SimpleAgent.Models.Tools;
 
 namespace AutonomousPilot;
 
-/// <summary>Fresh paired cases for measuring the three strategies underlying adaptive routing.</summary>
+/// <summary>Exercises the first candidate on unseen cases such as matching growers to market stalls.</summary>
 internal static class CandidateSuite
 {
     internal static readonly Case[] Cases =

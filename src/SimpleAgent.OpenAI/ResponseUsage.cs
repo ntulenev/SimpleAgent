@@ -19,17 +19,18 @@ internal static class ResponseUsage
         JsonElement usage = default;
         if (response.ValueKind == JsonValueKind.Object)
         {
-            response.TryGetProperty("usage", out usage);
+            response.TryGetProperty(JsonFields.USAGE, out usage);
         }
         long? Count(string key) => usage.ValueKind == JsonValueKind.Object && usage.TryGetProperty(key, out var value)
             && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out long count) ? count : null;
 
-        FailedUsage.Attach(error, Count("total_tokens"), Count("input_tokens"), Count("output_tokens"));
+        FailedUsage.Attach(error, Count(JsonFields.TOTAL_TOKENS), Count(JsonFields.INPUT_TOKENS),
+            Count(JsonFields.OUTPUT_TOKENS));
     }
 
     internal static string DescribeUsage(JsonElement response)
     {
-        if (response.ValueKind != JsonValueKind.Object || !response.TryGetProperty("usage", out var usage) ||
+        if (response.ValueKind != JsonValueKind.Object || !response.TryGetProperty(JsonFields.USAGE, out var usage) ||
             usage.ValueKind != JsonValueKind.Object)
         {
             return "Usage unreported by provider.";
@@ -39,15 +40,18 @@ internal static class ResponseUsage
             source.TryGetProperty(field, out var value) && value.ValueKind == JsonValueKind.Number &&
             value.TryGetInt64(out long count) ? count.ToString("N0") : "unreported";
 
-        string text = $"Input: {Count(usage, "input_tokens")} · Output: {Count(usage, "output_tokens")} · " +
-            $"Total: {Count(usage, "total_tokens")}";
-        if (usage.TryGetProperty("input_tokens_details", out var input) && input.ValueKind == JsonValueKind.Object)
+        string text = $"Input: {Count(usage, JsonFields.INPUT_TOKENS)} · " +
+            $"Output: {Count(usage, JsonFields.OUTPUT_TOKENS)} · " +
+            $"Total: {Count(usage, JsonFields.TOTAL_TOKENS)}";
+        if (usage.TryGetProperty(JsonFields.INPUT_TOKENS_DETAILS, out var input)
+            && input.ValueKind == JsonValueKind.Object)
         {
-            text += $"\nCached input: {Count(input, "cached_tokens")}";
+            text += $"\nCached input: {Count(input, JsonFields.CACHED_TOKENS)}";
         }
-        if (usage.TryGetProperty("output_tokens_details", out var output) && output.ValueKind == JsonValueKind.Object)
+        if (usage.TryGetProperty(JsonFields.OUTPUT_TOKENS_DETAILS, out var output)
+            && output.ValueKind == JsonValueKind.Object)
         {
-            text += $"\nReasoning tokens in output: {Count(output, "reasoning_tokens")}";
+            text += $"\nReasoning tokens in output: {Count(output, JsonFields.REASONING_TOKENS)}";
         }
         return text;
     }

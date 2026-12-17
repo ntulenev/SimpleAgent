@@ -22,11 +22,11 @@ internal static class OcrFunctions
         {
             using var document = JsonDocument.Parse(call.Arguments);
             var args = document.RootElement;
-            int page = args.GetProperty("page").GetInt32();
-            var crop = args.GetProperty("region");
+            int page = args.GetProperty(PAGE_KEY).GetInt32();
+            var crop = args.GetProperty(REGION_KEY);
             var region = crop.ValueKind == JsonValueKind.Null ? null : new OcrRegion(
-                crop.GetProperty("left").GetInt32(), crop.GetProperty("top").GetInt32(),
-                crop.GetProperty("width").GetInt32(), crop.GetProperty("height").GetInt32());
+                crop.GetProperty(LEFT_KEY).GetInt32(), crop.GetProperty(TOP_KEY).GetInt32(),
+                crop.GetProperty(WIDTH_KEY).GetInt32(), crop.GetProperty(HEIGHT_KEY).GetInt32());
             if (page < 1 || page > source.PageCount)
             {
                 throw new FormatException($"Choose a physical page from 1 to {source.PageCount}.");
@@ -45,4 +45,11 @@ internal static class OcrFunctions
             return ToolExecution.Failed(call, ex.Message);
         }
     }
+
+    private const string HEIGHT_KEY = "height";
+    private const string LEFT_KEY = "left";
+    private const string PAGE_KEY = "page";
+    private const string REGION_KEY = "region";
+    private const string TOP_KEY = "top";
+    private const string WIDTH_KEY = "width";
 }

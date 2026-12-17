@@ -2,7 +2,7 @@ using SimpleAgent.Models.Tools;
 
 namespace AutonomousPilot;
 
-/// <summary>Fresh paired cases for measuring the three strategies underlying adaptive routing.</summary>
+/// <summary>Qualifies strategies on cross-file decisions such as comparing approved and applied finishes.</summary>
 internal static class QualificationSuite
 {
     internal static readonly Case[] Cases =

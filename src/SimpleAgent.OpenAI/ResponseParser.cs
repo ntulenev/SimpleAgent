@@ -27,16 +27,16 @@ internal sealed class ResponseParser : IResponseDeserializer
         List<string> parts = [];
         List<string> searches = [];
         List<SourceCitation> sources = [];
-        foreach (JsonElement item in response.GetProperty("output").EnumerateArray())
+        foreach (JsonElement item in response.GetProperty(JsonFields.OUTPUT).EnumerateArray())
         {
-            switch (item.GetProperty("type").GetString())
+            switch (item.GetProperty(JsonFields.TYPE).GetString())
             {
                 case "function_call":
-                    calls.Add(new(new ToolCallId(item.Required("call_id")), item.Required("name"),
-                        item.Required("arguments")));
+                    calls.Add(new(new ToolCallId(item.Required(JsonFields.CALL_ID)), item.Required(JsonFields.NAME),
+                        item.Required(JsonFields.ARGUMENTS)));
                     break;
                 case "web_search_call":
-                    bool reported = item.TryGetProperty("status", out var status)
+                    bool reported = item.TryGetProperty(JsonFields.STATUS, out var status)
                         && status.ValueKind == JsonValueKind.String;
                     searches.Add(reported ? status.GetString()! : "unreported");
                     break;
@@ -51,14 +51,16 @@ internal sealed class ResponseParser : IResponseDeserializer
             throw new InvalidDataException("Expected a single evaluation answer.");
         }
 
-        int? tokens = response.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object &&
-            usage.TryGetProperty("total_tokens", out var total) && total.ValueKind == JsonValueKind.Number &&
+        int? tokens = response.TryGetProperty(JsonFields.USAGE, out var usage)
+            && usage.ValueKind == JsonValueKind.Object &&
+            usage.TryGetProperty(JsonFields.TOTAL_TOKENS, out var total) && total.ValueKind == JsonValueKind.Number &&
             total.TryGetInt32(out int count) ? count : null;
         static long? Count(JsonElement details, string field) =>
             details.ValueKind == JsonValueKind.Object && details.TryGetProperty(field, out var value)
             && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out long amount) && amount >= 0
                 ? amount : null;
-        return new(new ResponseId(response.Required("id")), calls, string.Join("\n", parts), sources, tokens, searches)
+        return new(new ResponseId(response.Required(JsonFields.ID)), calls, string.Join("\n",
+            parts), sources, tokens, searches)
         {
             InputTokens = Count(usage, "input_tokens"),
             OutputTokens = Count(usage, "output_tokens")
@@ -67,27 +69,28 @@ internal sealed class ResponseParser : IResponseDeserializer
 
     private void ReadMessage(JsonElement item, List<string> parts, List<SourceCitation> sources)
     {
-        foreach (JsonElement part in item.GetProperty("content").EnumerateArray())
+        foreach (JsonElement part in item.GetProperty(JsonFields.CONTENT).EnumerateArray())
         {
-            switch (part.Required("type"))
+            switch (part.Required(JsonFields.TYPE))
             {
                 case "output_text":
-                    string text = part.Required("text");
+                    string text = part.Required(JsonFields.TEXT);
                     parts.Add(_structuredAnswer ? EvaluationAnswerFormat.Decode(text) : text);
-                    if (part.TryGetProperty("annotations", out var annotations))
+                    if (part.TryGetProperty(JsonFields.ANNOTATIONS, out var annotations))
                     {
                         foreach (JsonElement citation in annotations.EnumerateArray())
                         {
-                            if (citation.Required("type") == "url_citation")
+                            if (citation.Required(JsonFields.TYPE) == "url_citation")
                             {
-                                sources.Add(new SourceCitation(citation.Required("title"), citation.Required("url")));
+                                sources.Add(new SourceCitation(citation.Required(JsonFields.TITLE),
+                                    citation.Required(JsonFields.URL)));
                             }
                         }
                     }
 
                     break;
                 case "refusal":
-                    parts.Add(part.Required("refusal"));
+                    parts.Add(part.Required(JsonFields.REFUSAL));
                     break;
             }
         }

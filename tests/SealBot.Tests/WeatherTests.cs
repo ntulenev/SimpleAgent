@@ -7,7 +7,7 @@ namespace SealBot.Tests;
 public sealed class WeatherTests
 {
     [Fact]
-    public Task RendersWeatherWithDailyDetailsAndKeepsFollowingSource() => AnswerViewTests.OnDesktop(() =>
+    public Task RendersWeatherWithDailyDetailsAndKeepsFollowingSourceAsync() => AnswerViewTests.OnDesktopAsync(() =>
     {
         var document = AnswerView.Create("""
             ```weather
@@ -40,7 +40,7 @@ public sealed class WeatherTests
     }
 
     [Fact]
-    public Task AcceptsCurrentConditionsWithoutAForecast() => AnswerViewTests.OnDesktop(() =>
+    public Task AcceptsCurrentConditionsWithoutAForecastAsync() => AnswerViewTests.OnDesktopAsync(() =>
     {
         Assert.IsType<WeatherCard>(AnswerWidget.Parse("weather", CURRENT));
         Assert.IsType<Paragraph>(AnswerView.Create("```weather\n" + CURRENT).Document.Blocks.FirstBlock);
@@ -52,7 +52,7 @@ public sealed class WeatherTests
     [InlineData("""{"location":"A","period":"Today","condition":"Rain","temperature":"12"}""")]
     [InlineData("""{"location":"A","period":"Today","condition":"Rain","temperature":"4°C","days":[null]}""")]
     [InlineData("""{"location":"A","period":"Today","condition":"Rain","temperature":"4°C","extra":"data"}""")]
-    public Task InvalidWeatherKeepsOriginalData(string content) => AnswerViewTests.OnDesktop(() =>
+    public Task InvalidWeatherKeepsOriginalDataAsync(string content) => AnswerViewTests.OnDesktopAsync(() =>
     {
         var document = AnswerView.Create($"```weather\n{content}\n```").Document;
         Assert.IsType<Paragraph>(document.Blocks.FirstBlock);

@@ -40,7 +40,7 @@ internal static class EntityLookupFunction
             var requested = EntityProperty.Parse(property);
             bool path = call.Name == ToolNames.ENTITY_PATH;
             var via = path ? EntityProperty.Parse(args.Required("via")) : null;
-            bool compare = path && args.GetProperty("include_root").GetBoolean();
+            bool compare = path && args.GetProperty(INCLUDE_ROOT_KEY).GetBoolean();
             EntityId id;
             if (EntityId.LooksLikeIdentifier(entity.Trim()))
             {
@@ -147,4 +147,6 @@ internal static class EntityLookupFunction
 
     private const string SEARCH = "search";
     private static readonly TimeSpan _deadline = TimeSpan.FromSeconds(15);
+
+    private const string INCLUDE_ROOT_KEY = "include_root";
 }

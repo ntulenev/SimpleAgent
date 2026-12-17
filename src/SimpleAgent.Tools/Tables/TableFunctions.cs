@@ -18,12 +18,12 @@ internal static class TableFunctions
         }
 
         var sheet = FindSheet(file, args.Required("sheet"));
-        var reference = args.GetProperty("range").GetString();
-        string? document = args.TryGetProperty("document", out var handle) ? handle.GetString() : null;
+        var reference = args.GetProperty(RANGE_KEY).GetString();
+        string? document = args.TryGetProperty(DOCUMENT_KEY, out var handle) ? handle.GetString() : null;
         string source = $"{(document is null or "local" ? file.Name : document)}/{sheet.Name}";
         if (call.Name == ToolNames.TABLE_READ)
         {
-            bool verifyCorner = args.TryGetProperty("bottom_right", out var target) && target.GetBoolean();
+            bool verifyCorner = args.TryGetProperty(BOTTOM_RIGHT_KEY, out var target) && target.GetBoolean();
             try
             {
                 var cells = CellRange.Resolve(reference, sheet.Rows, sheet.Columns);
@@ -82,18 +82,18 @@ internal static class TableFunctions
     internal static (int Matched, object? Data, string Aggregate, TaskCheckpoint? Checkpoint) Aggregate(
         JsonElement args, TableSheet sheet, CellRange range, string source)
     {
-        var filters = args.GetProperty("filters").EnumerateArray().Select(f =>
+        var filters = args.GetProperty(FILTERS_KEY).EnumerateArray().Select(f =>
             new TableFilter(f.Required("column"), f.Required("op"), f.Required("value"))).ToArray();
         string operationName = args.Required("operation");
         var operation = TableQuery.ParseOperation(operationName);
-        string? value = args.GetProperty("value_column").GetString();
-        string? group = args.GetProperty("group_by").GetString();
+        string? value = args.GetProperty(VALUE_COLUMN_KEY).GetString();
+        string? group = args.GetProperty(GROUP_BY_KEY).GetString();
         var (matched, valuesByGroup) = TableQuery.Execute(sheet, range, filters, operation, value, group);
         object? data = group is null ? valuesByGroup[string.Empty] :
             valuesByGroup.Select(g => new { group = g.Key, value = g.Value });
         string aggregate = $"{operationName} {value}".TrimEnd();
         var checkpoint = group is null ? null : TaskCheckpoint.ForGroups(source,
-            $"Highest {aggregate} by {group}" + string.Concat(args.GetProperty("filters").EnumerateArray().Select(f =>
+            $"Highest {aggregate} by {group}" + string.Concat(args.GetProperty(FILTERS_KEY).EnumerateArray().Select(f =>
                 $" · {f.Required("column")} {f.Required("op")} {f.Required("value")}")),
             valuesByGroup);
         return (matched, data, aggregate, checkpoint);
@@ -196,7 +196,7 @@ internal static class TableFunctions
         }
 
         var sheet = FindSheet(file, input.Required("sheet"));
-        var range = CellRange.Resolve(input.GetProperty("range").GetString(), sheet.Rows, sheet.Columns);
+        var range = CellRange.Resolve(input.GetProperty(RANGE_KEY).GetString(), sheet.Rows, sheet.Columns);
         string origin = includeFileName ? $"{handle.Value}/{file.Name}" : handle.Value;
         string source = $"{origin}/{sheet.Name}!{range}";
         if (includeFileName && file.Json is not null)
@@ -227,4 +227,11 @@ internal static class TableFunctions
 
     private const int MAX_READ_CELLS = 200;
     internal const int MAX_RESULT_CHARACTERS = 16_000;
+
+    private const string BOTTOM_RIGHT_KEY = "bottom_right";
+    private const string DOCUMENT_KEY = "document";
+    private const string FILTERS_KEY = "filters";
+    private const string GROUP_BY_KEY = "group_by";
+    private const string RANGE_KEY = "range";
+    private const string VALUE_COLUMN_KEY = "value_column";
 }

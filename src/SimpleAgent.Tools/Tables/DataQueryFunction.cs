@@ -14,7 +14,7 @@ internal static class DataQueryFunction
     internal static ToolExecution Execute(FunctionCall call, JsonElement args, Attachment? local,
         DocumentCatalog? catalog, IWorksheetQueryReader reader, CancellationToken token)
     {
-        var sources = args.GetProperty("sources").EnumerateArray().Select(source =>
+        var sources = args.GetProperty(SOURCES_KEY).EnumerateArray().Select(source =>
         {
             var (sheet, range, label) = TableFunctions.ReadSource(source, local, catalog, includeFileName: true);
             return new QuerySource(sheet, range, label);
@@ -29,4 +29,6 @@ internal static class DataQueryFunction
         });
         return ToolExecution.FromQuery(call, output, query, result);
     }
+
+    private const string SOURCES_KEY = "sources";
 }

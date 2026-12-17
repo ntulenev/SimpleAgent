@@ -7,7 +7,7 @@ namespace SealBot.Tests;
 public sealed class MascotTests
 {
     [Fact]
-    public Task ThinkingCreatesOneOverlayAndRestoresTheRestingState() => AnswerViewTests.OnDesktop(() =>
+    public Task ThinkingCreatesOneOverlayAndRestoresTheRestingStateAsync() => AnswerViewTests.OnDesktopAsync(() =>
     {
         var mascot = new SealMascot();
         var portrait = Assert.IsType<Grid>(mascot.Content);

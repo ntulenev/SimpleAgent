@@ -30,7 +30,7 @@ public sealed class GaiaReportTests
                 var run = new RunResult(new ModelTurn(new("worker"), [], draft, [], 2), [])
                     .WithReview(ModelTurn.FromReview(new("review"), draft, new ReviewDecision(ReviewVerdict.Correct,
                         answer, "Private reason", [new ReviewEvidence(1, "Private quote")]), 3));
-                await report.WriteResultAsync(row.Id, answer, null, new ScoredAnswer(answer, "42"), Score,
+                await report.WriteResultAsync(row.Id, answer, null, new ScoredAnswer(answer, "42"), ScoreAsync,
                     default, row, run);
                 Assert.Equal(after ? 1 : 0, report.CorrectCount);
             }
@@ -69,7 +69,7 @@ public sealed class GaiaReportTests
                 var run = new RunResult(new ModelTurn(new("worker"), [], "42", [], 2), [])
                     .WithReview(ModelTurn.FromReview(new("review"), "42", rejection, 3));
                 await report.WriteResultAsync(row.Id, run.Answer, null, new ScoredAnswer(run.Answer, "42"),
-                    Score, default, row, run);
+                    ScoreAsync, default, row, run);
             }
             var text = await File.ReadAllTextAsync(path);
             Assert.DoesNotContain("Private", text);
@@ -102,7 +102,7 @@ public sealed class GaiaReportTests
         using var session = new Session(scripted, observeEvaluation: true);
         await GaiaEvaluation.RunBatchAsync(command, session.ConsoleSession,
             [new DatasetRow("arithmetic", "Private question", null, "2", ["calculator"])],
-            session.Observer, Score, default);
+            session.Observer, ScoreAsync, default);
         var results = new Microsoft.Extensions.AI.Evaluation.Reporting.Storage.DiskBasedResultStore(store);
         var records = await results.ReadResultsAsync().ToListAsync();
         var record = Assert.Single(records);
@@ -140,9 +140,9 @@ public sealed class GaiaReportTests
             using var plainSession = new Session(unmeasured);
             await GaiaEvaluation.RunBatchAsync(Command.Parse(["eval", "gaia", "--dataset", manifest, "--limit", "3",
                 "--output", submission, "--report", report]), measuredSession.ConsoleSession, rows,
-                measuredSession.Observer, Score, default);
+                measuredSession.Observer, ScoreAsync, default);
             await GaiaEvaluation.RunBatchAsync(Command.Parse(["eval", "gaia", "--dataset", manifest, "--limit", "3",
-                "--output", control]), plainSession.ConsoleSession, rows, null, Score, default);
+                "--output", control]), plainSession.ConsoleSession, rows, null, ScoreAsync, default);
 
             Assert.Equal(await File.ReadAllTextAsync(control), await File.ReadAllTextAsync(submission));
             Assert.Equal(4, measured.Requests.Count);
@@ -203,7 +203,7 @@ public sealed class GaiaReportTests
             using var session = new Session(new EvaluationBudget(1, handler), observeEvaluation: true);
             DatasetRow[] rows = [new("done", "First", null, "?"), new("stopped", "Second", null, "?")];
             await Assert.ThrowsAsync<InvalidOperationException>(() => GaiaEvaluation.RunBatchAsync(command,
-                session.ConsoleSession, rows, session.Observer, Score, default));
+                session.ConsoleSession, rows, session.Observer, ScoreAsync, default));
             Assert.Single(await File.ReadAllLinesAsync(answers));
             Assert.Single(handler.Requests);
             var lines = await File.ReadAllLinesAsync(report);
@@ -234,7 +234,7 @@ public sealed class GaiaReportTests
             using var session = new Session(new ScriptedHandler(Complete("a", Call("bad", "calculator", "{}")), last),
                 maxTurns: 2, observeEvaluation: true);
             await GaiaEvaluation.RunBatchAsync(command, session.ConsoleSession, [new("limited", "Count", null, "?")],
-                session.Observer, Score, default);
+                session.Observer, ScoreAsync, default);
             using var json = JsonDocument.Parse(await File.ReadAllTextAsync(report));
             Assert.Equal("failed", json.RootElement.GetProperty("status").GetString());
             Assert.Contains("turn limit", json.RootElement.GetProperty("error").GetString());
@@ -262,7 +262,7 @@ public sealed class GaiaReportTests
             var transport = new ScriptedHandler();
             using var session = new Session(transport, observeEvaluation: true);
             await Assert.ThrowsAsync<IOException>(() => GaiaEvaluation.RunBatchAsync(command, session.ConsoleSession,
-                [new("a", "One", null, "?")], session.Observer, Score, default));
+                [new("a", "One", null, "?")], session.Observer, ScoreAsync, default));
             Assert.False(File.Exists(answers));
             Assert.Equal("occupied", await File.ReadAllTextAsync(report));
             Assert.Empty(transport.Requests);
@@ -300,6 +300,6 @@ public sealed class GaiaReportTests
         }
     }
 
-    private static Task<bool[]> Score(ScoredAnswer[] pairs, CancellationToken token) =>
+    private static Task<bool[]> ScoreAsync(ScoredAnswer[] pairs, CancellationToken token) =>
         Task.FromResult(pairs.Select(pair => pair.Answer == pair.Expected).ToArray());
 }

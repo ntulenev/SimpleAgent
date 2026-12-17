@@ -26,7 +26,7 @@ internal sealed class LocalFunctionDispatcher
             [ToolNames.PDF_READ_PAGE] = ReadPdf,
             [ToolNames.DOCX_FIND] = input => ToolExecution.FromWord(input.Call,
                 (input.File?.Word ?? throw Unavailable()).Find(input.Arguments.Required("query"),
-                    input.Arguments.GetProperty("occurrence").GetInt32())),
+                    input.Arguments.GetProperty(OCCURRENCE_KEY).GetInt32())),
             [ToolNames.INSPECT_IMAGE] = input => ToolExecution.FromImage(input.Call,
                 input.File?.Image ?? throw Unavailable()),
             [ToolNames.WRITE_REPORT] = input => ToolExecution.FromReport(input.Call,
@@ -189,4 +189,6 @@ internal sealed class LocalFunctionDispatcher
     private const string DOCUMENT = "document";
     private const string EXPECTED_TEXT = "expected_text";
     private readonly IReadOnlyDictionary<string, Func<ToolInput, ToolExecution>> _handlers;
+
+    private const string OCCURRENCE_KEY = "occurrence";
 }

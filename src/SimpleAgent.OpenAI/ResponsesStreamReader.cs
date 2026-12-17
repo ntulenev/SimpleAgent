@@ -28,7 +28,7 @@ internal sealed class ResponsesStreamReader
 
             using var document = JsonDocument.Parse(frame.Data);
             JsonElement data = document.RootElement;
-            string kind = data.Required("type");
+            string kind = data.Required(JsonFields.TYPE);
             if (frames is not null)
             {
                 frames[kind] = frames.GetValueOrDefault(kind) + 1;
@@ -38,7 +38,7 @@ internal sealed class ResponsesStreamReader
             {
                 diagnostics.Trace("Stream events", string.Join("\n", frames.Select(pair =>
                     $"{pair.Key} × {pair.Value}")));
-                data.TryGetProperty("response", out var terminal);
+                data.TryGetProperty(JsonFields.RESPONSE, out var terminal);
                 diagnostics.Trace("Token usage", ResponseUsage.DescribeUsage(terminal));
             }
             switch (kind)
@@ -56,13 +56,13 @@ internal sealed class ResponsesStreamReader
                     _trace.Detail("Web search", "Search completed");
                     break;
                 case "response.output_item.done":
-                    DescribeSearch(data.GetProperty("item"));
+                    DescribeSearch(data.GetProperty(JsonFields.ITEM));
                     break;
                 case "response.completed":
                 case "response.incomplete":
                 case "response.failed":
                 case "error":
-                    data.TryGetProperty("response", out var response);
+                    data.TryGetProperty(JsonFields.RESPONSE, out var response);
                     try
                     {
                         if (kind == "response.completed")
@@ -71,9 +71,9 @@ internal sealed class ResponsesStreamReader
                         }
                         if (kind == "response.incomplete")
                         {
-                            var details = response.GetProperty("incomplete_details");
+                            var details = response.GetProperty(JsonFields.INCOMPLETE_DETAILS);
                             throw new InvalidDataException(
-                                $"Incomplete model response ({details.Required("reason")}).");
+                                $"Incomplete model response ({details.Required(JsonFields.REASON)}).");
                         }
                         throw new InvalidDataException("The API reported a failed response.");
                     }
@@ -90,14 +90,15 @@ internal sealed class ResponsesStreamReader
 
     private void DescribeSearch(JsonElement item)
     {
-        if (item.Required("type") == "web_search_call" && item.TryGetProperty("action", out var action)
+        if (item.Required(JsonFields.TYPE) == "web_search_call"
+            && item.TryGetProperty(JsonFields.ACTION, out var action)
             && action.ValueKind == JsonValueKind.Object)
         {
-            string kind = action.Required("type");
+            string kind = action.Required(JsonFields.TYPE);
             string detail = kind switch
             {
-                "search" when action.TryGetProperty("query", out var query) => query.ToString(),
-                "search" when action.TryGetProperty("queries", out var queries) => queries.ToString(),
+                "search" when action.TryGetProperty(JsonFields.QUERY, out var query) => query.ToString(),
+                "search" when action.TryGetProperty(JsonFields.QUERIES, out var queries) => queries.ToString(),
                 _ => action.ToString()
             };
             _trace.Detail("Search action", $"{kind} · {detail}");

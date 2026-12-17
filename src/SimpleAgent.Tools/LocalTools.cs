@@ -66,7 +66,7 @@ public sealed class LocalTools : ILocalTools
             {
                 using var args = JsonDocument.Parse(call.Arguments);
                 var root = args.RootElement;
-                if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("number", out var number)
+                if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty(NUMBER_KEY, out var number)
                     && number.ValueKind == JsonValueKind.Number && number.TryGetInt32(out int index))
                 {
                     return ToolExecution.FromFileSelection(call, index);
@@ -115,4 +115,6 @@ public sealed class LocalTools : ILocalTools
     private readonly IWebPageReader? _pages;
     private readonly IWebDocumentReader? _documents;
     private readonly ITranscriptionClient? _transcription;
+
+    private const string NUMBER_KEY = "number";
 }

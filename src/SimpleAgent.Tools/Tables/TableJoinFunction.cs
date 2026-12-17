@@ -13,8 +13,8 @@ internal static class TableJoinFunction
     internal static ToolExecution Execute(FunctionCall call, JsonElement args, Attachment? local,
         DocumentCatalog? catalog)
     {
-        var (left, leftLabel) = ReadSource(args.GetProperty("left"), local, catalog);
-        var (right, rightLabel) = ReadSource(args.GetProperty("right"), local, catalog);
+        var (left, leftLabel) = ReadSource(args.GetProperty(LEFT_KEY), local, catalog);
+        var (right, rightLabel) = ReadSource(args.GetProperty(RIGHT_KEY), local, catalog);
         var join = new TableJoin(left, right);
         var sheet = join.Result;
         int matched = sheet.Rows - 1;
@@ -22,7 +22,7 @@ internal static class TableJoinFunction
             $"{join.RightOnly} right only";
         TaskCheckpoint? checkpoint = null;
         object result;
-        var query = args.GetProperty("query");
+        var query = args.GetProperty(QUERY_KEY);
         if (query.ValueKind == JsonValueKind.Null)
         {
             result = Preview(sheet);
@@ -68,10 +68,15 @@ internal static class TableJoinFunction
     {
         var (sheet, range, label) = TableFunctions.ReadSource(input, local, catalog);
         string key = input.Required("key_column");
-        var columns = input.GetProperty("columns").EnumerateArray().Select(column =>
+        var columns = input.GetProperty(COLUMNS_KEY).EnumerateArray().Select(column =>
             column.GetString() ?? throw new FormatException("Expected a column header."));
         return (new JoinSource(sheet, range, key, columns), $"{label} ({key})");
     }
 
     private const int PREVIEW_ROWS = 10;
+
+    private const string COLUMNS_KEY = "columns";
+    private const string LEFT_KEY = "left";
+    private const string QUERY_KEY = "query";
+    private const string RIGHT_KEY = "right";
 }
