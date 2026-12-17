@@ -206,6 +206,7 @@ or a specific previous source. Calculations require a complete result match. Cit
 do not qualify. A match establishes provenance, not logical entailment. Unmatched claims keep a null ID.
 The next step and replanner receive the recorded findings as untrusted context. Legacy steps remain
 readable without backfilled evidence. Plain text answers have `Structured=false`.
+Malformed step control fields stop the task for review even without validation. Direct single answers may contain JSON.
 
 ## Checked tasks
 

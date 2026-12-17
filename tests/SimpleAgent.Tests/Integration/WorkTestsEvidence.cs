@@ -49,6 +49,26 @@ public sealed class WorkTestsEvidence : WorkTestBase
         Assert.False(Read(input.Replace("\"quote\":", "\"quote\":\"other\",\"quote\":")).Structured);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InvalidQuestionsCannotCompleteAStepAsync(bool validate)
+    {
+        var question = Complete("ask", Message("""
+            {"answer":"ok","questions":["Confirm?"],"claims":[],"assumptions":[],"conflicts":[],
+            "fulfilled":false,"Questions":[]}
+            """));
+        using var host = Build(new ScriptedHandler(PLAN, question));
+        await host.StartAsync();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        var item = validate
+            ? await engine.StartValidatedAsync("ask", "Compute", [], false, false, null, default)
+            : await engine.StartAsync("ask", "Compute", [], false, false, null, default);
+        Assert.Equal(WorkState.NeedsReview, item.State);
+        Assert.Empty(item.Results);
+        await host.StopAsync();
+    }
+
     [Fact]
     public async Task ComputesSavedFactsWithoutAModelRequestAsync()
     {
