@@ -28,6 +28,11 @@ internal static class WorkSnapshotCodec
             {
                 throw new InvalidDataException("Invalid saved task.");
             }
+            if (legacyPolicy && !root.GetProperty(nameof(WorkItem.Policy))
+                .TryGetProperty(nameof(WorkExecutionPolicy.MaxTurns), out _))
+            {
+                item = item with { RequiresTurnReview = true };
+            }
             WorkInvariants.Validate(item);
             return item;
         }
@@ -98,6 +103,15 @@ internal static class WorkSnapshotCodec
         }
     }
 
+    private static void RequireLegacyLimits(JsonTypeInfo info)
+    {
+        RequireLimits(info);
+        if (info.Type == typeof(WorkExecutionPolicy))
+        {
+            info.Properties.Single(field => field.Name == nameof(WorkExecutionPolicy.MaxTurns)).IsRequired = false;
+        }
+    }
+
     private static void RequireLimits(JsonTypeInfo info)
     {
         if (info.Type == typeof(AgentPolicies) || info.Type == typeof(WorkExecutionPolicy)
@@ -154,7 +168,7 @@ internal static class WorkSnapshotCodec
     };
     private static readonly JsonSerializerOptions _legacyPolicy = new(_options)
     {
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { RequireLimits, OrderSourceFields } }
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { RequireLegacyLimits, OrderSourceFields } }
     };
     private static readonly JsonSerializerOptions _versioned = new(_options)
     {

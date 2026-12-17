@@ -28,6 +28,10 @@ internal static class WorkTransitions
         {
             throw new InvalidOperationException("All steps are recorded. Review the results or start a new task.");
         }
+        if (saved.RequiresTurnReview && !replan)
+        {
+            throw new InvalidOperationException("Review this legacy task and replan with current turn limits.");
+        }
         var policy = WorkExecutionPolicy.Capture(run, saved.Policy);
         if (run.UseWorkflow && saved.Route is not null)
         {
@@ -37,6 +41,7 @@ internal static class WorkTransitions
         {
             Limits = saved.Limits.Restrict(limits),
             Policy = policy,
+            RequiresTurnReview = false,
             UseWorkflow = saved.UseWorkflow || run.UseWorkflow
         };
         if (saved.Validate && !WorkValidation.HasBudget(saved))

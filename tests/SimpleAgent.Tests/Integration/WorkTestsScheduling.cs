@@ -19,6 +19,53 @@ namespace SimpleAgent.Tests;
 public sealed class WorkTestsScheduling : WorkTestBase
 {
     [Fact]
+    public void LegacyTurnLimitRequiresAnExplicitReplan()
+    {
+        using var host = Build(new ScriptedHandler());
+        var item = new WorkItem
+        {
+            Name = "old",
+            Goal = "Read",
+            Model = "m",
+            Provider = "local",
+            State = WorkState.Paused,
+            Steps = ["Read"],
+            Limits = new(),
+            Policy = WorkExecutionPolicy.Capture(new RunOptions())
+        };
+        var body = JsonNode.Parse(WorkSnapshotCodec.Encode(item))!.AsObject();
+        body.Remove("SchemaVersion");
+        body["Policy"]!.AsObject().Remove("MaxTurns");
+        using (var db = new SqliteConnection($"Data Source={_root.FullName}/tasks-v1.sqlite;Pooling=False"))
+        {
+            db.Open();
+            using var command = db.CreateCommand();
+            command.CommandText = """
+                CREATE TABLE jobs(name TEXT PRIMARY KEY,body TEXT NOT NULL,updated INTEGER NOT NULL);
+                CREATE TABLE schedules(name TEXT PRIMARY KEY,due INTEGER NOT NULL,
+                    frequency TEXT NOT NULL,priority INTEGER NOT NULL,body TEXT NOT NULL);
+                INSERT INTO jobs VALUES('old',$body,0);
+                INSERT INTO schedules VALUES('old',1,'once',2,$body);
+                """;
+            command.Parameters.AddWithValue("$body", body.ToJsonString());
+            command.ExecuteNonQuery();
+        }
+        var repository = host.Services.GetRequiredService<IWorkRepository>();
+        var loaded = Assert.Single(repository.ReadAll().Items);
+        Assert.False(loaded.CanSchedule);
+        Assert.Empty(host.Services.GetRequiredService<IWorkScheduler>().InspectSchedules().Items);
+        var saved = repository.Change("old", value => value);
+        Assert.True(repository.Read("old").RequiresTurnReview);
+        WorkItem Restart(bool replan) => WorkTransitions.Restart(saved, new ProviderIdentity("local", "m"),
+            new RunOptions { MaxTurns = 2 }, new WorkOptions(), false, replan);
+        Assert.Throws<InvalidOperationException>(() => Restart(false));
+        var plan = Restart(true);
+        Assert.True(plan.ReviewPlan);
+        Assert.False(plan.RequiresTurnReview);
+        Assert.Equal(2, plan.Policy!.MaxTurns);
+    }
+
+    [Fact]
     public void UpgradedScheduleCanOnlyBeRemovedFromCurrentView()
     {
         var item = new WorkItem

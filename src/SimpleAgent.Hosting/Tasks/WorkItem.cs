@@ -73,6 +73,9 @@ public sealed record WorkItem
     [JsonInclude]
     internal int SchemaVersion { get; init; }
 
+    [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    internal bool RequiresTurnReview { get; init; }
+
     [JsonInclude]
     internal WorkExecutionPolicy? Policy { get; init; }
     /// <summary>Gets the lifetime budget chosen at creation.</summary>
@@ -97,7 +100,8 @@ public sealed record WorkItem
     [JsonIgnore]
     public bool CanSchedule => State == WorkState.Paused && !ReviewPlan && !Steps.IsEmpty && Results.IsEmpty
         && Buffered.IsEmpty && PendingDraft is null && ScheduledBy is null && !MissingUsage && Approval is null
-        && Policy is not null && (Provider != ProviderIdentity.CODEX || !string.IsNullOrWhiteSpace(AccountId));
+        && !RequiresTurnReview && Policy is not null
+        && (Provider != ProviderIdentity.CODEX || !string.IsNullOrWhiteSpace(AccountId));
 
     /// <summary>Gets whether planning must stop for review before executing a worker.</summary>
     public bool ReviewPlan { get; init; }
