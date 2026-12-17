@@ -28,7 +28,7 @@ internal sealed class CodexChat : IDisposable
     {
         if (await CheckAccountAsync(token) is not null)
         {
-            await _protocol.CallAsync("account/logout", new { }, token);
+            await _protocol.CallAsync(CodexProtocol.LOGOUT, new { }, token);
         }
 
         Account = Plan = null;
@@ -38,7 +38,7 @@ internal sealed class CodexChat : IDisposable
     internal async Task<string?> CheckAccountAsync(CancellationToken token, bool interactive = false)
     {
         await _protocol.InitializeAsync(token);
-        var account = (await _protocol.CallAsync(READ_ACCOUNT, new { refreshToken = false }, token))
+        var account = (await _protocol.CallAsync(CodexProtocol.READ_ACCOUNT, new { refreshToken = false }, token))
             .GetProperty(ACCOUNT);
         Account = Plan = null;
         if (!interactive && account.ValueKind == JsonValueKind.Null)
@@ -62,7 +62,7 @@ internal sealed class CodexChat : IDisposable
                 throw new InvalidOperationException("ChatGPT sign-in failed. Please try again.");
             }
 
-            account = (await _protocol.CallAsync(READ_ACCOUNT, new { refreshToken = false }, token))
+            account = (await _protocol.CallAsync(CodexProtocol.READ_ACCOUNT, new { refreshToken = false }, token))
             .GetProperty(ACCOUNT);
         }
 
@@ -86,7 +86,8 @@ internal sealed class CodexChat : IDisposable
         string? cursor = null;
         do
         {
-            var page = await _protocol.CallAsync("model/list", new { cursor, includeHidden = false }, token);
+            var page = await _protocol.CallAsync(CodexProtocol.LIST_MODELS,
+                new { cursor, includeHidden = false }, token);
             foreach (var item in page.GetProperty(DATA_KEY).EnumerateArray())
             {
                 if (item.TryGetProperty(HIDDEN_KEY, out var hidden) && hidden.GetBoolean())
@@ -117,7 +118,7 @@ internal sealed class CodexChat : IDisposable
 
     internal async Task<List<ChatLimit>> LimitsAsync(CancellationToken token)
     {
-        var result = await _protocol.CallAsync("account/rateLimits/read", new { }, token);
+        var result = await _protocol.CallAsync(CodexProtocol.READ_LIMITS, new { }, token);
         var limits = result.GetProperty(RATE_LIMITS_KEY);
         List<ChatLimit> windows = [];
         foreach (string key in new[] { "primary", "secondary" })
@@ -175,7 +176,8 @@ internal sealed class CodexChat : IDisposable
             {
                 settings[THREAD_ID] = resume;
             }
-            var start = await _protocol.CallAsync(resume is null ? "thread/start" : "thread/resume", settings, token);
+            var method = resume is null ? CodexProtocol.START_THREAD : CodexProtocol.RESUME_THREAD;
+            var start = await _protocol.CallAsync(method, settings, token);
             _thread = start.GetProperty(THREAD_KEY).GetProperty(CodexProtocol.ID_KEY).GetString();
         }
 
@@ -295,7 +297,6 @@ internal sealed class CodexChat : IDisposable
     internal long? Tokens => _protocol.Tokens;
     private readonly CodexProtocol _protocol;
     private const string THREAD_ID = "threadId";
-    private const string READ_ACCOUNT = "account/read";
     private const string ACCOUNT = "account";
     private const string CHATGPT = "chatgpt";
     private const int FULL_PERCENT = 100;

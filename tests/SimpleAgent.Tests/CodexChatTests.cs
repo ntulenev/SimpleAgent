@@ -5,6 +5,18 @@ namespace SimpleAgent.Tests;
 
 public sealed class CodexChatTests
 {
+    [Fact]
+    public void ProtocolMethodNamesRemainCompatible()
+    {
+        Assert.Equal("account/logout", CodexProtocol.LOGOUT);
+        Assert.Equal("model/list", CodexProtocol.LIST_MODELS);
+        Assert.Equal("account/rateLimits/read", CodexProtocol.READ_LIMITS);
+        Assert.Equal("thread/start", CodexProtocol.START_THREAD);
+        Assert.Equal("thread/resume", CodexProtocol.RESUME_THREAD);
+        Assert.Equal("account/read", CodexProtocol.READ_ACCOUNT);
+        Assert.Equal("initialize", CodexProtocol.INITIALIZE);
+    }
+
     [Theory]
     [InlineData(3, 19, 3, true, null)]
     [InlineData(3, -1, 3, true, null)]
