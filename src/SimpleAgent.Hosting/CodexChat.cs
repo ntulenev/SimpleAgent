@@ -93,6 +93,8 @@ internal sealed class CodexChat : ISubscriptionAccount
     internal async Task<List<ChatModel>> ModelsAsync(CancellationToken token)
     {
         List<ChatModel> models = [];
+        var cursors = new HashSet<string>(StringComparer.Ordinal);
+        var identifiers = new HashSet<string>(StringComparer.Ordinal);
         string? cursor = null;
         do
         {
@@ -105,13 +107,18 @@ internal sealed class CodexChat : ISubscriptionAccount
                     continue;
                 }
 
+                string? id = item.GetProperty(MODEL_KEY).GetString();
+                string? display = item.GetProperty(DISPLAY_NAME_KEY).GetString();
+                if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(display) || !identifiers.Add(id))
+                {
+                    throw new InvalidDataException("Expected a unique Codex model ID and a display name.");
+                }
                 var levels = item.TryGetProperty(SUPPORTED_REASONING_EFFORTS_KEY, out var options)
                     && options.ValueKind == JsonValueKind.Array
                     ? options.EnumerateArray().Select(o => o.GetProperty(REASONING_EFFORT_KEY).GetString()!)
                         .Where(level => !string.IsNullOrWhiteSpace(level)).Distinct().ToArray()
                     : [];
-                models.Add(new ChatModel(item.GetProperty(MODEL_KEY).GetString()!,
-                    item.GetProperty(DISPLAY_NAME_KEY).GetString()!, item.GetProperty(IS_DEFAULT_KEY).GetBoolean())
+                models.Add(new ChatModel(id, display, item.GetProperty(IS_DEFAULT_KEY).GetBoolean())
                 {
                     Efforts = levels,
                     DefaultEffort = item.TryGetProperty(DEFAULT_REASONING_EFFORT_KEY, out var level)
@@ -120,6 +127,10 @@ internal sealed class CodexChat : ISubscriptionAccount
             }
 
             cursor = page.TryGetProperty(NEXT_CURSOR_KEY, out var next) ? next.GetString() : null;
+            if (!string.IsNullOrEmpty(cursor) && (!cursors.Add(cursor) || cursors.Count >= MAX_CATALOG_PAGES))
+            {
+                throw new InvalidDataException("Codex returned a repeated cursor or too many model pages.");
+            }
         }
         while (!string.IsNullOrEmpty(cursor));
 
@@ -313,6 +324,7 @@ internal sealed class CodexChat : ISubscriptionAccount
     internal HashSet<string> Sources { get; } = [];
     internal long? Tokens => _protocol.Tokens;
     private readonly CodexProtocol _protocol;
+    private const int MAX_CATALOG_PAGES = 100;
     private const string THREAD_ID = "threadId";
     private const string ACCOUNT = "account";
     private const string CHATGPT = "chatgpt";
