@@ -13,9 +13,13 @@ public sealed class ArchitectureTests
     [Fact]
     public void OrchestrationDoesNotOpenFilesOrDiscoverLocalSkills()
     {
-        using var stream = File.OpenRead(typeof(AgentRunner).Assembly.Location);
+        // Inspect the compiler output captured before the coverage collector rewrites the loaded assembly.
+        string original = Path.Combine(AppContext.BaseDirectory, "architecture", "SimpleAgent.Logic.bin");
+        using var stream = File.OpenRead(original);
         using var assembly = new PEReader(stream);
         var metadata = assembly.GetMetadataReader();
+        Assert.Equal(typeof(AgentRunner).Assembly.GetName().Name,
+            metadata.GetString(metadata.GetAssemblyDefinition().Name));
         var types = metadata.TypeReferences.Select(handle =>
         {
             var reference = metadata.GetTypeReference(handle);
