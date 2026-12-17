@@ -43,14 +43,13 @@ internal static class WorkReadRepair
         return facts;
     }
 
-    internal static WorkRepair? Describe(WorkItem item, WorkEvidence evidence, string reason)
+    internal static WorkRepair? Describe(WorkItem item, WorkEvidence evidence, WorkFinding finding)
     {
-        string? reference = reason.StartsWith(OPERAND, StringComparison.Ordinal) ? reason[OPERAND.Length..] : null;
-        string? code = reason switch
+        string? code = finding.Kind switch
         {
-            FORMAT => INVALID_ROWS,
-            SELECTION => MISSING_CANDIDATE,
-            _ when reference is not null => INVALID_OPERAND,
+            WorkFindingKind.InvalidRows => INVALID_ROWS,
+            WorkFindingKind.MissingCandidate => MISSING_CANDIDATE,
+            WorkFindingKind.InvalidOperand => INVALID_OPERAND,
             _ => null
         };
         if (code is null || WorkDocuments.Binding(item, item.Steps[evidence.Step - 1]) is not { } document)
@@ -58,7 +57,7 @@ internal static class WorkReadRepair
             return null;
         }
         var filter = Fields(item, evidence, document);
-        return new(code, reference, filter?.Category, filter?.Condition);
+        return new(code, finding.Reference?.Value, filter?.Category, filter?.Condition);
     }
 
     internal static WorkRepair? Issue(WorkItem item, string document) =>
@@ -66,7 +65,7 @@ internal static class WorkReadRepair
         && draft.Evidence.Step <= item.Steps.Length
         && WorkDocuments.Binding(item, item.Steps[draft.Evidence.Step - 1]) == document ? issue : null;
 
-    internal static string? Check(WorkItem item, WorkEvidence evidence)
+    internal static WorkFinding? Check(WorkItem item, WorkEvidence evidence)
     {
         if (evidence.Step < 1 || evidence.Step >= item.Steps.Length
             || WorkDocuments.Binding(item, item.Steps[evidence.Step - 1]) is not { } document
@@ -81,7 +80,7 @@ internal static class WorkReadRepair
         }
         if (!evidence.Structured)
         {
-            return FORMAT;
+            return new(FORMAT, WorkFindingKind.InvalidRows);
         }
         if (evidence.Facts.IsEmpty)
         {
@@ -102,11 +101,12 @@ internal static class WorkReadRepair
                 var selected = evidence.Operand?.Reference ?? id;
                 if (evidence.Facts.FirstOrDefault(fact => fact.Key == selected) is not { } input || !Eligible(input))
                 {
-                    return OPERAND + id.Value;
+                    return new(OPERAND + id.Value, WorkFindingKind.InvalidOperand, id);
                 }
             }
         }
-        return constraints.Result == WorkResultKind.Name && !evidence.Facts.Any(Eligible) ? SELECTION : null;
+        return constraints.Result == WorkResultKind.Name && !evidence.Facts.Any(Eligible)
+            ? new(SELECTION, WorkFindingKind.MissingCandidate) : null;
     }
 
     internal static WorkRecordFilter? Filters(WorkItem item, string document) =>
@@ -126,8 +126,9 @@ internal static class WorkReadRepair
         return matches is [var filters] ? filters : null;
     }
 
-    internal static bool CannotRetry(WorkItem item, string reason) =>
-        (reason is FORMAT or SELECTION || reason.StartsWith(OPERAND, StringComparison.Ordinal))
+    internal static bool CannotRetry(WorkItem item, WorkFinding finding) =>
+        (finding.Kind is WorkFindingKind.InvalidRows or WorkFindingKind.MissingCandidate
+            or WorkFindingKind.InvalidOperand)
         && (item.Budget.Tools <= 0 || item.Budget.Requests < RETRY_AND_REPORT);
 
     private const int PAIR = 2;

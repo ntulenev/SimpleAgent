@@ -85,7 +85,7 @@ internal static class WorkFinalizer
             Fulfilled = true,
             Claims = [.. claims]
         }, string.Empty);
-        return WorkValidation.Check(item, draft) == WorkValidation.ACCEPT ? draft : null;
+        return WorkValidation.Inspect(item, draft).Kind == WorkFindingKind.Accept ? draft : null;
     }
 
     private static IEnumerable<WorkRow> Candidates(WorkItem item, WorkConstraints constraints, string name) =>

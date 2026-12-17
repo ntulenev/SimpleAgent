@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.8.2** Route task validation using typed findings and fact identifiers.
+
 **v4.8.1** Move independent planning and journal contracts to Abstractions.
 
 **v4.8.0** Compose attachment handlers and isolate standalone defaults.

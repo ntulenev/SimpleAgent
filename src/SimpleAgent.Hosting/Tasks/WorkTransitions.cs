@@ -89,7 +89,7 @@ internal static class WorkTransitions
     {
         var evidence = draft.Evidence;
         string reason = decision.Reason;
-        draft = draft with { Reason = reason, Issue = WorkReadRepair.Describe(item, evidence, reason) };
+        draft = draft with { Reason = reason, Issue = WorkReadRepair.Describe(item, evidence, decision.Finding) };
         bool repair = decision.Action == WorkAction.Repair;
         bool replan = decision.Action == WorkAction.Replan;
         if (repair && WorkFallback.Sequential(item, evidence.Step) is { } ordered)
