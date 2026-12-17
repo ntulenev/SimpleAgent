@@ -2187,7 +2187,7 @@ internal sealed class CodexProtocol
 
     # Check argument evaluation before logger guards with SAG005.
     Set-Content -LiteralPath $source -Value @'
-namespace Example;
+namespace RuleSamples;
 
 /// <summary>Checks an isolated rule boundary.</summary>
 internal sealed class Probe
@@ -2206,7 +2206,7 @@ internal sealed class Probe
 
     # Guard file mutations, list patterns and wrapped returns with SAG012.
     Set-Content -LiteralPath $source -Value @'
-namespace Example;
+namespace RuleSamples;
 
 /// <summary>Checks an isolated rule boundary.</summary>
 internal sealed class Probe
@@ -2241,7 +2241,7 @@ internal sealed class Probe
 
     # Check non-generic and asynchronous collection returns with SAG014.
     Set-Content -LiteralPath $source -Value @'
-namespace Example;
+namespace RuleSamples;
 
 /// <summary>Checks an isolated rule boundary.</summary>
 internal sealed class Probe
@@ -2267,7 +2267,7 @@ internal sealed class Probe
     # Follow conditional DI factories and check fixture composition across assemblies.
     Set-Content -LiteralPath $source -Value @'
 using Microsoft.Extensions.DependencyInjection;
-namespace Example;
+namespace RuleSamples;
 
 /// <summary>Checks an isolated rule boundary.</summary>
 internal sealed class Probe
@@ -2318,7 +2318,7 @@ internal sealed class DetailsViewModel
 
     # Track shared read aliases and explicit empty cancellation tokens with SAG021.
     Set-Content -LiteralPath $source -Value @'
-namespace Example;
+namespace RuleSamples;
 
 /// <summary>Checks an isolated rule boundary.</summary>
 internal sealed class Probe
@@ -2373,7 +2373,7 @@ internal sealed class CodexProtocol
 
     # Prevent interpolated diagnostic codes with SAG019.
     Set-Content -LiteralPath $source -Value @'
-namespace Example;
+namespace RuleSamples;
 
 /// <summary>Checks an isolated rule boundary.</summary>
 internal sealed class SampleIssue
@@ -2389,6 +2389,40 @@ internal sealed class SampleIssue
 }
 '@
     Invoke-Probe $false @('SAG019') @{ SAG019 = 1 }
+    Invoke-Probe $true @()
+
+    # Require content or a meaningful XML reference in summaries and parameters.
+    Set-Content -LiteralPath $source -Value @'
+namespace RuleSamples;
+
+/// <summary>Checks an isolated rule boundary.</summary>
+internal sealed class Probe
+{
+    /// <summary><b value=""/></summary>
+    public void Empty() { }
+
+    /// <summary><see cref="System.String"/></summary>
+    public void Valid() { }
+}
+'@
+    Invoke-Probe $false @('SAG001') @{ SAG001 = 1 }
+    Invoke-Probe $true @()
+    Set-Content -LiteralPath $source -Value @'
+namespace RuleSamples;
+
+/// <summary>Checks an isolated rule boundary.</summary>
+internal sealed class Probe
+{
+    /// <summary>Reads the input.</summary>
+    /// <param name="value"><i style=""/></param>
+    public void Read(string value) { }
+
+    /// <summary>Reads an optional value.</summary>
+    /// <param name="text"><see langword="null"/></param>
+    public void Optional(string? text) { }
+}
+'@
+    Invoke-Probe $false @('SAG002') @{ SAG002 = 1 }
     Invoke-Probe $true @()
 
     # End on a positive control so callers also receive a successful native exit code.
