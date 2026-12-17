@@ -169,7 +169,7 @@ public sealed record WorkEvidence
         }
         try
         {
-            var draft = JsonSerializer.Deserialize<WorkEnvelope>(text, JsonSerializerOptions.Web);
+            var draft = JsonSerializer.Deserialize<WorkEnvelope>(text, _envelopeOptions);
             return draft is not null && !string.IsNullOrWhiteSpace(draft.Answer)
                 && draft.Claims is { Length: <= MAX_ENTRIES }
                 && draft.Claims.All(c => c is not null && Valid(c.Claim) && Valid(c.Source) && Valid(c.Quote))
@@ -237,6 +237,10 @@ public sealed record WorkEvidence
     private const string JSON_START = "```json";
     private const string JSON_END = "```";
     private const char SOURCE_SEPARATOR = '/';
+    private static readonly JsonSerializerOptions _envelopeOptions = new(JsonSerializerDefaults.Web)
+    {
+        AllowDuplicateProperties = false
+    };
     private const int MAX_ENTRIES = 16;
     private const int MAX_SOURCES = 12;
     private const int MAX_EXCERPT = 1024;
