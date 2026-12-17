@@ -60,12 +60,17 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     }
 
     /// <inheritdoc/>
-    public void Report(string label, string? summary, string trace) =>
+    public void Report(string label, string? summary, string trace)
+    {
+        ArgumentNullException.ThrowIfNull(label);
+        ArgumentNullException.ThrowIfNull(trace);
         _context.Send(_ => Transcript.Detail(label, summary, trace), null);
+    }
 
     /// <inheritdoc/>
     public Task<string> AskAsync(string question, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(question);
         var pending = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         _context.Send(_ =>
         {

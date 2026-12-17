@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.15.10** Validate required conversation input before dispatching to the UI.
+
 **v4.15.9** Document and enforce the three framework-specific orchestration contracts.
 
 **v4.15.8** Resolve archive, worksheet and download readers through shared registrations in fixtures.
