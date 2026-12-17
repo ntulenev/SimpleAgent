@@ -50,29 +50,30 @@ internal sealed class ResearchChatClient : DelegatingChatClient
     {
         var payload = new Dictionary<string, object>
         {
-            ["model"] = options.ModelId ?? throw new InvalidDataException("Missing model."),
-            ["instructions"] = options.Instructions ?? throw new InvalidDataException("Missing instructions."),
-            ["input"] = Input(messages.ToArray()),
-            ["tools"] = (options.Tools ?? []).Select(tool => Definition(tool, settings)),
-            ["max_output_tokens"] = options.MaxOutputTokens ?? throw new InvalidDataException("Missing output limit."),
-            ["stream"] = true,
-            ["store"] = true
+            [JsonFields.MODEL] = options.ModelId ?? throw new InvalidDataException("Missing model."),
+            [JsonFields.INSTRUCTIONS] = options.Instructions ?? throw new InvalidDataException("Missing instructions."),
+            [JsonFields.INPUT] = Input(messages.ToArray()),
+            [JsonFields.TOOLS] = (options.Tools ?? []).Select(tool => Definition(tool, settings)),
+            [JsonFields.MAX_OUTPUT_TOKENS] = options.MaxOutputTokens
+                ?? throw new InvalidDataException("Missing output limit."),
+            [JsonFields.STREAM] = true,
+            [JsonFields.STORE] = true
         };
         if (settings.Effort is { } effort)
         {
-            payload["reasoning"] = new { effort };
+            payload[JsonFields.REASONING] = new { effort };
         }
         if (settings.SearchLimit is { } limit)
         {
-            payload["max_tool_calls"] = limit;
+            payload[JsonFields.MAX_TOOL_CALLS] = limit;
         }
         if (options.AllowMultipleToolCalls is { } parallel)
         {
-            payload["parallel_tool_calls"] = parallel;
+            payload[JsonFields.PARALLEL_TOOL_CALLS] = parallel;
         }
         if (options.ResponseFormat is ChatResponseFormatJson format)
         {
-            payload["text"] = new
+            payload[JsonFields.TEXT] = new
             {
                 format = new
                 {
@@ -85,15 +86,15 @@ internal sealed class ResearchChatClient : DelegatingChatClient
         }
         if (options.ToolMode == ChatToolMode.None)
         {
-            payload["tool_choice"] = "none";
+            payload[JsonFields.TOOL_CHOICE] = "none";
         }
         else if (options.ToolMode is RequiredChatToolMode { RequiredFunctionName: { } name })
         {
-            payload["tool_choice"] = new { type = "function", name };
+            payload[JsonFields.TOOL_CHOICE] = new { type = "function", name };
         }
         if (options.ConversationId is { } previous)
         {
-            payload["previous_response_id"] = previous;
+            payload[JsonFields.PREVIOUS_RESPONSE_ID] = previous;
         }
         return payload;
     }

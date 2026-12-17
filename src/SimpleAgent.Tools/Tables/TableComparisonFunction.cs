@@ -43,7 +43,8 @@ internal static class TableComparisonFunction
         DocumentCatalog? catalog)
     {
         var (sheet, range, source) = TableFunctions.ReadSource(input, local, catalog);
-        var table = new ComparisonTable(sheet, range, input.Required("key_column"), input.Required("value_column"));
+        var table = new ComparisonTable(sheet, range, input.Required(JsonFields.KEY_COLUMN),
+            input.Required(JsonFields.VALUE_COLUMN));
         return (table, source);
     }
 

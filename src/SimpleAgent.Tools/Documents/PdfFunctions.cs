@@ -11,7 +11,7 @@ internal static class PdfFunctions
     internal static ToolExecution Execute(FunctionCall call, JsonElement args, PdfTextDocument pdf)
     {
         return call.Name == ToolNames.PDF_SEARCH
-            ? ToolExecution.FromPdf(call, pdf.Search(args.Required("query")))
+            ? ToolExecution.FromPdf(call, pdf.Search(args.Required(JsonFields.QUERY)))
             : ToolExecution.FromPage(call, pdf, args.GetProperty(PAGE_KEY).GetInt32(),
                 args.GetProperty(OFFSET_KEY).GetInt32());
     }

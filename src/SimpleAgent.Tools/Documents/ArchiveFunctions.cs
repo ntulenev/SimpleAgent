@@ -35,7 +35,7 @@ internal static class ArchiveFunctions
             }
 
             bool inspect = args.TryGetProperty(INSPECT_KEY, out var read) && read.GetBoolean();
-            var member = archive.Find(args.Required("path"));
+            var member = archive.Find(args.Required(JsonFields.PATH));
             var handle = catalog.FindMember(member, archive);
             if (handle is null)
             {

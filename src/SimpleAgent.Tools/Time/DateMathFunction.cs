@@ -10,10 +10,10 @@ internal static class DateMathFunction
 {
     internal static ToolExecution Execute(FunctionCall call, JsonElement args)
     {
-        var start = ZonedMoment.Resolve(args.Required("start"), args.Required("start_zone"));
-        string endZone = args.Required("end_zone");
+        var start = ZonedMoment.Resolve(args.Required(JsonFields.START), args.Required(JsonFields.START_ZONE));
+        string endZone = args.Required(JsonFields.END_ZONE);
         string? end = args.GetProperty(END_KEY).GetString();
-        var result = args.Required("operation") switch
+        var result = args.Required(JsonFields.OPERATION) switch
         {
             CONVERT when end is null => TimeCalculation.Convert(start, endZone),
             ELAPSED when end is not null => TimeCalculation.Between(start, ZonedMoment.Resolve(end, endZone)),

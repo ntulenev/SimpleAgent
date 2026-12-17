@@ -45,21 +45,21 @@ public sealed class OcrTests
         var allowance = new AttachmentAllowance();
         var file = await AttachmentReader.LoadAsync(Path.Combine(AppContext.BaseDirectory,
             "ocr", "dispatch-scan.pdf"), default);
-        Task<ToolExecution> Read(string args) => tools.ExecuteAsync(new FunctionCall(new ToolCallId("read"),
+        Task<ToolExecution> ReadAsync(string args) => tools.ExecuteAsync(new FunctionCall(new ToolCallId("read"),
             ToolNames.OCR_READ, args), file, allowance, default);
-        Assert.Contains("physical page", (await Read("""{"page":0,"region":null}""")).Error);
+        Assert.Contains("physical page", (await ReadAsync("""{"page":0,"region":null}""")).Error);
         Assert.Contains("percentages",
-            (await Read("""{"page":2,"region":{"left":90,"top":0,"width":20,"height":3}}""")).Error);
-        Assert.NotNull((await Read("{}")).Error);
-        var result = await Read("""{"page":2,"region":{"left":0,"top":39,"width":98,"height":15}}""");
+            (await ReadAsync("""{"page":2,"region":{"left":90,"top":0,"width":20,"height":3}}""")).Error);
+        Assert.NotNull((await ReadAsync("{}")).Error);
+        var result = await ReadAsync("""{"page":2,"region":{"left":0,"top":39,"width":98,"height":15}}""");
         Assert.Null(result.Error);
         Assert.Contains("crop x=", result.Output);
         Assert.Contains("NT-48271", result.Output);
         Assert.DoesNotContain("Parcel express", result.Output);
-        var cover = await Read("""{"page":1,"region":null}""");
+        var cover = await ReadAsync("""{"page":1,"region":null}""");
         Assert.Contains("Document index", cover.Output);
         Assert.DoesNotContain("NT-48271", cover.Output);
-        Assert.Contains("attempts", (await Read("""{"page":2,"region":null}""")).Error);
+        Assert.Contains("attempts", (await ReadAsync("""{"page":2,"region":null}""")).Error);
     }
 
     [Fact]

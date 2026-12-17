@@ -21,7 +21,7 @@ internal static class InteractiveFunctions
         {
             using var document = JsonDocument.Parse(call.Arguments);
             var args = document.RootElement;
-            if (!Uri.TryCreate(args.Required("url"), UriKind.Absolute, out var url))
+            if (!Uri.TryCreate(args.Required(JsonFields.URL), UriKind.Absolute, out var url))
             {
                 throw new FormatException("Expected an absolute HTTPS page URL.");
             }
@@ -29,8 +29,8 @@ internal static class InteractiveFunctions
             var steps = args.GetProperty(ACTIONS_KEY);
             PageAction.ValidateBatchSize(steps.GetArrayLength());
 
-            var actions = steps.EnumerateArray().Select(step => new PageAction(step.Required("kind"),
-                step.Required("label"), step.GetProperty(VALUE_KEY).GetString()!)).ToArray();
+            var actions = steps.EnumerateArray().Select(step => new PageAction(step.Required(JsonFields.KIND),
+                step.Required(JsonFields.LABEL), step.GetProperty(VALUE_KEY).GetString()!)).ToArray();
             string find = args.GetProperty(FIND_KEY).GetString() ?? throw new FormatException(
                 "Expected a text filter.");
             return ToolExecution.FromPage(call, await session.ReadAsync(url, actions, find, token));

@@ -132,7 +132,7 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
             {
                 InitialData = new Dictionary<string, string?> { ["OPENAI_API_KEY"] = "mock" }
             };
-            async Task Run(string[] args)
+            async Task RunAsync(string[] args)
             {
                 var command = Command.Parse(args);
                 using var host = Composition.Build(command, settings, services =>
@@ -148,13 +148,13 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
             }
             if (!apiFirst)
             {
-                await Run(["chatgpt", "plan", "--session", "same", "PrivateCodexPlan"]);
-                await Run(["plan", "--session", "same", "ApiFollowup"]);
+                await RunAsync(["chatgpt", "plan", "--session", "same", "PrivateCodexPlan"]);
+                await RunAsync(["plan", "--session", "same", "ApiFollowup"]);
                 Assert.DoesNotContain("PrivateCodexPlan", Assert.Single(handler.Requests).GetRawText());
                 return;
             }
-            await Run(["plan", "--session", "same", "PrivateAlphaPlan"]);
-            await Run(["chatgpt", "plan", "--session", "same", "BravoFollowup"]);
+            await RunAsync(["plan", "--session", "same", "PrivateAlphaPlan"]);
+            await RunAsync(["chatgpt", "plan", "--session", "same", "BravoFollowup"]);
             Assert.Contains("BravoFollowup", output.ToString());
             Assert.DoesNotContain("PrivateAlphaPlan", output.ToString());
         }
@@ -173,7 +173,7 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
             const string first = "a@example.org";
             const string second = "b@example.org";
             using var output = new StringWriter();
-            async Task Plan(string owner, string question, string? changed = null)
+            async Task PlanAsync(string owner, string question, string? changed = null)
             {
                 output.GetStringBuilder().Clear();
                 var command = Command.Parse(["chatgpt", "plan", "--session", "same", question]);
@@ -190,13 +190,13 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
                 await host.StopAsync();
             }
 
-            await Plan(first, "AlphaPlan");
-            await Plan(second, "BravoPlan");
+            await PlanAsync(first, "AlphaPlan");
+            await PlanAsync(second, "BravoPlan");
             Assert.DoesNotContain("AlphaPlan", output.ToString());
             Assert.Contains("BravoPlan", output.ToString());
-            await Assert.ThrowsAsync<AccountChangedException>(() => Plan(first, "BlockedPlan", second));
+            await Assert.ThrowsAsync<AccountChangedException>(() => PlanAsync(first, "BlockedPlan", second));
             Assert.DoesNotContain("turn/start", output.ToString());
-            await Plan(first, "ContinueAlpha");
+            await PlanAsync(first, "ContinueAlpha");
             Assert.Contains("AlphaPlan", output.ToString());
             Assert.DoesNotContain("BravoPlan", output.ToString());
             Assert.DoesNotContain("BlockedPlan", output.ToString());
@@ -237,7 +237,7 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
         try
         {
             using var output = new StringWriter();
-            Task<int> Run(string model, bool resume, string email = "a@example.org")
+            Task<int> RunAsync(string model, bool resume, string email = "a@example.org")
             {
                 output.GetStringBuilder().Clear();
                 string[] args = resume ? ["chatgpt", "--no-web", "--resume", "check", "Compute"]
@@ -256,19 +256,19 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
                     services.Configure<JournalOptions>(options => options.Root = root.FullName),
                     () => Reply(decision, output, email: email)));
             }
-            Assert.Equal(3, await Run("first", false));
+            Assert.Equal(3, await RunAsync("first", false));
             Assert.DoesNotContain("a@example.org", File.ReadAllText(Path.Combine(root.FullName, "codex-check.json")));
-            Assert.Equal(1, await Run("other", true));
+            Assert.Equal(1, await RunAsync("other", true));
             Assert.DoesNotContain("thread/resume", output.ToString());
             Assert.DoesNotContain("turn/start", output.ToString());
-            Assert.Equal(1, await Run("first", true, "b@example.org"));
+            Assert.Equal(1, await RunAsync("first", true, "b@example.org"));
             Assert.DoesNotContain("thread/resume", output.ToString());
             Assert.DoesNotContain("turn/start", output.ToString());
-            Assert.Equal(0, await Run("first", true));
+            Assert.Equal(0, await RunAsync("first", true));
             Assert.Contains("thread/resume", output.ToString());
             Assert.Contains("turn/start", output.ToString());
-            Assert.Equal(1, await Run("first", true, "b@example.org"));
-            Assert.Equal(0, await Run("first", true));
+            Assert.Equal(1, await RunAsync("first", true, "b@example.org"));
+            Assert.Equal(0, await RunAsync("first", true));
             Assert.DoesNotContain("turn/start", output.ToString());
         }
         finally
@@ -557,7 +557,8 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
                 return Reply("""{"steps":["Convert"]}""", output);
             })
             { Model = model };
-            async Task<WorkItem> Run(Microsoft.Extensions.Hosting.IHost host, Func<IWorkEngine, Task<WorkItem>> action)
+            async Task<WorkItem> RunAsync(Microsoft.Extensions.Hosting.IHost host,
+                Func<IWorkEngine, Task<WorkItem>> action)
             {
                 await host.StartAsync();
                 try
@@ -572,31 +573,31 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
 
             using (var host = WorkFixture.Create(root.FullName, new ScriptedHandler(), codex: Codex("other")))
             {
-                var item = await Run(host, e => e.StartAsync("codex", "Convert", [], false, true, null, default));
+                var item = await RunAsync(host, e => e.StartAsync("codex", "Convert", [], false, true, null, default));
                 Assert.Equal(("codex", "other", WorkState.Paused), (item.Provider, item.Model, item.State));
             }
             var api = new ScriptedHandler(WorkFixture.PLAN);
             using (var host = WorkFixture.Create(root.FullName, api))
             {
                 await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                    Run(host, e => e.ContinueAsync("codex", false, null, default)));
+                    RunAsync(host, e => e.ContinueAsync("codex", false, null, default)));
                 Assert.Empty(api.Requests);
             }
             using (var host = WorkFixture.Create(root.FullName, api))
             {
-                await Run(host, e => e.StartAsync("api", "Convert", [], false, true, null, default));
+                await RunAsync(host, e => e.StartAsync("api", "Convert", [], false, true, null, default));
             }
             int planned = chats;
             foreach (var (name, model) in new[] { ("api", "other"), ("codex", "default") })
             {
                 using var host = WorkFixture.Create(root.FullName, new ScriptedHandler(), codex: Codex(model));
                 await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                    Run(host, e => e.ContinueAsync(name, false, null, default)));
+                    RunAsync(host, e => e.ContinueAsync(name, false, null, default)));
             }
             Assert.Equal(planned, chats);
             using (var host = WorkFixture.Create(root.FullName, new ScriptedHandler(), codex: Codex("other")))
             {
-                var resumed = await Run(host, e => e.ReplanAsync("codex", null, default));
+                var resumed = await RunAsync(host, e => e.ReplanAsync("codex", null, default));
                 Assert.Equal(WorkState.Paused, resumed.State);
             }
             Assert.Equal(planned + 2, chats);

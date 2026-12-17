@@ -278,12 +278,12 @@ public sealed class RunTests
         try
         {
             List<ScoredAnswer> labels = [];
-            Task<bool[]> Score(ScoredAnswer[] pairs, CancellationToken _)
+            Task<bool[]> ScoreAsync(ScoredAnswer[] pairs, CancellationToken _)
             {
                 labels.AddRange(pairs);
                 return Task.FromResult(pairs.Select(pair => pair.Answer == pair.Expected).ToArray());
             }
-            await GaiaEvaluation.RunBatchAsync(command, session.ConsoleSession, rows, null, Score, default);
+            await GaiaEvaluation.RunBatchAsync(command, session.ConsoleSession, rows, null, ScoreAsync, default);
             Assert.Equal(["UNSEEN_LABEL", "True"], labels.Select(label => label.Expected));
             string[] lines = await File.ReadAllLinesAsync(output);
             Assert.Equal(["{\"task_id\":\"one\",\"model_answer\":\"One\"}",
@@ -301,7 +301,7 @@ public sealed class RunTests
                 Assert.Contains("number-only request, return just the number", instructions);
             });
             await Assert.ThrowsAsync<IOException>(() =>
-                GaiaEvaluation.RunBatchAsync(command, session.ConsoleSession, rows, null, Score, default));
+                GaiaEvaluation.RunBatchAsync(command, session.ConsoleSession, rows, null, ScoreAsync, default));
             Assert.Equal(3, handler.Requests.Count);
         }
         finally
