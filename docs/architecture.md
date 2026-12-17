@@ -274,3 +274,9 @@ Standalone callers retain the built-in order and the text fallback through Attac
 
 IPlanRunner and IRunJournal are defined in SimpleAgent.Abstractions. They retain their
 SimpleAgent.Logic namespace and assembly forwarders for existing consumers.
+
+### Shared adapter contracts
+
+The local function dispatcher, web reader and conversation store interfaces live in
+SimpleAgent.Abstractions. Their original namespaces and assembly forwarders preserve existing callers.
+Implementations and their dependencies remain in Tools, Web and Hosting.

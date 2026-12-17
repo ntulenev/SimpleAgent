@@ -11,6 +11,17 @@ namespace SimpleAgent.Tests;
 public sealed class ArchitectureTests
 {
     [Theory]
+    [InlineData(typeof(SimpleAgent.Tools.ILocalFunctionDispatcher), "SimpleAgent.Tools")]
+    [InlineData(typeof(SimpleAgent.Tools.IWebReader), "SimpleAgent.Web")]
+    [InlineData(typeof(SimpleAgent.Hosting.IConversationStore), "SimpleAgent.Hosting")]
+    public void SharedAdaptersResolveFromTheirOriginalAssembly(Type contract, string previous)
+    {
+        Assert.Same(typeof(IModelClient).Assembly, contract.Assembly);
+        Assert.Contains(contract, System.Reflection.Assembly.Load(previous).GetForwardedTypes());
+        Assert.Same(contract, Type.GetType($"{contract.FullName}, {previous}", throwOnError: true));
+    }
+
+    [Theory]
     [InlineData(typeof(IRunJournal))]
     [InlineData(typeof(IPlanRunner))]
     public void RunContractsKeepTheirOriginalNamesAndAssemblyForwarders(Type contract)
