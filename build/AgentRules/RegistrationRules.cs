@@ -12,6 +12,7 @@ internal static class RegistrationRules
 {
     internal static void Register(CompilationStartAnalysisContext start, bool tests)
     {
+        var factoryReturns = new ConcurrentDictionary<Location, bool>();
         var creations = new ConcurrentBag<(ITypeSymbol Type, Location Location)>();
         start.RegisterOperationAction(ctx =>
         {
@@ -36,7 +37,7 @@ internal static class RegistrationRules
             var descriptor = (IObjectCreationOperation)ctx.Operation;
             if (IsDescriptor(descriptor.Type))
             {
-                RegisterTypes(ctx, descriptor.Arguments, mappings);
+                RegisterTypes(ctx, descriptor.Arguments, mappings, factoryReturns);
             }
         }, OperationKind.ObjectCreation);
         var consumers = new ConcurrentBag<(IParameterSymbol Parameter, ParameterSyntax Node, SemanticModel Model)>();
@@ -57,7 +58,7 @@ internal static class RegistrationRules
             }
             if (method.TypeArguments.FirstOrDefault() is not INamedTypeSymbol { TypeKind: TypeKind.Interface } api)
             {
-                RegisterTypes(ctx, call.Arguments, mappings);
+                RegisterTypes(ctx, call.Arguments, mappings, factoryReturns);
                 return;
             }
             if (api is { Name: "IValidateOptions", Arity: 1 }
@@ -71,26 +72,7 @@ internal static class RegistrationRules
             {
                 mappings.TryAdd(implementation, api);
             }
-            foreach (var argument in call.Arguments)
-            {
-                if (argument.Value is not IDelegateCreationOperation { Target: IAnonymousFunctionOperation factory })
-                {
-                    continue;
-                }
-                foreach (var result in factory.Body.Descendants().OfType<IReturnOperation>())
-                {
-                    var value = result.ReturnedValue;
-                    while (value is IConversionOperation conversion)
-                    {
-                        value = conversion.Operand;
-                    }
-                    if (value is IObjectCreationOperation { Type: INamedTypeSymbol concrete }
-                        && concrete.AllInterfaces.Contains(api, SymbolEqualityComparer.Default))
-                    {
-                        mappings.TryAdd(concrete, api);
-                    }
-                }
-            }
+            RegisterFactories(ctx, call.Arguments, api, mappings, factoryReturns);
         }, OperationKind.Invocation);
 
         start.RegisterSyntaxNodeAction(ctx =>
@@ -109,7 +91,7 @@ internal static class RegistrationRules
         {
             foreach (var (type, location) in creations)
             {
-                if (mappings.TryGetValue(type, out var contract))
+                if (!factoryReturns.ContainsKey(location) && mappings.TryGetValue(type, out var contract))
                 {
                     ctx.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.ManualService, location, contract.Name));
                 }
@@ -160,18 +142,65 @@ internal static class RegistrationRules
         && type.ContainingNamespace.ToDisplayString() == DI_NAMESPACE;
 
     private static void RegisterTypes(OperationAnalysisContext context, IEnumerable<IArgumentOperation> arguments,
-        ConcurrentDictionary<ITypeSymbol, INamedTypeSymbol> mappings)
+        ConcurrentDictionary<ITypeSymbol, INamedTypeSymbol> mappings,
+        ConcurrentDictionary<Location, bool> factoryReturns)
     {
         INamedTypeSymbol? Argument(string name) =>
             arguments.FirstOrDefault(argument => argument.Parameter?.Name == name) is { } argument
                 ? ReachingValues.Of(context, argument.Value).OfType<ITypeOfOperation>()
                     .Select(value => value.TypeOperand).OfType<INamedTypeSymbol>().FirstOrDefault()
                 : null;
-        if (Argument("serviceType") is { TypeKind: TypeKind.Interface } service
-            && Argument("implementationType") is { } implementation
+        if (Argument("serviceType") is not { TypeKind: TypeKind.Interface } service)
+        {
+            return;
+        }
+        if (Argument("implementationType") is { } implementation
             && implementation.AllInterfaces.Contains(service, SymbolEqualityComparer.Default))
         {
             mappings.TryAdd(implementation, service);
+        }
+        RegisterFactories(context, arguments, service, mappings, factoryReturns);
+    }
+
+    private static void RegisterFactories(OperationAnalysisContext context, IEnumerable<IArgumentOperation> arguments,
+        INamedTypeSymbol api, ConcurrentDictionary<ITypeSymbol, INamedTypeSymbol> mappings,
+        ConcurrentDictionary<Location, bool> factoryReturns)
+    {
+        foreach (var argument in arguments)
+        {
+            if (argument.Value is not IDelegateCreationOperation factory)
+            {
+                continue;
+            }
+            IOperation? body = factory.Target switch
+            {
+                IAnonymousFunctionOperation lambda => lambda.Body,
+                IMethodReferenceOperation method when method.Method.DeclaringSyntaxReferences
+                    .FirstOrDefault()?.GetSyntax(context.CancellationToken) is { } declaration =>
+                    context.Compilation.GetSemanticModel(declaration.SyntaxTree)
+                        .GetOperation(declaration, context.CancellationToken),
+                _ => null
+            };
+            if (body is null)
+            {
+                continue;
+            }
+            foreach (var result in body.Descendants().OfType<IReturnOperation>())
+            {
+                if (result.ReturnedValue is not { } value)
+                {
+                    continue;
+                }
+                foreach (var source in ReachingValues.Of(context, value).OfType<IObjectCreationOperation>())
+                {
+                    if (source.Type is INamedTypeSymbol concrete
+                        && concrete.AllInterfaces.Contains(api, SymbolEqualityComparer.Default))
+                    {
+                        mappings.TryAdd(concrete, api);
+                        factoryReturns.TryAdd(source.Syntax.GetLocation(), true);
+                    }
+                }
+            }
         }
     }
 
