@@ -52,6 +52,14 @@
                       OutputItemType="ResearchMcpExecutable" />
     <ProjectReference Include="../../src/ResearchMcp.Http/ResearchMcp.Http.csproj" />
   </ItemGroup>
+  <!-- The coverage collector injects file I/O into the DLL before the architecture tests run. -->
+  <Target Name="CaptureOrchestrationAssembly" AfterTargets="CopyFilesToOutputDirectory"
+          Condition="'$(DesignTimeBuild)' != 'true'">
+    <Copy SourceFiles="$(OutDir)SimpleAgent.Logic.dll" DestinationFiles="$(OutDir)architecture/SimpleAgent.Logic.bin"
+          SkipUnchangedFiles="true">
+      <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
+    </Copy>
+  </Target>
   <!-- Running the stdio sample as a child process requires its own framework-dependent output. -->
   <Target Name="CopyResearchMcpFixture" BeforeTargets="CopyFilesToOutputDirectory"
           Condition="'@(ResearchMcpExecutable)' != ''">
