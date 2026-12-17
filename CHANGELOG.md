@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.9.0** Keep direct I/O out of desktop view models with SAG020.
+
 **v4.8.8** Check diagnostic code assignments and local values with SAG019.
 
 **v4.8.7** Detect file-backed text streams in models with SAG018.

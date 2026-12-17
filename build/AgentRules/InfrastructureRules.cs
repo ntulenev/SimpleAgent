@@ -7,12 +7,13 @@ namespace SimpleAgent.Build;
 /// <summary>Rejects filesystem, network and database operations in domain code.</summary>
 internal static class InfrastructureRules
 {
-    internal static void Register(CompilationStartAnalysisContext start)
+    internal static void Register(CompilationStartAnalysisContext start, bool tests)
     {
         bool models = start.Compilation.AssemblyName == MODEL_ASSEMBLY;
         start.RegisterOperationAction(context =>
         {
-            if (!models && !InModels(context.ContainingSymbol.ContainingNamespace))
+            bool model = models || InModels(context.ContainingSymbol.ContainingNamespace);
+            if (!model && (tests || !DesktopView(context.ContainingSymbol.ContainingType)))
             {
                 return;
             }
@@ -28,12 +29,27 @@ internal static class InfrastructureRules
                 if (IsInfrastructure(type) || context.Operation is IObjectCreationOperation creationOp
                     && OpensPath(creationOp))
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.ModelInfrastructure,
+                    context.ReportDiagnostic(Diagnostic.Create(model
+                        ? AgentRulesAnalyzer.ModelInfrastructure : AgentRulesAnalyzer.DesktopInfrastructure,
                         context.Operation.Syntax.GetLocation(), type.Name));
                     return;
                 }
             }
         }, OperationKind.Invocation, OperationKind.ObjectCreation, OperationKind.PropertyReference);
+    }
+
+    private static bool DesktopView(INamedTypeSymbol? type)
+    {
+        for (; type is not null; type = type.ContainingType)
+        {
+            if (type.Name != "SubscriptionState" && !type.Name.EndsWith("ViewModel", StringComparison.Ordinal))
+            {
+                continue;
+            }
+            string scope = type.ContainingNamespace.ToDisplayString();
+            return scope == "SealBot" || scope.StartsWith("SealBot.", StringComparison.Ordinal);
+        }
+        return false;
     }
 
     private static bool InModels(INamespaceSymbol? scope)
