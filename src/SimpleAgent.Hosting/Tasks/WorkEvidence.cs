@@ -50,7 +50,7 @@ public sealed record WorkEvidence
         {
             return (rendered.Answer, rendered.Evidence);
         }
-        var draft = WorkEnvelopeCodec.Parse(result.Answer, out bool malformed);
+        var draft = WorkEnvelopeCodec.Parse(result.Answer, WorkTemplate.Available(item, step), out bool malformed);
         if (draft is null)
         {
             return (result.Answer, evidence with { Malformed = malformed });

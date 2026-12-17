@@ -5,12 +5,17 @@ namespace SimpleAgent.Hosting;
 /// <summary>Separates plain answers from structured step responses and rejects malformed control fields.</summary>
 internal static class WorkEnvelopeCodec
 {
-    internal static WorkEnvelope? Parse(string answer, out bool malformed)
+    internal static WorkEnvelope? Parse(string answer, bool allowTemplate, out bool malformed)
     {
         malformed = false;
         var text = answer.Trim();
-        if (text.StartsWith(JSON_START, StringComparison.Ordinal) && text.EndsWith(JSON_END, StringComparison.Ordinal))
+        if (text.StartsWith(JSON_START, StringComparison.Ordinal))
         {
+            if (!text.EndsWith(JSON_END, StringComparison.Ordinal) || text.Length < JSON_START.Length + JSON_END.Length)
+            {
+                malformed = true;
+                return null;
+            }
             text = text[JSON_START.Length..^JSON_END.Length].Trim();
         }
         if (!text.StartsWith(JSON_OBJECT))
@@ -21,7 +26,7 @@ internal static class WorkEnvelopeCodec
         {
             var reader = new Utf8JsonReader(System.Text.Encoding.UTF8.GetBytes(text));
             bool template = false;
-            bool completion = false;
+            bool readerHasControls = false;
             while (reader.Read())
             {
                 if (reader is not { CurrentDepth: 1, TokenType: JsonTokenType.PropertyName })
@@ -30,11 +35,18 @@ internal static class WorkEnvelopeCodec
                 }
                 string name = reader.GetString()!;
                 template |= WorkTemplate.IsTemplateField(name);
-                completion |= name.Equals(nameof(WorkEnvelope.Fulfilled), StringComparison.OrdinalIgnoreCase);
-                malformed |= _controls.Contains(name);
+                if (name.Equals(nameof(WorkEnvelope.Fulfilled), StringComparison.OrdinalIgnoreCase))
+                {
+                    malformed = true;
+                }
+                readerHasControls |= _controls.Contains(name);
+                malformed |= readerHasControls;
             }
             // Final templates also carry fulfilled and have their own repair path.
-            malformed |= completion && !template;
+            if (allowTemplate && template && !readerHasControls)
+            {
+                malformed = false;
+            }
             var draft = JsonSerializer.Deserialize<WorkEnvelope>(text, _envelopeOptions);
             return draft is not null && !string.IsNullOrWhiteSpace(draft.Answer)
                 && draft.Claims is { Length: <= MAX_ENTRIES }
@@ -42,7 +54,7 @@ internal static class WorkEnvelopeCodec
                 && ValidList(draft.Assumptions) && ValidList(draft.Questions) && ValidList(draft.Conflicts)
                 ? draft : null;
         }
-        catch (JsonException)
+        catch (Exception error) when (error is JsonException or InvalidOperationException)
         {
             return null;
         }
