@@ -39,6 +39,8 @@ internal sealed class CodexProtocol : IDisposable
     internal void BeginTurn(bool resumed)
     {
         _resumed = resumed;
+        _priorTokens = null;
+        _events.Clear();
         Tokens = null;
     }
 
@@ -54,6 +56,11 @@ internal sealed class CodexProtocol : IDisposable
 
     internal async Task<JsonElement> ReceiveAsync(int? id, string? notification, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
+        if (id is null && notification is null && _events.TryDequeue(out var pending))
+        {
+            return pending;
+        }
         while (await _input!.ReadLineAsync().WaitAsync(token) is { } line)
         {
             var message = JsonSerializer.Deserialize<JsonElement>(line);
@@ -85,6 +92,15 @@ internal sealed class CodexProtocol : IDisposable
 
                     return message.GetProperty(RESULT_KEY);
                 }
+            }
+            else if (id.HasValue && method.ValueKind == JsonValueKind.String
+                && method.GetString() is ITEM_COMPLETED or TURN_COMPLETED)
+            {
+                if (_events.Count >= MAX_PENDING_EVENTS)
+                {
+                    throw new InvalidDataException("Too many Codex events before the server acknowledgement.");
+                }
+                _events.Enqueue(message);
             }
             else if (id is null && message.TryGetProperty(METHOD, out var name))
             {
@@ -145,6 +161,8 @@ internal sealed class CodexProtocol : IDisposable
     }
 
     internal long? Tokens { get; private set; }
+    private const int MAX_PENDING_EVENTS = 256;
+    private readonly Queue<JsonElement> _events = new();
     private TextReader? _input;
     private TextWriter? _output;
     private Process? _server;

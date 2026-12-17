@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.0.11** Preserve early Codex turn notifications.
+
 **v4.0.10** Validate step evidence and source references across checkpoints.
 
 **v4.0.9** Stop task execution on contradictory token counts.
