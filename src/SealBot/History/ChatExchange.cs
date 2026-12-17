@@ -7,4 +7,8 @@ namespace SealBot;
 /// <param name="Answer">Final answer displayed after any review.</param>
 /// <param name="Sources">Citation labels and addresses from the final result.</param>
 /// <param name="Model">Provider model selected for this answer.</param>
-internal sealed record ChatExchange(string Question, string Answer, ImmutableArray<string> Sources, string Model);
+internal sealed record ChatExchange(string Question, string Answer, ImmutableArray<string> Sources, string Model)
+{
+    internal ChatSettings? Settings { get; init; }
+    internal ImmutableArray<ChatFile> Files { get; init; } = [];
+}

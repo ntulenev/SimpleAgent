@@ -1,0 +1,146 @@
+using System.IO;
+using Microsoft.Data.Sqlite;
+using SimpleAgent.Hosting;
+using SimpleAgent.Models.Runs;
+using Xunit;
+
+namespace SealBot.Tests;
+
+public sealed class ChatInputTests : IDisposable
+{
+    [Fact]
+    public async Task ReopensOriginalBytesAndModeAfterSourceDeletionAsync()
+    {
+        var path = Path.Combine(_root.FullName, "sample.txt");
+        File.WriteAllText(path, "original");
+        var store = ChatArchive.Open(_root.FullName);
+        var first = new ChatFixture { Mode = ResearchMode.Workflow };
+        await using (var model = first.CreateModel(new DesktopFixture { Files = [path] }, store, _root.FullName))
+        {
+            await model.History.InitializeAsync();
+            model.History.Confirm += _ => true;
+            await model.Attach.ExecuteAsync();
+            model.Draft = "Summarize";
+            await model.Send.ExecuteAsync();
+            File.Delete(path);
+            model.Draft = "Again";
+            await model.Send.ExecuteAsync();
+        }
+        var session = new ChatFixture();
+        await using var reopened = session.CreateModel(new DesktopFixture(), ChatArchive.Open(_root.FullName),
+            _root.FullName);
+        await reopened.History.InitializeAsync();
+        await reopened.ShowHistory.ExecuteAsync();
+        reopened.History.Selected = Assert.Single(reopened.History.Items);
+        await reopened.History.Open.ExecuteAsync();
+        Assert.Equal(ResearchMode.Workflow, session.Mode);
+        var file = Assert.Single(session.LocalFiles);
+        Assert.Equal("sample.txt", file.Name);
+        Assert.Equal("original", (await file.DecodeAsync(session.Attachments, CancellationToken.None)).Content);
+        Assert.DoesNotContain(path, session.Restored);
+        Assert.Equal(1L, Scalar("SELECT count(*) FROM blobs"));
+        Assert.Equal(2L, Scalar("SELECT count(*) FROM links"));
+        var chat = reopened.History.Active!;
+        var foreign = new ProviderIdentity("another", "model");
+        var copy = store.Copy(session.ApiIdentity, foreign, chat);
+        Assert.Empty(store.Read(foreign, copy).Turns[^1].Files);
+        store.Delete(session.ApiIdentity, chat);
+        Assert.Equal(0L, Scalar("SELECT count(*) FROM blobs"));
+    }
+
+    [Fact]
+    public async Task RefusalAndTemporaryChatDoNotPersistFileDataAsync()
+    {
+        var path = Path.Combine(_root.FullName, "private.txt");
+        File.WriteAllText(path, "never saved");
+        var session = new ChatFixture();
+        var store = ChatArchive.Open(_root.FullName);
+        await using var model = session.CreateModel(new DesktopFixture { Files = [path] }, store, _root.FullName);
+        await model.History.InitializeAsync();
+        int prompts = 0;
+        model.History.Confirm += _ => ++prompts > 1;
+        await model.Attach.ExecuteAsync();
+        model.Draft = "Normal";
+        await model.Send.ExecuteAsync();
+        await model.History.StartTemporary.ExecuteAsync();
+        await model.Attach.ExecuteAsync();
+        model.Draft = "Temporary";
+        await model.Send.ExecuteAsync();
+        Assert.Equal(1, prompts);
+        Assert.Single(store.List(session.ApiIdentity, false, ""));
+        Assert.Equal(0L, Scalar("SELECT count(*) FROM blobs"));
+    }
+
+    [Fact]
+    public void UpgradesPreviousHistoryAndRejectsDamagedFiles()
+    {
+        var store = ChatArchive.Open(_root.FullName);
+        var owner = new ProviderIdentity("responses", "model");
+        var turn = new ChatExchange("Before", "Upgrade", [], owner.Model);
+        var old = store.Append(owner, null, turn);
+        Scalar("DROP TABLE links; DROP TABLE blobs; DROP TABLE inputs; PRAGMA user_version=1; SELECT 1");
+        Assert.Equal("Upgrade", Assert.Single(store.Read(owner, old).Turns).Answer);
+        Assert.Equal(2L, Scalar("PRAGMA user_version"));
+        var file = new ChatFile("sample.txt", [1]);
+        var updated = store.Append(owner, old, turn with
+        {
+            Files = [file],
+            Settings = ChatSettings.Capture(ResearchMode.Single, null, [file])
+        });
+        Scalar("UPDATE blobs SET data=X'03'; SELECT 1");
+        Assert.Throws<InvalidDataException>(() => store.Read(owner, updated));
+        Assert.Throws<InvalidDataException>(() => new ChatFile("../unsafe.txt", []));
+        Assert.Throws<InvalidOperationException>(() => store.ForgetFiles(owner, old));
+        store.ForgetFiles(owner, updated);
+        var recovered = store.Read(owner, Assert.Single(store.List(owner, false, "")));
+        Assert.Empty(recovered.Turns[^1].Files);
+        Assert.Empty(recovered.Turns[^1].Settings!.Names);
+        Assert.Equal(2, recovered.Turns.Length);
+    }
+
+    [Fact]
+    public async Task LibraryRequiresMatchingCatalogAndReviewedSkillAsync()
+    {
+        string path = Path.Combine(_root.FullName, "policy.txt");
+        File.WriteAllText(path, "policy");
+        ILibraryCatalog catalog = new LibraryCatalog(Path.Combine(_root.FullName, "entries.json"));
+        var entry = new LibraryEntry("Policy", [path], null);
+        var session = new ChatFixture();
+        var library = await ChatLibrary.OpenAsync(entry, null, session.Skills, session.Attachments, default);
+        var settings = ChatSettings.Capture(ResearchMode.Auto, library, []);
+        Assert.Null(await settings.RestoreAsync(catalog, session));
+        await catalog.SaveAsync(entry, null, default);
+        Assert.NotNull(await settings.RestoreAsync(catalog, session));
+        Assert.Null(await (settings with { Fingerprint = "changed" }).RestoreAsync(catalog, session));
+        File.Delete(path);
+        Assert.Null(await settings.RestoreAsync(catalog, session));
+    }
+
+    [Fact]
+    public void LongChatKeepsOriginalGoalAndRecentExchangesWithinBudget()
+    {
+        var header = new ChatHeader(Guid.NewGuid(), "Report", "m", DateTimeOffset.UtcNow, false, false, 1);
+        var chat = new SavedChat(header, [.. Enumerable.Range(1, 50)
+            .Select(i => new ChatExchange($"Goal {i}.", new string('a', 2500), [], "m"))]);
+        Assert.Contains("Goal 1.", chat.Context());
+        Assert.Contains("Goal 50.", chat.Context());
+        Assert.InRange(chat.Context().Length, 1, 12000);
+    }
+
+    private long Scalar(string query)
+    {
+        using var db = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(_root.FullName, "history-v1.sqlite"),
+            Pooling = false
+        }.ConnectionString);
+        db.Open();
+        using var command = db.CreateCommand();
+        command.CommandText = query;
+        return (long)command.ExecuteScalar()!;
+    }
+
+    public void Dispose() => _root.Delete(true);
+
+    private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory();
+}

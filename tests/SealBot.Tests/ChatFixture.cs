@@ -25,7 +25,13 @@ internal sealed class ChatFixture : IChatSession
     public SimpleAgent.Hosting.ProviderIdentity ApiIdentity => new("responses", "fixture");
     public ImmutableArray<string> Sources { get; set; } = [];
     public string? Restored { get; private set; }
-    public void BeginLocalChat(string? context) => Restored = context;
+    public ImmutableArray<ChatFile> LocalFiles { get; set; } = [];
+    public bool RetainFiles { get; set; }
+    public void BeginLocalChat(string? context)
+    {
+        Restored = context;
+        LocalFiles = [];
+    }
     public void ResetConversation() => Resets++;
 
 
@@ -41,6 +47,10 @@ internal sealed class ChatFixture : IChatSession
 
     public async Task<string> SendAsync(string text, IReadOnlyList<string> paths, CancellationToken token)
     {
+        if (paths.Count > 0)
+        {
+            LocalFiles = RetainFiles ? await ChatFile.CaptureAsync(paths, token) : [];
+        }
         Requests.Add((text, paths.ToArray()));
         Feedback.Report("Model", "Thinking", "Turn 1");
         if (Clarify)

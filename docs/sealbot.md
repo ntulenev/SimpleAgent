@@ -99,8 +99,9 @@ of narrower ones. **Ctrl+H** toggles the panel.
    in questions and final answers. Clear the query and press **Enter** to show the full list.
 3. Select a chat and choose **Open**, press **Enter** in the list or double-click the row.
    Opening the transcript is local. When you send your next message, SealBot starts a fresh
-   provider conversation with excerpts from up to 12 recent exchanges, capped at 12,000 characters
-   of serialized context. Long messages can be shortened. The transcript itself remains complete.
+   provider conversation with up to 12 recent exchanges. For longer chats, SealBot also extracts
+   short notes from earlier questions and answers, including the original goal. The combined context
+   fits within 12,000 characters. Long messages can be shortened. The transcript itself remains complete.
 4. Use **Rename**, **Pin** or **Archive** to organize chats. Find archived chats under **Archived chats**.
    **Restore** returns a chat to the recent list. Sending a new question in an archived chat also restores it.
 5. **Export** writes questions, answers, models and citations to a new Markdown file. Choose an unused
@@ -115,12 +116,26 @@ The destination must be available, including a signed-in account for ChatGPT.
 
 ### What gets stored
 
-The SQLite file `%LOCALAPPDATA%\SealBot\history-v1.sqlite` contains questions, displayed answers
-(including Team corrections), source labels and links, model identifiers and conversation metadata.
-It is local, searchable and unencrypted. Messages can themselves contain sensitive data. The history
-does not store API credentials, raw tool logs, approval decisions, attachments or provider session IDs.
-Reattach files when needed. Opening history keeps the current library, memory profile and tool connections.
-It never replays previous tool calls. Failed and cancelled attempts are omitted.
+When you send new attachments, choose **Yes** to save copies with the chat or **No** to use them
+only in this session. Try attaching [orders.csv](../examples/data-query/orders.csv), ask for a total,
+save the files and reopen the conversation after restarting. Ask for a monthly breakdown without
+attaching the CSV again. The latest set replaces the previous selection for follow-ups. The research
+mode is restored too. If the chat used a library, confirm before reloading its current documents.
+Missing libraries, changed selections or changed skill instructions leave the library off.
+Memory and tool connections keep their current settings. Old tool calls are never replayed.
+
+The SQLite file `%LOCALAPPDATA%\SealBot\history-v1.sqlite` is local, searchable and **unencrypted**.
+It holds questions, displayed answers (including Team corrections), citations, models, mode, library
+name and fingerprint, and any approved attachment names and bytes. It excludes credentials, raw tool
+logs, approval decisions and provider session IDs. Messages and files can contain sensitive data.
+The first open upgrades the database in place to schema 2. Earlier chats have no saved files or mode.
+Provider copies and Markdown exports omit attachment data and library settings.
+
+Files are limited to 32 MiB per selection for retention and 512 MiB of unique files per provider scope.
+Overlarge selections are used for the session only. If storage fills up, the answer remains visible
+but saving can fail. Select **Remove saved attachments…** to free space without removing the conversation.
+Deleting a chat also releases its files. Identical bytes are shared within the same account or endpoint
+until the last reference is removed. SQLite can reuse this space without shrinking the database.
 
 **Temporary chat** starts a blank conversation without adding history. **Turn saving off** starts
 a blank chat and remembers the preference across restarts. Saved chats remain available. **Enable saving**

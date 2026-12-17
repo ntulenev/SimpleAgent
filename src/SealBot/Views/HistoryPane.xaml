@@ -128,6 +128,7 @@
                                     ToolTip="Copy to the other provider’s local history"/>
                             <Button Content="Delete" Command="{Binding Delete}" Foreground="{DynamicResource Error}"/>
                         </UniformGrid>
+                        <Button Content="Remove saved attachments…" Command="{Binding ForgetFiles}"/>
                     </StackPanel>
                     <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" Foreground="{DynamicResource Accent}"
                                AutomationProperties.LiveSetting="Polite" FontSize="12">

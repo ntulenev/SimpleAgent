@@ -86,21 +86,40 @@ internal sealed class ChatArchive : IChatArchive
         ArgumentNullException.ThrowIfNull(chat);
         return Execute(command =>
         {
+            using var transaction = command.Connection!.BeginTransaction(deferred: true);
+            command.Transaction = transaction;
             Match(command, owner, chat);
             command.CommandText = """
-                SELECT question,answer,sources,turns.model FROM turns JOIN chats ON chats.id=turns.chat
+                SELECT turns.id,question,answer,sources,turns.model,settings
+                FROM turns JOIN chats ON chats.id=turns.chat
+                LEFT JOIN inputs ON inputs.turn=turns.id
                 WHERE chats.id=$id AND owner=$owner AND revision=$revision ORDER BY turns.rowid
                 """;
             using var reader = command.ExecuteReader();
             var turns = ImmutableArray.CreateBuilder<ChatExchange>();
+            long last = 0;
             while (reader.Read())
             {
+                last = (long)reader["id"];
+                var settings = reader["settings"] is string json
+                    ? JsonSerializer.Deserialize<ChatSettings>(json) : null;
+                if (settings is not null && (settings.Names.IsDefault || !Enum.IsDefined(settings.Mode)))
+                {
+                    throw new InvalidDataException("Unreadable chat settings.");
+                }
                 var sources = JsonSerializer.Deserialize<string[]>((string)reader["sources"])
                     ?? throw new InvalidDataException("Unreadable citations.");
                 turns.Add(new ChatExchange((string)reader["question"], (string)reader["answer"],
-                    [.. sources], (string)reader["model"]));
+                    [.. sources], (string)reader["model"])
+                { Settings = settings });
             }
+            reader.Close();
             EnsureCurrent(turns.Count);
+            if (turns[^1].Settings is { } active)
+            {
+                turns[^1] = turns[^1] with { Files = ChatInputs.Read(command, Scope(owner), last, active) };
+            }
+            transaction.Commit();
             return new SavedChat(chat, turns.ToImmutable());
         });
     }
@@ -120,7 +139,8 @@ internal sealed class ChatArchive : IChatArchive
         ArgumentNullException.ThrowIfNull(to);
         ArgumentNullException.ThrowIfNull(chat);
         var saved = Read(from, chat);
-        return Save(to, null, chat.Title, saved.Turns);
+        return Save(to, null, chat.Title,
+            [.. saved.Turns.Select(turn => turn with { Settings = null, Files = [] })]);
     }
 
     private ChatHeader Save(ProviderIdentity owner, ChatHeader? current, string title,
@@ -154,18 +174,20 @@ internal sealed class ChatArchive : IChatArchive
                 """;
         }
         EnsureCurrent(command.ExecuteNonQuery());
-        command.CommandText = """
+        const string insert = """
             INSERT INTO turns(chat,question,answer,sources,model) VALUES($id,$question,$answer,$sources,$model)
             """;
         foreach (var turn in turns)
         {
             command.Parameters.Clear();
+            command.CommandText = insert;
             command.Parameters.AddWithValue("$id", header.Id);
             command.Parameters.AddWithValue("$question", turn.Question);
             command.Parameters.AddWithValue("$answer", turn.Answer);
             command.Parameters.AddWithValue("$sources", JsonSerializer.Serialize(turn.Sources));
             command.Parameters.AddWithValue("$model", turn.Model);
             command.ExecuteNonQuery();
+            ChatInputs.Save(command, Scope(owner), turn);
         }
         transaction.Commit();
         return header with { Updated = now, Model = turns[^1].Model, Revision = header.Revision + 1, Archived = false };
@@ -195,6 +217,31 @@ internal sealed class ChatArchive : IChatArchive
                 Archived = archived,
                 Revision = chat.Revision + 1
             };
+        });
+    }
+
+    /// <inheritdoc/>
+    public void ForgetFiles(ProviderIdentity owner, ChatHeader chat)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(chat);
+        Execute(command =>
+        {
+            using var transaction = command.Connection!.BeginTransaction();
+            command.Transaction = transaction;
+            Match(command, owner, chat);
+            command.CommandText = """
+                UPDATE chats SET revision=revision+1 WHERE id=$id AND owner=$owner AND revision=$revision
+                """;
+            EnsureCurrent(command.ExecuteNonQuery());
+            command.CommandText = """
+                DELETE FROM links WHERE owner=$owner AND turn IN (SELECT id FROM turns WHERE chat=$id);
+                UPDATE inputs SET settings=json_set(settings,'$.Names',json_array())
+                WHERE turn IN (SELECT id FROM turns WHERE chat=$id);
+                """;
+            int count = command.ExecuteNonQuery();
+            transaction.Commit();
+            return count;
         });
     }
 
@@ -300,11 +347,11 @@ internal sealed class ChatArchive : IChatArchive
         using var command = database.CreateCommand();
         command.CommandText = "PRAGMA user_version";
         long version = (long)command.ExecuteScalar()!;
-        if (version == 0)
+        if (version is 0 or 1)
         {
             using var transaction = database.BeginTransaction();
             command.Transaction = transaction;
-            command.CommandText = SCHEMA;
+            command.CommandText = SCHEMA + Environment.NewLine + ChatInputs.SCHEMA;
             command.ExecuteNonQuery();
             transaction.Commit();
             command.Transaction = null;
@@ -318,7 +365,7 @@ internal sealed class ChatArchive : IChatArchive
 
     private const int TITLE_LENGTH = 72;
     private const int LOCK_SECONDS = 3;
-    private const int SCHEMA_VERSION = 1;
+    private const int SCHEMA_VERSION = 2;
     private const string SCHEMA = """
         CREATE TABLE IF NOT EXISTS preferences(id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY,owner TEXT NOT NULL,title TEXT NOT NULL,
@@ -336,7 +383,6 @@ internal sealed class ChatArchive : IChatArchive
         CREATE TRIGGER IF NOT EXISTS removed AFTER DELETE ON turns BEGIN
             INSERT INTO words(words,rowid,question,answer) VALUES('delete',old.id,old.question,old.answer);
         END;
-        PRAGMA user_version=1;
         """;
     private readonly string _directory;
     private readonly string _connection;

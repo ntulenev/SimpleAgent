@@ -163,7 +163,8 @@ public sealed class ChatHistoryTests : IDisposable
         var api = new ProviderIdentity("responses", "model");
         var codex = ProviderIdentity.Codex(null, ProviderIdentity.AccountKey("owner"));
         store.Append(api, null, new ChatExchange("Sample", "Done", [], api.Model));
-        var history = new HistoryViewModel(store, other => other ? codex : api, _ => { }, () => { });
+        var history = new HistoryViewModel(store, other => other ? codex : api,
+            _ => Task.CompletedTask, () => { });
         bool approved = false;
         history.Confirm += _ => approved;
         await history.InitializeAsync();

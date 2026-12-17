@@ -33,6 +33,11 @@ internal interface IChatArchive
     /// <param name="pinned">Whether to prioritize this chat.</param>
     /// <param name="archived">Whether to hide it from recent chats.</param>
     ChatHeader Edit(ProviderIdentity owner, ChatHeader chat, string title, bool pinned, bool archived);
+    /// <summary>Releases saved attachments for one chat without deleting messages.</summary>
+    /// <param name="owner">Selected account or endpoint.</param>
+    /// <param name="chat">Expected chat revision.</param>
+    void ForgetFiles(ProviderIdentity owner, ChatHeader chat);
+
     /// <summary>Removes a local conversation and all its messages.</summary>
     /// <param name="owner">Selected provider and account.</param>
     /// <param name="chat">Expected chat revision.</param>

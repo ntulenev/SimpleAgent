@@ -2,6 +2,9 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.17.0** Keep optional attachment snapshots with local SealBot chats, restore research mode and
+reload a reviewed library on request.
+
 **v4.16.0** Add searchable local SealBot conversations, temporary chats, Markdown export and explicit
 copies between providers. Reopen a chat offline and continue from its recent visible answers.
 
