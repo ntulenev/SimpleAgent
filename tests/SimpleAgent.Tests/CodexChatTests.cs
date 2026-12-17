@@ -5,6 +5,21 @@ namespace SimpleAgent.Tests;
 
 public sealed class CodexChatTests
 {
+    [Theory]
+    [InlineData("""{"data":[],"nextCursor":"next"}""")]
+    [InlineData("""{"data":[{"model":null,"displayName":"M","isDefault":false}]}""")]
+    [InlineData("""{"data":[{"model":"b","displayName":" ","isDefault":false}]}""")]
+    [InlineData("""{"data":[{"model":"a","displayName":"Duplicate","isDefault":false}]}""")]
+    public async Task BrokenModelPagesCannotPublishAPartialCatalogAsync(string page)
+    {
+        const string first = """
+            {"id":1,"result":{"data":[{"model":"a","displayName":"A","isDefault":true}],"nextCursor":"next"}}
+            """;
+        var input = first + "\n{\"id\":2,\"result\":" + page + "}";
+        using var chat = new CodexChat(new StringReader(input), TextWriter.Null);
+        await Assert.ThrowsAsync<InvalidDataException>(() => chat.ModelsAsync(default));
+    }
+
     [Fact]
     public void ProtocolMethodNamesRemainCompatible()
     {

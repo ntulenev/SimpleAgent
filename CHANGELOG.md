@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.15.5** Bound Codex model pagination and reject ambiguous or missing model identifiers.
+
 **v4.15.4** Check the task revision before recording a clarification reply.
 
 **v4.15.3** Require explicit turn review status in version two task snapshots.
