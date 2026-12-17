@@ -135,11 +135,20 @@ internal sealed class WorkStore : IWorkStore, IWorkDispatchSource
     }
 
     /// <inheritdoc/>
-    public WorkItem Decide(string name, Guid id, bool approve) => _repository.Change(name, item =>
-        item is { State: WorkState.Running, Approval: { Granted: null } request } && request.Id == id
-            && item.Attempt != Guid.Empty && item.Attempt == request.Attempt
-            ? item with { Approval = request with { Granted = approve } }
-            : throw new InvalidOperationException("The approval is no longer pending."));
+    public WorkItem Decide(string name, Guid id, bool approve)
+    {
+        // Direct CLI decisions may be the first access since the worker exited.
+        var live = Get(name);
+        if (live.State != WorkState.Running || live.Approval?.Id != id)
+        {
+            throw new InvalidOperationException(EXPIRED);
+        }
+        return _repository.Change(name, item =>
+            item is { State: WorkState.Running, Approval: { Granted: null } request } && request.Id == id
+                && item.Attempt != Guid.Empty && item.Attempt == live.Attempt && item.Attempt == request.Attempt
+                ? item with { Approval = request with { Granted = approve } }
+                : throw new InvalidOperationException(EXPIRED));
+    }
 
     /// <inheritdoc/>
     public void Schedule(WorkSchedule schedule)
@@ -185,6 +194,7 @@ internal sealed class WorkStore : IWorkStore, IWorkDispatchSource
 
     IWorkDispatcher IWorkDispatchSource.Dispatcher => _dispatcher;
 
+    private const string EXPIRED = "The approval is no longer pending.";
     private readonly WorkOptions _limits;
     private readonly IWorkRepository _repository;
     private readonly IWorkLease _lease;

@@ -21,6 +21,34 @@ public sealed class WorkTestsParallelism : WorkTestBase
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public void DirectDecisionRecoversOrphanedApprovalBeforeAcceptingIt(bool approved)
+    {
+        using var services = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
+        var store = services.GetRequiredService<IWorkStore>();
+        var repository = services.GetRequiredService<IWorkRepository>();
+        var attempt = Guid.NewGuid();
+        var request = new WorkApproval(Guid.NewGuid(), "update", "{}") { Attempt = attempt };
+        var task = repository.Create(new WorkItem
+        {
+            Name = "orphan",
+            Goal = "Run",
+            Model = "m",
+            Provider = "local",
+            Limits = new WorkOptions(),
+            State = WorkState.Running,
+            Attempt = attempt,
+            Approval = request
+        });
+        Assert.Throws<InvalidOperationException>(() => store.Decide(task.Name, request.Id, approved));
+        var recovered = repository.Read(task.Name);
+        Assert.Equal(WorkState.Paused, recovered.State);
+        Assert.Null(recovered.Approval);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task ConsentIsBoundToOneLiveCallAsync(bool grant)
     {
         using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
