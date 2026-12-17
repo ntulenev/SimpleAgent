@@ -111,7 +111,7 @@ public sealed class AgentFrameworkTests
         var task = new AgentTask("Search", true, null);
         await using var run = new RunContext(task, scenario, scenario, scenario, null, null, 3);
         var chat = new RunChatClient(run);
-        var agent = AgentRunner.CreateHarness(chat, 3);
+        var agent = ResearchRunner.CreateHarness(chat, 3);
         using var telemetry = agent.GetService<OpenTelemetryAgent>();
         using var pipeline = agent.GetService<IChatClient>();
         Assert.NotNull(telemetry);

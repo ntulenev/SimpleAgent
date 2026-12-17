@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using SimpleAgent.Hosting;
 using SimpleAgent.Models.Runs;
+using SimpleAgent.Skills;
 
 namespace SealBot;
 
@@ -9,6 +10,7 @@ internal interface IChatSession : IAsyncDisposable
 {
     ISubscriptionProvider? Subscription { get; set; }
     ChatLibrary? Library { get; set; }
+    ISkillLoader Skills { get; }
     IMemoryWorkspace Memory { get; }
     ResearchMode Mode { get; set; }
 

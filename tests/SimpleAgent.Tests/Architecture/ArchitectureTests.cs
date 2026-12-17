@@ -18,7 +18,7 @@ public sealed class ArchitectureTests
         using var stream = File.OpenRead(original);
         using var assembly = new PEReader(stream);
         var metadata = assembly.GetMetadataReader();
-        Assert.Equal(typeof(AgentRunner).Assembly.GetName().Name,
+        Assert.Equal(typeof(ResearchRunner).Assembly.GetName().Name,
             metadata.GetString(metadata.GetAssemblyDefinition().Name));
         var types = metadata.TypeReferences.Select(handle =>
         {
@@ -33,8 +33,8 @@ public sealed class ArchitectureTests
     [Theory]
     [InlineData(typeof(AgentTask))]
     [InlineData(typeof(IModelClient), "SimpleAgent.Models")]
-    [InlineData(typeof(AgentRunner), "SimpleAgent.Abstractions", "SimpleAgent.Models", "SimpleAgent.Skills")]
-    [InlineData(typeof(SimpleAgent.Skills.LocalSkillLoader))]
+    [InlineData(typeof(ResearchRunner), "SimpleAgent.Abstractions", "SimpleAgent.Models")]
+    [InlineData(typeof(SimpleAgent.Skills.LocalSkillLoader), "SimpleAgent.Abstractions", "SimpleAgent.Logic")]
     public void CoreLayersUseOnlyTheirDeclaredAgentDependencies(Type type, params string[] expected)
     {
         var references = type.Assembly.GetReferencedAssemblies().Select(assembly => assembly.Name!).ToArray();

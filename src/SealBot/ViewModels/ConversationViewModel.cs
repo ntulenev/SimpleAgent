@@ -200,7 +200,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     internal ILibraryCatalog Libraries => _desktop.Libraries;
 
     internal LibraryViewModel CreateLibraryEditor(ILibraryCatalog catalog) =>
-        new(catalog, _session.Library?.Entry.Name, ApplyLibrary);
+        new(catalog, _session.Skills, _session.Library?.Entry.Name, ApplyLibrary);
 
     private bool ApplyLibrary(ChatLibrary? library)
     {

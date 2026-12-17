@@ -1,10 +1,13 @@
 using System.Collections.Immutable;
 using SimpleAgent.Models.Runs;
+using SimpleAgent.Skills;
 
 namespace SealBot.Tests;
 
 internal sealed class ChatFixture : IChatSession
 {
+    public ISkillLoader Skills { get; } = new LocalSkillLoader();
+
     public SimpleAgent.Hosting.ISubscriptionProvider? Subscription { get; set; }
     public ChatLibrary? Library { get; set; }
     public SimpleAgent.Hosting.IMemoryWorkspace Memory { get; } = new MemoryFixture();

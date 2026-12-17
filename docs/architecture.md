@@ -39,8 +39,13 @@ Arrows show runtime calls. [ProjectBoundaryTests](../tests/SimpleAgent.Tests/Arc
 
 The host supplies ISkillLoader to the research runner, planner and saved tasks. The
 [local adapter](../src/SimpleAgent.Skills/LocalSkillLoader.cs) owns filesystem validation,
-bounded reads and Agent Framework discovery. It has no project dependencies. The original
-SelectedSkill helpers and standalone runner constructors use that adapter by default.
+bounded reads and Agent Framework discovery. The orchestration assembly defines the skill
+contract and depends only on Models and Abstractions within the solution. SealBot resolves the loader
+from the host during preview, activation and use.
+
+For standalone .NET consumers, reference SimpleAgent.Skills and rebuild to use the original
+AgentRunner, PlanRunner and SelectedSkill entry points. Their namespaces and call signatures stay
+the same. The adapter supplies the default local loader for these constructors.
 
 ## Tool results and terminal output
 

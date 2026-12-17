@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.0.0** Decouple orchestration and desktop skill selection from local storage.
+
 **v3.1.50** Validate download and MCP inputs at public boundaries.
 
 **v3.1.49** Serialize library catalog updates across processes.
