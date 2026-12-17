@@ -32,9 +32,9 @@ internal sealed class ChatFixture : IChatSession
         return Task.CompletedTask;
     }
 
-    public async Task<string> SendAsync(string text, string[] paths, CancellationToken token)
+    public async Task<string> SendAsync(string text, IReadOnlyList<string> paths, CancellationToken token)
     {
-        Requests.Add((text, paths));
+        Requests.Add((text, paths.ToArray()));
         Feedback.Report("Model", "Thinking", "Turn 1");
         if (Clarify)
         {

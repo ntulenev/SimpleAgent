@@ -85,10 +85,11 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
     public Task ConnectAsync(string path, CancellationToken token) => _connections.ConnectAsync(path, token);
 
     /// <inheritdoc/>
-    public async Task<string> SendAsync(string text, string[] paths, CancellationToken token)
+    public async Task<string> SendAsync(string text, IReadOnlyList<string> paths, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(paths);
+        var selected = paths.ToArray();
         _usage = new RunUsage();
         var host = CurrentHost;
         if (!_startedHosts.Contains(host))
@@ -105,7 +106,7 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         int turnLimit = AgentHost.DesktopTurnLimit(host);
         Trace("Run configuration", $"Turn limit: {turnLimit}\nConnected MCP servers: {Servers?.Count ?? 0}");
         List<Attachment> files = [];
-        foreach (string path in paths)
+        foreach (string path in selected)
         {
             token.ThrowIfCancellationRequested();
             files.Add(await AgentHost.LoadAttachmentAsync(path, token));
@@ -113,7 +114,7 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         }
 
         var store = host.Services.GetRequiredService<IConversationStore>();
-        IReadOnlyList<Attachment> current = paths.Length == 0 ? _files : files;
+        IReadOnlyList<Attachment> current = selected.Length == 0 ? _files : files;
         var task = Library is { } library
             ? library.CreateTask(text, current, _previous, token)
             : AgentTask.ForChat(text, current, _previous ?? store.Load());

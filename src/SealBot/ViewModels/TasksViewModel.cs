@@ -208,8 +208,6 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         string name = _name.Trim();
         string goal = _goal.Trim();
         var setup = CreateSetup();
-        bool useSetup = setup.Adaptive || _library is not null || setup.Profile is not null
-            || setup.Mcp || setup.Parallel;
         var ui = SynchronizationContext.Current;
         using var stop = new CancellationTokenSource();
         var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -232,12 +230,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         try
         {
             var result = await _schedule(engine => selected is null
-                ? useSetup
-                    ? engine.CreateAsync(name, goal, setup, Show, stop.Token)
-                    : setup.Validate
-                        ? engine.StartValidatedAsync(name, goal, setup.Files, setup.Web,
-                            setup.PlanOnly, Show, stop.Token)
-                        : engine.StartAsync(name, goal, setup.Files, setup.Web, setup.PlanOnly, Show, stop.Token)
+                ? engine.CreateAsync(name, goal, setup, Show, stop.Token)
                 : engine.ResumeReviewedAsync(selected, replan, Show, stop.Token), stop.Token);
             Select(result);
         }
