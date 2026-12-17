@@ -1,3 +1,4 @@
+using SimpleAgent.Models.Tasks;
 using System.Text.RegularExpressions;
 using SimpleAgent.Models.Tools;
 
@@ -109,7 +110,7 @@ internal static class WorkFinalizer
                 return null;
             }
             if (constraints.Dividend is { } op && (i == PAIR ? formula.Operation != op
-                : formula.Operation != ArithmeticOperation.Divide || formula.Left != WorkFact.Reference(i, 1)))
+                : formula.Operation != ArithmeticOperation.Divide || formula.Left != FactId.Create(i, 1)))
             {
                 return null;
             }

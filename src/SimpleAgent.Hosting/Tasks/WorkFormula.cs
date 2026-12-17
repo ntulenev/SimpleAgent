@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using SimpleAgent.Models.Tasks;
 using System.Collections.Immutable;
 using System.Globalization;
@@ -10,7 +11,9 @@ namespace SimpleAgent.Hosting;
 /// <param name="Operation">Arithmetic implemented by the shared calculator.</param>
 /// <param name="Left">Identifier of the left operand.</param>
 /// <param name="Right">Identifier of the right operand.</param>
-internal sealed record WorkFormula(ArithmeticOperation Operation, string Left, string Right)
+internal sealed record WorkFormula(ArithmeticOperation Operation,
+    [property: JsonRequired, JsonConverter(typeof(FactIdConverter))] FactId Left,
+    [property: JsonRequired, JsonConverter(typeof(FactIdConverter))] FactId Right)
 {
     internal static WorkFormula? Parse(WorkItem item, ImmutableArray<string> steps, int index)
     {
@@ -35,7 +38,7 @@ internal sealed record WorkFormula(ArithmeticOperation Operation, string Left, s
             throw WorkPlanIssue.Invalid("formula_position",
                 "A checked calculation needs prior inputs and a later synthesis step.", index + 1);
         }
-        string Reference(string key)
+        FactId Reference(string key)
         {
             int number = int.Parse(match.Groups[key + "Step"].Value, CultureInfo.InvariantCulture);
             if (number > index)
@@ -43,7 +46,7 @@ internal sealed record WorkFormula(ArithmeticOperation Operation, string Left, s
                 throw WorkPlanIssue.Invalid("formula_reference",
                     "Calculation inputs must refer to earlier steps.", index + 1);
             }
-            return match.Groups[key].Value;
+            return new FactId(match.Groups[key].Value);
         }
         return new WorkFormula(Enum.Parse<ArithmeticOperation>(match.Groups["op"].Value, true),
             Reference("left"), Reference("right"));
@@ -55,14 +58,14 @@ internal sealed record WorkFormula(ArithmeticOperation Operation, string Left, s
         {
             return this;
         }
-        string Resolve(string reference)
+        FactId Resolve(FactId reference)
         {
             foreach (var entry in item.Evidence)
             {
                 if (entry.Operand is { } saved && WorkFact.References(entry.Step).Contains(reference)
-                    && WorkRow.Read(item, entry).Any(row => row.Key == saved.Key && row.Fact?.Id == saved.FactId))
+                    && WorkRow.Read(item, entry).Any(row => row.Key == saved.Key && row.Fact?.Key == saved.Reference))
                 {
-                    return saved.FactId;
+                    return saved.Reference;
                 }
             }
             return reference;
@@ -75,7 +78,7 @@ internal sealed record WorkFormula(ArithmeticOperation Operation, string Left, s
 
     internal static bool InputsCited(WorkItem item, ImmutableArray<WorkClaim> claims)
     {
-        var required = new HashSet<string>(StringComparer.Ordinal);
+        var required = new HashSet<FactId>();
         foreach (var entry in item.Evidence.Reverse())
         {
             if (entry.Facts.Length != 1 || entry.Step < 1 || entry.Step > item.Results.Length
@@ -84,23 +87,23 @@ internal sealed record WorkFormula(ArithmeticOperation Operation, string Left, s
                 continue;
             }
             var result = entry.Facts[0];
-            if (!required.Contains(result.Id) && !claims.Any(claim => claim.SourceKey == result.SourceKey))
+            if (!required.Contains(result.Key) && !claims.Any(claim => claim.SourceKey == result.SourceKey))
             {
                 continue;
             }
             if (Executed(item, entry) is { } formula)
             {
-                required.Remove(result.Id);
+                required.Remove(result.Key);
                 required.Add(formula.Left);
                 required.Add(formula.Right);
             }
         }
         foreach (var fact in item.Evidence.SelectMany(entry => entry.Facts))
         {
-            if (required.Contains(fact.Id) && claims.Any(claim => claim.SourceKey == fact.SourceKey
+            if (required.Contains(fact.Key) && claims.Any(claim => claim.SourceKey == fact.SourceKey
                 && claim.Quote == fact.Quote && claim.Claim.Contains(fact.Quote, StringComparison.Ordinal)))
             {
-                required.Remove(fact.Id);
+                required.Remove(fact.Key);
             }
         }
         return required.Count == 0;
@@ -111,7 +114,7 @@ internal sealed record WorkFormula(ArithmeticOperation Operation, string Left, s
         var constraints = WorkConstraints.Read(item);
         foreach (var entry in item.Evidence)
         {
-            foreach (var fact in entry.Facts.Where(fact => fact.Id == Left || fact.Id == Right))
+            foreach (var fact in entry.Facts.Where(fact => fact.Key == Left || fact.Key == Right))
             {
                 var source = entry.Sources.FirstOrDefault(s => s.Key == fact.SourceKey && s.Document);
                 if (source is null)
@@ -141,8 +144,8 @@ internal sealed record WorkFormula(ArithmeticOperation Operation, string Left, s
         {
             return false;
         }
-        string counterpart = fact.Id == Left ? Right : Left;
-        var other = item.Evidence.SelectMany(entry => entry.Facts).FirstOrDefault(f => f.Id == counterpart);
+        var counterpart = fact.Key == Left ? Right : Left;
+        var other = item.Evidence.SelectMany(entry => entry.Facts).FirstOrDefault(f => f.Key == counterpart);
         if (other is null || Record(other.Quote) is not { } requested || !Mentioned(item.Goal, requested.Subject))
         {
             return false;
@@ -201,7 +204,8 @@ internal sealed record WorkFormula(ArithmeticOperation Operation, string Left, s
         string value = calculation.Value.ToString(CultureInfo.InvariantCulture);
         int step = item.Results.Length + 1;
         var id = SourceId.Create(step, 1);
-        var source = new WorkSource(id.Value, ToolNames.CALCULATOR, $"{Left}, {Right}", value, calculation.Equation);
+        var source = new WorkSource(id.Value, ToolNames.CALCULATOR, $"{Left.Value}, {Right.Value}", value,
+            calculation.Equation);
         return new WorkDraft(value, new WorkEvidence
         {
             Step = step,
@@ -214,10 +218,10 @@ internal sealed record WorkFormula(ArithmeticOperation Operation, string Left, s
         }, string.Empty);
     }
 
-    private static bool Operand(IReadOnlyDictionary<FactId, WorkFact> facts, string key, out decimal value)
+    private static bool Operand(IReadOnlyDictionary<FactId, WorkFact> facts, FactId key, out decimal value)
     {
         value = default;
-        if (FactId.ParseOrNull(key) is not { } id || !facts.TryGetValue(id, out var fact))
+        if (!facts.TryGetValue(key, out var fact))
         {
             return false;
         }

@@ -205,9 +205,9 @@ public sealed class PilotRegressionTests : IDisposable
         Assert.Equal(setup.Parallel ? 1 : 0, job.Buffered.Length);
         var rejected = job with { Evidence = [job.PendingDraft!.Evidence] };
         Assert.True(new WorkFormula(SimpleAgent.Models.Tools.ArithmeticOperation.Subtract,
-            "F1.2", "F2.1").MatchesMeasures(rejected));
+            new("F1.2"), new("F2.1")).MatchesMeasures(rejected));
         Assert.True(new WorkFormula(SimpleAgent.Models.Tools.ArithmeticOperation.Subtract,
-            "F1.1", "F2.1").MatchesMeasures(rejected with { Goal = "Compare Ivo and Maya" }));
+            new("F1.1"), new("F2.1")).MatchesMeasures(rejected with { Goal = "Compare Ivo and Maya" }));
         await host.StopAsync();
     }
 
@@ -769,7 +769,7 @@ public sealed class PilotRegressionTests : IDisposable
             Sources = [new WorkSource("S1.1", "pdf_search", file.Name, quote, "", true), source]
         };
         string response = JsonSerializer.Serialize(new { facts = new[] { quote } });
-        var fact = Assert.Single(WorkFact.Extract(response, evidence, file.Name, out _, out _,
+        var fact = Assert.Single(WorkFactCodec.Extract(response, evidence, file.Name, out _, out _,
             signedPage: SimpleAgent.Models.Tools.DocumentRecords.RequiresCurrentSignedPage(sample.Goal)));
         Assert.Equal(source.Id, fact.SourceId);
         Assert.Equal(quote, fact.Quote);
@@ -1271,9 +1271,9 @@ public sealed class PilotRegressionTests : IDisposable
         Assert.True(job.Evidence[^1].RenderedLocally);
         Assert.Equal(5, job.Requests);
         Assert.Equal(1, attempts);
-        string expected = WorkFact.Reference(west ? 1 : 2, omitted ? 1 : 2);
+        var expected = SimpleAgent.Models.Tasks.FactId.Create(west ? 1 : 2, omitted ? 1 : 2);
         Assert.Equal(omitted, job.Evidence[west ? 0 : 1].RecoveredRows);
-        Assert.Equal(expected, job.Evidence[west ? 0 : 1].Operand?.FactId);
+        Assert.Equal(expected, job.Evidence[west ? 0 : 1].Operand?.Reference);
         var executed = job.Evidence[2].ExecutedFormula!;
         Assert.Equal(expected, west ? executed.Left : executed.Right);
         var planned = WorkFormula.Parse(job, job.Steps, 2)!;

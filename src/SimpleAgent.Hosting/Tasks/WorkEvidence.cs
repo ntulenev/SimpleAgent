@@ -24,8 +24,8 @@ public sealed record WorkEvidence
         if (item.Validate && step < item.Steps.Length
             && WorkDocuments.Binding(item, item.Steps[step - 1]) is { } document)
         {
-            bool signed = WorkFact.RequiresSignedPage(item, document);
-            var facts = WorkFact.Extract(result.Answer, evidence, document, out var blocked, out bool recoverable,
+            bool signed = WorkFactCodec.RequiresSignedPage(item, document);
+            var facts = WorkFactCodec.Extract(result.Answer, evidence, document, out var blocked, out bool recoverable,
                 signedPage: signed);
             if (blocked is not null)
             {

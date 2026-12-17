@@ -10,6 +10,18 @@ namespace SimpleAgent.Tests;
 public sealed class WorkConstraintTests
 {
     [Fact]
+    public void SavedFormulaPreservesScalarOperandsAndRejectsSourceIds()
+    {
+        const string json = """{"Operation":0,"Left":"F1.1","Right":"F2.1"}""";
+        var formula = Assert.IsType<WorkFormula>(JsonSerializer.Deserialize<WorkFormula>(json));
+        Assert.Equal(SimpleAgent.Models.Tasks.FactId.Create(1, 1), formula.Left);
+        Assert.Equal(json, JsonSerializer.Serialize(formula));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<WorkFormula>(json.Replace("F1.1", "S1.1")));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<WorkFormula>(json.Replace("\"F2.1\"", "null")));
+        Assert.Throws<ArgumentException>(() => new WorkOperand("key", "S1.1"));
+    }
+
+    [Fact]
     public void SavedFactRetainsWireFormatAndTypedProvenance()
     {
         const string json = """{"Id":"F1.2","SourceId":"S1.12","Quote":"row"}""";
@@ -79,7 +91,7 @@ public sealed class WorkConstraintTests
     public void KeepsUnrelatedTermsOutOfBoundRequests()
     {
         var item = TaskFor("Which student has a valid licence and a private-award? Give the name.\nprivate-notes");
-        string request = WorkFact.Question(item, "[file:a.txt] Read valid licence rows", "a.txt");
+        string request = WorkFactCodec.Question(item, "[file:a.txt] Read valid licence rows", "a.txt");
         Assert.Contains("\"Terms\":[\"valid\",\"licence\"]", request);
         Assert.DoesNotContain("private", request);
     }
@@ -148,9 +160,9 @@ public sealed class WorkConstraintTests
                 Step = 1, Sources = [source], Facts = [new("F1.1", source.Id, wrong), new("F1.2", source.Id, correct)]
             }]
         };
-        var calculation = new WorkFormula(SimpleAgent.Models.Tools.ArithmeticOperation.Add, "F1.1", "F2.1");
+        var calculation = new WorkFormula(SimpleAgent.Models.Tools.ArithmeticOperation.Add, new("F1.1"), new("F2.1"));
         Assert.False(calculation.MatchesMeasures(item));
-        Assert.True((calculation with { Left = "F1.2" }).MatchesMeasures(item));
+        Assert.True((calculation with { Left = new("F1.2") }).MatchesMeasures(item));
     }
 
     [Theory]
@@ -250,10 +262,10 @@ public sealed class WorkConstraintTests
         Assert.Null(WorkReadRepair.Recover(item, entry with { Sources = [source, source] }));
         Assert.Null(WorkReadRepair.Recover(item with { Goal = "Does the valid runner match? Give yes or no." }, entry));
         const string conflict = """{"facts":["a"],"question":"","conflict":"blocked","needsLookup":false}""";
-        Assert.Empty(WorkFact.Extract(conflict, entry, "a.txt", out _, out bool possible));
+        Assert.Empty(WorkFactCodec.Extract(conflict, entry, "a.txt", out _, out bool possible));
         Assert.False(possible);
         const string duplicate = """{"facts":["runner","runner"]}""";
-        Assert.Empty(WorkFact.Extract(duplicate, entry, "a.txt", out _, out possible));
+        Assert.Empty(WorkFactCodec.Extract(duplicate, entry, "a.txt", out _, out possible));
         Assert.True(possible);
     }
 
@@ -455,11 +467,11 @@ public sealed class WorkConstraintTests
         const string row = "L1 | gate | assigned | not recorded";
         var entry = new WorkEvidence { Step = 1, Sources = [new("S1.1", "read_file", "a.txt", row, "", true)] };
         const string empty = """{"facts":[],"question":"","conflict":"","needsLookup":false}""";
-        Assert.Empty(WorkFact.Extract(empty, entry, "a.txt", out _, out bool possible));
+        Assert.Empty(WorkFactCodec.Extract(empty, entry, "a.txt", out _, out bool possible));
         Assert.True(possible);
         Assert.Equal(row, Assert.Single(WorkReadRepair.Recover(item, entry)!.Value).Quote);
         Assert.Null(WorkReadRepair.Recover(item with { Goal = item.Goal.Replace(" or unknown", "") }, entry));
-        Assert.Empty(WorkFact.Extract(empty.Replace("false", "true"), entry, "a.txt", out _, out possible));
+        Assert.Empty(WorkFactCodec.Extract(empty.Replace("false", "true"), entry, "a.txt", out _, out possible));
         Assert.False(possible);
     }
 
@@ -474,19 +486,20 @@ public sealed class WorkConstraintTests
             "Page 1/2 · offset=0 · end of page\nCurrent - signed\n" + quote, "", true)
         { CurrentSignedPage = true };
         var evidence = new WorkEvidence { Step = 1, Sources = [search, page] };
-        var fact = Assert.Single(WorkFact.Extract(response, evidence, document, out _, out _, signedPage: true));
+        var fact = Assert.Single(WorkFactCodec.Extract(response, evidence, document, out _, out _, signedPage: true));
         Assert.Equal("S1.2", fact.SourceId);
         Assert.Equal(quote, fact.Quote);
-        Assert.Equal(page.Id, Assert.Single(WorkFact.Extract(response, evidence, document, out _, out _)).SourceId);
+        Assert.Equal(page.Id,
+            Assert.Single(WorkFactCodec.Extract(response, evidence, document, out _, out _)).SourceId);
         foreach (var other in new[] { page with { CurrentSignedPage = false }, page with { Truncated = true },
             page with { Origin = "other.pdf" }, page with { Excerpt = page.Excerpt + " extra" } })
         {
             var invalid = evidence with { Sources = [search, other] };
-            Assert.DoesNotContain(WorkFact.Extract(response, invalid, document, out _, out _, signedPage: true),
+            Assert.DoesNotContain(WorkFactCodec.Extract(response, invalid, document, out _, out _, signedPage: true),
                 candidate => candidate.SourceId == page.Id);
         }
         var repeated = evidence with { Sources = [search, page, page with { Id = "S1.3" }] };
-        var repeatedFacts = WorkFact.Extract(response, repeated, document, out _, out _, signedPage: true);
+        var repeatedFacts = WorkFactCodec.Extract(response, repeated, document, out _, out _, signedPage: true);
         Assert.Equal(page.Id, Assert.Single(repeatedFacts).SourceId);
     }
 
@@ -514,7 +527,7 @@ public sealed class WorkConstraintTests
         Assert.NotEqual(rows[0].Key, rows[1].Key);
         Assert.Equal(3, entry.Sources.Length);
         string response = JsonSerializer.Serialize(new { facts = new[] { first } });
-        Assert.Equal(source.Id, Assert.Single(WorkFact.Extract(response, entry, "a.txt", out _)).SourceId);
+        Assert.Equal(source.Id, Assert.Single(WorkFactCodec.Extract(response, entry, "a.txt", out _)).SourceId);
     }
 
     [Fact]

@@ -37,16 +37,13 @@ internal static class WorkSubject
     }
 
     private static bool UsesBothReads(WorkFormula formula) =>
-        formula.Left.StartsWith(FIRST, StringComparison.Ordinal)
-            && formula.Right.StartsWith(SECOND, StringComparison.Ordinal)
-        || formula.Left.StartsWith(SECOND, StringComparison.Ordinal)
-            && formula.Right.StartsWith(FIRST, StringComparison.Ordinal);
+        WorkFact.References(1).Contains(formula.Left) && WorkFact.References(SECOND_READ).Contains(formula.Right)
+        || WorkFact.References(SECOND_READ).Contains(formula.Left) && WorkFact.References(1).Contains(formula.Right);
 
     internal const string MISSING = "read_subject";
     private const int PAIRED_STEPS = 4;
     private const int FORMULA = 2;
-    private const string FIRST = "F1.";
-    private const string SECOND = "F2.";
+    private const int SECOND_READ = 2;
     private const string END_BINDING = "] ";
     private const string NAME = "name";
     private static readonly Regex _subject = new(
