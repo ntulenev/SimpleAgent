@@ -12,4 +12,7 @@
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <ProjectReference Include="../../src/SealBot/SealBot.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../SharedRegistrationTests.cs" Link="Architecture/SharedRegistrationTests.cs" />
+  </ItemGroup>
 </Project>

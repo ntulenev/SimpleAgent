@@ -2264,6 +2264,32 @@ internal sealed class Probe
     Invoke-Probe $false @('SAG014') @{ SAG014 = 3 }
     Invoke-Probe $true @()
 
+    # Follow conditional DI factories and check fixture composition across assemblies.
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+namespace Example;
+
+/// <summary>Checks an isolated rule boundary.</summary>
+internal sealed class Probe
+{
+    internal void Register(IServiceCollection services)
+    {
+        services.AddSingleton(typeof(IDisposable), sp => sp == null ? new MemoryStream() : new MemoryStream());
+        services.AddTransient<IDisposable>(sp => sp switch
+        {
+            null => new StringReader(string.Empty),
+            _ => new StringWriter()
+        });
+    }
+
+    internal object Manual() => new MemoryStream();
+    internal object Text() => new StringReader(string.Empty);
+    internal object Output() => new StringWriter();
+}
+'@
+    Invoke-Probe $false @('SAG017') @{ SAG017 = 3 }
+    Invoke-Probe $true @('SAG017') @{ SAG017 = 3 }
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

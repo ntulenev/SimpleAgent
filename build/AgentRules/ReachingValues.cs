@@ -9,6 +9,45 @@ namespace SimpleAgent.Build;
 /// <summary>Finds the last local assignment on each path leading to an observed use.</summary>
 internal static class ReachingValues
 {
+    internal static IEnumerable<IOperation> Alternatives(OperationAnalysisContext context, IOperation value)
+    {
+        var seen = new HashSet<SyntaxNode>();
+        var pending = new Stack<IOperation>();
+        pending.Push(value);
+        while (pending.Count > 0)
+        {
+            context.CancellationToken.ThrowIfCancellationRequested();
+            var next = pending.Pop();
+            if (!seen.Add(next.Syntax))
+            {
+                continue;
+            }
+            foreach (var source in Of(context, next))
+            {
+                switch (source)
+                {
+                    case IConditionalOperation { WhenFalse: { } other } choice:
+                        pending.Push(choice.WhenTrue);
+                        pending.Push(other);
+                        break;
+                    case ISwitchExpressionOperation selection:
+                        foreach (var arm in selection.Arms)
+                        {
+                            pending.Push(arm.Value);
+                        }
+                        break;
+                    case ICoalesceOperation fallback:
+                        pending.Push(fallback.Value);
+                        pending.Push(fallback.WhenNull);
+                        break;
+                    default:
+                        yield return source;
+                        break;
+                }
+            }
+        }
+    }
+
     internal static IEnumerable<IOperation> Of(OperationAnalysisContext context, IOperation value) =>
         Of(context.Compilation, context.CancellationToken, value);
 
