@@ -19,11 +19,11 @@ internal sealed class ReplayHandler : HttpMessageHandler
         using var payload = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(token));
         JsonElement body = payload.RootElement;
         string fixture = "search";
-        if (body.TryGetProperty("previous_response_id", out var previous))
+        if (body.TryGetProperty(PREVIOUS_RESPONSE_ID_KEY, out var previous))
         {
-            JsonElement output = body.GetProperty("input")[0];
-            if (previous.GetString() != "demo_search" || output.GetProperty("call_id").GetString() != "prints"
-                || output.GetProperty("output").GetString() != "24")
+            JsonElement output = body.GetProperty(INPUT_KEY)[0];
+            if (previous.GetString() != "demo_search" || output.GetProperty(CALL_ID_KEY).GetString() != "prints"
+                || output.GetProperty(OUTPUT_KEY).GetString() != "24")
             {
                 throw new InvalidDataException("The replay expected the calculated print count.");
             }
@@ -75,4 +75,9 @@ internal sealed class ReplayHandler : HttpMessageHandler
 
     private static readonly TimeSpan _eventInterval = TimeSpan.FromMilliseconds(350);
     private readonly bool _paceEvents;
+
+    private const string CALL_ID_KEY = "call_id";
+    private const string INPUT_KEY = "input";
+    private const string OUTPUT_KEY = "output";
+    private const string PREVIOUS_RESPONSE_ID_KEY = "previous_response_id";
 }

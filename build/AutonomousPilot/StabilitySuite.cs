@@ -2,7 +2,7 @@ using SimpleAgent.Models.Tools;
 
 namespace AutonomousPilot;
 
-/// <summary>Fresh paired cases for measuring the three strategies underlying adaptive routing.</summary>
+/// <summary>Measures routing stability on repeatable cases such as matching certifications to assignments.</summary>
 internal static class StabilitySuite
 {
     internal static readonly Case[] Cases =

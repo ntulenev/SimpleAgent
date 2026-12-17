@@ -12,7 +12,10 @@ internal static class PdfFunctions
     {
         return call.Name == ToolNames.PDF_SEARCH
             ? ToolExecution.FromPdf(call, pdf.Search(args.Required("query")))
-            : ToolExecution.FromPage(call, pdf, args.GetProperty("page").GetInt32(),
-                args.GetProperty("offset").GetInt32());
+            : ToolExecution.FromPage(call, pdf, args.GetProperty(PAGE_KEY).GetInt32(),
+                args.GetProperty(OFFSET_KEY).GetInt32());
     }
+
+    private const string OFFSET_KEY = "offset";
+    private const string PAGE_KEY = "page";
 }

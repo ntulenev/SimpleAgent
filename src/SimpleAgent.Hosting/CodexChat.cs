@@ -61,7 +61,7 @@ internal sealed class CodexChat : IDisposable
         if (account.ValueKind == JsonValueKind.Null)
         {
             var login = await CallAsync("account/login/start", new { type = CHATGPT }, token);
-            var url = new Uri(login.GetProperty("authUrl").GetString()!);
+            var url = new Uri(login.GetProperty(AUTH_URL_KEY).GetString()!);
             if (url.Scheme != Uri.UriSchemeHttps)
             {
                 throw new InvalidOperationException("Expected HTTPS for ChatGPT sign-in.");
@@ -69,7 +69,7 @@ internal sealed class CodexChat : IDisposable
 
             _openBrowser(url);
             var result = await ReceiveAsync(null, "account/login/completed", token);
-            if (!result.GetProperty("success").GetBoolean())
+            if (!result.GetProperty(SUCCESS_KEY).GetBoolean())
             {
                 throw new InvalidOperationException("ChatGPT sign-in failed. Please try again.");
             }
@@ -77,13 +77,13 @@ internal sealed class CodexChat : IDisposable
             account = (await CallAsync(READ_ACCOUNT, new { refreshToken = false }, token)).GetProperty(ACCOUNT);
         }
 
-        if (account.ValueKind != JsonValueKind.Object || account.GetProperty("type").GetString() != CHATGPT)
+        if (account.ValueKind != JsonValueKind.Object || account.GetProperty(TYPE_KEY).GetString() != CHATGPT)
         {
             throw new InvalidOperationException("A ChatGPT subscription login is required.");
         }
 
-        Plan = account.GetProperty("planType").GetString();
-        Account = account.GetProperty("email").GetString();
+        Plan = account.GetProperty(PLAN_TYPE_KEY).GetString();
+        Account = account.GetProperty(EMAIL_KEY).GetString();
         if (string.IsNullOrWhiteSpace(Account))
         {
             throw new InvalidOperationException("The ChatGPT account could not be identified.");
@@ -98,28 +98,28 @@ internal sealed class CodexChat : IDisposable
         do
         {
             var page = await CallAsync("model/list", new { cursor, includeHidden = false }, token);
-            foreach (var item in page.GetProperty("data").EnumerateArray())
+            foreach (var item in page.GetProperty(DATA_KEY).EnumerateArray())
             {
-                if (item.TryGetProperty("hidden", out var hidden) && hidden.GetBoolean())
+                if (item.TryGetProperty(HIDDEN_KEY, out var hidden) && hidden.GetBoolean())
                 {
                     continue;
                 }
 
-                var levels = item.TryGetProperty("supportedReasoningEfforts", out var options)
+                var levels = item.TryGetProperty(SUPPORTED_REASONING_EFFORTS_KEY, out var options)
                     && options.ValueKind == JsonValueKind.Array
-                    ? options.EnumerateArray().Select(o => o.GetProperty("reasoningEffort").GetString()!)
+                    ? options.EnumerateArray().Select(o => o.GetProperty(REASONING_EFFORT_KEY).GetString()!)
                         .Where(level => !string.IsNullOrWhiteSpace(level)).Distinct().ToArray()
                     : [];
-                models.Add(new ChatModel(item.GetProperty("model").GetString()!,
-                    item.GetProperty("displayName").GetString()!, item.GetProperty("isDefault").GetBoolean())
+                models.Add(new ChatModel(item.GetProperty(MODEL_KEY).GetString()!,
+                    item.GetProperty(DISPLAY_NAME_KEY).GetString()!, item.GetProperty(IS_DEFAULT_KEY).GetBoolean())
                 {
                     Efforts = levels,
-                    DefaultEffort = item.TryGetProperty("defaultReasoningEffort", out var level)
+                    DefaultEffort = item.TryGetProperty(DEFAULT_REASONING_EFFORT_KEY, out var level)
                         ? level.GetString() : null
                 });
             }
 
-            cursor = page.TryGetProperty("nextCursor", out var next) ? next.GetString() : null;
+            cursor = page.TryGetProperty(NEXT_CURSOR_KEY, out var next) ? next.GetString() : null;
         }
         while (!string.IsNullOrEmpty(cursor));
 
@@ -129,7 +129,7 @@ internal sealed class CodexChat : IDisposable
     internal async Task<List<ChatLimit>> LimitsAsync(CancellationToken token)
     {
         var result = await CallAsync("account/rateLimits/read", new { }, token);
-        var limits = result.GetProperty("rateLimits");
+        var limits = result.GetProperty(RATE_LIMITS_KEY);
         List<ChatLimit> windows = [];
         foreach (string key in new[] { "primary", "secondary" })
         {
@@ -138,12 +138,13 @@ internal sealed class CodexChat : IDisposable
                 continue;
             }
 
-            int? minutes = window.TryGetProperty("windowDurationMins", out var duration)
+            int? minutes = window.TryGetProperty(WINDOW_DURATION_MINS_KEY, out var duration)
                 && duration.ValueKind == JsonValueKind.Number ? duration.GetInt32() : null;
-            DateTimeOffset? reset = window.TryGetProperty("resetsAt", out var timestamp)
+            DateTimeOffset? reset = window.TryGetProperty(RESETS_AT_KEY, out var timestamp)
                 && timestamp.ValueKind == JsonValueKind.Number
                 ? DateTimeOffset.FromUnixTimeSeconds(timestamp.GetInt64()) : null;
-            windows.Add(new ChatLimit(minutes, Math.Clamp(FULL_PERCENT - window.GetProperty("usedPercent").GetDouble(),
+            windows.Add(new ChatLimit(minutes,
+                Math.Clamp(FULL_PERCENT - window.GetProperty(USED_PERCENT_KEY).GetDouble(),
                 0, FULL_PERCENT), reset));
         }
 
@@ -186,7 +187,7 @@ internal sealed class CodexChat : IDisposable
                 settings[THREAD_ID] = resume;
             }
             var start = await CallAsync(resume is null ? "thread/start" : "thread/resume", settings, token);
-            _thread = start.GetProperty("thread").GetProperty("id").GetString();
+            _thread = start.GetProperty(THREAD_KEY).GetProperty(ID_KEY).GetString();
         }
 
         var request = new Dictionary<string, object?>
@@ -223,30 +224,30 @@ internal sealed class CodexChat : IDisposable
             var data = message.GetProperty(PARAMETERS);
             if (message.GetProperty(METHOD).GetString() == ITEM_COMPLETED)
             {
-                var item = data.GetProperty("item");
-                if (item.GetProperty("type").GetString() == "webSearch")
+                var item = data.GetProperty(ITEM_KEY);
+                if (item.GetProperty(TYPE_KEY).GetString() == "webSearch")
                 {
                     Searches++;
-                    if (item.TryGetProperty("action", out var action) && action.ValueKind == JsonValueKind.Object
-                        && action.TryGetProperty("url", out var source)
+                    if (item.TryGetProperty(ACTION_KEY, out var action) && action.ValueKind == JsonValueKind.Object
+                        && action.TryGetProperty(URL_KEY, out var source)
                         && Uri.TryCreate(source.GetString(), UriKind.Absolute, out var url)
                         && url.Scheme is "http" or "https")
                     {
                         Sources.Add(url.AbsoluteUri);
                     }
                 }
-                if (item.GetProperty("type").GetString() == "agentMessage")
+                if (item.GetProperty(TYPE_KEY).GetString() == "agentMessage")
                 {
-                    answer = item.GetProperty("text").GetString();
+                    answer = item.GetProperty(TEXT_KEY).GetString();
                 }
             }
             else
             {
-                var turn = data.GetProperty("turn");
-                if (turn.GetProperty("status").GetString() != "completed")
+                var turn = data.GetProperty(TURN_KEY);
+                if (turn.GetProperty(STATUS_KEY).GetString() != "completed")
                 {
-                    throw new InvalidOperationException(turn.TryGetProperty("error", out var error)
-                        && error.ValueKind == JsonValueKind.Object ? error.GetProperty("message").GetString()
+                    throw new InvalidOperationException(turn.TryGetProperty(ERROR_KEY, out var error)
+                        && error.ValueKind == JsonValueKind.Object ? error.GetProperty(MESSAGE_KEY).GetString()
                         : "Codex turn interrupted.");
                 }
 
@@ -271,17 +272,17 @@ internal sealed class CodexChat : IDisposable
         {
             var message = JsonSerializer.Deserialize<JsonElement>(line);
             if (message.TryGetProperty(METHOD, out var method) && method.GetString() == "thread/tokenUsage/updated"
-                && message.GetProperty(PARAMETERS).TryGetProperty("tokenUsage", out var usage)
+                && message.GetProperty(PARAMETERS).TryGetProperty(TOKEN_USAGE_KEY, out var usage)
                 && usage.ValueKind == JsonValueKind.Object)
             {
-                long total = usage.GetProperty("total").GetProperty(TOTAL_TOKENS).GetInt64();
-                if (_resumed && usage.TryGetProperty("last", out var last))
+                long total = usage.GetProperty(TOTAL_KEY).GetProperty(TOTAL_TOKENS).GetInt64();
+                if (_resumed && usage.TryGetProperty(LAST_KEY, out var last))
                 {
                     _priorTokens ??= total - last.GetProperty(TOTAL_TOKENS).GetInt64();
                 }
                 Tokens = total - (_priorTokens ?? 0);
             }
-            if (message.TryGetProperty("id", out var key))
+            if (message.TryGetProperty(ID_KEY, out var key))
             {
                 if (message.TryGetProperty(METHOD, out _))
                 {
@@ -291,12 +292,12 @@ internal sealed class CodexChat : IDisposable
 
                 if (key.GetInt32() == id)
                 {
-                    if (message.TryGetProperty("error", out var error))
+                    if (message.TryGetProperty(ERROR_KEY, out var error))
                     {
-                        throw new InvalidOperationException(error.GetProperty("message").GetString());
+                        throw new InvalidOperationException(error.GetProperty(MESSAGE_KEY).GetString());
                     }
 
-                    return message.GetProperty("result");
+                    return message.GetProperty(RESULT_KEY);
                 }
             }
             else if (id is null && message.TryGetProperty(METHOD, out var name))
@@ -416,4 +417,37 @@ internal sealed class CodexChat : IDisposable
     private bool _resumed;
     private long? _priorTokens;
     private int _id;
+
+    private const string ACTION_KEY = "action";
+    private const string AUTH_URL_KEY = "authUrl";
+    private const string DATA_KEY = "data";
+    private const string DEFAULT_REASONING_EFFORT_KEY = "defaultReasoningEffort";
+    private const string DISPLAY_NAME_KEY = "displayName";
+    private const string EMAIL_KEY = "email";
+    private const string ERROR_KEY = "error";
+    private const string HIDDEN_KEY = "hidden";
+    private const string ID_KEY = "id";
+    private const string IS_DEFAULT_KEY = "isDefault";
+    private const string ITEM_KEY = "item";
+    private const string LAST_KEY = "last";
+    private const string MESSAGE_KEY = "message";
+    private const string MODEL_KEY = "model";
+    private const string NEXT_CURSOR_KEY = "nextCursor";
+    private const string PLAN_TYPE_KEY = "planType";
+    private const string RATE_LIMITS_KEY = "rateLimits";
+    private const string REASONING_EFFORT_KEY = "reasoningEffort";
+    private const string RESETS_AT_KEY = "resetsAt";
+    private const string RESULT_KEY = "result";
+    private const string STATUS_KEY = "status";
+    private const string SUCCESS_KEY = "success";
+    private const string SUPPORTED_REASONING_EFFORTS_KEY = "supportedReasoningEfforts";
+    private const string TEXT_KEY = "text";
+    private const string THREAD_KEY = "thread";
+    private const string TOKEN_USAGE_KEY = "tokenUsage";
+    private const string TOTAL_KEY = "total";
+    private const string TURN_KEY = "turn";
+    private const string TYPE_KEY = "type";
+    private const string URL_KEY = "url";
+    private const string USED_PERCENT_KEY = "usedPercent";
+    private const string WINDOW_DURATION_MINS_KEY = "windowDurationMins";
 }

@@ -46,7 +46,7 @@ internal static class WidgetParser
     {
         using var document = JsonDocument.Parse(content);
         return document.RootElement.ValueKind == JsonValueKind.Object &&
-            document.RootElement.TryGetProperty("events", out _) ? "timeline" : "sports";
+            document.RootElement.TryGetProperty(EVENTS_KEY, out _) ? "timeline" : "sports";
     }
 
     internal static bool IsLabel(string? text) => IsSingleLine(text, WidgetTextLimits.LABEL);
@@ -85,4 +85,6 @@ internal static class WidgetParser
         AllowDuplicateProperties = false,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
     };
+
+    private const string EVENTS_KEY = "events";
 }

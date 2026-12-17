@@ -13,7 +13,7 @@ public sealed class TopicCardTests
     [InlineData("timeline")]
     [InlineData("json")]
     [InlineData("")]
-    public Task DisplaysTheSingleReportedBackyardUltraMilestoneAsync(string tag) => AnswerViewTests.OnDesktop(() =>
+    public Task DisplaysTheSingleReportedBackyardUltraMilestoneAsync(string tag) => AnswerViewTests.OnDesktopAsync(() =>
     {
         string answer = $$"""
             Вот таймлайн.
@@ -38,7 +38,7 @@ public sealed class TopicCardTests
     });
 
     [Fact]
-    public Task ShowsFinishInSportsCardWithoutSplitTimesAsync() => AnswerViewTests.OnDesktop(() =>
+    public Task ShowsFinishInSportsCardWithoutSplitTimesAsync() => AnswerViewTests.OnDesktopAsync(() =>
     {
         const string answer = """
             ```json
@@ -53,7 +53,7 @@ public sealed class TopicCardTests
     });
 
     [Fact]
-    public Task KeepsRaceNotesWhenSportsBlockContainsEventsAsync() => AnswerViewTests.OnDesktop(() =>
+    public Task KeepsRaceNotesWhenSportsBlockContainsEventsAsync() => AnswerViewTests.OnDesktopAsync(() =>
     {
         const string answer = """
             ```sports
@@ -74,7 +74,7 @@ public sealed class TopicCardTests
     [InlineData("Будет ли завтра дождь?", "SealBot weather presenter")]
     [InlineData("Who won the backyard ultra?", "SealBot athlete")]
     public Task PreservesPlainAnswerAndLinksWithMascotAsync(string question, string presenter) =>
-        AnswerViewTests.OnDesktop(() =>
+        AnswerViewTests.OnDesktopAsync(() =>
         {
             const string answer = "**Сводка**\n\n[Источник](https://example.org)";
             var card = Assert.IsType<TopicCard>(AnswerView.CreateForChat(answer, question, out var copy));
@@ -88,7 +88,7 @@ public sealed class TopicCardTests
     [InlineData("weather")]
     [InlineData("json")]
     [InlineData("")]
-    public Task RendersWeatherWithCyrillicTemperatureUnitAsync(string tag) => AnswerViewTests.OnDesktop(() =>
+    public Task RendersWeatherWithCyrillicTemperatureUnitAsync(string tag) => AnswerViewTests.OnDesktopAsync(() =>
     {
         string answer = $$"""
             ```{{tag}}
@@ -112,7 +112,7 @@ public sealed class TopicCardTests
     [InlineData("Счёт в хоккее", "```json\n{\"title\":\"T\",\"events\":[]}\n```")]
     [InlineData("Счёт в хоккее", "```json\nnot JSON\n```")]
     public Task PreservesExplicitFormatsAndInvalidCodeAsync(string question, string answer) =>
-        AnswerViewTests.OnDesktop(() =>
+        AnswerViewTests.OnDesktopAsync(() =>
         {
             var view = Assert.IsType<FlowDocumentScrollViewer>(
                 AnswerView.CreateForChat(answer, question, out var copy));

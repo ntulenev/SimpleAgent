@@ -7,7 +7,7 @@ namespace SealBot.Tests;
 public sealed class AnswerViewTests
 {
     [Fact]
-    public Task CopiesReadableWidgetValuesAlongsideOriginalMarkdown() => OnDesktop(() =>
+    public Task CopiesReadableWidgetValuesAlongsideOriginalMarkdownAsync() => OnDesktopAsync(() =>
     {
         const string answer = """
             **Данные**
@@ -44,7 +44,7 @@ public sealed class AnswerViewTests
     });
 
     [Fact]
-    public Task KeepsTheHeadingSizeHierarchy() => OnDesktop(() =>
+    public Task KeepsTheHeadingSizeHierarchyAsync() => OnDesktopAsync(() =>
     {
         var view = AnswerView.Create("# Title\n\n## Section\n\n### Detail\n\n#### Subtopic");
         var sizes = view.Document.Blocks.Cast<Paragraph>().Select(block => block.FontSize);
@@ -52,7 +52,7 @@ public sealed class AnswerViewTests
     });
 
     [Fact]
-    public Task DisplaysSelectableMarkdownUsingNativeDocumentElements() => OnDesktop(() =>
+    public Task DisplaysSelectableMarkdownUsingNativeDocumentElementsAsync() => OnDesktopAsync(() =>
     {
         var view = AnswerView.Create("""
             ## Results
@@ -84,7 +84,7 @@ public sealed class AnswerViewTests
     });
 
     [Fact]
-    public Task OnlyHttpsLinksAreInteractiveAndExternalContentStaysInert() => OnDesktop(() =>
+    public Task OnlyHttpsLinksAreInteractiveAndExternalContentStaysInertAsync() => OnDesktopAsync(() =>
     {
         var document = AnswerView.Create("""
             [Source](https://example.org) [File](file:///c:/test) [Other](custom:action)
@@ -97,7 +97,7 @@ public sealed class AnswerViewTests
         Assert.Contains("<script>", new TextRange(document.ContentStart, document.ContentEnd).Text);
     });
 
-    internal static Task OnDesktop(Action check)
+    internal static Task OnDesktopAsync(Action check)
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>

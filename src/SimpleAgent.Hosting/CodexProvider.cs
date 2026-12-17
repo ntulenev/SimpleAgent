@@ -128,19 +128,20 @@ internal sealed class CodexProvider : IChatClient, ITranscriptionClient
     {
         using var document = JsonDocument.Parse(output);
         var root = document.RootElement;
-        string? name = root.GetProperty("action").GetString();
+        string? name = root.GetProperty(ACTION_KEY).GetString();
         if (name is null || !names.Contains(name))
         {
             throw new InvalidDataException("Codex requested an unavailable function.");
         }
         if (name == ANSWER)
         {
-            var answer = root.GetProperty("answer");
+            var answer = root.GetProperty(ANSWER_KEY);
             return new ChatMessage(ChatRole.Assistant,
                 answer.ValueKind == JsonValueKind.String ? answer.GetString() : answer.GetRawText());
         }
         var arguments = JsonSerializer.Deserialize<Dictionary<string, object?>>(
-            root.GetProperty("arguments").GetString() ?? "{}") ?? throw new InvalidDataException("Invalid arguments.");
+            root.GetProperty(ARGUMENTS_KEY).GetString() ?? "{}") ?? throw new InvalidDataException(
+                "Invalid arguments.");
         return new ChatMessage(ChatRole.Assistant,
             [new FunctionCallContent(Guid.NewGuid().ToString("N"), name, arguments)]);
     }
@@ -282,4 +283,8 @@ internal sealed class CodexProvider : IChatClient, ITranscriptionClient
     private readonly Func<CodexChat> _create;
     private string? _accountId;
     private int _requests;
+
+    private const string ACTION_KEY = "action";
+    private const string ANSWER_KEY = "answer";
+    private const string ARGUMENTS_KEY = "arguments";
 }

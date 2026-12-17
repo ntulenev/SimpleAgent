@@ -9,8 +9,8 @@ public sealed class ClocksCardTests
     [InlineData("2026-07-01T22:30", "UTC+02:00", "2026-07-02 05:30")]
     [InlineData("2026-01-01T22:30", "UTC+01:00", "2026-01-02 06:30")]
     [InlineData("2026-10-25T02:30:45+01:00", "UTC+01:00", "2026-10-25 10:30:45")]
-    public Task UsesOneInstantAcrossDstAndMidnight(string local, string offset, string destination) =>
-        AnswerViewTests.OnDesktop(() =>
+    public Task UsesOneInstantAcrossDstAndMidnightAsync(string local, string offset, string destination) =>
+        AnswerViewTests.OnDesktopAsync(() =>
         {
             AnswerView.Create("```clocks\n" + Payload(local) + "\n```", out var copy);
             Assert.Contains(offset, copy());

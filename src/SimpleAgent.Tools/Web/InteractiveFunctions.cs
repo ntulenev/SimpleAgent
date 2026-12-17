@@ -26,12 +26,13 @@ internal static class InteractiveFunctions
                 throw new FormatException("Expected an absolute HTTPS page URL.");
             }
 
-            var steps = args.GetProperty("actions");
+            var steps = args.GetProperty(ACTIONS_KEY);
             PageAction.ValidateBatchSize(steps.GetArrayLength());
 
             var actions = steps.EnumerateArray().Select(step => new PageAction(step.Required("kind"),
-                step.Required("label"), step.GetProperty("value").GetString()!)).ToArray();
-            string find = args.GetProperty("find").GetString() ?? throw new FormatException("Expected a text filter.");
+                step.Required("label"), step.GetProperty(VALUE_KEY).GetString()!)).ToArray();
+            string find = args.GetProperty(FIND_KEY).GetString() ?? throw new FormatException(
+                "Expected a text filter.");
             return ToolExecution.FromPage(call, await session.ReadAsync(url, actions, find, token));
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or HttpRequestException or TimeoutException
@@ -42,4 +43,8 @@ internal static class InteractiveFunctions
             return ToolExecution.Failed(call, ex.Message);
         }
     }
+
+    private const string ACTIONS_KEY = "actions";
+    private const string FIND_KEY = "find";
+    private const string VALUE_KEY = "value";
 }

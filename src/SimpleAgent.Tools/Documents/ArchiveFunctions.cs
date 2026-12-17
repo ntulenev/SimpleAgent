@@ -34,7 +34,7 @@ internal static class ArchiveFunctions
                 return ToolExecution.FromArchiveList(call, string.Join("\n", entries));
             }
 
-            bool inspect = args.TryGetProperty("inspect", out var read) && read.GetBoolean();
+            bool inspect = args.TryGetProperty(INSPECT_KEY, out var read) && read.GetBoolean();
             var member = archive.Find(args.Required("path"));
             var handle = catalog.FindMember(member, archive);
             if (handle is null)
@@ -61,4 +61,6 @@ internal static class ArchiveFunctions
             return ToolExecution.Failed(call, ex.Message);
         }
     }
+
+    private const string INSPECT_KEY = "inspect";
 }

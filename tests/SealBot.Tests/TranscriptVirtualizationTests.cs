@@ -12,8 +12,8 @@ namespace SealBot.Tests;
 public sealed class TranscriptVirtualizationTests
 {
     [Fact]
-    public Task TraceAppendsOncePerBurstAndIgnoresQueuedUpdatesAfterReset() =>
-        WithTranscript((transcript, window, _) =>
+    public Task TraceAppendsOncePerBurstAndIgnoresQueuedUpdatesAfterResetAsync() =>
+        WithTranscriptAsync((transcript, window, _) =>
         {
             transcript.TraceMode = true;
             transcript.Detail("Tool", null, "First");
@@ -45,8 +45,8 @@ public sealed class TranscriptVirtualizationTests
         });
 
     [Fact]
-    public Task DocumentUsesTheCurrentThemeAndKeepsFormattedTextWhenResized() =>
-        WithTranscript((transcript, window, _) =>
+    public Task DocumentUsesTheCurrentThemeAndKeepsFormattedTextWhenResizedAsync() =>
+        WithTranscriptAsync((transcript, window, _) =>
         {
             window.FontFamily = new FontFamily("Segoe UI Variable, Segoe UI");
             window.Resources["Ink"] = Brushes.Black;
@@ -73,8 +73,8 @@ public sealed class TranscriptVirtualizationTests
         });
 
     [Fact]
-    public Task TallAnswersUseTheTranscriptForScrollingAndKeepNativeSelection() =>
-        WithTranscript((transcript, window, scroll) =>
+    public Task TallAnswersUseTheTranscriptForScrollingAndKeepNativeSelectionAsync() =>
+        WithTranscriptAsync((transcript, window, scroll) =>
         {
             var list = (TranscriptView)window.Content;
             string body = string.Join("\n\n", Enumerable.Range(1, 40).Select(i => $"**Section {i}**. Text"));
@@ -114,8 +114,8 @@ public sealed class TranscriptVirtualizationTests
         });
 
     [Fact]
-    public Task EmbeddedChecklistRemainsInteractiveInTheDocumentViewer() =>
-        WithTranscript((transcript, window, _) =>
+    public Task EmbeddedChecklistRemainsInteractiveInTheDocumentViewerAsync() =>
+        WithTranscriptAsync((transcript, window, _) =>
         {
             var list = (TranscriptView)window.Content;
             transcript.Message("SealBot", CHECKLIST, MessageKind.Answer);
@@ -130,7 +130,7 @@ public sealed class TranscriptVirtualizationTests
         });
 
     [Fact]
-    public Task FollowingAnAppendSkipsTheOldScrollPosition() => WithTranscript((transcript, window, scroll) =>
+    public Task FollowingAnAppendSkipsTheOldScrollPositionAsync() => WithTranscriptAsync((transcript, window, scroll) =>
     {
         for (int i = 0; i < 30; i++)
         {
@@ -156,8 +156,8 @@ public sealed class TranscriptVirtualizationTests
     });
 
     [Fact]
-    public Task FollowHandlesGrowingDetailsAndRespectsReadingPosition() =>
-        WithTranscript((transcript, window, scroll) =>
+    public Task FollowHandlesGrowingDetailsAndRespectsReadingPositionAsync() =>
+        WithTranscriptAsync((transcript, window, scroll) =>
         {
             for (int i = 0; i < 30; i++)
             {
@@ -181,7 +181,8 @@ public sealed class TranscriptVirtualizationTests
         });
 
     [Fact]
-    public Task EndFollowsNewTurnsButReadingHistoryDoesNotJump() => WithTranscript((transcript, window, scroll) =>
+    public Task EndFollowsNewTurnsButReadingHistoryDoesNotJumpAsync() =>
+        WithTranscriptAsync((transcript, window, scroll) =>
     {
         var list = (TranscriptView)window.Content;
         for (int turn = 0; turn < 60; turn++)
@@ -231,8 +232,8 @@ public sealed class TranscriptVirtualizationTests
     });
 
     [Fact]
-    public Task NearScrollReusesAnswersButLongJumpsAndResetReleaseContainers() =>
-        WithTranscript((transcript, window, scroll) =>
+    public Task NearScrollReusesAnswersButLongJumpsAndResetReleaseContainersAsync() =>
+        WithTranscriptAsync((transcript, window, scroll) =>
         {
             var list = (TranscriptView)window.Content;
             transcript.Message("SealBot", CHECKLIST, MessageKind.Answer);
@@ -277,7 +278,8 @@ public sealed class TranscriptVirtualizationTests
         });
 
     [Fact]
-    public Task ScrollingManyPagesDoesNotAccumulateOffscreenRows() => WithTranscript((transcript, window, scroll) =>
+    public Task ScrollingManyPagesDoesNotAccumulateOffscreenRowsAsync() =>
+        WithTranscriptAsync((transcript, window, scroll) =>
     {
         var list = (TranscriptView)window.Content;
         for (int i = 0; i < 250; i++)
@@ -307,8 +309,8 @@ public sealed class TranscriptVirtualizationTests
     });
 
     [Fact]
-    public Task RecreatedMessagesRestoreSelectionsAndIndependentChecklists() =>
-        WithTranscript((transcript, window, scroll) =>
+    public Task RecreatedMessagesRestoreSelectionsAndIndependentChecklistsAsync() =>
+        WithTranscriptAsync((transcript, window, scroll) =>
         {
             var list = (TranscriptView)window.Content;
             transcript.Message("You", "Review tasks", MessageKind.User);
@@ -385,8 +387,8 @@ public sealed class TranscriptVirtualizationTests
     private static void Drain(Window window) =>
         window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
 
-    private static Task WithTranscript(Action<TranscriptViewModel, Window, ScrollViewer> check) =>
-        AnswerViewTests.OnDesktop(() =>
+    private static Task WithTranscriptAsync(Action<TranscriptViewModel, Window, ScrollViewer> check) =>
+        AnswerViewTests.OnDesktopAsync(() =>
         {
             var transcript = new TranscriptViewModel();
             var list = new TranscriptView { ItemsSource = transcript.Entries };

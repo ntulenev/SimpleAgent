@@ -12,7 +12,7 @@ internal static class DateMathFunction
     {
         var start = ZonedMoment.Resolve(args.Required("start"), args.Required("start_zone"));
         string endZone = args.Required("end_zone");
-        string? end = args.GetProperty("end").GetString();
+        string? end = args.GetProperty(END_KEY).GetString();
         var result = args.Required("operation") switch
         {
             CONVERT when end is null => TimeCalculation.Convert(start, endZone),
@@ -24,4 +24,6 @@ internal static class DateMathFunction
 
     private const string CONVERT = "convert";
     private const string ELAPSED = "elapsed";
+
+    private const string END_KEY = "end";
 }

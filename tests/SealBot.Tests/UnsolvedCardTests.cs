@@ -9,7 +9,7 @@ namespace SealBot.Tests;
 public sealed class UnsolvedCardTests
 {
     [Fact]
-    public Task KeepsNextStepAndPartialResultsWhenMainTaskIsUnsolved() => AnswerViewTests.OnDesktop(() =>
+    public Task KeepsNextStepAndPartialResultsWhenMainTaskIsUnsolvedAsync() => AnswerViewTests.OnDesktopAsync(() =>
     {
         var answer = AnswerView.Create("""
             ```unsolved
@@ -29,7 +29,7 @@ public sealed class UnsolvedCardTests
     });
 
     [Fact]
-    public Task DisplaysLocalFailureVerbatimWithoutInventingAdvice() => AnswerViewTests.OnDesktop(() =>
+    public Task DisplaysLocalFailureVerbatimWithoutInventingAdviceAsync() => AnswerViewTests.OnDesktopAsync(() =>
     {
         const string message = "Cannot read [file](https://example.org)\n**error**";
         var card = new UnsolvedCard(new Unsolved("Could not read the file", message, null));
@@ -38,7 +38,7 @@ public sealed class UnsolvedCardTests
     });
 
     [Fact]
-    public Task DoesNotGuessFailureFromWordsOrMissingData() => AnswerViewTests.OnDesktop(() =>
+    public Task DoesNotGuessFailureFromWordsOrMissingDataAsync() => AnswerViewTests.OnDesktopAsync(() =>
     {
         var answer = AnswerView.Create("I couldn't use one source, but another confirmed **42**.");
         Assert.IsType<Paragraph>(answer.Document.Blocks.FirstBlock);

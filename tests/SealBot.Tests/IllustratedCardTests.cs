@@ -32,7 +32,7 @@ public sealed class IllustratedCardTests
     [InlineData("Step-by-step guide to folding a letter", "json", "Steps", STEPS, "2. Вымыть пол")]
     public Task DisplaysAndCopiesCardAsync(string question, string tag, string portrait,
         string json, string expected) =>
-        AnswerViewTests.OnDesktop(() =>
+        AnswerViewTests.OnDesktopAsync(() =>
         {
             const string source = "[Источник](https://example.org)";
             string answer = $"```{tag}\n{json}\n```\n\n{source}";
@@ -76,7 +76,7 @@ public sealed class IllustratedCardTests
     [InlineData("recipe", """{"title":"T","ingredients":["A"],"steps":[null]}""")]
     [InlineData("steps", """{"title":"T","steps":[""]}""")]
     [InlineData("steps", """{"title":"T","steps":[null]}""")]
-    public Task LeavesUnsupportedContentIntactAsync(string tag, string json) => AnswerViewTests.OnDesktop(() =>
+    public Task LeavesUnsupportedContentIntactAsync(string tag, string json) => AnswerViewTests.OnDesktopAsync(() =>
     {
         string answer = $"```{tag}\n{json}\n```";
         var view = AnswerView.Create(answer, out var copy);
@@ -85,7 +85,7 @@ public sealed class IllustratedCardTests
     });
 
     [Fact]
-    public Task CapsInstructionsAndPreservesBothHolidayCardsAsync() => AnswerViewTests.OnDesktop(() =>
+    public Task CapsInstructionsAndPreservesBothHolidayCardsAsync() => AnswerViewTests.OnDesktopAsync(() =>
     {
         var tooLong = System.Text.Json.JsonSerializer.Serialize(
             new { title = "Guide", steps = new[] { new string('a', 241) } });

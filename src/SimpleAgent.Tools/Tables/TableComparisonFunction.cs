@@ -13,10 +13,10 @@ internal static class TableComparisonFunction
     internal static ToolExecution Execute(FunctionCall call, JsonElement args, Attachment? local,
         DocumentCatalog? catalog)
     {
-        var (left, leftSource) = ReadSource(args.GetProperty("left"), local, catalog);
-        var (right, rightSource) = ReadSource(args.GetProperty("right"), local, catalog);
-        var result = TableComparison.Rank(left, right, args.GetProperty("percentage").GetBoolean(),
-            args.GetProperty("descending").GetBoolean(), args.GetProperty("limit").GetInt32());
+        var (left, leftSource) = ReadSource(args.GetProperty(LEFT_KEY), local, catalog);
+        var (right, rightSource) = ReadSource(args.GetProperty(RIGHT_KEY), local, catalog);
+        var result = TableComparison.Rank(left, right, args.GetProperty(PERCENTAGE_KEY).GetBoolean(),
+            args.GetProperty(DESCENDING_KEY).GetBoolean(), args.GetProperty(LIMIT_KEY).GetInt32());
         string output = TableFunctions.SerializeResult(new
         {
             left = leftSource,
@@ -46,4 +46,10 @@ internal static class TableComparisonFunction
         var table = new ComparisonTable(sheet, range, input.Required("key_column"), input.Required("value_column"));
         return (table, source);
     }
+
+    private const string DESCENDING_KEY = "descending";
+    private const string LEFT_KEY = "left";
+    private const string LIMIT_KEY = "limit";
+    private const string PERCENTAGE_KEY = "percentage";
+    private const string RIGHT_KEY = "right";
 }

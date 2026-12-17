@@ -62,7 +62,7 @@ public sealed class TranscriptionClient : SimpleAgent.Abstractions.ITranscriptio
             await response.Content.LoadIntoBufferAsync(MAX_RESPONSE_BYTES, deadline.Token);
             using var json = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(deadline.Token));
             if (json.RootElement.ValueKind != JsonValueKind.Object
-                || !json.RootElement.TryGetProperty("text", out var text) || text.ValueKind != JsonValueKind.String)
+                || !json.RootElement.TryGetProperty(TEXT_KEY, out var text) || text.ValueKind != JsonValueKind.String)
             {
                 return ToolExecution.Failed(call, "The transcription response contained no text.");
             }
@@ -86,4 +86,6 @@ public sealed class TranscriptionClient : SimpleAgent.Abstractions.ITranscriptio
     private readonly HttpClient _http;
     private readonly OpenAiOptions _options;
     private readonly IResponseProgress _trace;
+
+    private const string TEXT_KEY = "text";
 }

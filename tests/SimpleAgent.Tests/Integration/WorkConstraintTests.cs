@@ -196,7 +196,7 @@ public sealed class WorkConstraintTests
     [InlineData(2, 1, "review")]
     [InlineData(3, 0, "review")]
     [InlineData(3, 1, "repair")]
-    public async Task ReservesBudgetForACorrectedReadAndReport(int remaining, int tools, string expected)
+    public async Task ReservesBudgetForACorrectedReadAndReportAsync(int remaining, int tools, string expected)
     {
         var item = TaskFor("Which runner has a valid licence? Give the name.") with
         {

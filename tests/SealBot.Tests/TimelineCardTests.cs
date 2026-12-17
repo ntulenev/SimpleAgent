@@ -6,7 +6,7 @@ namespace SealBot.Tests;
 public sealed class TimelineCardTests
 {
     [Fact]
-    public Task PreservesOrderAndOptionalDetails() => AnswerViewTests.OnDesktop(() =>
+    public Task PreservesOrderAndOptionalDetailsAsync() => AnswerViewTests.OnDesktopAsync(() =>
     {
         var view = AnswerView.Create("""
             ```timeline

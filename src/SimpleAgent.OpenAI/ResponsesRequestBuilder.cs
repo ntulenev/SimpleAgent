@@ -74,9 +74,9 @@ internal static class ResponsesRequestBuilder
         }
         else if (structuredAnswers && task.IsFinalTurn && task.AnswerOnly)
         {
-            var format = JsonSerializer.SerializeToElement(EvaluationAnswerFormat.Text).GetProperty("format");
+            var format = JsonSerializer.SerializeToElement(EvaluationAnswerFormat.Text).GetProperty(JsonFields.FORMAT);
             chat.ResponseFormat = ChatResponseFormat.ForJsonSchema(
-                format.GetProperty("schema"), format.Required("name"));
+                format.GetProperty(JsonFields.SCHEMA), format.Required(JsonFields.NAME));
         }
 
         if (local && chat.Tools.Count == 0)
