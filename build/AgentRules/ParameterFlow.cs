@@ -20,13 +20,14 @@ internal static class ParameterFlow
         }
 
         var graph = ControlFlowGraph.Create(body, context.CancellationToken);
-        var pending = new Stack<(BasicBlock Block, HashSet<ISymbol> Aliases)>();
-        var seen = new Dictionary<int, List<HashSet<ISymbol>>>();
-        pending.Push((graph.Blocks[0], new HashSet<ISymbol>(SymbolEqualityComparer.Default) { parameter }));
+        var pending = new Stack<(BasicBlock Block, HashSet<ISymbol> Aliases, HashSet<ISymbol> Wrapped)>();
+        var seen = new Dictionary<int, List<(HashSet<ISymbol> Aliases, HashSet<ISymbol> Wrapped)>>();
+        pending.Push((graph.Blocks[0], new HashSet<ISymbol>(SymbolEqualityComparer.Default) { parameter },
+            new HashSet<ISymbol>(SymbolEqualityComparer.Default)));
         while (pending.Count != 0)
         {
             context.CancellationToken.ThrowIfCancellationRequested();
-            var (block, aliases) = pending.Pop();
+            var (block, aliases, wrapped) = pending.Pop();
             if (!block.IsReachable)
             {
                 continue;
@@ -37,11 +38,12 @@ internal static class ParameterFlow
                 seen.Add(block.Ordinal, inputs);
             }
             // A guard on a conditional alias only protects the paths where it still holds the input.
-            if (inputs.Any(path => path.SetEquals(aliases)))
+            if (inputs.Any(path => path.Aliases.SetEquals(aliases) && path.Wrapped.SetEquals(wrapped)))
             {
                 continue;
             }
-            inputs.Add(aliases);
+            inputs.Add((aliases, wrapped));
+            wrapped = Copy(wrapped);
             aliases = Copy(aliases);
             // Roslyn omits exceptional edges from ordinary successors. A guard inside a try can itself throw.
             for (var region = block.EnclosingRegion; region is not null; region = region.EnclosingRegion)
@@ -50,7 +52,7 @@ internal static class ParameterFlow
                 {
                     foreach (var handler in outer.NestedRegions.Skip(1))
                     {
-                        pending.Push((graph.Blocks[handler.FirstBlockOrdinal], Copy(aliases)));
+                        pending.Push((graph.Blocks[handler.FirstBlockOrdinal], Copy(aliases), Copy(wrapped)));
                     }
                 }
             }
@@ -72,7 +74,17 @@ internal static class ParameterFlow
                     };
                     if (target is not null)
                     {
-                        if (ReturnsParameter(assignment.Value, parameter, aliases))
+                        // A wrapper can return the input, but testing the wrapper never guards its contents.
+                        bool direct = RefersTo(assignment.Value, parameter, aliases);
+                        if (!direct && ReturnsParameter(assignment.Value, parameter, aliases, wrapped))
+                        {
+                            wrapped.Add(target);
+                        }
+                        else
+                        {
+                            wrapped.Remove(target);
+                        }
+                        if (direct)
                         {
                             aliases.Add(target);
                         }
@@ -95,7 +107,7 @@ internal static class ParameterFlow
             }
             if (block.BranchValue is { } test && (UnsafeUse(test, parameter, aliases)
                 || block.FallThroughSuccessor?.Semantics == ControlFlowBranchSemantics.Return
-                    && ReturnsParameter(test, parameter, aliases)))
+                    && ReturnsParameter(test, parameter, aliases, wrapped)))
             {
                 return true;
             }
@@ -111,11 +123,11 @@ internal static class ParameterFlow
             bool onTrue = block.ConditionKind == ControlFlowConditionKind.WhenTrue;
             if (block.ConditionalSuccessor?.Destination is { } branch && (nullPath is null || nullPath == onTrue))
             {
-                pending.Push((branch, aliases));
+                pending.Push((branch, aliases, wrapped));
             }
             if (block.FallThroughSuccessor?.Destination is { } next && (nullPath is null || nullPath != onTrue))
             {
-                pending.Push((next, aliases));
+                pending.Push((next, aliases, wrapped));
             }
         }
         return false;
@@ -152,13 +164,14 @@ internal static class ParameterFlow
         return false;
     }
 
-    private static bool ReturnsParameter(IOperation value, IParameterSymbol parameter, HashSet<ISymbol> aliases)
+    private static bool ReturnsParameter(IOperation value, IParameterSymbol parameter, HashSet<ISymbol> aliases,
+        HashSet<ISymbol> wrapped)
     {
         while (value is IConversionOperation conversion)
         {
             value = conversion.Operand;
         }
-        return RefersTo(value, parameter, aliases)
+        return RefersTo(value, parameter, aliases) || RefersTo(value, parameter, wrapped)
             || value is IInvocationOperation { TargetMethod.Name: "FromResult" } call
             && call.TargetMethod.ContainingType.ToDisplayString() is "System.Threading.Tasks.Task"
                 or "System.Threading.Tasks.ValueTask"
@@ -177,6 +190,11 @@ internal static class ParameterFlow
                 || call.TargetMethod.Name.StartsWith("Create", StringComparison.Ordinal)
                 || call.TargetMethod.Name.StartsWith("Write", StringComparison.Ordinal)
                 || call.TargetMethod.Name.StartsWith("Append", StringComparison.Ordinal),
+        IInvocationOperation mutation when mutation.TargetMethod.ContainingType?.ToDisplayString()
+            is "System.IO.FileInfo" or "System.IO.DirectoryInfo" or "System.IO.FileSystemInfo" =>
+            mutation.TargetMethod.Name is "MoveTo" or "CopyTo" or "Replace" or "Delete" or "Create"
+                or "CreateSubdirectory" or "CreateText" or "AppendText" or "Open" or "OpenText" or "OpenRead"
+                or "OpenWrite" or "CreateAsSymbolicLink",
         IObjectCreationOperation creation => InfrastructureRules.OpensPath(creation),
         _ => false
     };
