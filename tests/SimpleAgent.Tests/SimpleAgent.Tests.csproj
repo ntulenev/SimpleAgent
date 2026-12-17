@@ -75,4 +75,7 @@
       <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
     </Copy>
   </Target>
+  <ItemGroup>
+    <Compile Include="../SharedRegistrationTests.cs" Link="Architecture/SharedRegistrationTests.cs" />
+  </ItemGroup>
 </Project>

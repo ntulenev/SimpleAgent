@@ -191,7 +191,8 @@ internal static class RegistrationRules
                 {
                     continue;
                 }
-                foreach (var source in ReachingValues.Of(context, value).OfType<IObjectCreationOperation>())
+                var sources = ReachingValues.Alternatives(context, value);
+                foreach (var source in sources.OfType<IObjectCreationOperation>())
                 {
                     if (source.Type is INamedTypeSymbol concrete
                         && concrete.AllInterfaces.Contains(api, SymbolEqualityComparer.Default))

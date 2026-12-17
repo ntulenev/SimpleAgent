@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.14.4** Follow conditional DI factories and check fixture composition across assemblies.
+
 **v4.14.3** Check non-generic and asynchronous collection returns with SAG014.
 
 **v4.14.2** Guard file mutations, list patterns and wrapped returns with SAG012.
