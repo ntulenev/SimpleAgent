@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.14.1** Check argument evaluation before logger guards with SAG005.
+
 **v4.14.0** Separate task snapshots, workflow decisions, step decoding and subscription access.
 
 **v4.13.9** Move the reviewer contract to Abstractions with binary forwarding.

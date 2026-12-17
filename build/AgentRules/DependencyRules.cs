@@ -238,7 +238,8 @@ internal static class DependencyRules
 
         if (owner is BaseMethodDeclarationSyntax { ExpressionBody.Expression: InvocationExpressionSyntax expression })
         {
-            return IsNullGuard(expression, model) && GuardsParameter(expression, arg, model);
+            return IsNullGuard(expression, model) && SafeArguments(expression, arg, model)
+                && GuardsParameter(expression, arg, model);
         }
 
         var body = owner?.ChildNodes().OfType<BlockSyntax>().FirstOrDefault();
@@ -255,6 +256,10 @@ internal static class DependencyRules
                 break;
             }
 
+            if (!SafeArguments(invocation, arg, model))
+            {
+                return false;
+            }
             if (GuardsParameter(invocation, arg, model))
             {
                 return true;
@@ -262,6 +267,33 @@ internal static class DependencyRules
         }
 
         return false;
+    }
+
+    private static bool SafeArguments(InvocationExpressionSyntax invocation, IParameterSymbol arg,
+        SemanticModel model)
+    {
+        if (model.GetOperation(invocation) is not IInvocationOperation call)
+        {
+            return false;
+        }
+        foreach (var argument in call.Arguments.Where(a => !a.IsImplicit && !a.Value.ConstantValue.HasValue))
+        {
+            var value = argument.Value;
+            while (value is IConversionOperation conversion)
+            {
+                value = conversion.Operand;
+            }
+            if (argument.Parameter?.Ordinal == 0 && value is IParameterReferenceOperation)
+            {
+                continue;
+            }
+            if (value.DescendantsAndSelf().OfType<IParameterReferenceOperation>()
+                .Any(reference => SymbolEqualityComparer.Default.Equals(reference.Parameter, arg)))
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static bool IsNullGuard(InvocationExpressionSyntax invocation, SemanticModel model) =>

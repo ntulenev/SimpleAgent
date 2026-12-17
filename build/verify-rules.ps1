@@ -2185,6 +2185,25 @@ internal sealed class CodexProtocol
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # Check argument evaluation before logger guards with SAG005.
+    Set-Content -LiteralPath $source -Value @'
+namespace Example;
+
+/// <summary>Checks an isolated rule boundary.</summary>
+internal sealed class Probe
+{
+    internal void Log(Microsoft.Extensions.Logging.ILogger log) =>
+        ArgumentNullException.ThrowIfNull(log, log.ToString());
+
+    internal void Check(Microsoft.Extensions.Logging.ILogger log)
+    {
+        ArgumentNullException.ThrowIfNull(log, nameof(log));
+    }
+}
+'@
+    Invoke-Probe $false @('SAG005') @{ SAG005 = 1 }
+    Invoke-Probe $true @('SAG005') @{ SAG005 = 1 }
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>
