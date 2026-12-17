@@ -1882,6 +1882,68 @@ internal interface IPending
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # Audit410 19 - Recognize runtime service factories
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+
+/// <summary>Registers a factory with a runtime service type.</summary>
+internal sealed class Provider
+{
+    internal void Register(IServiceCollection services) =>
+        services.AddSingleton(typeof(IDisposable), _ => new MemoryStream());
+
+    internal IDisposable Create() => new MemoryStream();
+}
+'@
+    Invoke-Probe $false @('SAG017')
+    Invoke-Probe $true @('SAG017')
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+
+/// <summary>Registers a factory with a runtime service type.</summary>
+internal sealed class Provider
+{
+    internal void Register(IServiceCollection services) =>
+        services.AddSingleton(typeof(IDisposable), _ => new MemoryStream());
+
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
+    # Audit410 19b - Recognize runtime service factories
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+
+/// <summary>Registers a factory with a runtime service type.</summary>
+internal sealed class Provider
+{
+    internal void Register(IServiceCollection services) =>
+        services.Add(ServiceDescriptor.Singleton(typeof(IDisposable), Build));
+
+    private static object Build(IServiceProvider _) => new MemoryStream();
+
+    internal IDisposable Create() => new MemoryStream();
+}
+'@
+    Invoke-Probe $false @('SAG017')
+    Invoke-Probe $true @('SAG017')
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+
+/// <summary>Registers a factory with a runtime service type.</summary>
+internal sealed class Provider
+{
+    internal void Register(IServiceCollection services) =>
+        services.Add(ServiceDescriptor.Singleton(typeof(IDisposable), Build));
+
+    private static object Build(IServiceProvider _) => new MemoryStream();
+
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>
