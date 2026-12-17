@@ -33,6 +33,10 @@ public sealed record WorkSource(string Id, string Tool, string Origin, string Ex
     /// <summary>Gets complete worksheet cells within the retained observation.</summary>
     public System.Collections.Immutable.ImmutableArray<string> Cells { get; init; } = [];
 
+    internal bool SupportsQuote(string quote) => !string.IsNullOrWhiteSpace(quote)
+        && (Tool == SimpleAgent.Models.Tools.ToolNames.CALCULATOR ? Excerpt == quote
+            : Excerpt.Contains(quote, StringComparison.Ordinal));
+
     internal bool Covers(string name) => Document && (Documents is null
         ? string.Equals(Origin, name, StringComparison.OrdinalIgnoreCase)
         : Documents.Value.Contains(name, StringComparer.OrdinalIgnoreCase));

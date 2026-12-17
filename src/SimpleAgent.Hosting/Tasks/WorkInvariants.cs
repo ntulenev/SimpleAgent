@@ -45,7 +45,7 @@ internal static class WorkInvariants
 
     private static void ValidateEvidence(WorkItem item)
     {
-        var sources = new HashSet<SourceId>();
+        var sources = new Dictionary<SourceId, WorkSource>();
         var facts = new HashSet<FactId>();
         var steps = new HashSet<int>();
         // Older tasks may have a completed prefix with no structured findings.
@@ -63,37 +63,47 @@ internal static class WorkInvariants
             {
                 throw new InvalidDataException("Invalid pending draft step.");
             }
-            CheckReferences(pending.Evidence, [.. sources], [.. facts]);
+            CheckReferences(pending.Evidence, new(sources), [.. facts]);
         }
         foreach (var draft in item.Buffered)
         {
             // Independent drafts cannot cite unpublished siblings.
-            CheckReferences(draft.Evidence, [.. sources], [.. facts]);
+            CheckReferences(draft.Evidence, new(sources), [.. facts]);
         }
     }
 
-    private static void CheckReferences(WorkEvidence entry, HashSet<SourceId> sources, HashSet<FactId> facts)
+    private static void CheckReferences(WorkEvidence entry, Dictionary<SourceId, WorkSource> sources,
+        HashSet<FactId> facts)
     {
         int ordinal = 0;
         foreach (var source in entry.Sources)
         {
-            if (source.Key != SourceId.Create(entry.Step, ++ordinal) || !sources.Add(source.Key)
-                || source.Excerpt is null || source.Tool is null || source.Origin is null)
+            if (source.Key != SourceId.Create(entry.Step, ++ordinal) || !sources.TryAdd(source.Key, source)
+                || source.Excerpt is null || source.Tool is null || source.Origin is null || source.Detail is null
+                || !Present(source.Cells) || source.Documents is { } names && !Present(names))
             {
                 throw new InvalidDataException("Invalid evidence source.");
             }
         }
         ordinal = 0;
+        if (entry.ExecutedFormula is { } formula && (!Enum.IsDefined(formula.Operation)
+            || !facts.Contains(formula.Left) || !facts.Contains(formula.Right))
+            || entry.Operand is { } operand && (string.IsNullOrWhiteSpace(operand.Key)
+                || !entry.Facts.Any(f => f.Key == operand.Reference)))
+        {
+            throw new InvalidDataException("Invalid calculation references.");
+        }
         foreach (var fact in entry.Facts)
         {
             if (fact.Key != FactId.Create(entry.Step, ++ordinal) || !facts.Add(fact.Key)
-                || fact.Quote is null || !entry.Sources.Any(source => source.Key == fact.SourceKey))
+                || !entry.Sources.Any(source => source.Key == fact.SourceKey && source.SupportsQuote(fact.Quote)))
             {
                 throw new InvalidDataException("Invalid evidence fact.");
             }
         }
         if (entry.Claims.Any(claim => claim.Claim is null || claim.Quote is null
-            || claim.SourceKey is { } key && !sources.Contains(key)))
+            || claim.SourceKey is { } key && (!sources.TryGetValue(key, out var source)
+                || !source.SupportsQuote(claim.Quote))))
         {
             throw new InvalidDataException("Invalid evidence claim.");
         }
