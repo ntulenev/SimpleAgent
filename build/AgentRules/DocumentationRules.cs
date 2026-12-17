@@ -50,7 +50,7 @@ internal static class DocumentationRules
 
         // A type can inherit its description, but its primary constructor declares its own parameters.
         var elements = doc.Content.OfType<XmlElementSyntax>().ToArray();
-        if (!inherits && !elements.Any(e => e.StartTag.Name.LocalName.ValueText == "summary" && HasContent(e)))
+        if (!inherits && !elements.Any(e => e.StartTag.Name.LocalName.ValueText == "summary" && HasContent(e, context)))
         {
             context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.Summary, location, symbol.Name));
         }
@@ -59,7 +59,7 @@ internal static class DocumentationRules
         foreach (var parameter in parameterList?.Parameters ?? default)
         {
             string name = parameter.Identifier.ValueText;
-            if (elements.Count(e => e.StartTag.Name.LocalName.ValueText == "param" && HasContent(e)
+            if (elements.Count(e => e.StartTag.Name.LocalName.ValueText == "param" && HasContent(e, context)
                 && e.StartTag.Attributes.OfType<XmlNameAttributeSyntax>()
                     .Any(a => a.Identifier.Identifier.ValueText == name)) != 1)
             {
@@ -82,11 +82,33 @@ internal static class DocumentationRules
             .Any(m => SymbolEqualityComparer.Default.Equals(owner.FindImplementationForInterfaceMember(m), symbol));
     }
 
-    private static bool HasContent(XmlElementSyntax element) =>
-        element.Content.Any(child => child is XmlTextSyntax text
-            ? text.TextTokens.Any(t => IsDescription(t.ValueText))
-            : child is XmlElementSyntax nested ? HasContent(nested)
-            : child is XmlEmptyElementSyntax reference && reference.Attributes.Count > 0);
+    private static bool HasContent(XmlElementSyntax element, SyntaxNodeAnalysisContext context) =>
+        element.Content.Any(child => child switch
+        {
+            XmlTextSyntax text => text.TextTokens.Any(t => IsDescription(t.ValueText)),
+            XmlElementSyntax nested => HasContent(nested, context),
+            XmlEmptyElementSyntax reference => DescribesSymbol(reference, context),
+            _ => false
+        });
+
+    private static bool DescribesSymbol(XmlEmptyElementSyntax reference, SyntaxNodeAnalysisContext context)
+    {
+        string tag = reference.Name.LocalName.ValueText;
+        if (tag is "paramref" or "typeparamref")
+        {
+            return reference.Attributes.OfType<XmlNameAttributeSyntax>()
+                .Any(attribute => IsDescription(attribute.Identifier.Identifier.ValueText));
+        }
+        if (tag is not ("see" or "seealso"))
+        {
+            return false;
+        }
+        return reference.Attributes.OfType<XmlCrefAttributeSyntax>().Any(attribute =>
+            context.SemanticModel.GetSymbolInfo(attribute.Cref, context.CancellationToken).Symbol is not null)
+            || reference.Attributes.OfType<XmlTextAttributeSyntax>().Any(attribute =>
+                attribute.Name.LocalName.ValueText is "langword" or "href"
+                && attribute.TextTokens.Any(t => IsDescription(t.ValueText)));
+    }
 
     private static bool IsDescription(string value) =>
         value.Trim().TrimEnd(_punctuation).ToUpperInvariant() is not ("" or "TODO" or "TBD" or "FIXME");
