@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.15.1** Protect worker quotas against malformed SQLite reservation counters.
+
 **v4.15.0** Track hosted search attempts and errors on failed provider replies.
 
 **v4.14.15** Base Codex token accounting on the actual thread selected after fallback.

@@ -39,7 +39,7 @@ internal sealed class WorkDatabase : IWorkDatabase
 
     private static void Upgrade(SqliteCommand command)
     {
-        if (SupportedVersion(command) == TRIGGER_SCHEMA)
+        if (SupportedVersion(command) == RESERVATION_SCHEMA)
         {
             return;
         }
@@ -76,6 +76,22 @@ internal sealed class WorkDatabase : IWorkDatabase
                 """;
             command.ExecuteNonQuery();
         }
+        if (version < RESERVATION_SCHEMA)
+        {
+            // Preserve legacy rows for diagnosis. Enforce the same bounds on both reserve and settle.
+            foreach (var operation in new[] { "INSERT", "UPDATE" })
+            {
+                command.CommandText = $"""
+                    CREATE TRIGGER validate_reservation_{operation} BEFORE {operation} ON reservations
+                    WHEN typeof(NEW.started) <> 'integer' OR NEW.started NOT BETWEEN 0 AND {DateTime.MaxValue.Ticks}
+                      OR typeof(NEW.calls) <> 'integer' OR NEW.calls NOT BETWEEN 0 AND {int.MaxValue}
+                    BEGIN SELECT RAISE(ABORT, 'Invalid worker reservation'); END;
+                    """;
+                command.ExecuteNonQuery();
+            }
+            command.CommandText = $"PRAGMA user_version = {RESERVATION_SCHEMA}";
+            command.ExecuteNonQuery();
+        }
         transaction.Commit();
         command.Transaction = null;
     }
@@ -84,11 +100,12 @@ internal sealed class WorkDatabase : IWorkDatabase
     {
         command.CommandText = "PRAGMA user_version";
         long version = (long)command.ExecuteScalar()!;
-        return version is >= 0 and <= TRIGGER_SCHEMA ? version
+        return version is >= 0 and <= RESERVATION_SCHEMA ? version
             : throw new InvalidDataException("Unsupported task database version. Check the application version.");
     }
 
     private const int SNAPSHOT_SCHEMA = 1;
     private const int TRIGGER_SCHEMA = 2;
+    private const int RESERVATION_SCHEMA = 3;
     private readonly string _root;
 }

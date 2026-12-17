@@ -205,6 +205,49 @@ public sealed class WorkTestsScheduling : WorkTestBase
         await host.StopAsync();
     }
 
+    [Theory]
+    [InlineData("-2", "1")]
+    [InlineData("'bad'", "1")]
+    [InlineData("1", "'invalid'")]
+    [InlineData("1.5", "1")]
+    public void InvalidReservationsBlockDispatchWithoutAdvancingTheTrigger(string calls, string started)
+    {
+        using var services = Storage(_root.FullName);
+        var repository = services.GetRequiredService<IWorkRepository>();
+        var store = services.GetRequiredService<IWorkStore>();
+        var queue = services.GetRequiredService<IWorkDispatcher>();
+        var now = DateTimeOffset.MinValue.AddDays(1);
+        repository.Create(new WorkItem
+        {
+            Name = "due",
+            Goal = "Run",
+            Model = "m",
+            Provider = "local",
+            Policy = WorkExecutionPolicy.Capture(new()),
+            Limits = new(),
+            State = WorkState.Paused,
+            Steps = ["Read"]
+        });
+        store.Schedule(new WorkSchedule("due", now, "once", 1));
+        using var db = new SqliteConnection($"Data Source={_root.FullName}/tasks-v1.sqlite;Pooling=False");
+        db.Open();
+        using var sql = db.CreateCommand();
+        sql.CommandText = $"""
+            DROP TRIGGER validate_reservation_INSERT;
+            DROP TRIGGER validate_reservation_UPDATE;
+            PRAGMA user_version=2;
+            INSERT INTO reservations VALUES('broken',{started},{calls});
+            """;
+        sql.ExecuteNonQuery();
+        Assert.Throws<InvalidDataException>(() => queue.Take(now));
+        Assert.Single(store.Schedules());
+        sql.CommandText = "UPDATE reservations SET calls=-2";
+        Assert.Throws<SqliteException>(() => sql.ExecuteNonQuery());
+        sql.CommandText = "UPDATE reservations SET calls=0,started=1";
+        Assert.Equal(1, sql.ExecuteNonQuery());
+        Assert.Equal("due", queue.Take(now)!.ScheduledBy);
+    }
+
     [Fact]
     public void ReservesPriorityJobsAtomicallyAndSkipsMissedIntervals()
     {
