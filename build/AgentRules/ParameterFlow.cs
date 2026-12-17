@@ -13,8 +13,6 @@ internal static class ParameterFlow
         IParameterSymbol parameter)
     {
         if (method.Body is null && method.ExpressionBody is null
-            || !method.DescendantNodes().OfType<MemberAccessExpressionSyntax>().Any(access =>
-                access.Expression is IdentifierNameSyntax name && name.Identifier.ValueText == parameter.Name)
             || context.SemanticModel.GetOperation(method, context.CancellationToken) is not IMethodBodyOperation body
             || body.Parent is not null)
         {
@@ -22,27 +20,63 @@ internal static class ParameterFlow
         }
 
         var graph = ControlFlowGraph.Create(body, context.CancellationToken);
-        var pending = new Stack<BasicBlock>();
-        var visited = new HashSet<int>();
-        pending.Push(graph.Blocks[0]);
+        var pending = new Stack<(BasicBlock Block, HashSet<ILocalSymbol> Aliases)>();
+        var seen = new Dictionary<int, HashSet<ILocalSymbol>>();
+        pending.Push((graph.Blocks[0], new HashSet<ILocalSymbol>(SymbolEqualityComparer.Default)));
         while (pending.Count != 0)
         {
             context.CancellationToken.ThrowIfCancellationRequested();
-            var block = pending.Pop();
-            if (!block.IsReachable || !visited.Add(block.Ordinal))
+            var (block, aliases) = pending.Pop();
+            if (!block.IsReachable)
             {
                 continue;
+            }
+            if (!seen.TryGetValue(block.Ordinal, out var inputs))
+            {
+                inputs = new HashSet<ILocalSymbol>(SymbolEqualityComparer.Default);
+                seen.Add(block.Ordinal, inputs);
+            }
+            else if (inputs.IsSupersetOf(aliases))
+            {
+                continue;
+            }
+            inputs.UnionWith(aliases);
+            aliases = Copy(inputs);
+            // Roslyn omits exceptional edges from ordinary successors. A guard inside a try can itself throw.
+            for (var region = block.EnclosingRegion; region is not null; region = region.EnclosingRegion)
+            {
+                if (region.Kind == ControlFlowRegionKind.Try && region.EnclosingRegion is { } outer)
+                {
+                    foreach (var handler in outer.NestedRegions.Skip(1))
+                    {
+                        pending.Push((graph.Blocks[handler.FirstBlockOrdinal], Copy(aliases)));
+                    }
+                }
             }
 
             bool guarded = false;
             foreach (var operation in block.Operations)
             {
-                if (ReadsMember(operation, parameter))
+                if (ReadsMember(operation, parameter, aliases))
                 {
                     return true;
                 }
+                foreach (var assignment in operation.DescendantsAndSelf().OfType<ISimpleAssignmentOperation>())
+                {
+                    if (assignment.Target is ILocalReferenceOperation target)
+                    {
+                        if (RefersTo(assignment.Value, parameter, aliases))
+                        {
+                            aliases.Add(target.Local);
+                        }
+                        else
+                        {
+                            aliases.Remove(target.Local);
+                        }
+                    }
+                }
                 if (operation is IExpressionStatementOperation { Operation: IInvocationOperation invocation }
-                    && Guards(invocation, parameter))
+                    && Guards(invocation, parameter, aliases))
                 {
                     guarded = true;
                     break;
@@ -52,7 +86,7 @@ internal static class ParameterFlow
             {
                 continue;
             }
-            if (block.BranchValue is { } test && ReadsMember(test, parameter))
+            if (block.BranchValue is { } test && ReadsMember(test, parameter, aliases))
             {
                 return true;
             }
@@ -61,20 +95,63 @@ internal static class ParameterFlow
             bool onTrue = block.ConditionKind == ControlFlowConditionKind.WhenTrue;
             if (block.ConditionalSuccessor?.Destination is { } branch && (nullPath is null || nullPath == onTrue))
             {
-                pending.Push(branch);
+                pending.Push((branch, aliases));
             }
             if (block.FallThroughSuccessor?.Destination is { } next && (nullPath is null || nullPath != onTrue))
             {
-                pending.Push(next);
+                pending.Push((next, aliases));
             }
         }
         return false;
     }
 
-    private static bool ReadsMember(IOperation root, IParameterSymbol parameter) =>
-        root.DescendantsAndSelf().OfType<IParameterReferenceOperation>().Any(reference =>
-            SymbolEqualityComparer.Default.Equals(reference.Parameter, parameter)
-            && reference.Syntax.Parent is MemberAccessExpressionSyntax access && access.Expression == reference.Syntax);
+    private static HashSet<ILocalSymbol> Copy(HashSet<ILocalSymbol> symbols) =>
+        new(symbols, SymbolEqualityComparer.Default);
+
+    private static bool ReadsMember(IOperation root, IParameterSymbol parameter, HashSet<ILocalSymbol> aliases)
+    {
+        foreach (var operation in root.DescendantsAndSelf())
+        {
+            var receiver = operation switch
+            {
+                IMemberReferenceOperation member => member.Instance,
+                IArrayElementReferenceOperation element => element.ArrayReference,
+                IInvocationOperation call when call.TargetMethod.IsExtensionMethod =>
+                    call.Instance ?? call.Arguments.FirstOrDefault()?.Value,
+                IInvocationOperation call => call.Instance,
+                _ => null
+            };
+            if (RefersTo(receiver, parameter, aliases))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool RefersTo(IOperation? value, IParameterSymbol parameter, HashSet<ILocalSymbol> aliases)
+    {
+        while (value is IConversionOperation conversion)
+        {
+            value = conversion.Operand;
+        }
+        if (value is IInvocationOperation call)
+        {
+            foreach (var attribute in call.TargetMethod.GetReturnTypeAttributes())
+            {
+                if (attribute.AttributeClass?.ToDisplayString()
+                        == "System.Diagnostics.CodeAnalysis.NotNullIfNotNullAttribute"
+                    && attribute.ConstructorArguments.FirstOrDefault().Value is string name
+                    && call.Arguments.Any(arg => arg.Parameter?.Name == name
+                        && RefersTo(arg.Value, parameter, aliases)))
+                {
+                    return true;
+                }
+            }
+        }
+        return IsParameter(value, parameter)
+            || value is ILocalReferenceOperation local && aliases.Contains(local.Local);
+    }
 
     private static bool IsParameter(IOperation? value, IParameterSymbol parameter)
     {
@@ -86,14 +163,15 @@ internal static class ParameterFlow
             && SymbolEqualityComparer.Default.Equals(reference.Parameter, parameter);
     }
 
-    private static bool Guards(IInvocationOperation call, IParameterSymbol parameter)
+    private static bool Guards(IInvocationOperation call, IParameterSymbol parameter,
+        HashSet<ILocalSymbol> aliases)
     {
         var method = call.TargetMethod;
         return (method.Name == "ThrowIfNull"
                     && method.ContainingType.ToDisplayString() == "System.ArgumentNullException"
                 || method.Name is "ThrowIfNullOrEmpty" or "ThrowIfNullOrWhiteSpace"
                     && method.ContainingType.ToDisplayString() == "System.ArgumentException")
-            && call.Arguments.Any(arg => arg.Parameter?.Ordinal == 0 && IsParameter(arg.Value, parameter));
+            && call.Arguments.Any(arg => arg.Parameter?.Ordinal == 0 && RefersTo(arg.Value, parameter, aliases));
     }
 
     private static bool? NullBranch(IOperation? test, IParameterSymbol parameter)
