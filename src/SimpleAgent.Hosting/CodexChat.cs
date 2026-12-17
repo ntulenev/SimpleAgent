@@ -48,7 +48,7 @@ internal sealed class CodexChat : IDisposable
 
         if (account.ValueKind == JsonValueKind.Null)
         {
-            var login = await _protocol.CallAsync("account/login/start", new { type = CHATGPT }, token);
+            var login = await _protocol.CallAsync(CodexProtocol.START_LOGIN, new { type = CHATGPT }, token);
             var url = new Uri(login.GetProperty(AUTH_URL_KEY).GetString()!);
             if (url.Scheme != Uri.UriSchemeHttps)
             {
@@ -56,7 +56,7 @@ internal sealed class CodexChat : IDisposable
             }
 
             _openBrowser(url);
-            var result = await _protocol.ReceiveAsync(null, "account/login/completed", token);
+            var result = await _protocol.ReceiveAsync(null, CodexProtocol.LOGIN_COMPLETED, token);
             if (!result.GetProperty(SUCCESS_KEY).GetBoolean())
             {
                 throw new InvalidOperationException("ChatGPT sign-in failed. Please try again.");

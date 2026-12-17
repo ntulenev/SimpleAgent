@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.7.8** Correlate buffered Codex sign-in completions by login identifier.
+
 **v4.7.7** Validate token accounting across research planning and review.
 
 **v4.7.6** Reject impossible request measurements and unverifiable prices.
