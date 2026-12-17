@@ -60,6 +60,8 @@ public static class RecordSelection
         IEnumerable<Calculation> attempts,
         decimal first, decimal second, decimal expected)
     {
+        ArgumentNullException.ThrowIfNull(question);
+        ArgumentNullException.ThrowIfNull(attempts);
         bool reuse = ReusesSubtrahend(question);
         var dividends = new HashSet<(decimal Amount, decimal Right)>();
         foreach (var call in attempts)

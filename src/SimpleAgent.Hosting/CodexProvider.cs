@@ -26,6 +26,7 @@ internal sealed class CodexProvider : ISubscriptionProvider
     public async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages,
         ChatOptions? options = null, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(messages);
         cancellationToken.ThrowIfCancellationRequested();
         var tools = options?.ToolMode == ChatToolMode.None ? [] : options?.Tools ?? [];
         var functions = tools.OfType<AIFunctionDeclaration>().ToArray();

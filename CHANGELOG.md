@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.0.4** Check indirect and exceptional parameter reads in SAG012.
+
 **v4.0.3** Separate view model, tool, provider and test responsibilities.
 
 **v4.0.2** Keep durable run snapshots immutable across journal updates.

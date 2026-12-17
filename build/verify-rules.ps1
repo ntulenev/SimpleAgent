@@ -961,6 +961,64 @@ internal sealed class Snapshot
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Reads unguarded inputs through several paths.</summary>
+internal sealed class Parser
+{
+    /// <summary>Finds the first character.</summary>
+    /// <param name="value">Input.</param>
+    public char First(string value) => value[0];
+
+    /// <summary>Reads a suppressed input.</summary>
+    /// <param name="value">Input.</param>
+    public int Length(string value) => value!.Length;
+
+    /// <summary>Reads via an alias.</summary>
+    /// <param name="value">Input.</param>
+    public int Read(int[] value)
+    {
+        var same = value;
+        return same[0];
+    }
+
+    /// <summary>Reads during error recovery.</summary>
+    /// <param name="value">Input.</param>
+    public int Recover(string value)
+    {
+        try { throw new Exception(); }
+        catch (Exception) { return value.Length; }
+    }
+
+    /// <summary>Dereferences a nullable transformation.</summary>
+    /// <param name="value">Input.</param>
+    public string Extension(string value) => Path.GetExtension(value).ToLowerInvariant();
+
+    /// <summary>Filters the sequence.</summary>
+    /// <param name="value">Input.</param>
+    public int Filter(string[] value) => value.Where(text => text.Length > 0).Count();
+}
+'@
+    Invoke-Probe $false @('SAG012') -Counts @{ SAG012 = 6 }
+    Invoke-Probe $true @()
+
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Protects receivers before use.</summary>
+internal sealed class Parser
+{
+    /// <summary>Reads guarded input.</summary>
+    /// <param name="value">Input.</param>
+    public int First(string[] value)
+    {
+        var alias = value;
+        ArgumentNullException.ThrowIfNull(alias);
+        try { return value[0].Length; }
+        catch (IndexOutOfRangeException) { return alias.Length; }
+    }
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

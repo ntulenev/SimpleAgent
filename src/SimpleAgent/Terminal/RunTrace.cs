@@ -76,6 +76,7 @@ internal sealed class RunTrace : IRunTrace
     /// <inheritdoc/>
     public async Task<T> WaitAsync<T>(Func<Task<T>> work)
     {
+        ArgumentNullException.ThrowIfNull(work);
         if (!_console.Profile.Capabilities.Interactive || !_console.Profile.Capabilities.Ansi)
         {
             return await work();
