@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.22** Workers skip incompatible schedules before advancing triggers or reserving requests. Compatible lower-priority plans remain eligible.
+
 **v3.1.21** Progress callbacks can fail without changing committed task state. Legacy retries with no remaining steps stop before contacting a provider.
 
 **v3.1.20** Roslyn checks asynchronous method names, injected service contracts, required dependency guards, collection boundaries and repeated JSON field names. Compiler probes exercise both production and test projects.

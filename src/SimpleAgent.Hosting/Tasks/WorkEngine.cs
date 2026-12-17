@@ -455,14 +455,15 @@ internal sealed class WorkEngine : IWorkEngine
     private async ValueTask<ProviderIdentity> ResolveOwnerAsync(CancellationToken token) =>
         _provider.GetService<CodexProvider>() is { } codex ? await codex.ResolveIdentityAsync(token) : Identity;
 
-    async ValueTask<ProviderIdentity?> IWorkEngine.ScheduleTargetAsync(DateTimeOffset now, CancellationToken token)
+    async ValueTask<ScheduleTarget?> IWorkEngine.ScheduleTargetAsync(DateTimeOffset now, CancellationToken token)
     {
-        var target = Identity;
+        var target = ScheduleTarget.From(Identity, _run);
         if (_provider.GetService<CodexProvider>() is not { } codex)
         {
             return target;
         }
-        return _store.HasDue(now, target) ? await codex.CheckWorkerAccountAsync(token) : null;
+        return _store.HasDue(now, target) && await codex.CheckWorkerAccountAsync(token) is { } owner
+            ? target with { Owner = owner } : null;
     }
 
     async Task<WorkItem> IWorkEngine.BindAccountAsync(string name, CancellationToken token)

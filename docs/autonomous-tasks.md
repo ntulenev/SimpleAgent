@@ -735,6 +735,10 @@ Each run creates a separate task with fresh counters. An interrupted run stays a
 review and resume. A pending question or approval still needs the user. Use `task unschedule sales`
 to stop future runs. Editing or cancelling the template or a copy does not remove a trigger.
 
+A worker requiring workflow mode leaves adaptive schedules pending. The same applies to a plan
+requiring file reads or MCP when the worker forbids that resource. The due time stays unchanged
+until a compatible worker claims the plan. Other eligible plans can run in the meantime.
+
 Before dispatch, SQLite reserves the entire per-run request limit against the worker's UTC day and
 month of dispatch. Unused requests return at settlement. A crash retains the reservation. The
 settings are `SimpleAgent__Tasks__DailyRequests` (100) and `SimpleAgent__Tasks__MonthlyRequests`

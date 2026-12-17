@@ -3,8 +3,8 @@ namespace SimpleAgent.Hosting;
 /// <summary>Runs a saved research plan with a fresh harness session for each pending step.</summary>
 public interface IWorkEngine
 {
-    internal ValueTask<ProviderIdentity?> ScheduleTargetAsync(DateTimeOffset now, CancellationToken token) =>
-        ValueTask.FromResult<ProviderIdentity?>(null);
+    internal ValueTask<ScheduleTarget?> ScheduleTargetAsync(DateTimeOffset now, CancellationToken token) =>
+        ValueTask.FromResult<ScheduleTarget?>(null);
 
     internal Task<WorkItem> BindAccountAsync(string name, CancellationToken token) =>
         throw new NotSupportedException();
