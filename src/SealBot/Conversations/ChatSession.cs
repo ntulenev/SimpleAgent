@@ -87,6 +87,7 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
     /// <inheritdoc/>
     public async Task<string> SendAsync(string text, string[] paths, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(paths);
         _usage = new RunUsage();
         var host = CurrentHost;

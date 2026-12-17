@@ -116,6 +116,8 @@ public sealed class RunResult
     /// <param name="records">Unambiguous quotes in approved document order.</param>
     public RunResult WithOrderedRecords(string question, IReadOnlyList<string> records)
     {
+        ArgumentNullException.ThrowIfNull(question);
+        ArgumentNullException.ThrowIfNull(records);
         if (records is not [var a, var b] || a == b || CodedRecord.Parse(a) is null || CodedRecord.Parse(b) is null
             || Answer.ReplaceLineEndings(LF).Split(LINE_END, StringSplitOptions.TrimEntries)
                 is not [var decision, var second, var first] || a != first || b != second)
@@ -133,6 +135,8 @@ public sealed class RunResult
     /// <param name="records">Verbatim evidence in verified document order.</param>
     public RunResult WithComparison(string question, IReadOnlyList<string> records)
     {
+        ArgumentNullException.ThrowIfNull(question);
+        ArgumentNullException.ThrowIfNull(records);
         string corrected = RequestedResult.CorrectComparison(question, Answer, records);
         if (corrected == Answer)
         {

@@ -147,6 +147,7 @@ internal sealed class WorkStore : IWorkStore
     /// <inheritdoc/>
     public WorkItem Decide(string name, Guid id, bool approve)
     {
+        ArgumentNullException.ThrowIfNull(name);
         // Direct CLI decisions may be the first access since the worker exited.
         var live = Get(name);
         if (live.State != WorkState.Running || live.Approval?.Id != id)

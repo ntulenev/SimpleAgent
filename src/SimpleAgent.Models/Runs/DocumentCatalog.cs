@@ -199,6 +199,7 @@ public sealed class DocumentCatalog
     /// <param name="local">The optional local attachment.</param>
     public DocumentHandle[] HandlesFor(string name, Attachment? local)
     {
+        ArgumentNullException.ThrowIfNull(name);
         bool pdf = name is ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE;
         bool table = name is ToolNames.TABLE_LIST or ToolNames.TABLE_READ or ToolNames.TABLE_QUERY
             or ToolNames.TABLE_COMPARE or ToolNames.TABLE_JOIN or ToolNames.DATA_QUERY;

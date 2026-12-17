@@ -16,6 +16,7 @@ internal sealed class TraceDisplay : ITracePlayback
     /// <inheritdoc/>
     public async Task ReplayAsync(string path, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(path);
         var entries = TraceRecording.Read(path);
         long last = 0;
         foreach (var entry in entries)

@@ -58,6 +58,7 @@ internal sealed class MemoryStore : IMemoryWorkspace, ILocalRecall
     /// <inheritdoc/>
     public long Add(string kind, string text)
     {
+        ArgumentNullException.ThrowIfNull(kind);
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
         if (kind is not ("fact" or "episode") || text.Length > MemoryOptions.MAX_TEXT_LENGTH)
         {
@@ -96,6 +97,7 @@ internal sealed class MemoryStore : IMemoryWorkspace, ILocalRecall
     /// <inheritdoc/>
     public IReadOnlyList<string> Recall(string question)
     {
+        ArgumentNullException.ThrowIfNull(question);
         if (ActiveProfile is null)
         {
             return [];
@@ -106,6 +108,7 @@ internal sealed class MemoryStore : IMemoryWorkspace, ILocalRecall
     /// <inheritdoc/>
     public async Task<IReadOnlyList<string>> RecallAsync(string question, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(question);
         token.ThrowIfCancellationRequested();
         if (ActiveProfile is not { } profile || _index is null)
         {

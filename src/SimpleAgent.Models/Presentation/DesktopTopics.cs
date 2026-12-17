@@ -9,6 +9,7 @@ public static partial class DesktopTopics
     /// <param name="question">The user's original message, without tool output or attachments.</param>
     public static DesktopTopic Detect(string question)
     {
+        ArgumentNullException.ThrowIfNull(question);
         if (ExplicitFormat.IsMatch(question))
         {
             return DesktopTopic.Default;

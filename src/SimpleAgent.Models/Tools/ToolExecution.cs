@@ -236,6 +236,7 @@ public sealed class ToolExecution
     /// <param name="excerpt">The bounded page or search result.</param>
     public static ToolExecution FromPdf(FunctionCall call, string excerpt)
     {
+        ArgumentNullException.ThrowIfNull(excerpt);
         ArgumentNullException.ThrowIfNull(call);
         if (call.Name is not (ToolNames.PDF_SEARCH or ToolNames.PDF_READ_PAGE))
         {

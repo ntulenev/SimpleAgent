@@ -101,6 +101,7 @@ public sealed class PdfTextDocument
     /// <param name="query">The literal phrase, matched without case or whitespace differences.</param>
     public string Search(string query)
     {
+        ArgumentNullException.ThrowIfNull(query);
         var phrase = new LiteralPhrase(query);
 
         List<string> hits = [];

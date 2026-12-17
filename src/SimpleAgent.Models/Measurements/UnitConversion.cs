@@ -20,6 +20,8 @@ public sealed class UnitConversion
     /// <param name="to">The exact destination symbol in the same dimension.</param>
     public static UnitConversion Convert(decimal quantity, string from, string to)
     {
+        ArgumentNullException.ThrowIfNull(from);
+        ArgumentNullException.ThrowIfNull(to);
         var source = Resolve(from);
         var target = Resolve(to);
         if (source.Reference != target.Reference)

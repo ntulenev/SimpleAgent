@@ -57,8 +57,11 @@ internal sealed class WorkConsent : IUserClarification, IToolApproval
     }
 
     /// <inheritdoc/>
-    public Task<ToolExecution> AskAsync(FunctionCall call, CancellationToken token) =>
-        Task.FromResult(ToolExecution.Failed(call, "Use the questions array to request a user decision."));
+    public Task<ToolExecution> AskAsync(FunctionCall call, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        return Task.FromResult(ToolExecution.Failed(call, "Use the questions array to request a user decision."));
+    }
 
     private const int MAX_ARGUMENTS = 8192;
     private static readonly TimeSpan _interval = TimeSpan.FromMilliseconds(350);

@@ -55,7 +55,12 @@ internal sealed class WorkResources : IWorkResources
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> Recall(string profile, string goal) => _memory.Recall(profile, goal);
+    public IReadOnlyList<string> Recall(string profile, string goal)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        ArgumentNullException.ThrowIfNull(goal);
+        return _memory.Recall(profile, goal);
+    }
 
     /// <inheritdoc/>
     public Task<IMcpSession> ConnectAsync(string expected, CancellationToken token)
