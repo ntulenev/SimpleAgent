@@ -7,6 +7,26 @@ namespace SealBot.Tests;
 public sealed class LibraryTests : IDisposable
 {
     [Fact]
+    public async Task SeparateCatalogsSerializeConcurrentEditsAsync()
+    {
+        var file = Path.Combine(_root.FullName, "notes.md");
+        var first = new LibraryEntry("A", [file], null);
+        var second = first with { Name = "B" };
+        await Task.WhenAll(Catalog.SaveAsync(first, null, default), Catalog.SaveAsync(second, null, default));
+        Assert.Equal(["A", "B"], Catalog.Read().Select(entry => entry.Name));
+        await Task.WhenAll(Catalog.DeleteAsync("A", default),
+            Catalog.SaveAsync(first with { Name = "C" }, null, default));
+        Assert.Equal(["B", "C"], Catalog.Read().Select(entry => entry.Name));
+        using var lease = File.Open(CatalogPath + ".lock", FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        using var cancellation = new CancellationTokenSource();
+        var blocked = Catalog.DeleteAsync("B", cancellation.Token);
+        Assert.False(blocked.IsCompleted);
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => blocked);
+        Assert.Equal(2, Catalog.Read().Length);
+    }
+
+    [Fact]
     public async Task ReopensOnlyPathsAndKeepsTheOriginalFilesWhenDeletingAsync()
     {
         var path = Path.Combine(_root.FullName, "travel.md");
@@ -171,7 +191,8 @@ public sealed class LibraryTests : IDisposable
         await editor.Activate.ExecuteAsync();
         Assert.Equal(1, resets);
         Assert.Equal("Revised", Assert.Single(Catalog.Read()).Name);
-        Assert.Equal(2, _root.GetFiles().Length);
+        Assert.Equal(new[] { path, CatalogPath, CatalogPath + ".lock" }.Order(),
+            _root.GetFiles().Select(file => file.FullName).Order());
     }
 
     [Fact]

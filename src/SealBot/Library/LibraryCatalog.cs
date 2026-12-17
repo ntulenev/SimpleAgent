@@ -36,16 +36,18 @@ internal sealed class LibraryCatalog : ILibraryCatalog
     }
 
     /// <inheritdoc/>
-    public Task<ImmutableArray<LibraryEntry>> SaveAsync(LibraryEntry entry, string? previous, CancellationToken token)
+    public async Task<ImmutableArray<LibraryEntry>> SaveAsync(LibraryEntry entry, string? previous,
+        CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(entry);
         entry.Validate();
         token.ThrowIfCancellationRequested();
+        using var lease = await AcquireAsync(token).ConfigureAwait(false);
         var existing = Read();
         if (previous == entry.Name && existing.Any(item => item.Name == previous
             && item.Skill == entry.Skill && item.Documents.SequenceEqual(entry.Documents)))
         {
-            return Task.FromResult(existing);
+            return existing;
         }
         var remaining = existing.Where(item => item.Name != previous).ToList();
         if (remaining.Any(item => string.Equals(item.Name, entry.Name, StringComparison.OrdinalIgnoreCase)))
@@ -53,12 +55,36 @@ internal sealed class LibraryCatalog : ILibraryCatalog
             throw new ArgumentException("This library name is already in use.");
         }
         remaining.Add(entry);
-        return WriteAsync([.. remaining.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)], token);
+        var ordered = remaining.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase);
+        return await WriteAsync([.. ordered], token).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
-    public Task<ImmutableArray<LibraryEntry>> DeleteAsync(string name, CancellationToken token) =>
-        WriteAsync([.. Read().Where(item => item.Name != name)], token);
+    public async Task<ImmutableArray<LibraryEntry>> DeleteAsync(string name, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        using var lease = await AcquireAsync(token).ConfigureAwait(false);
+        return await WriteAsync([.. Read().Where(item => item.Name != name)], token).ConfigureAwait(false);
+    }
+
+    private async Task<FileStream> AcquireAsync(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(_path))!);
+        // Keep the sidecar stable across atomic replacements. Closing the handle releases the lock on crash.
+        for (int attempt = 0; ; attempt++)
+        {
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                return File.Open(_path + LOCK_SUFFIX, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException error) when (error.HResult == SHARING_VIOLATION && attempt < LOCK_RETRIES)
+            {
+                await Task.Delay(_retryDelay, token).ConfigureAwait(false);
+            }
+        }
+    }
 
     private async Task<ImmutableArray<LibraryEntry>> WriteAsync(ImmutableArray<LibraryEntry> entries,
         CancellationToken token)
@@ -68,7 +94,6 @@ internal sealed class LibraryCatalog : ILibraryCatalog
         {
             throw new InvalidOperationException("The library catalog is full.");
         }
-        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
         string temporary = _path + Guid.NewGuid().ToString("N");
         try
         {
@@ -95,6 +120,9 @@ internal sealed class LibraryCatalog : ILibraryCatalog
         return entries;
     }
 
+    private const string LOCK_SUFFIX = ".lock";
+    private const int SHARING_VIOLATION = unchecked((int)0x80070020);
+    private const int LOCK_RETRIES = 100;
     private const int RENAME_RETRIES = 3;
     private static readonly TimeSpan _retryDelay = TimeSpan.FromMilliseconds(50);
     private const int MAX_BYTES = 512 * 1024;
