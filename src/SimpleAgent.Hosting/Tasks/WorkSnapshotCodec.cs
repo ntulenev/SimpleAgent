@@ -85,12 +85,19 @@ internal static class WorkSnapshotCodec
         }
     }
 
-    private static WorkSchedule Trigger(SqliteDataReader row) => new(row.GetString(row.GetOrdinal("name")),
-        new DateTimeOffset(row.GetInt64(row.GetOrdinal("due")), TimeSpan.Zero),
-        row.GetString(row.GetOrdinal("frequency")), row.GetInt32(row.GetOrdinal("priority")))
+    private static WorkSchedule Trigger(SqliteDataReader row)
     {
-        Stamp = row["stamp"] as string ?? throw new InvalidDataException("Missing schedule version.")
-    };
+        if (row["name"] is not string name || row["due"] is not long ticks
+            || row["frequency"] is not string frequency || row["priority"] is not long priority
+            || row["stamp"] is not string stamp)
+        {
+            throw new InvalidDataException("Invalid stored schedule columns.");
+        }
+        return new WorkSchedule(name, new DateTimeOffset(ticks, TimeSpan.Zero), frequency, checked((int)priority))
+        {
+            Stamp = stamp
+        };
+    }
 
     private static void RequirePermissions(JsonTypeInfo info)
     {
