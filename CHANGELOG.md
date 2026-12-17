@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.14.2** Guard file mutations, list patterns and wrapped returns with SAG012.
+
 **v4.14.1** Check argument evaluation before logger guards with SAG005.
 
 **v4.14.0** Separate task snapshots, workflow decisions, step decoding and subscription access.
