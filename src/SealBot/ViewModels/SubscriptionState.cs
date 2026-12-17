@@ -6,22 +6,19 @@ namespace SealBot;
 /// <summary>Owns provider selection, account checks, model preferences and subscription limits.</summary>
 internal sealed class SubscriptionState
 {
-    internal SubscriptionState(IChatSession session, string? settingsFolder, Func<CodexChat>? createChat,
+    internal SubscriptionState(IChatSession session, ISubscriptionPreferences preferences, Func<CodexChat>? createChat,
         Func<bool> closing, Action refresh, Action preferenceError)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(closing);
         ArgumentNullException.ThrowIfNull(refresh);
         ArgumentNullException.ThrowIfNull(preferenceError);
+        ArgumentNullException.ThrowIfNull(preferences);
         _session = session;
         _closing = closing;
         _refresh = refresh;
         _preferenceError = preferenceError;
-        _folder = settingsFolder ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SealBot");
-        _preferencesPath = Path.Combine(_folder, "models.json");
-        _providerFile = Path.Combine(_folder, "provider.txt");
-        _preferences = ModelPreferences.Load(_preferencesPath);
+        _preferences = preferences;
         _createChat = createChat ?? (() => new CodexChat());
         _provider = AgentHost.CreateSubscription(_createChat);
     }
@@ -47,17 +44,14 @@ internal sealed class SubscriptionState
             return;
         }
 
-        string? saved = null;
+        bool? saved = null;
         Restoring = true;
         _refresh();
         using var check = new CancellationTokenSource(TimeSpan.FromSeconds(CHECK_SECONDS));
         _metadata = check;
         try
         {
-            if (File.Exists(_providerFile))
-            {
-                saved = File.ReadAllText(_providerFile).Trim();
-            }
+            saved = _preferences.ReadApiMode();
             using var probe = _createChat();
             await probe.CheckAccountAsync(check.Token);
             SetAccount(probe);
@@ -70,7 +64,7 @@ internal sealed class SubscriptionState
         {
             _metadata = null;
             Restoring = false;
-            ApiMode = saved != CHATGPT_MODE && (saved == API_MODE || Account is null);
+            ApiMode = saved ?? Account is null;
             if (!_closing())
             {
                 _session.Subscription = ApiMode ? null : _provider;
@@ -105,11 +99,7 @@ internal sealed class SubscriptionState
     {
         ApiMode = api;
         _session.Subscription = api ? null : _provider;
-        SavePreference(() =>
-        {
-            Directory.CreateDirectory(_folder);
-            File.WriteAllText(_providerFile, api ? API_MODE : CHATGPT_MODE);
-        });
+        SavePreference(() => _preferences.SaveApiMode(api));
         ReloadCatalog();
     }
 
@@ -244,7 +234,7 @@ internal sealed class SubscriptionState
         Model = model;
         Effort = effort is not null && model.Efforts.Contains(effort)
             ? effort : _preferences.Resolve(model.Id, model.Efforts, model.DefaultEffort);
-        SavePreference(() => _preferences.Save(_preferencesPath, model.Id, Effort));
+        SavePreference(() => _preferences.SaveModel(model.Id, Effort));
         _refresh();
     }
 
@@ -271,8 +261,6 @@ internal sealed class SubscriptionState
     internal IReadOnlyList<ChatModel> Models { get; private set; } = [];
     internal ChatModel? Model { get; private set; }
     internal string? Effort { get; private set; }
-    private const string API_MODE = "api";
-    private const string CHATGPT_MODE = "chatgpt";
     private const int CHECK_SECONDS = 10;
     private const int METADATA_SECONDS = 20;
     private readonly IChatSession _session;
@@ -284,8 +272,5 @@ internal sealed class SubscriptionState
     private readonly TaskCompletionSource _restored = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private CancellationTokenSource? _metadata;
     private Task _loading = Task.CompletedTask;
-    private readonly string _folder;
-    private readonly string _providerFile;
-    private readonly string _preferencesPath;
-    private readonly ModelPreferences _preferences;
+    private readonly ISubscriptionPreferences _preferences;
 }

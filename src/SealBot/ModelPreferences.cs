@@ -21,19 +21,17 @@ internal sealed class ModelPreferences
 
     internal void Save(string path, string id, string? level)
     {
-        Selected = id;
+        var next = new ModelPreferences { Selected = id, Levels = new(Levels) };
         if (level is not null)
         {
-            Levels[id] = level;
+            next.Levels[id] = level;
         }
-
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        string temporary = path + "." + Guid.NewGuid().ToString("N");
-        File.WriteAllText(temporary, JsonSerializer.Serialize(this));
-        File.Move(temporary, path, true);
+        SubscriptionPreferences.Publish(path, JsonSerializer.Serialize(next));
+        Selected = next.Selected;
+        Levels = next.Levels;
     }
 
-    internal string? Resolve(string id, string[] supported, string? standard)
+    internal string? Resolve(string id, IReadOnlyList<string> supported, string? standard)
     {
         if (Levels.TryGetValue(id, out var saved) && supported.Contains(saved))
         {
