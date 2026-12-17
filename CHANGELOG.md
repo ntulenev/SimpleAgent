@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.14.6** Track shared read aliases and explicit empty cancellation tokens with SAG021.
+
 **v4.14.5** Cover DNS and WebSocket access in model and desktop boundaries.
 
 **v4.14.4** Follow conditional DI factories and check fixture composition across assemblies.
