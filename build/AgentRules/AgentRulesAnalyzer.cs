@@ -18,7 +18,7 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
             LineLength, AsyncName, RequiredService, ConcreteService, Collection, JsonKey,
             ManualService,
             ModelInfrastructure,
-            DiagnosticCode, DesktopInfrastructure, PartialType];
+            DiagnosticCode, DesktopInfrastructure, ReadCancellation, PartialType];
 
     /// <inheritdoc />
     public override void Initialize(AnalysisContext context)
@@ -51,6 +51,7 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
             start.RegisterSyntaxTreeAction(CheckTypeCount);
             start.RegisterSyntaxNodeAction(CheckOrder, SyntaxKind.ClassDeclaration, SyntaxKind.StructDeclaration,
                 SyntaxKind.RecordDeclaration, SyntaxKind.RecordStructDeclaration, SyntaxKind.InterfaceDeclaration);
+            start.RegisterOperationAction(ReadCancellationRules.Check, OperationKind.Invocation);
             InfrastructureRules.Register(start, tests);
             DependencyRules.Register(start, tests);
             ContractRules.Register(start, tests);
@@ -291,6 +292,9 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
     internal static readonly DiagnosticDescriptor DesktopInfrastructure = Rule("SAG020",
         "Keep I/O out of desktop view models",
         "Move {0} access behind a desktop adapter");
+    internal static readonly DiagnosticDescriptor ReadCancellation = Rule("SAG021",
+        "Cancel the underlying asynchronous read",
+        "Pass the cancellation token directly to {0} instead of cancelling only the wait");
     internal static readonly DiagnosticDescriptor DiagnosticCode = Rule("SAG019",
         "Name diagnostic codes",
         "Use a named constant for the diagnostic code {0}");

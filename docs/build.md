@@ -146,4 +146,5 @@ The analyzer bootstraps itself so its own source receives the checks. [The verif
 | SAG018 | Move filesystem, HTTP and database operations out of the Models assembly and SimpleAgent.Models namespaces. In-memory streams and path manipulation are allowed. StreamReader and StreamWriter overloads taking a path count as filesystem access. |
 | SAG019 | Name literal string code arguments on Issue, Failure, Error, Diagnostic, Rejection and Repair types. Test inputs, messages and ordinary codes are exempt. The rule also checks Code assignments, with expressions and local aliases. Conditions are excluded. |
 | SAG020 | SealBot ViewModel types and SubscriptionState delegate filesystem, HTTP and database operations to adapters. Pure path operations and test projects are exempt. |
+| SAG021 | Pass the token directly to ReadLineAsync or ReadToEndAsync when the receiver offers a cancellable overload. WaitAsync with only a cancellation token leaves the underlying read running. Timeout waits and unrelated tasks are exempt. |
 | IDE1006 | Prefix interface names with I. The repository naming rules also check private fields and constants. |

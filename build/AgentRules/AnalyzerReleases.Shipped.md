@@ -1,3 +1,11 @@
+## Release 4.10.0
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
+SAG021 | Repository | Error | Cancel the underlying asynchronous read
+
 ## Release 4.9.0
 
 ### New Rules
