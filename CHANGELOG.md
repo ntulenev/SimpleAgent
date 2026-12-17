@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.0.8** Require complete permissions in versioned task snapshots.
+
 **v4.0.7** Enforce namespace, partial type, timeout and protocol conventions.
 
 **v4.0.6** Enforce configuration and service contracts across assemblies.

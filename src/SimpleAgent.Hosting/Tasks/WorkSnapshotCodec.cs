@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
+using SimpleAgent.Logic;
 using Microsoft.Data.Sqlite;
 
 namespace SimpleAgent.Hosting;
@@ -10,8 +12,9 @@ internal static class WorkSnapshotCodec
     {
         try
         {
-            var item = JsonSerializer.Deserialize<WorkItem>(json);
-            if (item is null || item.Name != name)
+            var item = JsonSerializer.Deserialize<WorkItem>(json, _options);
+            if (item is null || item.Name != name || item.SchemaVersion is not (0 or CURRENT)
+                || item.SchemaVersion == CURRENT && item.Policy is null)
             {
                 throw new InvalidDataException("Invalid saved task.");
             }
@@ -24,10 +27,16 @@ internal static class WorkSnapshotCodec
         }
     }
 
-    internal static void Bind(SqliteCommand command, WorkItem item)
+    internal static string Encode(WorkItem item)
     {
         WorkInvariants.Validate(item);
-        command.Parameters.AddWithValue("$body", JsonSerializer.Serialize(item));
+        // Unversioned tasks predating policies remain readable until the host captures their policy.
+        return JsonSerializer.Serialize(item.Policy is null ? item : item with { SchemaVersion = CURRENT }, _options);
+    }
+
+    internal static void Bind(SqliteCommand command, WorkItem item)
+    {
+        command.Parameters.AddWithValue("$body", Encode(item));
         command.Parameters.AddWithValue("$updated", item.Updated.UtcTicks);
     }
 
@@ -54,4 +63,22 @@ internal static class WorkSnapshotCodec
     private static WorkSchedule Trigger(SqliteDataReader row) => new(row.GetString(row.GetOrdinal("name")),
         new DateTimeOffset(row.GetInt64(row.GetOrdinal("due")), TimeSpan.Zero),
         row.GetString(row.GetOrdinal("frequency")), row.GetInt32(row.GetOrdinal("priority")));
+
+    private static void RequirePermissions(JsonTypeInfo info)
+    {
+        if (info.Type == typeof(AgentPolicies))
+        {
+            foreach (var field in info.Properties.Where(field => field.PropertyType == typeof(ToolPermission)))
+            {
+                field.IsRequired = true;
+            }
+        }
+    }
+
+    private const int CURRENT = 1;
+    private static readonly JsonSerializerOptions _options = new()
+    {
+        AllowDuplicateProperties = false,
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { RequirePermissions } }
+    };
 }

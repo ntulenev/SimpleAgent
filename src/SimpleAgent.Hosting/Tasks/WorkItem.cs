@@ -72,6 +72,9 @@ public sealed record WorkItem
     internal WorkBudget Budget => new(this);
 
     [JsonInclude]
+    internal int SchemaVersion { get; init; }
+
+    [JsonInclude]
     internal WorkExecutionPolicy? Policy { get; init; }
     /// <summary>Gets the lifetime budget chosen at creation.</summary>
     public required WorkOptions Limits { get; init; }

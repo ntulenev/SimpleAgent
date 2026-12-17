@@ -117,6 +117,10 @@ cost. The CLI reports `null` in that case. No model request is needed to view us
 | `SimpleAgent__Tasks__MaxTools` | 48 | Hosted searches and local tool calls |
 | `SimpleAgent__Tasks__MaxMinutes` | 20 | Active time across attempts |
 
+Task snapshots and schedule templates use schema 1. Each stored policy must include every tool
+permission. Missing permissions or unknown versions prevent execution. Unversioned tasks without
+a policy retain their original migration path and acquire a version when a policy is first saved.
+
 The task saves these limits at creation. Resume, retry, replan and scheduled runs use the lower
 saved and current limits for requests, tokens, tools, active time and parallelism. Prior usage counts
 against the tightened limits. The per-step `SimpleAgent__MaxTurns` ceiling follows the same rule.

@@ -19,6 +19,37 @@ namespace SimpleAgent.Tests;
 public sealed class WorkTests : WorkTestBase
 {
     [Theory]
+    [InlineData("WebSearch")]
+    [InlineData("WebRead")]
+    [InlineData("FileRead")]
+    [InlineData("FileWrite")]
+    [InlineData("ExternalMcp")]
+    public void MissingPermissionsCannotBecomeImplicitGrants(string field)
+    {
+        var item = new WorkItem
+        {
+            Name = "policy",
+            Goal = "Test",
+            Model = "m",
+            Provider = "responses",
+            Limits = new(),
+            Policy = WorkExecutionPolicy.Capture(new RunOptions
+            {
+                AgentPolicies = new AgentPolicies { ExternalMcp = ToolPermission.RequireApproval }
+            })
+        };
+        var body = JsonNode.Parse(WorkSnapshotCodec.Encode(item))!.AsObject();
+        WorkItem Read() => WorkSnapshotCodec.Decode(body.ToJsonString(), item.Name);
+        Assert.Equal(ToolPermission.RequireApproval, Read().Policy!.Permissions.ExternalMcp);
+        body["Policy"]!["Permissions"]!.AsObject().Remove(field);
+        Assert.Throws<InvalidDataException>(() => Read());
+        body.Remove("Policy");
+        Assert.Throws<InvalidDataException>(() => Read());
+        body.Remove("SchemaVersion");
+        Assert.Null(Read().Policy);
+    }
+
+    [Theory]
     [InlineData(true, true, WorkState.NeedsReview, "Budget exhausted")]
     [InlineData(false, true, WorkState.Failed, "Time limit reached")]
     [InlineData(true, false, WorkState.Failed, "TimeoutException")]
