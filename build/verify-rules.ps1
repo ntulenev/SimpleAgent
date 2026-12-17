@@ -1060,6 +1060,121 @@ internal sealed class Views
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+
+/// <summary>Exercises aliased service types and host-only options.</summary>
+internal sealed class Resolver
+{
+    internal void Resolve(IServiceProvider provider)
+    {
+        var type = typeof(Resolver);
+        _ = provider.GetService(type);
+        _ = provider.GetRequiredService<IOptionsMonitor<Resolver>>();
+        _ = provider.GetRequiredService<IOptionsSnapshot<Resolver>>();
+        _ = Environment.ExpandEnvironmentVariables("%EXAMPLE%");
+    }
+}
+'@
+    Invoke-Probe $false @('SAG009','SAG004') -Counts @{ SAG009 = 1; SAG004 = 3 }
+    Invoke-Probe $true @('SAG009','SAG004')
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+
+/// <summary>Resolves an application contract through a local alias.</summary>
+internal sealed class Resolver
+{
+    internal object? Resolve(IServiceProvider provider)
+    {
+        var type = typeof(IServiceProvider);
+        return provider.GetService(type);
+    }
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
+    $api = Join-Path $probe 'Api.cs'
+    $implementation = Join-Path $probe 'Concrete.cs'
+    Set-Content -LiteralPath $api -Value @'
+/// <summary>Defines an operation for a registration check.</summary>
+internal interface IOperation { }
+'@
+    Set-Content -LiteralPath $implementation -Value @'
+using Microsoft.Extensions.DependencyInjection;
+
+/// <summary>Implements an operation registered with a factory.</summary>
+internal sealed class Adapter : IOperation
+{
+    internal static void Register(IServiceCollection services) => services.AddSingleton<IOperation>(_ => new Adapter());
+}
+'@
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Consumes a concrete registration.</summary>
+internal sealed class Consumer
+{
+    internal Consumer(Adapter adapter) => ArgumentNullException.ThrowIfNull(adapter);
+}
+'@
+    Invoke-Probe $false @('SAG013')
+    Invoke-Probe $true @('SAG013')
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Consumes the registered contract.</summary>
+internal sealed class Consumer
+{
+    internal Consumer(IOperation adapter) => ArgumentNullException.ThrowIfNull(adapter);
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
+    # Compile a separate service assembly so the consuming compilation has metadata only.
+    $library = Join-Path $probe 'obj/adapter'
+    [void](New-Item -ItemType Directory -Force -Path $library)
+    $adapterProject = Join-Path $library 'Adapter.csproj'
+    Set-Content -LiteralPath $adapterProject -Value '<Project Sdk="Microsoft.NET.Sdk" />'
+    Set-Content -LiteralPath (Join-Path $library 'IChannel.cs') -Value @'
+/// <summary>Exposes a transport.</summary>
+public interface IChannel
+{
+    /// <summary>Reads one value.</summary>
+    string Read();
+}
+'@
+    Set-Content -LiteralPath (Join-Path $library 'LocalChannel.cs') -Value @'
+/// <summary>Returns a local value.</summary>
+public sealed class LocalChannel : IChannel
+{
+    /// <inheritdoc/>
+    public string Read() => string.Empty;
+}
+'@
+    dotnet build $adapterProject -c Release -v:q
+    if ($LASTEXITCODE) { throw 'Cannot build the referenced service.' }
+    $consumer = Join-Path $probe 'Probe.csproj'
+    $reference = '<Reference Include="Adapter" HintPath="obj/adapter/bin/Release/net10.0/Adapter.dll" />'
+    $projectText = Get-Content -LiteralPath $consumer -Raw
+    Set-Content -LiteralPath $consumer -Value $projectText.Replace('</ItemGroup>', "$reference</ItemGroup>")
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Uses the referenced implementation.</summary>
+internal sealed class Consumer
+{
+    internal Consumer(LocalChannel channel) => ArgumentNullException.ThrowIfNull(channel);
+}
+'@
+    Invoke-Probe $false @('SAG013')
+    Invoke-Probe $true @('SAG013')
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Uses the referenced interface.</summary>
+internal sealed class Consumer
+{
+    internal Consumer(IChannel channel) => ArgumentNullException.ThrowIfNull(channel);
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

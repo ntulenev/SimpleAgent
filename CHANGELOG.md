@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.0.6** Enforce configuration and service contracts across assemblies.
+
 **v4.0.5** Detect live views and shared elements in SAG014.
 
 **v4.0.4** Check indirect and exceptional parameter reads in SAG012.

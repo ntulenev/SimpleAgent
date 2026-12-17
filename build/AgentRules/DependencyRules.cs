@@ -23,14 +23,16 @@ internal static class DependencyRules
         start.RegisterOperationAction(CheckService, OperationKind.Invocation);
     }
 
-    private static bool IsOptions(ITypeSymbol type) => type is INamedTypeSymbol { Name: "IOptions", Arity: 1 }
+    private static bool IsOptions(ITypeSymbol type) => type is INamedTypeSymbol
+    { Name: "IOptions" or "IOptionsMonitor" or "IOptionsSnapshot", Arity: 1 }
         && type.ContainingNamespace.ToDisplayString() == "Microsoft.Extensions.Options";
 
     private static void CheckOptionsParameter(SyntaxNodeAnalysisContext context)
     {
         if (context.SemanticModel.GetDeclaredSymbol((ParameterSyntax)context.Node, context.CancellationToken)
             is IParameterSymbol parameter && IsOptions(parameter.Type)
-            && (parameter.IsOptional || parameter.NullableAnnotation == NullableAnnotation.Annotated))
+            && (parameter.Type.Name != "IOptions" || parameter.IsOptional
+                || parameter.NullableAnnotation == NullableAnnotation.Annotated))
         {
             context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.Configuration, context.Node.GetLocation()));
         }
@@ -41,7 +43,7 @@ internal static class DependencyRules
         var call = (IInvocationOperation)context.Operation;
         var method = call.TargetMethod;
         if (!method.Name.StartsWith("Get", StringComparison.Ordinal) || !IsServiceOperation(method)
-            || RequestedType(method.TypeArguments.FirstOrDefault(), call.Arguments) is not { } service
+            || RequestedType(context, method.TypeArguments.FirstOrDefault(), call.Arguments) is not { } service
             || !IsOptions(service)
             || IsComposition(context.Options, context.ContainingSymbol, call.Syntax.SyntaxTree))
         {
@@ -74,7 +76,7 @@ internal static class DependencyRules
 
         var generic = method.TypeArguments.FirstOrDefault();
         if (method.Name is "GetService" or "GetKeyedService"
-            && RequestedType(generic, call.Arguments) is { } service && IsLogger(service))
+            && RequestedType(context, generic, call.Arguments) is { } service && IsLogger(service))
         {
             context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.Logger, call.Syntax.GetLocation()));
         }
@@ -97,14 +99,29 @@ internal static class DependencyRules
             || method.ContainingType.ToDisplayString() == "System.IServiceProvider";
     }
 
-    private static ITypeSymbol? RequestedType(ITypeSymbol? generic, IEnumerable<IArgumentOperation> arguments) =>
-        generic ?? (arguments.FirstOrDefault(a => a.Parameter?.Name == "serviceType")?.Value
-            as ITypeOfOperation)?.TypeOperand;
+    private static ITypeSymbol? RequestedType(OperationAnalysisContext context, ITypeSymbol? generic,
+        IEnumerable<IArgumentOperation> arguments)
+    {
+        if (generic is not null)
+        {
+            return generic;
+        }
+        var value = arguments.FirstOrDefault(a => a.Parameter?.Name == "serviceType")?.Value;
+        var seen = new HashSet<ILocalSymbol>(SymbolEqualityComparer.Default);
+        while (value is ILocalReferenceOperation local && seen.Add(local.Local)
+            && local.Local.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(context.CancellationToken)
+                is VariableDeclaratorSyntax { Initializer.Value: { } initializer })
+        {
+            var model = context.Compilation.GetSemanticModel(initializer.SyntaxTree);
+            value = model.GetOperation(initializer, context.CancellationToken);
+        }
+        return (value as ITypeOfOperation)?.TypeOperand;
+    }
 
     private static void CheckServiceType(OperationAnalysisContext context, ITypeSymbol? generic,
         IEnumerable<IArgumentOperation> arguments)
     {
-        var service = RequestedType(generic, arguments);
+        var service = RequestedType(context, generic, arguments);
         if (service is { TypeKind: TypeKind.Class or TypeKind.Struct })
         {
             context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.InterfaceService,
@@ -176,7 +193,8 @@ internal static class DependencyRules
             && property.Type.ContainingNamespace?.ToDisplayString() == "Microsoft.Extensions.Configuration"
             || ns == DI_NAMESPACE && symbol?.Name == "BindConfiguration"
             || ns == "System" && type.Name == "Environment"
-                && symbol?.Name is "GetEnvironmentVariable" or "GetEnvironmentVariables")
+                && symbol?.Name is "GetEnvironmentVariable" or "GetEnvironmentVariables"
+                    or "ExpandEnvironmentVariables")
         {
             if (!IsComposition(context.Options, context.ContainingSymbol, name.SyntaxTree))
             {
