@@ -89,6 +89,69 @@ public sealed class WorkTests : IDisposable
     }
 
     [Fact]
+    public async Task CancellationKeepsReportedPlannerUsageButRejectsThePlanAsync()
+    {
+        IWorkStore? store = null;
+        var handler = new ScriptedHandler
+        {
+            Respond = _ =>
+            {
+                store!.Cancel("cancel");
+                return PLAN;
+            }
+        };
+        using var host = Build(handler);
+        await host.StartAsync();
+        store = host.Services.GetRequiredService<IWorkStore>();
+        var result = await host.Services.GetRequiredService<IWorkEngine>()
+            .StartAsync("cancel", "Stop during planning", [], false, true, null, default);
+        Assert.Equal(WorkState.Cancelled, result.State);
+        var saved = store.Get(result.Name);
+        Assert.Equal(7, saved.Tokens);
+        Assert.Equal(7, Assert.Single(saved.Timeline).Total);
+        Assert.False(saved.MissingUsage);
+        Assert.Empty(saved.Steps);
+        Assert.Single(handler.Requests);
+        await host.StopAsync();
+    }
+
+    [Theory]
+    [InlineData(9L)]
+    [InlineData(null)]
+    public void CancelledBranchesSettleOnceWithoutPublishingResults(long? tokens)
+    {
+        IWorkStore store = new WorkStore(Options.Create(new WorkOptions { Root = _root.FullName }));
+        using var lease = store.Acquire("stop");
+        var item = store.Create(new WorkItem
+        {
+            Name = "stop",
+            Goal = "Compare",
+            Model = "m",
+            Provider = "local",
+            State = WorkState.Running,
+            Limits = new WorkOptions()
+        });
+        var parent = new WorkExecution(store, item, null);
+        var left = new WorkExecution(parent, 1, 1);
+        var right = new WorkExecution(parent, 2, 1);
+        left.BeginRequest();
+        right.BeginRequest();
+        store.Cancel(item.Name);
+        Assert.Throws<OperationCanceledException>(() => right.Record(tokens, 1, null, 1, 0));
+        Assert.Throws<OperationCanceledException>(() => left.Record(7, 5, 2, 0, 0));
+        left.Record(7, 5, 2, 0, 0);
+        Assert.Throws<OperationCanceledException>(() => parent.BeginRequest());
+        var saved = store.Get(item.Name);
+        Assert.Equal(WorkState.Cancelled, saved.State);
+        Assert.Equal(2, saved.Requests);
+        Assert.Equal(7 + (tokens ?? 0), saved.Tokens);
+        Assert.Equal(1, saved.Tools);
+        Assert.Equal(!tokens.HasValue, saved.MissingUsage);
+        Assert.All(saved.Timeline, row => Assert.NotNull(row.Duration));
+        Assert.Empty(saved.Results);
+    }
+
+    [Fact]
     public async Task OfflinePlanDescribesLocalToolsWithoutCallingThemAsync()
     {
         var scripted = new ScriptedHandler(PLAN);
