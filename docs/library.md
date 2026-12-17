@@ -37,7 +37,7 @@ selection, turn it off, select it in the list and choose **Remove library**. The
 - The [context provider](../src/SimpleAgent.OpenAI/Context/ResearchContextProvider.cs) puts excerpts
   in user data. The agent can inspect the selected files further with its document tools.
   Excerpts are leads. Check the original source for context before relying on an answer.
-- The [skill loader](../src/SimpleAgent.Logic/Skills/SelectedSkill.cs) checks the selected manifest
+- The [skill loader](../src/SimpleAgent.Skills/LocalSkillLoader.cs) checks the selected manifest
   against the preview and uses Microsoft Agent Framework to validate it before inference. A changed
   skill requires a fresh preview and confirmation. A malformed skill stops the question.
   No scripts run and the skill grants no extra tools.

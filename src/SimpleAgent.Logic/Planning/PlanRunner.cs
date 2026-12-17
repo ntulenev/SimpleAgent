@@ -1,6 +1,7 @@
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
+using SimpleAgent.Skills;
 
 namespace SimpleAgent.Logic;
 
@@ -17,9 +18,19 @@ public sealed class PlanRunner : IPlanRunner
     /// <param name="options">The host's request limits.</param>
     /// <param name="store">The local checkpoint store when persistence is enabled.</param>
     public PlanRunner(IChatClient client, IOptions<RunOptions> options, IAgentSessionStore? store)
+        : this(client, options, store, SelectedSkill.Default) { }
+
+    /// <summary>Connects the planner to the configured skill loader.</summary>
+    /// <param name="client">The stateless planning provider.</param>
+    /// <param name="options">The host's request limits.</param>
+    /// <param name="store">The local checkpoint store when persistence is enabled.</param>
+    /// <param name="skills">Reads explicitly selected instructions.</param>
+    public PlanRunner(IChatClient client, IOptions<RunOptions> options, IAgentSessionStore? store, ISkillLoader skills)
     {
+        ArgumentNullException.ThrowIfNull(skills);
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(options);
+        _skills = skills;
         _client = client;
         _store = store;
         _skillDirectory = options.Value.SkillDirectory;
@@ -100,7 +111,7 @@ public sealed class PlanRunner : IPlanRunner
         var session = _store is null ? await agent.CreateSessionAsync(token) : await _store.OpenAsync(agent, token);
         if (_skillDirectory is not null)
         {
-            skill = await SelectedSkill.LoadAsync(_skillDirectory, agent, session, token);
+            skill = await _skills.LoadAsync(_skillDirectory, agent, session, token);
         }
         var response = await agent.RunAsync(question, session, cancellationToken: token);
         var last = response.Messages.LastOrDefault();
@@ -124,6 +135,7 @@ public sealed class PlanRunner : IPlanRunner
     private readonly int _contextTokens;
     private readonly IChatClient _client;
     private readonly IAgentSessionStore? _store;
+    private readonly ISkillLoader _skills;
     private readonly string? _skillDirectory;
     private readonly int _maxTurns;
     private readonly long? _maxTokens;

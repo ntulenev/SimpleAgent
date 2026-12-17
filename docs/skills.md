@@ -42,10 +42,10 @@ cannot be combined with this option.
 
 ## How it works
 
-The [loader](../src/SimpleAgent.Logic/Skills/SelectedSkill.cs) uses Microsoft Agent Framework's
+The [loader](../src/SimpleAgent.Skills/LocalSkillLoader.cs) uses Microsoft Agent Framework's
 [Agent Skills](https://learn.microsoft.com/en-us/agent-framework/agents/skills) API.
 `AgentFileSkillsSource` discovers and validates the manifest with the current agent and session.
-Both hosts read the selected body through `GetContentAsync` and adds it to the worker or planner instructions.
+Both hosts read the selected body through `GetContentAsync` and add it to the worker or planner instructions.
 This explicit selection keeps the [harness](https://learn.microsoft.com/en-us/agent-framework/concepts/harness)
 skill discovery tools disabled. The reviewer receives its own instructions.
 

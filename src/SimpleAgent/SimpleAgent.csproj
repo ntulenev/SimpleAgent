@@ -6,6 +6,7 @@
   <ItemGroup>
     <ProjectReference Include="../SimpleAgent.Hosting/SimpleAgent.Hosting.csproj" />
     <ProjectReference Include="../SimpleAgent.Abstractions/SimpleAgent.Abstractions.csproj" />
+    <ProjectReference Include="../SimpleAgent.Skills/SimpleAgent.Skills.csproj" />
     <ProjectReference Include="../SimpleAgent.Models/SimpleAgent.Models.csproj" />
     <ProjectReference Include="../SimpleAgent.Logic/SimpleAgent.Logic.csproj" />
     <ProjectReference Include="../SimpleAgent.OpenAI/SimpleAgent.OpenAI.csproj" />

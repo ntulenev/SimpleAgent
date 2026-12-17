@@ -161,7 +161,8 @@ internal static class Composition
             builder.Services.AddTransient<IPlanRunner>(sp => new PlanRunner(
                 new PlanningChatClient(sp.GetRequiredService<Microsoft.Extensions.AI.IChatClient>(),
                     sp.GetRequiredService<IOptions<OpenAiOptions>>()),
-                sp.GetRequiredService<IOptions<RunOptions>>(), sp.GetRequiredService<IAgentSessionStore>()));
+                sp.GetRequiredService<IOptions<RunOptions>>(), sp.GetRequiredService<IAgentSessionStore>(),
+                sp.GetRequiredService<SimpleAgent.Skills.ISkillLoader>()));
         }
         configure?.Invoke(builder.Services);
         return builder.Build();

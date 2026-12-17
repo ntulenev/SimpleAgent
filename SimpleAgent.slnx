@@ -15,6 +15,7 @@
     <Project Path="src/SimpleAgent.Web/SimpleAgent.Web.csproj" />
     <Project Path="src/SimpleAgent.Documents/SimpleAgent.Documents.csproj" />
     <Project Path="src/SimpleAgent.Presentation/SimpleAgent.Presentation.csproj" />
+    <Project Path="src/SimpleAgent.Skills/SimpleAgent.Skills.csproj" />
     <Project Path="src/SimpleAgent.Logic/SimpleAgent.Logic.csproj" />
     <Project Path="src/SimpleAgent.OpenAI/SimpleAgent.OpenAI.csproj" />
     <Project Path="src/SimpleAgent.Models/SimpleAgent.Models.csproj" />

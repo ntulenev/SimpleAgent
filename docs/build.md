@@ -91,6 +91,7 @@ The [framework guide](agent-framework.md) explains how the harness and the task 
 | --- | --- |
 | `SimpleAgent.Models` | Task snapshots, tool permissions, validated results, document values and usage totals |
 | `SimpleAgent.Abstractions` | Contracts for model requests, agent runs, observers, tools and document readers |
+| `SimpleAgent.Skills` | Bounded local manifest reads and Agent Framework skill discovery |
 | `SimpleAgent.Logic` | HarnessAgent configuration, session recovery, turn budgets, tool permissions and completion rules |
 | `SimpleAgent.Presentation` | Versioned instructions for chat, terminal and evaluation responses |
 | `SimpleAgent.OpenAI` | Request mapping, function schemas, HTTP, SSE decoding and transcription |

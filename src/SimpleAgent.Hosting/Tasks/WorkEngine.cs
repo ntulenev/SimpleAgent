@@ -21,11 +21,12 @@ internal sealed class WorkEngine : IWorkEngine
     /// <param name="provider">Shared model connection.</param>
     /// <param name="pipeline">Runs and validates the pending plan.</param>
     /// <param name="resources">Verified input documents, memory and connector access.</param>
+    /// <param name="skills">Reads and validates selected skill previews.</param>
     /// <param name="logger">Reports failed notifications without including task data.</param>
     public WorkEngine(IWorkRepository repository, IWorkLease lease, IWorkDispatcher dispatcher,
         IOptions<WorkOptions> limits, IOptions<OpenAiOptions> model,
         IOptions<RunOptions> run, IChatClient provider, IWorkPipeline pipeline,
-        IWorkResources resources, ILogger<WorkEngine> logger)
+        IWorkResources resources, SimpleAgent.Skills.ISkillLoader skills, ILogger<WorkEngine> logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(lease);
@@ -37,6 +38,8 @@ internal sealed class WorkEngine : IWorkEngine
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(resources);
         ArgumentNullException.ThrowIfNull(pipeline);
+        ArgumentNullException.ThrowIfNull(skills);
+        _skills = skills;
         _logger = logger;
         _resources = resources;
         _lease = lease;
@@ -83,7 +86,7 @@ internal sealed class WorkEngine : IWorkEngine
         if (setup.Skill is { } directory)
         {
             WorkTransitions.RequireFileAccess(1, _run.AgentPolicies);
-            skill = await SelectedSkill.ResolveAsync(directory, setup.Preview ?? SelectedSkill.Preview(directory),
+            skill = await _skills.ResolveAsync(directory, setup.Preview ?? _skills.Preview(directory),
                 _provider, token);
         }
         IReadOnlyList<string> notes = setup.Profile is { } profile ? _resources.Recall(profile, goal) : [];
@@ -276,6 +279,7 @@ internal sealed class WorkEngine : IWorkEngine
     }
 
     private const int MAX_FILES = 8;
+    private readonly SimpleAgent.Skills.ISkillLoader _skills;
     private readonly IWorkResources _resources;
     private readonly ILogger<WorkEngine> _logger;
     private readonly IWorkLease _lease;
