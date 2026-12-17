@@ -16,10 +16,10 @@ internal static class PayloadRules
         foreach (var call in context.Node.DescendantNodes().OfType<InvocationExpressionSyntax>())
         {
             if (call.Expression is not MemberAccessExpressionSyntax member
-                || member.Name.Identifier.ValueText is not ("Serialize" or "SerializeToUtf8Bytes" or "FromObjectAsJson")
+                || member.Name.Identifier.ValueText is not
+                    ("Serialize" or "SerializeToUtf8Bytes" or "FromObjectAsJson" or "CallAsync")
                 || model.GetSymbolInfo(call, token).Symbol is not IMethodSymbol method
-                || method.ContainingType.ToDisplayString() is not ("System.Text.Json.JsonSerializer"
-                    or "System.BinaryData"))
+                || !SerializesPayload(method))
             {
                 continue;
             }
@@ -53,6 +53,11 @@ internal static class PayloadRules
                 key.Token.ValueText));
         }
     }
+
+    private static bool SerializesPayload(IMethodSymbol method) =>
+        method.Name == "CallAsync"
+            ? method.ContainingType.ToDisplayString() == "SimpleAgent.Hosting.CodexProtocol"
+            : method.ContainingType.ToDisplayString() is "System.Text.Json.JsonSerializer" or "System.BinaryData";
 
     private static ISymbol? InitializerOwner(SyntaxNode assignment, SemanticModel model, CancellationToken token)
     {

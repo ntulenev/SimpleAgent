@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.15.11** Name Codex wire keys and check RPC dictionary payloads with SAG015.
+
 **v4.15.10** Validate required conversation input before dispatching to the UI.
 
 **v4.15.9** Document and enforce the three framework-specific orchestration contracts.
