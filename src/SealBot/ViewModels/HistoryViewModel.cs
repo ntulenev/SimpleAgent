@@ -1,0 +1,304 @@
+using System.Collections.Immutable;
+using System.ComponentModel;
+using System.IO;
+using SimpleAgent.Hosting;
+
+namespace SealBot;
+
+/// <summary>Coordinates local chat selection, retention, search and explicit cross-provider copies.</summary>
+internal sealed class HistoryViewModel : INotifyPropertyChanged
+{
+    internal HistoryViewModel(IChatArchive? archive, Func<bool, ProviderIdentity?> owner, Action<SavedChat?> open,
+        Action refresh)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(open);
+        ArgumentNullException.ThrowIfNull(refresh);
+        _archive = archive;
+        _owner = owner;
+        _open = open;
+        _refresh = refresh;
+        Search = Command(LoadAsync);
+        SwitchList = Command(async () =>
+        {
+            _archived = !_archived;
+            await LoadAsync();
+        });
+        ChangeSaving = Command(ChangeSavingAsync);
+        StartTemporary = Command(() =>
+        {
+            Start(null, true);
+            return Task.CompletedTask;
+        });
+        Open = Command(OpenAsync);
+        Rename = Command(() => EditAsync(title: Title));
+        Pin = Command(() => EditAsync(togglePin: true));
+        Archive = Command(() => EditAsync(toggleArchive: true));
+        Delete = Command(DeleteAsync);
+        Copy = Command(CopyAsync);
+        Export = Command(ExportAsync);
+    }
+
+    private ChatCommand Command(Func<Task> action) => new(_ => RunAsync(action), () => !Working);
+
+    internal async Task InitializeAsync()
+    {
+        if (_archive is null)
+        {
+            return;
+        }
+        await RunAsync(async () => Saving = await Task.Run(() => _archive.Enabled));
+        if (!Saving)
+        {
+            _open(null);
+        }
+    }
+
+    internal bool LocalOnly => _archive is not null && !Saving;
+    internal bool SaveFailed { get; private set; }
+
+    internal Task ToggleAsync()
+    {
+        Visible = !Visible;
+        Notify();
+        return Visible ? RunAsync(LoadAsync) : Task.CompletedTask;
+    }
+
+    internal void Detach()
+    {
+        Active = null;
+        Items = [];
+        Selected = null;
+        Visible = false;
+        Temporary = false;
+        _archived = false;
+        Query = Notice = string.Empty;
+        Notify();
+    }
+
+    private void Start(SavedChat? chat, bool temporary)
+    {
+        _open(chat);
+        Active = chat?.Header;
+        Temporary = temporary;
+        Visible = false;
+        Notify();
+    }
+
+    internal async Task SaveAsync(ChatExchange turn, ProviderIdentity owner)
+    {
+        SaveFailed = false;
+        if (_archive is null || !Saving || Temporary)
+        {
+            return;
+        }
+        try
+        {
+            Active = await Task.Run(() => _archive.Append(owner, Active, turn));
+            if (Visible)
+            {
+                await LoadAsync();
+            }
+            Notify();
+        }
+        catch (Exception error) when (StorageError(error))
+        {
+            SaveFailed = true;
+            Notice = "Answer displayed but history could not be updated. Check disk access or reopen the chat.";
+            Notify();
+        }
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        if (Working || _archive is null)
+        {
+            return;
+        }
+        Working = true;
+        Notice = string.Empty;
+        _refresh();
+        Notify();
+        try
+        {
+            await action();
+        }
+        catch (Exception error) when (StorageError(error))
+        {
+            Notice = "History unavailable or changed. Check access, refresh the list or choose a new export file.";
+        }
+        finally
+        {
+            Working = false;
+            _refresh();
+            Notify();
+        }
+    }
+
+    private static bool StorageError(Exception error) => error is IOException or UnauthorizedAccessException
+        or InvalidOperationException or ArgumentException or InvalidDataException;
+
+    private ProviderIdentity Current => _owner(false)
+        ?? throw new InvalidOperationException("The selected account is unavailable.");
+
+    private async Task LoadAsync()
+    {
+        Items = [];
+        Selected = null;
+        if (_owner(false) is not { } owner)
+        {
+            Notice = "Sign in to browse this account’s chats.";
+            return;
+        }
+        string query = Query;
+        Items = await Task.Run(() => _archive!.List(owner, _archived, query));
+        Selected = Items.FirstOrDefault(item => item.Id == Active?.Id);
+    }
+
+    private async Task ChangeSavingAsync()
+    {
+        if (Confirm?.Invoke(Saving
+            ? "Stop saving new chats? This starts a blank chat. Existing history will remain on this device."
+            : "Save completed questions, answers and citations on this device? This starts a blank chat.") != true)
+        {
+            return;
+        }
+        bool enabled = !Saving;
+        await Task.Run(() => _archive!.Enabled = enabled);
+        Saving = enabled;
+        Start(null, false);
+    }
+
+    private async Task OpenAsync()
+    {
+        if (Selected is not { } chat)
+        {
+            return;
+        }
+        var owner = Current;
+        var saved = await Task.Run(() => _archive!.Read(owner, chat));
+        if (owner == Current)
+        {
+            Start(saved, !Saving);
+        }
+    }
+
+    private async Task EditAsync(string? title = null, bool togglePin = false, bool toggleArchive = false)
+    {
+        if (Selected is not { } chat || title is not null && string.IsNullOrWhiteSpace(title))
+        {
+            return;
+        }
+        var owner = Current;
+        var updated = await Task.Run(() => _archive!.Edit(owner, chat, title ?? chat.Title,
+            togglePin ? !chat.Pinned : chat.Pinned, toggleArchive ? !chat.Archived : chat.Archived));
+        if (Active?.Id == updated.Id)
+        {
+            Active = updated;
+        }
+        await LoadAsync();
+        Selected = Items.FirstOrDefault(item => item.Id == updated.Id);
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (Selected is not { } chat ||
+            Confirm?.Invoke($"Delete “{chat.Title}” and its local messages permanently?") != true)
+        {
+            return;
+        }
+        var owner = Current;
+        await Task.Run(() => _archive!.Delete(owner, chat));
+        if (Active?.Id == chat.Id)
+        {
+            Start(null, false);
+        }
+        await LoadAsync();
+    }
+
+    private async Task ExportAsync()
+    {
+        if (Selected is not { } chat || ExportPath?.Invoke() is not { } path)
+        {
+            return;
+        }
+        var owner = Current;
+        await Task.Run(() => _archive!.Export(owner, chat, path));
+        Notice = "Markdown saved.";
+    }
+
+    private async Task CopyAsync()
+    {
+        if (!Saving || Selected is not { } chat)
+        {
+            return;
+        }
+        var owner = Current;
+        if (_owner(true) is not { } destination)
+        {
+            Notice = "Sign in to ChatGPT before copying a conversation.";
+            return;
+        }
+        string target = destination.Provider == ProviderIdentity.CODEX ? "ChatGPT" : "the configured API";
+        if (Confirm?.Invoke($"Copy “{chat.Title}” to {target} history on this device? " +
+            "Continuing the copy will share recent messages with that provider.") != true)
+        {
+            return;
+        }
+        await Task.Run(() => _archive!.Copy(owner, destination, chat));
+        Notice = $"Copied locally. Switch to {target} and open History.";
+    }
+
+    private void Notify() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    internal event Func<string, bool>? Confirm;
+    internal event Func<string?>? ExportPath;
+    internal ChatHeader? Active { get; private set; }
+    public bool Working { get; private set; }
+    public bool Visible { get; private set; }
+    public bool Saving { get; private set; }
+    public bool Temporary { get; private set; }
+    public string Notice { get; private set; } = string.Empty;
+    public string Query { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public ImmutableArray<ChatHeader> Items { get; private set; } = [];
+    public ChatHeader? Selected
+    {
+        get => _selected;
+        set
+        {
+            if (_selected != value)
+            {
+                _selected = value;
+                Title = value?.Title ?? string.Empty;
+                Notify();
+            }
+        }
+    }
+    public bool HasSelection => Selected is not null;
+    public bool Empty => !Working && Items.IsEmpty;
+    public string PinLabel => Selected?.Pinned == true ? "Unpin" : "Pin";
+    public string ArchiveLabel => _archived ? "Restore" : "Archive";
+    public string ListLabel => _archived ? "Recent chats" : "Archived chats";
+    public string Heading => _archived ? "Archived" : "Chat history";
+    public string Retention => Saving ? "Turn saving off" : "Enable saving";
+    public string Status => !Saving ? "History off" : Temporary ? "Temporary chat" : "Local history";
+    public ChatCommand ChangeSaving { get; }
+    public ChatCommand Search { get; }
+    public ChatCommand SwitchList { get; }
+    public ChatCommand StartTemporary { get; }
+    public ChatCommand Open { get; }
+    public ChatCommand Pin { get; }
+    public ChatCommand Archive { get; }
+    public ChatCommand Delete { get; }
+    public ChatCommand Rename { get; }
+    public ChatCommand Export { get; }
+    public ChatCommand Copy { get; }
+    private ChatHeader? _selected;
+    private bool _archived;
+    private readonly Func<bool, ProviderIdentity?> _owner;
+    private readonly Action<SavedChat?> _open;
+    private readonly IChatArchive? _archive;
+    private readonly Action _refresh;
+}

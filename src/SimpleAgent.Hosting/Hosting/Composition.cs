@@ -321,6 +321,9 @@ public static class AgentHost
         return Desktop(observer, progress, validateWidgets, null);
     }
 
+    internal static ProviderIdentity DesktopApiIdentity(IHost host) =>
+        host.Services.GetRequiredService<IOptions<ProviderIdentity>>().Value;
+
     internal static int DesktopTurnLimit(IHost host) =>
         host.Services.GetRequiredService<IOptions<RunOptions>>().Value.MaxTurns;
 
@@ -330,6 +333,9 @@ public static class AgentHost
     {
         var builder = CreateBuilder();
         configure?.Invoke(builder.Services);
+        // Reading local history must also work offline, before credential validation at host startup.
+        builder.Services.TryAddSingleton(_ => Options.Create(ProviderIdentity.Api(
+            builder.Configuration.GetSection(SECTION).Get<OpenAiOptions>() ?? new OpenAiOptions())));
         Register(builder, false, true, null, () => new HttpClientHandler { AllowAutoRedirect = false },
             TimeProvider.System, codex is null ? null : _ => codex, codex?.Checkpoint == true);
         RegisterReview(builder.Services, validateWidgets);

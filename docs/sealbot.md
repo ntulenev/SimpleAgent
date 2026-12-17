@@ -5,9 +5,9 @@
 ## SealBot desktop chat
 
 Follow the [setup guide](getting-started.md) or start the **SealBot** project in Visual Studio.
-It uses the same `SimpleAgent__*` settings as the CLI. The window keeps one conversation
-in memory. Closing it clears the local chat. To continue the provider conversation after closing
-SealBot, opt in to a [named session](running-tasks.md#named-sessions).
+It uses the same `SimpleAgent__*` settings as the CLI. Press **Ctrl+H** or select **Local history**
+beside the composer to [reopen a saved chat](#local-chat-history). Use **Temporary chat** before
+sending anything you do not want saved in local history.
 
 Open the checklist in the title bar for the [**Agent dashboard**](autonomous-tasks.md#agent-dashboard).
 Use the [research workspace](autonomous-tasks.md#research-workspace) to inspect sources, answer questions,
@@ -23,9 +23,8 @@ asks for confirmation before starting a fresh chat.
 Choose [Single, Auto, Workflow or Team](routing.md) beside Attach before sending a question.
 The mode stays selected until you change it. Activity reports the decision for each question.
 When a review changes the answer, SealBot includes the displayed answer in the next message
-as assistant history. The reviewer has a separate session. The pending correction lives in memory
-until the next successful message, New chat or app exit. A named session stores only the worker's
-response ID, so closing the app before the next message discards a pending correction.
+as assistant history. The reviewer has a separate session. The local transcript saves the final
+answer. A named provider pointer alone cannot recover a pending correction after closing the app.
 
 Use the sun or moon button in the title bar to switch between light and dark themes. SealBot remembers the choice.
 Enter sends a message and Shift+Enter inserts a line break. Use **Attach** to attach documents. A follow-up
@@ -87,6 +86,51 @@ SealBot recognizes common English and Russian questions about the illustrated to
 
 The model chooses the format. A combined question can yield only a total or a text summary. Ask explicitly for a chart or table when the format matters. Desktop instructions request fenced JSON blocks tagged `weather`, `sports`, `games`, `news`, `newyear`, `christmas`, `list`, `address`, `hours`, `recipe`, `steps`, `result`, `bars`, `unsolved`, `timeline`, `checklist`, `clocks`, `trend` or `tradeoffs`. SealBot checks the shape of each block and shows unsupported or incomplete data as code. The widgets display the agent’s results without making additional network requests. The CLI and exact-answer evaluations retain their own formats.
 
+## Local chat history
+
+SealBot automatically saves completed exchanges on this Windows profile. Open **Local history**
+or the clock icon in the title bar. The panel docks on wide windows and overlays the left side
+of narrower ones. **Ctrl+H** toggles the panel.
+
+![Local chat history with an illustrative conversation about the sample orders](sealbot-history.png)
+
+1. Choose **New chat** for an independent conversation. The first question becomes its title.
+2. Enter words in the search box and press **Enter**. Search matches titles and word prefixes
+   in questions and final answers. Clear the query and press **Enter** to show the full list.
+3. Select a chat and choose **Open**, press **Enter** in the list or double-click the row.
+   Opening the transcript is local. When you send your next message, SealBot starts a fresh
+   provider conversation with excerpts from up to 12 recent exchanges, capped at 12,000 characters
+   of serialized context. Long messages can be shortened. The transcript itself remains complete.
+4. Use **Rename**, **Pin** or **Archive** to organize chats. Find archived chats under **Archived chats**.
+   **Restore** returns a chat to the recent list. Sending a new question in an archived chat also restores it.
+5. **Export** writes questions, answers, models and citations to a new Markdown file. Choose an unused
+   filename. **Delete** removes the local conversation after confirmation. Other copies, provider threads,
+   backups and exported files are independent.
+
+History belongs to the provider endpoint or signed-in ChatGPT account. Models within that scope
+share the list. API key rotation does not change the endpoint's history. Each exchange records its model.
+**Copy to…** requires confirmation and creates a separate local copy for the other provider.
+Switch providers and open that copy to continue. Only sending a message shares the recent context.
+The destination must be available, including a signed-in account for ChatGPT.
+
+### What gets stored
+
+The SQLite file `%LOCALAPPDATA%\SealBot\history-v1.sqlite` contains questions, displayed answers
+(including Team corrections), source labels and links, model identifiers and conversation metadata.
+It is local, searchable and unencrypted. Messages can themselves contain sensitive data. The history
+does not store API credentials, raw tool logs, approval decisions, attachments or provider session IDs.
+Reattach files when needed. Opening history keeps the current library, memory profile and tool connections.
+It never replays previous tool calls. Failed and cancelled attempts are omitted.
+
+**Temporary chat** starts a blank conversation without adding history. **Turn saving off** starts
+a blank chat and remembers the preference across restarts. Saved chats remain available. **Enable saving**
+starts a new chat without importing previous temporary messages. These controls apply to SealBot's
+local transcript. Provider retention policies and separately configured memory still apply.
+
+[Named sessions](running-tasks.md#named-sessions) remain available for sharing a provider pointer with
+the CLI. Restored and temporary chats bypass that pointer. To return to an earlier saved exchange after
+restarting, open the desired conversation explicitly in History.
+
 ## Try the sample files
 
 ![SealBot plots monthly order counts from the attached orders.csv file.](sealbot-csv-chart.png)
@@ -134,7 +178,7 @@ when enabled. Audio and image support depends on the selected model and installe
 Each model turn, review and voice transcription uses your Codex allowance. There is no automatic
 fallback to API billing. Codex controls its own output limits and may report usage differently.
 SealBot and the CLI share a login under local application data (`SimpleAgent/Codex`).
-Signing out affects both. Default research history stays in memory. If the login changes outside SealBot,
+Signing out affects both. Default Codex threads are ephemeral. If the login changes outside SealBot,
 the next send blocks before forwarding the conversation or attachments. SealBot clears the active chat
 and shows a warning. Check the account and enter the next message yourself. Named research sessions
 and checkpoints use persistent Codex threads and separate local identifiers from API sessions.

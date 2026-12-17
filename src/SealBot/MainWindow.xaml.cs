@@ -18,15 +18,33 @@ internal partial class MainWindow : Window
         conversation.MemoryRequested += model => new MemoryWindow(model) { Owner = this }.ShowDialog();
         conversation.LibraryRequested += model => new LibraryWindow(model) { Owner = this }.ShowDialog();
         conversation.TasksRequested += OpenTasks;
+        conversation.History.Confirm += message => MessageBox.Show(this, message, "Chat history",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+        conversation.History.ExportPath += ExportPath;
         StateChanged += (_, _) => UpdateWindowButtons();
         Subscription.ModeChanged += ArrangeHeader;
         SizeChanged += (_, _) => ArrangeHeader();
+        HistoryPanel.IsVisibleChanged += (_, _) => ArrangeHeader();
         ArrangeHeader();
         Loaded += (_, _) => Composer.Focus();
     }
 
+    private string? ExportPath()
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Export conversation to a new file",
+            DefaultExt = ".md",
+            Filter = "Markdown document|*.md",
+            FileName = "Conversation.md"
+        };
+        return dialog.ShowDialog(this) == true ? dialog.FileName : null;
+    }
+
     private void ArrangeHeader()
     {
+        HistoryColumn.Width = new GridLength(HistoryPanel.IsVisible && ActualWidth >= MinWidth + HistoryPanel.Width
+            ? HistoryPanel.Width : 0);
         bool chat = !_conversation.ApiMode;
         Brand.Visibility = Visible(!chat || ActualWidth >= BRAND_WIDTH);
         DisplayModes.Visibility = Visible(ActualWidth >= (chat ? CHAT_HEADER_WIDTH : FULL_HEADER_WIDTH));
@@ -146,9 +164,9 @@ internal partial class MainWindow : Window
         }
     }
 
-    private const int FULL_HEADER_WIDTH = 900;
+    private const int FULL_HEADER_WIDTH = 940;
     private const int CHAT_HEADER_WIDTH = 1160;
-    private const int BRAND_WIDTH = 875;
+    private const int BRAND_WIDTH = 915;
     private const string MAXIMIZE_GLYPH = "\uE922";
     private const string RESTORE_GLYPH = "\uE923";
     private readonly ConversationViewModel _conversation;

@@ -15,12 +15,17 @@ internal sealed class ChatFixture : IChatSession
     public SimpleAgent.Hosting.IMemoryWorkspace Memory { get; } = new MemoryFixture();
     public ResearchMode Mode { get; set; }
 
-    internal ConversationViewModel CreateModel(DesktopFixture desktop) => new(feedback =>
+    internal ConversationViewModel CreateModel(DesktopFixture desktop, IChatArchive? archive = null,
+        string? folder = null) => new(feedback =>
     {
         Feedback = feedback;
         return this;
-    }, desktop, new SynchronizationContext());
+    }, desktop, new SynchronizationContext(), folder, archive: archive);
 
+    public SimpleAgent.Hosting.ProviderIdentity ApiIdentity => new("responses", "fixture");
+    public ImmutableArray<string> Sources { get; set; } = [];
+    public string? Restored { get; private set; }
+    public void BeginLocalChat(string? context) => Restored = context;
     public void ResetConversation() => Resets++;
 
 

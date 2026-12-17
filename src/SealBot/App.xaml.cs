@@ -30,7 +30,8 @@ internal partial class App : Application, IDesktopActions
         }
         base.OnStartup(e);
         var conversation = new ConversationViewModel(feedback => new ChatSession(feedback), this,
-            new DispatcherSynchronizationContext(Dispatcher));
+            new DispatcherSynchronizationContext(Dispatcher), archive: ChatArchive.Open(Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SealBot")));
         MainWindow = new MainWindow(conversation);
         MainWindow.Loaded += async (_, _) => await conversation.RestoreProviderAsync();
         MainWindow.Show();

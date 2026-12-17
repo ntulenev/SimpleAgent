@@ -296,6 +296,62 @@ public sealed class SubscriptionTests
         }
     }
 
+    [Fact]
+    public async Task ReopeningLocalChatUsesOnlyVisibleHistoryAndLeavesNamedCheckpointAloneAsync()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            const string email = "owner@example.org";
+            var archive = ChatArchive.Open(folder.FullName);
+            var identity = ProviderIdentity.Codex(null, ProviderIdentity.AccountKey(email));
+            archive.Append(identity, null, new ChatExchange("Old question", "Reviewed answer", ["private citation"],
+                identity.Model));
+            var settings = Options.Create(new SessionOptions
+            {
+                SessionName = "named",
+                DirectoryPath = folder.FullName
+            });
+            var named = new ConversationStore(settings, true);
+            string original = CodexChat.BindThread(email, Guid.NewGuid().ToString("D"));
+            named.Save(new ResponseId(original));
+            using var output = new StringWriter();
+            await using var model = new ConversationViewModel(
+                feedback => new ChatSession(feedback, AgentHost.ConnectAsync,
+                    services => services.AddSingleton(settings)),
+                new DesktopFixture(), new SynchronizationContext(), folder.FullName,
+                () => ChatServer(email, Guid.NewGuid().ToString("D"), output), archive);
+            await model.RestoreProviderAsync();
+            await model.ShowHistory.ExecuteAsync();
+            var history = model.History;
+            history.Selected = Assert.Single(history.Items);
+            await history.Open.ExecuteAsync();
+            Assert.DoesNotContain("turn/start", output.ToString());
+            model.Draft = "Continue this";
+            await model.Send.ExecuteAsync();
+            Assert.Contains("Reviewed answer", output.ToString());
+            Assert.Contains("Old question", output.ToString());
+            Assert.DoesNotContain("private citation", output.ToString());
+            Assert.DoesNotContain("thread/resume", output.ToString());
+            Assert.Equal(original, named.Load()?.Value);
+            Assert.Equal(2, archive.Read(identity, Assert.Single(archive.List(identity, false, ""))).Turns.Length);
+            output.GetStringBuilder().Clear();
+            await model.ShowHistory.ExecuteAsync();
+            await history.StartTemporary.ExecuteAsync();
+            model.Draft = "Private turn";
+            await model.Send.ExecuteAsync();
+            Assert.Contains("Private turn", output.ToString());
+            Assert.DoesNotContain("Old question", output.ToString());
+            Assert.DoesNotContain("thread/resume", output.ToString());
+            Assert.Equal(original, named.Load()?.Value);
+            Assert.Empty(archive.List(identity, false, "Private"));
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
     private static CodexChat ChatServer(string email, string thread, StringWriter output)
     {
         string[] lines =

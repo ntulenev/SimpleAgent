@@ -6,13 +6,20 @@
     WindowStartupLocation="CenterScreen" Background="{DynamicResource Paper}"
     FontFamily="Segoe UI Variable, Segoe UI" FontSize="14" Foreground="{DynamicResource Ink}"
     TextOptions.TextFormattingMode="Display" Closing="WindowClosing">
+    <Window.InputBindings>
+        <KeyBinding Modifiers="Control" Key="H" Command="{Binding ShowHistory}"/>
+    </Window.InputBindings>
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="Visible"/>
     </Window.Resources>
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="59" ResizeBorderThickness="6" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
-    <Grid x:Name="Frame">
+    <Grid x:Name="Frame" Background="{DynamicResource Paper}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="HistoryColumn" Width="0"/>
+            <ColumnDefinition/>
+        </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition Height="60"/><RowDefinition/><RowDefinition Height="Auto"/>
             <RowDefinition>
@@ -28,10 +35,13 @@
                 </RowDefinition.Style>
             </RowDefinition>
         </Grid.RowDefinitions>
-        <Border Background="{DynamicResource Paper}" BorderBrush="{DynamicResource Line}"
+        <Border Grid.ColumnSpan="2" Background="{DynamicResource Paper}" BorderBrush="{DynamicResource Line}"
                 BorderThickness="0,0,0,1" Padding="18,0,7,0">
             <DockPanel LastChildFill="False">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Command="{Binding ShowHistory}" AutomationProperties.Name="Chat history"
+                            Content="&#xE81C;" FontFamily="Segoe MDL2 Assets" Margin="0,0,7,0" Padding="8,9"
+                            ToolTip="Chat history · Ctrl+H" WindowChrome.IsHitTestVisibleInChrome="True"/>
                     <Viewbox Width="37" Height="30" AutomationProperties.Name="SealBot logo">
                         <Canvas Width="362" Height="280" ClipToBounds="True">
                             <local:SealMascot IsThinking="{Binding Thinking}" Canvas.Left="-134" Canvas.Top="-12"
@@ -115,7 +125,7 @@
                 </StackPanel>
             </DockPanel>
         </Border>
-        <Grid Grid.Row="1" Visibility="{Binding Welcome, Converter={StaticResource Visible}}" Margin="0,8,0,24">
+        <Grid Grid.Column="1" Grid.Row="1" Visibility="{Binding Welcome, Converter={StaticResource Visible}}" Margin="0,8,0,24">
             <Grid.RowDefinitions>
                 <RowDefinition/><RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
@@ -124,8 +134,8 @@
             <TextBlock Grid.Row="1" Text="How can I help?" FontSize="34" FontWeight="SemiBold"
                        HorizontalAlignment="Center" Margin="0,12,0,0"/>
         </Grid>
-        <local:TranscriptView Grid.Row="1" x:Name="TranscriptList" ItemsSource="{Binding Transcript.Entries}"/>
-        <StackPanel Grid.Row="2" MaxWidth="760" Margin="26,0,26,16">
+        <local:TranscriptView Grid.Column="1" Grid.Row="1" x:Name="TranscriptList" ItemsSource="{Binding Transcript.Entries}"/>
+        <StackPanel Grid.Column="1" Grid.Row="2" MaxWidth="760" Margin="26,0,26,16">
             <Grid Visibility="{Binding ShowActivity, Converter={StaticResource Visible}}" Margin="0,0,0,6">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/>
@@ -178,6 +188,10 @@
                             </ItemsControl>
                         </ScrollViewer>
                         <Grid Margin="3,0,3,8">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <Button Grid.Column="1" Command="{Binding ShowHistory}" Content="{Binding History.Status}"
+                                    VerticalAlignment="Top" FontSize="12" Foreground="{DynamicResource Accent}" Padding="8,4"
+                                    ToolTip="Manage local chat history or start a temporary chat"/>
                             <TextBox x:Name="Composer" MinHeight="44" MaxHeight="110" FontSize="16" Background="Transparent"
                                      BorderThickness="0" Padding="2,2" AcceptsReturn="True" TextWrapping="Wrap"
                                      VerticalScrollBarVisibility="Auto" PreviewKeyDown="ComposerKeyDown"
@@ -242,9 +256,9 @@
             <TextBlock Visibility="{Binding ShowActivity, Converter={StaticResource Visible}}" Text="Enter to send    ·    Shift + Enter for a new line"
                        Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" FontSize="12" Margin="0,10,0,0"/>
         </StackPanel>
-        <TextBlock Grid.Row="3" Visibility="{Binding ShowDraftHint, Converter={StaticResource Visible}}" Text="Enter to send    ·    Shift + Enter for a new line"
+        <TextBlock Grid.Column="1" Grid.Row="3" Visibility="{Binding ShowDraftHint, Converter={StaticResource Visible}}" Text="Enter to send    ·    Shift + Enter for a new line"
                    Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" FontSize="12"/>
-        <StackPanel Grid.Row="3" Visibility="{Binding ShowExamples, Converter={StaticResource Visible}}" Orientation="Horizontal" HorizontalAlignment="Center"
+        <StackPanel Grid.Column="1" Grid.Row="3" Visibility="{Binding ShowExamples, Converter={StaticResource Visible}}" Orientation="Horizontal" HorizontalAlignment="Center"
                     VerticalAlignment="Top">
             <Button Style="{StaticResource Example}" Command="{Binding UseExample}"
                     CommandParameter="{Binding Tag, RelativeSource={RelativeSource Self}}"
@@ -277,7 +291,10 @@
                 </StackPanel>
             </Button>
         </StackPanel>
-        <Border Grid.Row="1" Grid.RowSpan="3"
+        <local:HistoryPane x:Name="HistoryPanel" Grid.Row="1" Grid.RowSpan="3" Grid.ColumnSpan="2" HorizontalAlignment="Left"
+                           DataContext="{Binding History}" Visibility="{Binding Visible, Converter={StaticResource Visible}}"
+                           IsEnabled="{Binding DataContext.Idle, RelativeSource={RelativeSource AncestorType=Window}}"/>
+        <Border Grid.Column="1" Grid.Row="1" Grid.RowSpan="3"
                 Visibility="{Binding ConnectionsOpen, Converter={StaticResource Visible}, FallbackValue=Collapsed}"
                 Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0"
                 Width="354" HorizontalAlignment="Right" Padding="22">

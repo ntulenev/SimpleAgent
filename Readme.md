@@ -6,6 +6,9 @@
 
 ## SealBot for Windows
 
+Press **Ctrl+H** to [search and reopen local conversations](docs/sealbot.md#local-chat-history).
+SealBot saves completed exchanges on this device by default. Choose **Temporary chat** to skip saving.
+
 Attach files, ask a follow-up question and switch between **Answer**, **Activity** and **Trace** to see how SealBot reached its answer. The desktop app can turn results into charts, timelines and illustrated cards.
 
 | Monthly orders from a CSV | Sample forecast for Berlin |

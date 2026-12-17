@@ -9,7 +9,8 @@ namespace SealBot;
 internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedback, IAsyncDisposable
 {
     internal ConversationViewModel(Func<IChatFeedback, IChatSession> createSession, IDesktopActions desktop,
-        SynchronizationContext context, string? settingsFolder = null, Func<CodexChat>? createChat = null)
+        SynchronizationContext context, string? settingsFolder = null, Func<CodexChat>? createChat = null,
+        IChatArchive? archive = null)
     {
         ArgumentNullException.ThrowIfNull(createSession);
         ArgumentNullException.ThrowIfNull(desktop);
@@ -17,6 +18,8 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         _desktop = desktop;
         _context = context;
         _session = createSession(this);
+        History = new HistoryViewModel(archive, HistoryOwner, OpenSavedChat, Refresh);
+        ShowHistory = new ChatCommand(_ => History.ToggleAsync(), () => Idle);
         _subscription = new SubscriptionState(_session, SubscriptionPreferences.Local(settingsFolder),
             new SubscriptionAccess(createChat), () => _closing, Refresh,
             () => Transcript.Message("SealBot",
@@ -101,7 +104,41 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         }
     }
 
-    internal Task RestoreProviderAsync() => _subscription.RestoreProviderAsync(Idle);
+    internal async Task RestoreProviderAsync()
+    {
+        await History.InitializeAsync();
+        await _subscription.RestoreProviderAsync(Idle);
+    }
+
+    private ProviderIdentity? HistoryOwner(bool other)
+    {
+        if (ApiMode != other)
+        {
+            return _session.ApiIdentity;
+        }
+        return Account is { } account ? ProviderIdentity.Codex(Model?.Id, ProviderIdentity.AccountKey(account)) : null;
+    }
+
+    private void OpenSavedChat(SavedChat? chat)
+    {
+        ClearView();
+        _session.BeginLocalChat(chat?.Context());
+        if (chat is null)
+        {
+            return;
+        }
+        foreach (var turn in chat.Turns)
+        {
+            Transcript.Message("You", turn.Question, MessageKind.User);
+            Transcript.Message($"SealBot · {turn.Model}", turn.Answer, MessageKind.Answer, turn.Question);
+            if (!turn.Sources.IsEmpty)
+            {
+                Transcript.Message("Sources", string.Join(Environment.NewLine, turn.Sources));
+            }
+        }
+        Transcript.Message("SealBot", "Local history · Recent messages will be included with your next question. " +
+            "Reattach any files you need.");
+    }
 
     internal Task<ISubscriptionProvider?> TaskProviderAsync() => _subscription.TaskProviderAsync();
 
@@ -258,6 +295,11 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
 
     private void ClearView()
     {
+        History.Detach();
+        if (History.LocalOnly)
+        {
+            _session.BeginLocalChat(null);
+        }
         Transcript.Clear();
         _state.ClearFiles();
         UpdateFiles();
@@ -352,6 +394,15 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
                 RefreshLimits();
             }
             Transcript.Message("SealBot", answer, MessageKind.Answer, text);
+            if (History.Saving && !History.Temporary && HistoryOwner(false) is { } owner)
+            {
+                var turn = new ChatExchange(text, answer, _session.Sources, owner.Model);
+                await History.SaveAsync(turn, owner);
+                if (History.SaveFailed)
+                {
+                    Transcript.Message("SealBot", History.Notice, MessageKind.Error);
+                }
+            }
         });
     }
 
@@ -384,7 +435,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     private void Refresh()
     {
         Notify(null);
-        foreach (var command in new[] { Send, Stop, NewChat, ManageMemory, ManageLibrary,
+        foreach (var command in new[] { Send, Stop, NewChat, ShowHistory, ManageMemory, ManageLibrary,
             ManageTasks, Attach, RemoveFile,
                      UseExample, Connect, ToggleConnections, SwitchTheme, OpenProviders, OpenModels,
                      OpenEfforts, ReloadLimits, SelectProvider, ManageAccount })
@@ -457,6 +508,8 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     public TranscriptViewModel Transcript { get; } = new();
     public ChatCommand Send { get; }
     public ChatCommand Stop { get; }
+    public HistoryViewModel History { get; }
+    public ChatCommand ShowHistory { get; }
     public ChatCommand NewChat { get; }
     public ChatCommand Attach { get; }
     public ChatCommand RemoveFile { get; }
@@ -487,8 +540,8 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     public bool Dark => _desktop.IsDark;
     public string ThemeAction => Dark ? "Switch to light theme" : "Switch to dark theme";
     public bool Busy => _state.Busy;
-    public bool Idle => !Busy && !_closing && !_subscription.Restoring;
-    public bool ReadOnly => _closing || (Busy && !_state.Waiting);
+    public bool Idle => !Busy && !History.Working && !_closing && !_subscription.Restoring;
+    public bool ReadOnly => _closing || History.Working || (Busy && !_state.Waiting);
     public bool ShowSend => !Busy || _state.Waiting;
     public bool Thinking => Busy && !_state.Connecting && !_state.Waiting && !_state.Stopping;
     public string Status => _state.Status;
