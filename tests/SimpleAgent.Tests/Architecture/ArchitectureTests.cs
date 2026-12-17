@@ -10,6 +10,16 @@ namespace SimpleAgent.Tests;
 [Trait("Category", "Architecture")]
 public sealed class ArchitectureTests
 {
+    [Theory]
+    [InlineData(typeof(IRunJournal))]
+    [InlineData(typeof(IPlanRunner))]
+    public void RunContractsKeepTheirOriginalNamesAndAssemblyForwarders(Type contract)
+    {
+        Assert.Same(typeof(IModelClient).Assembly, contract.Assembly);
+        Assert.Equal("SimpleAgent.Logic", contract.Namespace);
+        Assert.Contains(contract, typeof(ResearchRunner).Assembly.GetForwardedTypes());
+    }
+
     [Fact]
     public void OrchestrationDoesNotOpenFilesOrDiscoverLocalSkills()
     {

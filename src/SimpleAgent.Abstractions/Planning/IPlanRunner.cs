@@ -1,6 +1,6 @@
 namespace SimpleAgent.Logic;
 
-/// <summary>Builds a plan without connecting research tools or loading previous conversations.</summary>
+/// <summary>Builds a plan in a fresh or explicitly resumed session without research tools.</summary>
 public interface IPlanRunner
 {
     /// <summary>Returns a completed plan from a new or explicitly resumed harness session.</summary>
