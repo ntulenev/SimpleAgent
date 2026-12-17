@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.14.11** Reject ambiguous Responses events before dispatch while retaining unambiguous usage.
+
 **v4.14.10** Preserve incomplete control messages for review and scope template recovery to eligible steps.
 
 **v4.14.9** Require content or a meaningful XML reference in summaries and parameters.

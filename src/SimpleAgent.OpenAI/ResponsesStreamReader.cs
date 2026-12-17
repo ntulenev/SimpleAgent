@@ -28,6 +28,17 @@ internal sealed class ResponsesStreamReader
 
             using var document = JsonDocument.Parse(frame.Data);
             JsonElement data = document.RootElement;
+            if (!UniqueFields(data))
+            {
+                var error = new InvalidDataException("Ambiguous fields in the response stream.");
+                if (data.ValueKind == JsonValueKind.Object
+                    && data.EnumerateObject().Count(field => field.NameEquals(JsonFields.RESPONSE)) == 1
+                    && data.GetProperty(JsonFields.RESPONSE) is { ValueKind: JsonValueKind.Object } responseBody)
+                {
+                    ResponseUsage.Attach(error, responseBody);
+                }
+                throw error;
+            }
             string kind = data.Required(JsonFields.TYPE);
             if (frames is not null)
             {
@@ -86,6 +97,20 @@ internal sealed class ResponsesStreamReader
         }
 
         throw new EndOfStreamException("The stream ended before a completed response arrived.");
+    }
+
+    private static bool UniqueFields(JsonElement value)
+    {
+        if (value.ValueKind == JsonValueKind.Array)
+        {
+            return value.EnumerateArray().All(UniqueFields);
+        }
+        if (value.ValueKind != JsonValueKind.Object)
+        {
+            return true;
+        }
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        return value.EnumerateObject().All(entry => names.Add(entry.Name) && UniqueFields(entry.Value));
     }
 
     private void DescribeSearch(JsonElement item)

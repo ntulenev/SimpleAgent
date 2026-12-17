@@ -11,6 +11,25 @@ namespace SimpleAgent.Tests;
 public sealed class ResponseDiagnosticsTests
 {
     [Theory]
+    [InlineData("\"name\":\"read\",\"name\":\"calc\"")]
+    [InlineData("\"name\":\"read\",\"arguments\":\"{ }\"")]
+    public async Task RejectsAmbiguousCallsBeforeDispatchAsync(string fields)
+    {
+        string payload = $$"""
+            {"type":"response.completed","response":{"id":"r","output":[
+            {"type":"function_call","call_id":"c",{{fields}},"arguments":"{}"}],
+            "usage":{"total_tokens":7}
+            }
+            }
+            """;
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(
+            "data: " + payload.ReplaceLineEndings("") + "\n\n"));
+        var reader = new ResponsesStreamReader(new DiagnosticEvents(), new ResponseParser(false));
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => reader.ReadStreamAsync(stream, default));
+        Assert.Equal(7, Assert.IsType<FailedUsage>(error.Data[typeof(FailedUsage)]).Total);
+    }
+
+    [Theory]
     [InlineData(-5, 1, 1)]
     [InlineData(2, 3, 1)]
     [InlineData(4, 3, 0)]
