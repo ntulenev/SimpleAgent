@@ -48,6 +48,7 @@ public sealed class WorkTestsScheduling : WorkTestBase
     [InlineData("body = json_set(body, '$.Name', 'other')")]
     [InlineData("body = json_set(body, '$.Steps', json('[null]'))")]
     [InlineData("body = json_set(body, '$.ReviewPlan', json('true'))")]
+    [InlineData("body = json_set(body, '$.Steps[0]', '[calc:invalid]')")]
     [InlineData("frequency = 'invalid'")]
     [InlineData("due = -1")]
     public async Task CorruptTriggerCannotStarveAHealthyPlanAsync(string damage)

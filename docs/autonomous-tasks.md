@@ -148,6 +148,8 @@ Versioned tasks also require explicit execution state, control flags, usage coun
 Saved facts and resolved claims must quote their original observation. Calculations require exact
 result text and may only reference previously committed facts.
 
+Restoring or scheduling a task validates pending file bindings, formulas, parallel groups and reply history.
+
 The task saves these limits at creation. Resume, retry, replan and scheduled runs use the lower
 saved and current limits for requests, tokens, tools, active time and parallelism. Prior usage counts
 against the tightened limits. The per-step `SimpleAgent__MaxTurns` ceiling follows the same rule.
