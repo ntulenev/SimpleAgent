@@ -20,17 +20,16 @@ internal sealed class WorkRepository : IWorkRepository
     /// <inheritdoc/>
     public WorkListing ReadAll() => _database.Execute(command =>
     {
-        command.CommandText = "SELECT name, body FROM jobs ORDER BY updated DESC";
+        command.CommandText = "SELECT name, body, generation FROM jobs ORDER BY updated DESC";
         using var rows = command.ExecuteReader();
         var items = ImmutableArray.CreateBuilder<WorkItem>();
         var unreadable = ImmutableArray.CreateBuilder<string>();
         while (rows.Read())
         {
             string name = rows.GetString(0);
-            string body = rows.GetString(1);
             try
             {
-                items.Add(WorkSnapshotCodec.Decode(body, name));
+                items.Add(WorkSnapshotCodec.ReadStored(rows, name));
             }
             catch (InvalidDataException)
             {
@@ -46,7 +45,9 @@ internal sealed class WorkRepository : IWorkRepository
         ArgumentNullException.ThrowIfNull(item);
         return _database.Execute(command =>
         {
-            command.CommandText = "INSERT OR IGNORE INTO jobs(name,body,updated) VALUES($name,$body,$updated)";
+            command.CommandText = """
+                INSERT OR IGNORE INTO jobs(name,body,updated,generation) VALUES($name,$body,$updated,$generation)
+                """;
             command.Parameters.AddWithValue("$name", item.Name);
             WorkSnapshotCodec.Bind(command, item);
             return command.ExecuteNonQuery() == 1 ? item : throw new InvalidOperationException("Task already exists.");
@@ -72,7 +73,9 @@ internal sealed class WorkRepository : IWorkRepository
             {
                 throw new InvalidDataException("A task cannot change its stored name.");
             }
-            command.CommandText = "UPDATE jobs SET body=$body, updated=$updated WHERE name=$name";
+            command.CommandText = """
+                UPDATE jobs SET body=$body, updated=$updated, generation=$generation WHERE name=$name
+                """;
             WorkSnapshotCodec.Bind(command, item);
             command.ExecuteNonQuery();
             transaction.Commit();
@@ -83,9 +86,10 @@ internal sealed class WorkRepository : IWorkRepository
     internal static WorkItem Read(SqliteCommand command, string name)
     {
         WorkItem.ValidateName(name);
-        command.CommandText = "SELECT body FROM jobs WHERE name=$name";
+        command.CommandText = "SELECT body,generation FROM jobs WHERE name=$name";
         command.Parameters.AddWithValue("$name", name);
-        return command.ExecuteScalar() is string json ? WorkSnapshotCodec.Decode(json, name)
+        using var row = command.ExecuteReader();
+        return row.Read() ? WorkSnapshotCodec.ReadStored(row, name)
             : throw new KeyNotFoundException("Task not found.");
     }
 

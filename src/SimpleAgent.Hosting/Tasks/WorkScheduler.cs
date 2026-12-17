@@ -26,15 +26,16 @@ internal sealed class WorkScheduler : IWorkScheduler
             current.RequireCurrent(template);
             command.Parameters.Clear();
             command.CommandText = """
-                INSERT INTO schedules(name,due,frequency,priority,body) VALUES($name,$due,$frequency,$priority,$body)
+                INSERT INTO schedules(name,due,frequency,priority,body,generation)
+                VALUES($name,$due,$frequency,$priority,$body,$generation)
                 ON CONFLICT(name) DO UPDATE SET due=excluded.due,frequency=excluded.frequency,
-                priority=excluded.priority,body=excluded.body
+                priority=excluded.priority,body=excluded.body,generation=excluded.generation
                 """;
             command.Parameters.AddWithValue("$name", schedule.Name);
             command.Parameters.AddWithValue("$due", schedule.Due.UtcTicks);
             command.Parameters.AddWithValue("$frequency", schedule.Frequency);
             command.Parameters.AddWithValue("$priority", schedule.Priority);
-            command.Parameters.AddWithValue("$body", WorkSnapshotCodec.Encode(current));
+            WorkSnapshotCodec.Bind(command, current);
             int changes = command.ExecuteNonQuery();
             transaction.Commit();
             return changes;
@@ -44,7 +45,7 @@ internal sealed class WorkScheduler : IWorkScheduler
     /// <inheritdoc/>
     public ScheduleListing InspectSchedules() => _database.Execute(command =>
     {
-        command.CommandText = "SELECT name,due,frequency,priority,body FROM schedules ORDER BY due,name";
+        command.CommandText = "SELECT name,due,frequency,priority,body,generation FROM schedules ORDER BY due,name";
         using var reader = command.ExecuteReader();
         var rows = ImmutableArray.CreateBuilder<WorkSchedule>();
         var unreadable = ImmutableArray.CreateBuilder<string>();

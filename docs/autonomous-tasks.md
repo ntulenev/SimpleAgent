@@ -166,6 +166,8 @@ Saved local formulas are replayed from the preceding facts. The operation, input
 
 Versioned tasks retain explicit ownership, scheduling and resource fields. An unbound Codex task cannot be scheduled.
 
+SQLite records the snapshot version separately on tasks and schedules. A mismatched record or a stored policy with missing ceilings requires review before reuse. Existing pre-policy tasks remain readable.
+
 The task saves these limits at creation. Resume, retry, replan and scheduled runs use the lower
 saved and current limits for requests, tokens, tools, active time and parallelism. Prior usage counts
 against the tightened limits. The per-step `SimpleAgent__MaxTurns` ceiling follows the same rule.
