@@ -35,6 +35,13 @@ flowchart TD
 
 Arrows show runtime calls. [ProjectBoundaryTests](../tests/SimpleAgent.Tests/Architecture/ProjectBoundaryTests.cs) and [DesktopBoundaryTests](../tests/SealBot.Tests/DesktopBoundaryTests.cs) check the build dependencies.
 
+## Explicit skill selection
+
+The host supplies ISkillLoader to the research runner, planner and saved tasks. The
+[local adapter](../src/SimpleAgent.Skills/LocalSkillLoader.cs) owns filesystem validation,
+bounded reads and Agent Framework discovery. It has no project dependencies. The original
+SelectedSkill helpers and standalone runner constructors use that adapter by default.
+
 ## Tool results and terminal output
 
 [ToolExecution](../src/SimpleAgent.Models/Tools/ToolExecution.cs) pairs the original call with the full model

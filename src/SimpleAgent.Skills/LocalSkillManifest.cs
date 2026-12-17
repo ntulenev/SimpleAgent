@@ -1,4 +1,4 @@
-namespace SimpleAgent.Logic;
+namespace SimpleAgent.Skills;
 
 /// <summary>Reads a bounded local manifest and validates the selected directory before framework discovery.</summary>
 internal static class LocalSkillManifest

@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.40** Isolate skill filesystem access and framework discovery in a dedicated adapter while retaining standalone entry points.
+
 **v3.1.39** Keep raw task writes, leases and queue claims out of the public task store contract.
 
 **v3.1.38** Separate saved task preparation, step execution and failure classification while retaining shared budget accounting.

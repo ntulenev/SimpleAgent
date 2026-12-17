@@ -62,6 +62,36 @@ public sealed class SkillTests
         }
     }
 
+    [Theory]
+    [InlineData("ask")]
+    [InlineData("plan")]
+    public async Task HostedRunsUseTheRegisteredSkillLoaderAsync(string mode)
+    {
+        string directory = Path.GetFullPath("fixture-only-skill");
+        var parsed = Command.Parse([mode, "--skill", directory, "Review"]);
+        var handler = new ScriptedHandler(parsed.Plan ? PLAN :
+            ResponseFrames.Complete("done", ResponseFrames.Message("ok")));
+        var skills = new FixtureSkillLoader();
+        using var host = Composition.Build(parsed, new MemoryConfigurationSource
+        {
+            InitialData = new Dictionary<string, string?> { ["OPENAI_API_KEY"] = "fixture" }
+        }, services => services.AddSingleton<IModelConnection>(_ => new ModelConnection(handler))
+            .AddSingleton<SimpleAgent.Skills.ISkillLoader>(skills));
+        await host.StartAsync();
+        if (parsed.Plan)
+        {
+            await host.Services.GetRequiredService<IPlanRunner>().PlanAsync(parsed.Question, default);
+        }
+        else
+        {
+            await host.Services.GetRequiredService<IAgentRunner>()
+                .RunAsync(new AgentTask("Review", false, null), default);
+        }
+        Assert.Equal(directory, skills.Directory);
+        Assert.Contains("Compare the offline totals.", Assert.Single(handler.Requests).GetRawText());
+        await host.StopAsync();
+    }
+
     [Fact]
     public void ConfigurationCannotImplicitlySelectASkill()
     {

@@ -53,6 +53,7 @@ public static class AgentHost
         RegisterMemory(builder);
         RegisterTasks(builder);
         builder.Services.AddSingleton<ILocalRecall, MemoryStore>();
+        builder.Services.AddSingleton<SimpleAgent.Skills.ISkillLoader, SimpleAgent.Skills.LocalSkillLoader>();
         builder.Services.AddTransient<IWorkResources, WorkResources>();
         builder.Services.AddTransient<IWorkPipeline, WorkPipeline>();
         builder.Services.AddTransient<IWorkEngine, WorkEngine>();
@@ -63,7 +64,8 @@ public static class AgentHost
                     sp.GetRequiredService<IOptions<OpenAiOptions>>(), sp.GetRequiredService<IResponseProgress>(),
                     timeProvider),
                 sp.GetRequiredService<ILocalTools>(), observer, options,
-                    sp.GetRequiredService<ILogger<AgentRunner>>())));
+                sp.GetRequiredService<ILogger<AgentRunner>>(),
+                sp.GetRequiredService<SimpleAgent.Skills.ISkillLoader>())));
         var taskConfig = builder.Configuration.GetSection(TASK_SECTION)[TASK_MCP_CONFIG];
         builder.Services.AddOptions<WorkConnections>().Configure(options =>
         {

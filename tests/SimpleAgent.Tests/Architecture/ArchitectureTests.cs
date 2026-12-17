@@ -1,3 +1,5 @@
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
 using SimpleAgent.Abstractions;
 using SimpleAgent.Logic;
 using SimpleAgent.Models.Runs;
@@ -8,10 +10,27 @@ namespace SimpleAgent.Tests;
 [Trait("Category", "Architecture")]
 public sealed class ArchitectureTests
 {
+    [Fact]
+    public void OrchestrationDoesNotOpenFilesOrDiscoverLocalSkills()
+    {
+        using var stream = File.OpenRead(typeof(AgentRunner).Assembly.Location);
+        using var assembly = new PEReader(stream);
+        var metadata = assembly.GetMetadataReader();
+        var types = metadata.TypeReferences.Select(handle =>
+        {
+            var reference = metadata.GetTypeReference(handle);
+            return metadata.GetString(reference.Namespace) + "." + metadata.GetString(reference.Name);
+        });
+        Assert.DoesNotContain(types, name => name is "System.IO.File" or "System.IO.Directory"
+            or "System.IO.DirectoryInfo" or "System.IO.FileInfo" or "System.IO.FileStream"
+            or "Microsoft.Agents.AI.AgentFileSkillsSource");
+    }
+
     [Theory]
     [InlineData(typeof(AgentTask))]
     [InlineData(typeof(IModelClient), "SimpleAgent.Models")]
-    [InlineData(typeof(AgentRunner), "SimpleAgent.Abstractions", "SimpleAgent.Models")]
+    [InlineData(typeof(AgentRunner), "SimpleAgent.Abstractions", "SimpleAgent.Models", "SimpleAgent.Skills")]
+    [InlineData(typeof(SimpleAgent.Skills.LocalSkillLoader))]
     public void CoreLayersUseOnlyTheirDeclaredAgentDependencies(Type type, params string[] expected)
     {
         var references = type.Assembly.GetReferencedAssemblies().Select(assembly => assembly.Name!).ToArray();

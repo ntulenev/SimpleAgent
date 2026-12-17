@@ -6,6 +6,7 @@ using SimpleAgent.Abstractions;
 using SimpleAgent.Models.Runs;
 using SimpleAgent.Models.Tools;
 using SimpleAgent.Models.Turns;
+using SimpleAgent.Skills;
 
 namespace SimpleAgent.Logic;
 
@@ -20,28 +21,7 @@ public sealed class AgentRunner : IAgentRunner
     /// <param name="logger">The run diagnostics logger.</param>
     public AgentRunner(IModelClient client, ILocalTools tools, IRunObserver observer, IOptions<RunOptions> options,
         ILogger<AgentRunner> logger)
-    {
-        ArgumentNullException.ThrowIfNull(logger);
-        ArgumentNullException.ThrowIfNull(client);
-        ArgumentNullException.ThrowIfNull(tools);
-        ArgumentNullException.ThrowIfNull(observer);
-        ArgumentNullException.ThrowIfNull(options);
-        if (!options.Value.IsValid)
-        {
-            throw new ArgumentOutOfRangeException(nameof(options), "Invalid model turn budget.");
-        }
-
-        _client = client;
-        _tools = tools;
-        _observer = observer;
-        _useWorkflow = options.Value.UseWorkflow;
-        _skillDirectory = options.Value.SkillDirectory;
-        _maxTurns = options.Value.MaxTurns;
-        _maxTokens = options.Value.MaxTokens;
-        _maxExternalTools = options.Value.MaxExternalTools;
-        _policies = options.Value.AgentPolicies;
-        _logger = logger;
-    }
+        : this(client, tools, observer, options, logger, SelectedSkill.Default) { }
 
     /// <summary>Reserves one request for an isolated specialist after the research harness finishes.</summary>
     /// <param name="client">The research model provider.</param>
@@ -69,6 +49,44 @@ public sealed class AgentRunner : IAgentRunner
     {
         ArgumentNullException.ThrowIfNull(journal);
         _journal = journal;
+    }
+
+    /// <summary>Connects a hosted run to its selected skill source and optional run modes.</summary>
+    /// <param name="client">The model provider.</param>
+    /// <param name="tools">The local function dispatcher.</param>
+    /// <param name="observer">The lifecycle observer.</param>
+    /// <param name="options">The validated run limits.</param>
+    /// <param name="logger">The run diagnostics logger.</param>
+    /// <param name="skills">Reads explicitly selected instructions.</param>
+    /// <param name="reviewer">The reviewer when team mode is active.</param>
+    /// <param name="journal">The journal when checkpoints are enabled.</param>
+    public AgentRunner(IModelClient client, ILocalTools tools, IRunObserver observer, IOptions<RunOptions> options,
+        ILogger<AgentRunner> logger, ISkillLoader skills, IReviewAgent? reviewer = null, IRunJournal? journal = null)
+    {
+        ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(tools);
+        ArgumentNullException.ThrowIfNull(observer);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(skills);
+        if (!options.Value.IsValid)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), "Invalid model turn budget.");
+        }
+
+        _skills = skills;
+        _reviewer = reviewer;
+        _journal = journal;
+        _client = client;
+        _tools = tools;
+        _observer = observer;
+        _useWorkflow = options.Value.UseWorkflow;
+        _skillDirectory = options.Value.SkillDirectory;
+        _maxTurns = options.Value.MaxTurns;
+        _maxTokens = options.Value.MaxTokens;
+        _maxExternalTools = options.Value.MaxExternalTools;
+        _policies = options.Value.AgentPolicies;
+        _logger = logger;
     }
 
     /// <summary>Runs a task and returns the final answer and its observed evidence.</summary>
@@ -203,7 +221,7 @@ public sealed class AgentRunner : IAgentRunner
         var session = await agent.CreateSessionAsync(token);
         if (_skillDirectory is not null && !run.HasSkill)
         {
-            run.ActivateSkill(await SelectedSkill.LoadAsync(_skillDirectory, agent, session, token));
+            run.ActivateSkill(await _skills.LoadAsync(_skillDirectory, agent, session, token));
         }
         var response = await agent.RunAsync(run.Question, session, cancellationToken: token);
         while (response.Messages.SelectMany(message => message.Contents)
@@ -276,6 +294,7 @@ public sealed class AgentRunner : IAgentRunner
     private readonly IRunObserver _observer;
     private readonly IReviewAgent? _reviewer;
     private readonly bool _useWorkflow;
+    private readonly ISkillLoader _skills;
     private readonly string? _skillDirectory;
     private readonly int _maxTurns;
     private readonly long? _maxTokens;
