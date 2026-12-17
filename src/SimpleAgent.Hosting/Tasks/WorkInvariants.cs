@@ -23,6 +23,7 @@ internal static class WorkInvariants
             throw new InvalidDataException("Invalid saved task structure.");
         }
 
+        ValidateUsage(item);
         if (!item.Steps.IsEmpty)
         {
             WorkItem.ValidateSteps(item.Steps);
@@ -35,6 +36,40 @@ internal static class WorkInvariants
             || item.State == WorkState.WaitingForInput && string.IsNullOrWhiteSpace(item.Question))
         {
             throw new InvalidDataException("The saved task state does not match the plan.");
+        }
+    }
+
+    private static void ValidateUsage(WorkItem item)
+    {
+        if (item.Repairs < 0 || item.Replans < 0 || item.Rejections < 0)
+        {
+            throw new InvalidDataException("Negative task recovery count.");
+        }
+        // Older tasks can have charges from before the first recorded request.
+        int prefix = item.Requests - item.Timeline.Length;
+        long remaining = item.Tokens;
+        int tools = item.Tools;
+        for (int index = 0; index < item.Timeline.Length; index++)
+        {
+            var row = item.Timeline[index];
+            if (prefix < 0 || row.Number != prefix + index + 1 || row.Step <= 0
+                || row.Duration < TimeSpan.Zero || row.Tools < 0 || row.ToolErrors < 0 || row.ToolErrors > row.Tools
+                || row.Input < 0 || row.Output < 0 || row.Total > remaining || row.Tools > tools
+                || row.Duration.HasValue && row.Total is (null or < 0) && !item.MissingUsage
+                || !row.Duration.HasValue && (row.Total.HasValue || row.Input.HasValue || row.Output.HasValue))
+            {
+                throw new InvalidDataException("Invalid task request accounting.");
+            }
+            if (row.Total is >= 0)
+            {
+                remaining -= row.Total.Value;
+            }
+            tools -= row.Tools;
+        }
+        // Local calculations can cost tools outside model turns.
+        if (prefix == 0 && remaining != 0)
+        {
+            throw new InvalidDataException("Task token count does not match request usage.");
         }
     }
 

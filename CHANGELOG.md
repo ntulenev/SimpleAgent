@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.45** Reconcile task budgets with persisted request receipts.
+
 **v3.1.44** Reject unknown saved tool permissions and default to denial.
 
 **v3.1.43** Reject invalid task transitions before committing snapshots.
