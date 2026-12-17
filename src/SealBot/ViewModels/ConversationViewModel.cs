@@ -20,6 +20,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         _subscription = new SubscriptionState(_session, settingsFolder, createChat, () => _closing, Refresh,
             () => Transcript.Message("SealBot",
                 "Could not save your preferences. Changes apply to this session only."));
+        _operation = new ConversationOperation(_state, Transcript, _subscription, Reset, LoadServers, FinishOperation);
         Send = new ChatCommand(_ => SubmitAsync(), () => !_subscription.Restoring
             && !ReadOnly && !string.IsNullOrWhiteSpace(Draft));
         Stop = new ChatCommand(_ => Cancel(), () => Busy && !_state.Stopping && !_closing);
@@ -85,18 +86,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         Refresh();
         try
         {
-            if (_running is { } running)
-            {
-                try
-                {
-                    _state.Cancel();
-                }
-                finally
-                {
-                    // A cancellation callback may throw after signalling the active request.
-                    await running.Task;
-                }
-            }
+            await _operation.StopAsync();
         }
         finally
         {
@@ -179,7 +169,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
             return Task.CompletedTask;
         }
 
-        return RunAsync(token => _subscription.ChangeAccountAsync(() => Reset(), token));
+        return _operation.RunAsync(token => _subscription.ChangeAccountAsync(() => Reset(), token));
     }
 
     private void UsePrompt(object? prompt)
@@ -307,7 +297,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
 
         ConnectionsOpen = false;
         _state.PrepareConnection();
-        await RunAsync(async token =>
+        await _operation.RunAsync(async token =>
         {
             await Task.Run(() => _session.ConnectAsync(path, token), token);
             ConnectionsOpen = true;
@@ -330,7 +320,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         Draft = string.Empty;
         _state.ClearFiles();
         UpdateFiles();
-        await RunAsync(async token =>
+        await _operation.RunAsync(async token =>
         {
             if (ApiMode)
             {
@@ -359,49 +349,11 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         _state.Cancel();
     }
 
-    private async Task RunAsync(Func<CancellationToken, Task> action)
+    private void FinishOperation()
     {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _running = completion;
-        var operation = _state.Begin();
-        Transcript.Begin();
-        try
+        if (!_closing)
         {
-            await action(operation);
-            Transcript.Detail("Execution completed", null, "Operation finished.");
-        }
-        catch (OperationCanceledException) when (operation.IsCancellationRequested)
-        {
-            Transcript.Detail("Execution cancelled", null, "Cancellation observed by the active operation.");
-            Transcript.Message("SealBot", "Run stopped.");
-        }
-        catch (Exception ex) when (ex.GetBaseException() is AccountChangedException)
-        {
-            if (Reset())
-            {
-                _subscription.InvalidateAccount();
-            }
-            Transcript.Message("SealBot", ex.GetBaseException().Message, MessageKind.Error);
-        }
-        catch (Exception ex)
-        {
-            var reason = ex.GetBaseException().Message;
-            Transcript.Detail("Execution failed", null, $"{ex.GetType().Name}: {reason}");
-            Transcript.Message("SealBot", reason, MessageKind.Error, connecting: _state.Connecting);
-        }
-        finally
-        {
-            if (_state.Connecting)
-            {
-                LoadServers();
-            }
-            _running = null;
-            _state.Complete();
-            completion.TrySetResult();
-            if (!_closing)
-            {
-                FocusRequested?.Invoke(false);
-            }
+            FocusRequested?.Invoke(false);
         }
     }
 
@@ -571,7 +523,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     private readonly IChatSession _session;
     private readonly IDesktopActions _desktop;
     private readonly SynchronizationContext _context;
-    private TaskCompletionSource? _running;
+    private readonly ConversationOperation _operation;
     private Task? _shutdown;
     private string _draft = string.Empty;
     private bool _connectionsOpen;

@@ -13,7 +13,7 @@ namespace SimpleAgent.Models.Tools;
 /// <summary>Correlates a completed local tool invocation with its output or recoverable failure.</summary>
 public sealed class ToolExecution
 {
-    private ToolExecution(FunctionCall call, string output, string? error = null)
+    internal ToolExecution(FunctionCall call, string output, string? error = null)
     {
         ArgumentNullException.ThrowIfNull(call);
         ArgumentNullException.ThrowIfNull(output);
@@ -22,7 +22,7 @@ public sealed class ToolExecution
         Error = error;
     }
 
-    private ToolExecution(FunctionCall call, DocumentReceipt receipt) : this(call, receipt.Output) =>
+    internal ToolExecution(FunctionCall call, DocumentReceipt receipt) : this(call, receipt.Output) =>
         _document = receipt;
 
     /// <summary>Records the handle and origin of a locally parsed download.</summary>
@@ -36,18 +36,8 @@ public sealed class ToolExecution
     /// <param name="call">The originating open_document call.</param>
     /// <param name="handle">The registered web document identifier.</param>
     /// <param name="document">The opened document.</param>
-    public static ToolExecution FromWebDocument(FunctionCall call, DocumentHandle handle, WebDocument document)
-    {
-        RequireTool(call, ToolNames.OPEN_DOCUMENT);
-        ArgumentNullException.ThrowIfNull(handle);
-        ArgumentNullException.ThrowIfNull(document);
-        if (!handle.IsWebDocument)
-        {
-            throw new ArgumentException("Expected a web document handle.", nameof(handle));
-        }
-
-        return new(call, DocumentReceipt.Download(handle, document));
-    }
+    public static ToolExecution FromWebDocument(FunctionCall call, DocumentHandle handle, WebDocument document) =>
+        DocumentResults.FromWebDocument(call, handle, document);
 
     /// <summary>Records the bounded directory listing returned by the ZIP reader.</summary>
     /// <param name="call">The originating archive list call.</param>
@@ -68,18 +58,8 @@ public sealed class ToolExecution
     /// <param name="file">The attachment decoded from the member.</param>
     /// <param name="inspect">Whether the caller requested the contents of a small text, CSV or JSON file.</param>
     public static ToolExecution FromArchiveMember(FunctionCall call, DocumentHandle handle, Attachment file,
-        bool inspect)
-    {
-        RequireTool(call, ToolNames.ARCHIVE_OPEN);
-        ArgumentNullException.ThrowIfNull(handle);
-        ArgumentNullException.ThrowIfNull(file);
-        if (!handle.IsArchiveMember)
-        {
-            throw new ArgumentException("Expected a ZIP member handle.", nameof(handle));
-        }
-
-        return new(call, DocumentReceipt.Member(handle, file, inspect));
-    }
+        bool inspect) =>
+        DocumentResults.FromArchiveMember(call, handle, file, inspect);
 
     /// <summary>Gets the actual archive path opened by a successful call.</summary>
     public string? OpenedMember => _document?.OpenedMember;
@@ -87,27 +67,14 @@ public sealed class ToolExecution
     /// <summary>Records the page excerpt and its observed source.</summary>
     /// <param name="call">The originating page read.</param>
     /// <param name="page">The section or row returned to the model.</param>
-    public static ToolExecution FromPage(FunctionCall call, WebPageExcerpt page)
-    {
-        ArgumentNullException.ThrowIfNull(call);
-        if (call.Name is not (ToolNames.READ_WEB_PAGE or ToolNames.INTERACT_WEB_PAGE))
-        {
-            throw new ArgumentException("Expected a web page reader call.", nameof(call));
-        }
-
-        ArgumentNullException.ThrowIfNull(page);
-        return new(call, DocumentReceipt.Page(page));
-    }
+    public static ToolExecution FromPage(FunctionCall call, WebPageExcerpt page) =>
+        DocumentResults.FromPage(call, page);
 
     /// <summary>Returns a dated passage and citation to the exact replay used for the lookup.</summary>
     /// <param name="call">The historical page call.</param>
     /// <param name="capture">The verified snapshot.</param>
-    public static ToolExecution FromArchivedPage(FunctionCall call, ArchivedPage capture)
-    {
-        RequireTool(call, ToolNames.READ_ARCHIVED_PAGE);
-        ArgumentNullException.ThrowIfNull(capture);
-        return new(call, DocumentReceipt.Snapshot(capture));
-    }
+    public static ToolExecution FromArchivedPage(FunctionCall call, ArchivedPage capture) =>
+        DocumentResults.FromArchivedPage(call, capture);
 
     /// <summary>Gets the verified historical snapshot used for an archived page read.</summary>
     public ArchivedPage? Capture => _document?.Capture;
@@ -183,18 +150,8 @@ public sealed class ToolExecution
     /// <param name="call">The table function that ran.</param>
     /// <param name="output">The full result returned to the model.</param>
     /// <param name="summary">The observed sheet, range or row counts.</param>
-    public static ToolExecution FromTable(FunctionCall call, string output, string summary)
-    {
-        ArgumentNullException.ThrowIfNull(call);
-        ArgumentException.ThrowIfNullOrWhiteSpace(summary);
-        if (call.Name is not (ToolNames.TABLE_LIST or ToolNames.TABLE_READ or
-            ToolNames.TABLE_QUERY or ToolNames.TABLE_JOIN))
-        {
-            throw new ArgumentException("Table results must belong to a table tool.", nameof(call));
-        }
-
-        return new(call, output) { TableSummary = summary };
-    }
+    public static ToolExecution FromTable(FunctionCall call, string output, string summary) =>
+        TableResults.FromTable(call, output, summary);
 
     /// <summary>Attaches the observed worksheet values before serialization changes their spelling.</summary>
     /// <param name="cells">Individual cells in the exact range returned by the reader.</param>
@@ -233,27 +190,18 @@ public sealed class ToolExecution
     /// <param name="summary">The source identifiers and ranges in baseline order.</param>
     /// <param name="comparison">The observed matches and ranked changes.</param>
     public static ToolExecution FromComparison(FunctionCall call, string output, string summary,
-        TableComparison comparison)
-    {
-        RequireTool(call, ToolNames.TABLE_COMPARE);
-        ArgumentException.ThrowIfNullOrWhiteSpace(summary);
-        ArgumentNullException.ThrowIfNull(comparison);
-        return new(call, output) { TableSummary = summary, Comparison = comparison };
-    }
+        TableComparison comparison) =>
+        TableResults.FromComparison(call, output, summary, comparison);
 
     /// <summary>Records the array paths and fields discovered in a JSON document.</summary>
     /// <param name="call">The originating array listing call.</param>
     /// <param name="output">The bounded listing returned to the model.</param>
     /// <param name="index">The source of the listed record arrays.</param>
-    public static ToolExecution FromJsonList(FunctionCall call, string output, JsonRecordIndex index)
-    {
-        RequireTool(call, ToolNames.JSON_LIST);
-        ArgumentNullException.ThrowIfNull(index);
-        return new(call, output) { ListedArrays = index };
-    }
+    public static ToolExecution FromJsonList(FunctionCall call, string output, JsonRecordIndex index) =>
+        TableResults.FromJsonList(call, output, index);
 
     /// <summary>Gets the JSON arrays discovered by a successful listing.</summary>
-    public JsonRecordIndex? ListedArrays { get; private init; }
+    public JsonRecordIndex? ListedArrays { get; internal init; }
 
     /// <summary>Records the executed SQL, its sources and the bounded rows sent back to the model.</summary>
     /// <param name="call">The originating data query.</param>
@@ -261,26 +209,21 @@ public sealed class ToolExecution
     /// <param name="query">The locally executed statement and sources.</param>
     /// <param name="result">The observed rows and column names.</param>
     public static ToolExecution FromQuery(FunctionCall call, string output, WorksheetQuery query,
-        WorksheetQueryResult result)
-    {
-        RequireTool(call, ToolNames.DATA_QUERY);
-        ArgumentNullException.ThrowIfNull(query);
-        ArgumentNullException.ThrowIfNull(result);
-        return new(call, output) { QueryData = new(query, result) };
-    }
+        WorksheetQueryResult result) =>
+        TableResults.FromQuery(call, output, query, result);
 
     /// <summary>Gets the worksheet SQL statement and its sources.</summary>
     public WorksheetQuery? Query => QueryData?.Query;
     /// <summary>Gets the observed SQL result.</summary>
     public WorksheetQueryResult? QueryResult => QueryData?.Result;
 
-    private QueryEvidence? QueryData { get; init; }
+    internal QueryEvidence? QueryData { get; init; }
 
     /// <summary>Gets the ranked changes produced by a successful comparison.</summary>
-    public TableComparison? Comparison { get; private init; }
+    public TableComparison? Comparison { get; internal init; }
 
     /// <summary>Gets the table operation shown in the terminal trace.</summary>
-    public string? TableSummary { get; private init; }
+    public string? TableSummary { get; internal init; }
 
     /// <summary>Records the section and matching passage returned from a Word document.</summary>
     /// <param name="call">The originating DOCX lookup.</param>
@@ -319,43 +262,21 @@ public sealed class ToolExecution
     /// <summary>Records the items or relations actually observed during a Wikidata lookup.</summary>
     /// <param name="call">The originating function call.</param>
     /// <param name="lookup">The bounded Wikidata evidence.</param>
-    public static ToolExecution FromEntity(FunctionCall call, EntityLookupResult lookup)
-    {
-        RequireTool(call, ToolNames.ENTITY_LOOKUP);
-        ArgumentNullException.ThrowIfNull(lookup);
-        return new(call, lookup.Output) { EntityData = new(null, lookup, null) };
-    }
+    public static ToolExecution FromEntity(FunctionCall call, EntityLookupResult lookup) =>
+        EntityResults.FromEntity(call, lookup);
 
     /// <summary>Records the grouped, cited statements returned by a two-hop Wikidata read.</summary>
     /// <param name="call">The originating function call.</param>
     /// <param name="path">The actual traversal, including unread branches.</param>
-    public static ToolExecution FromEntityPath(FunctionCall call, EntityPathResult path)
-    {
-        RequireTool(call, ToolNames.ENTITY_PATH);
-        ArgumentNullException.ThrowIfNull(path);
-        return new(call, path.Output) { EntityData = new(null, null, path) };
-    }
+    public static ToolExecution FromEntityPath(FunctionCall call, EntityPathResult path) =>
+        EntityResults.FromEntityPath(call, path);
 
     /// <summary>Combines the name decision with the original operation, or returns clarification alone.</summary>
     /// <param name="call">The originating Wikidata function call.</param>
     /// <param name="resolution">The name decision based on the observed candidates.</param>
     /// <param name="read">The resulting property or path execution when a candidate was selected.</param>
-    public static ToolExecution FromResolution(FunctionCall call, EntityResolution resolution, ToolExecution? read)
-    {
-        ArgumentNullException.ThrowIfNull(call);
-        ArgumentNullException.ThrowIfNull(resolution);
-        if (call.Name is not (ToolNames.ENTITY_LOOKUP or ToolNames.ENTITY_PATH) ||
-            (resolution.Selected is null) != (read is null) || (read is not null && read.Call != call))
-        {
-            throw new ArgumentException("Expected a name decision for the originating Wikidata call.");
-        }
-
-        string output = read is null ? resolution.Output : $"{resolution.Output}\n{read.Output}";
-        return new(call, output, read?.Error)
-        {
-            EntityData = new(resolution, read?.Entity, read?.EntityPath)
-        };
-    }
+    public static ToolExecution FromResolution(FunctionCall call, EntityResolution resolution, ToolExecution? read) =>
+        EntityResults.FromResolution(call, resolution, read);
 
     /// <summary>Gets the name resolution returned before any Wikidata statements.</summary>
     public EntityResolution? Resolution => EntityData?.Resolution;
@@ -366,7 +287,7 @@ public sealed class ToolExecution
     /// <summary>Gets the evidence returned by a successful Wikidata lookup.</summary>
     public EntityLookupResult? Entity => EntityData?.Lookup;
 
-    private EntityEvidence? EntityData { get; init; }
+    internal EntityEvidence? EntityData { get; init; }
 
     /// <summary>Records the excerpts returned by the cross-document search.</summary>
     /// <param name="call">The originating evidence_find call.</param>
@@ -384,40 +305,26 @@ public sealed class ToolExecution
     /// <summary>Records the reference units and the quantity produced by a local unit conversion.</summary>
     /// <param name="call">The originating unit_convert call.</param>
     /// <param name="result">The observed conversion.</param>
-    public static ToolExecution FromConversion(FunctionCall call, UnitConversion result)
-    {
-        RequireTool(call, ToolNames.UNIT_CONVERT);
-        ArgumentNullException.ThrowIfNull(result);
-        string output = string.Join("\n", result.Rules.Append(result.Equation));
-        return new(call, output) { Conversion = result };
-    }
+    public static ToolExecution FromConversion(FunctionCall call, UnitConversion result) =>
+        MeasurementResults.FromConversion(call, result);
 
     /// <summary>Gets the observed unit conversion.</summary>
-    public UnitConversion? Conversion { get; private init; }
+    public UnitConversion? Conversion { get; internal init; }
 
     /// <summary>Records the local and UTC evidence from the date tool.</summary>
     /// <param name="call">The originating date_math call.</param>
     /// <param name="result">The resolved conversion or elapsed interval.</param>
-    public static ToolExecution FromTime(FunctionCall call, TimeCalculation result)
-    {
-        RequireTool(call, ToolNames.DATE_MATH);
-        ArgumentNullException.ThrowIfNull(result);
-        string output = string.Join("\n", result.Evidence.Select(row => $"{row.Label}: {row.Value}"));
-        return new(call, output) { Time = result };
-    }
+    public static ToolExecution FromTime(FunctionCall call, TimeCalculation result) =>
+        MeasurementResults.FromTime(call, result);
 
     /// <summary>Gets the observed date calculation.</summary>
-    public TimeCalculation? Time { get; private init; }
+    public TimeCalculation? Time { get; internal init; }
 
     /// <summary>Records a calculator result in both provider and display form.</summary>
     /// <param name="call">The originating function call.</param>
     /// <param name="value">The calculation that actually ran.</param>
-    public static ToolExecution FromCalculation(FunctionCall call, Calculation value)
-    {
-        RequireTool(call, ToolNames.CALCULATOR);
-        ArgumentNullException.ThrowIfNull(value);
-        return new(call, value.Value.ToString(CultureInfo.InvariantCulture)) { Calculation = value };
-    }
+    public static ToolExecution FromCalculation(FunctionCall call, Calculation value) =>
+        MeasurementResults.FromCalculation(call, value);
 
     /// <summary>Records a tool failure the model may correct on a subsequent turn.</summary>
     /// <param name="call">The originating function call.</param>
@@ -456,7 +363,7 @@ public sealed class ToolExecution
         return new(call, output);
     }
 
-    private static void RequireTool(FunctionCall call, string name)
+    internal static void RequireTool(FunctionCall call, string name)
     {
         ArgumentNullException.ThrowIfNull(call);
         if (call.Name != name)
@@ -515,7 +422,7 @@ public sealed class ToolExecution
     /// <summary>Gets the full text returned to the model.</summary>
     public string Output { get; }
     /// <summary>Gets the executed equation, when successful.</summary>
-    public Calculation? Calculation { get; private init; }
+    public Calculation? Calculation { get; internal init; }
     /// <summary>Gets the reason for a failed attempt.</summary>
     public string? Error { get; }
 
