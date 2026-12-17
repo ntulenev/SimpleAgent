@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.14.15** Base Codex token accounting on the actual thread selected after fallback.
+
 **v4.14.14** Verify the resumed Codex thread before sending user content.
 
 **v4.14.13** Reject repeated Codex protocol fields before queuing events or charging usage.
