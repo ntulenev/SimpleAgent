@@ -158,6 +158,8 @@ converted to a charge based only on the total.
 Validation routes use a typed finding and an optional fact identifier. Saved drafts retain their original
 reason text and repair metadata across upgrades. The host never parses a stored message to choose a route.
 
+A checked table or PDF quote must match a complete observed cell or page line, even with only one source.
+
 The task saves these limits at creation. Resume, retry, replan and scheduled runs use the lower
 saved and current limits for requests, tokens, tools, active time and parallelism. Prior usage counts
 against the tightened limits. The per-step `SimpleAgent__MaxTurns` ceiling follows the same rule.

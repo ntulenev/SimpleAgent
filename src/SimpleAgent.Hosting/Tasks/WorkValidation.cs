@@ -23,6 +23,12 @@ internal static class WorkValidation
         var evidence = draft.Evidence;
         if (!evidence.Structured)
         {
+            if (DocumentRecords.RequiresCurrentSignedPage(item.Goal)
+                && evidence.Sources.Any(source => source.Tool == ToolNames.PDF_READ_PAGE)
+                && !evidence.Sources.Any(source => source.CurrentSignedPage))
+            {
+                return new("Read the unique current signed page with pdf_read_page");
+            }
             return WorkReadRepair.Check(item, evidence) ?? new("Missing structured findings");
         }
         if (!evidence.Conflicts.IsEmpty && !RequestedConflict(item, draft))
@@ -45,6 +51,7 @@ internal static class WorkValidation
         foreach (var claim in evidence.Claims)
         {
             if (claim.SourceKey is null || !sources.TryGetValue(claim.SourceKey, out var source)
+                || !source.SupportsQuote(claim.Quote)
                 || !draft.Answer.Contains(claim.Claim, StringComparison.Ordinal))
             {
                 return new("Unmatched claim or quote");
