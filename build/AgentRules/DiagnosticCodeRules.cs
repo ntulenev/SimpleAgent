@@ -9,19 +9,54 @@ internal static class DiagnosticCodeRules
 {
     internal static void Check(OperationAnalysisContext context)
     {
-        var argument = (IArgumentOperation)context.Operation;
-        if (argument.Parameter is not { Type.SpecialType: SpecialType.System_String } parameter
-            || !string.Equals(parameter.Name, "code", StringComparison.OrdinalIgnoreCase)
-            || parameter.ContainingType is not { } owner || !IsDiagnostic(owner.Name))
+        var (member, value) = context.Operation switch
+        {
+            IArgumentOperation argument => ((ISymbol?)argument.Parameter, argument.Value),
+            ISimpleAssignmentOperation { Target: IMemberReferenceOperation target } assignment =>
+                (target.Member, assignment.Value),
+            _ => (null, null)
+        };
+        if (member?.ContainingType is not { } owner || !IsDiagnostic(owner.Name)
+            || !string.Equals(member.Name, "code", StringComparison.OrdinalIgnoreCase)
+            || value?.Type?.SpecialType != SpecialType.System_String)
         {
             return;
         }
-        foreach (var literal in argument.Value.DescendantsAndSelf().OfType<ILiteralOperation>())
+        CheckValue(context, value, new HashSet<IOperation>());
+    }
+
+    private static void CheckValue(OperationAnalysisContext context, IOperation value, HashSet<IOperation> seen)
+    {
+        if (!seen.Add(value))
         {
-            if (literal.ConstantValue.Value is string value && !literal.IsImplicit)
+            return;
+        }
+        foreach (var source in ReachingValues.Of(context, value))
+        {
+            switch (source)
             {
-                context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.DiagnosticCode,
-                    literal.Syntax.GetLocation(), value));
+                case ILiteralOperation { IsImplicit: false, ConstantValue.Value: string code }:
+                    context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.DiagnosticCode,
+                        source.Syntax.GetLocation(), code));
+                    break;
+                case IConditionalOperation { WhenFalse: { } other } choice:
+                    CheckValue(context, choice.WhenTrue, seen);
+                    CheckValue(context, other, seen);
+                    break;
+                case ICoalesceOperation fallback:
+                    CheckValue(context, fallback.Value, seen);
+                    CheckValue(context, fallback.WhenNull, seen);
+                    break;
+                case ISwitchExpressionOperation selection:
+                    foreach (var arm in selection.Arms)
+                    {
+                        CheckValue(context, arm.Value, seen);
+                    }
+                    break;
+                case IBinaryOperation { OperatorKind: BinaryOperatorKind.Add } sum:
+                    CheckValue(context, sum.LeftOperand, seen);
+                    CheckValue(context, sum.RightOperand, seen);
+                    break;
             }
         }
     }

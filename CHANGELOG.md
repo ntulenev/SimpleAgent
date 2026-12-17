@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.8.8** Check diagnostic code assignments and local values with SAG019.
+
 **v4.8.7** Detect file-backed text streams in models with SAG018.
 
 **v4.8.6** Recognize runtime DI registrations and descriptors in SAG017.
