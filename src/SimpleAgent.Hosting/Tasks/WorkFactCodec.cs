@@ -80,7 +80,7 @@ internal static class WorkFactCodec
                     return [];
                 }
                 var matches = evidence.Sources.Where(source => source.Covers(document)
-                    && source.Excerpt.Contains(quote, StringComparison.Ordinal)).ToArray();
+                    && source.SupportsQuote(quote)).ToArray();
                 if (matches.Length > 1)
                 {
                     // Resolve only exact primary-source records from this bound revision. Keep the audit trail.

@@ -18,6 +18,37 @@ namespace SimpleAgent.Tests;
 [Trait("Category", "Integration")]
 public sealed class WorkTests : WorkTestBase
 {
+    [Fact]
+    public void StoredFactsAndCalculationInputsMustMatchTheOriginalObservation()
+    {
+        var source = new WorkSource("S1.1", "calculator", "result", "12", "6+6");
+        var fact = new WorkFact("F1.1", source.Id, "12");
+        var entry = new WorkEvidence { Step = 1, Sources = [source], Facts = [fact] };
+        var task = new WorkItem
+        {
+            Name = "calc",
+            Goal = "Add",
+            Model = "m",
+            Provider = "local",
+            Limits = new(),
+            State = WorkState.Paused,
+            Results = ["12"],
+            Steps = ["compute", "report"],
+            Evidence = [entry]
+        };
+        WorkItem Read(WorkEvidence evidence) => WorkSnapshotCodec.Decode(
+            JsonSerializer.Serialize(task with { Evidence = [evidence] }), task.Name);
+        Assert.Equal("12", Read(entry).Evidence[0].Facts[0].Quote);
+        foreach (string value in new[] { "2", "999", "" })
+        {
+            Assert.Throws<InvalidDataException>(() => Read(entry with { Facts = [fact with { Quote = value }] }));
+        }
+        Assert.Throws<InvalidDataException>(() => Read(entry with { Operand = new WorkOperand("key", "F7.6") }));
+        var formula = new WorkFormula(SimpleAgent.Models.Tools.ArithmeticOperation.Add, fact.Key, fact.Key);
+        Assert.Throws<InvalidDataException>(() => Read(entry with { ExecutedFormula = formula }));
+        Assert.Throws<InvalidDataException>(() => Read(entry with { Claims = [new WorkClaim("x", "42", source.Id)] }));
+    }
+
     [Theory]
     [InlineData("State")]
     [InlineData("ReviewPlan")]

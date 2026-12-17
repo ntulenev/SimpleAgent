@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.7.3** Verify restored quotations and calculation references against observations.
+
 **v4.7.2** Require explicit task state and execution controls on restore.
 
 **v4.7.1** Require persisted budget fields in versioned task snapshots.

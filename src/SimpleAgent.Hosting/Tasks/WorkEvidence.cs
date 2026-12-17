@@ -62,8 +62,7 @@ public sealed record WorkEvidence
             var matches = sources.Where(source => source.Tool == assertion.Source)
                 .Concat(previous.Where(source => source.Id == assertion.Source))
                 .Where(source => source.Tool != ToolNames.WEB
-                    && (source.Tool == ToolNames.CALCULATOR ? source.Excerpt == assertion.Quote
-                        : source.Excerpt.Contains(assertion.Quote, StringComparison.Ordinal)))
+                    && source.SupportsQuote(assertion.Quote))
                 .Take(MAX_MATCHES).ToArray();
             SourceId? id = matches.Length == 1 ? matches[0].Key : null;
             if (matches.Length == 0 && item.Validate && step == item.Steps.Length)
