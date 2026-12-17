@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.34** Isolate malformed schedule entries during selection and list their names in the dashboard and CLI.
+
 **v3.1.33** Leave scheduled MCP tasks pending until a worker has the matching task connector configuration.
 
 **v3.1.32** Extend compiler checks and probes for startup validators, async local functions, argument guards, registered contracts, nested mutable collections, serialized field names and interface naming.

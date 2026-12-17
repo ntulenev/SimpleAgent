@@ -9,7 +9,7 @@ internal interface IWorkScheduler
     void Schedule(WorkSchedule schedule, WorkItem template);
 
     /// <summary>Lists pending triggers in due order.</summary>
-    IReadOnlyList<WorkSchedule> Schedules();
+    ScheduleListing InspectSchedules();
 
     /// <summary>Removes future triggers.</summary>
     /// <param name="name">Scheduled template name.</param>

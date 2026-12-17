@@ -175,7 +175,10 @@ internal sealed class WorkStore : IWorkStore
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<WorkSchedule> Schedules() => _scheduler.Schedules();
+    public IReadOnlyList<WorkSchedule> Schedules() => InspectSchedules().Items;
+
+    /// <inheritdoc/>
+    public ScheduleListing InspectSchedules() => _scheduler.InspectSchedules();
 
     /// <inheritdoc/>
     public void Unschedule(string name) => _scheduler.Unschedule(name);

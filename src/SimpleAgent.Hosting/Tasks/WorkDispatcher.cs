@@ -19,19 +19,42 @@ internal sealed class WorkDispatcher : IWorkDispatcher
 
     /// <inheritdoc/>
     public bool HasDue(DateTimeOffset now, ScheduleTarget target) => _database.Execute(command =>
+        Select(command, now, target, null) is not null);
+
+    // Probe before resolving the Codex account. Claims also require the exact owner and available quota.
+    private (WorkSchedule Trigger, WorkItem Template)? Select(SqliteCommand command, DateTimeOffset now,
+        ScheduleTarget? target, long? available)
     {
-        command.CommandText = $"""
-            SELECT 1 FROM schedules WHERE due <= $now AND json_extract(body,'$.Provider') = $provider
-            AND json_extract(body,'$.Model') = $model AND json_extract(body,'$.AccountId') IS NOT NULL
-            AND json_type(body,'$.Policy') = 'object'
-            AND {COMPATIBLE} LIMIT 1
+        command.CommandText = """
+            SELECT name,due,frequency,priority,body FROM schedules WHERE due <= $now
+            ORDER BY priority DESC,due,name
             """;
         command.Parameters.AddWithValue("$now", now.UtcTicks);
-        BindCapabilities(command, target);
-        command.Parameters.AddWithValue("$provider", target.Owner.Provider);
-        command.Parameters.AddWithValue("$model", target.Owner.Model);
-        return command.ExecuteScalar() is not null;
-    });
+        using var rows = command.ExecuteReader();
+        while (rows.Read())
+        {
+            if (WorkSnapshotCodec.ReadSchedule(rows) is not { } entry)
+            {
+                continue;
+            }
+            var item = entry.Template;
+            if (item.Policy is null || item.Provider == ProviderIdentity.CODEX && item.AccountId is null
+                || item.ConnectorId is not null && item.ConnectorId != target?.ConnectorId
+                || target is not null && (item.Provider != target.Owner.Provider || item.Model != target.Owner.Model
+                    || target.Workflow && item.Route is not null || !target.Files && !item.Files.IsEmpty))
+            {
+                continue;
+            }
+            if (available is { } quota
+                ? item.AccountId == target?.Owner.AccountId
+                    && Math.Min(item.Limits.MaxRequests, _limits.MaxRequests) <= quota
+                : item.AccountId is not null)
+            {
+                return entry;
+            }
+        }
+        return null;
+    }
 
     /// <inheritdoc/>
     public WorkItem? Take(DateTimeOffset now, ScheduleTarget? target) => _database.Execute<WorkItem?>(command =>
@@ -50,36 +73,11 @@ internal sealed class WorkDispatcher : IWorkDispatcher
         command.Parameters.AddWithValue("$month", month.Ticks);
         long available = (long)command.ExecuteScalar()!;
         command.Parameters.Clear();
-        command.CommandText = $"""
-            SELECT * FROM schedules WHERE due <= $now
-            AND MIN(json_extract(body,'$.Limits.MaxRequests'), $cap) <= $available
-            AND ($provider IS NULL OR (json_extract(body,'$.Provider') = $provider
-                AND json_extract(body,'$.Model') = $model))
-            AND json_type(body,'$.Policy') = 'object'
-            AND {COMPATIBLE}
-            AND json_extract(body,'$.AccountId') IS $owner
-            AND (json_extract(body,'$.Provider') <> $codex OR $owner IS NOT NULL)
-            ORDER BY priority DESC,due,name LIMIT 1
-            """;
-        command.Parameters.AddWithValue("$now", now.UtcTicks);
-        command.Parameters.AddWithValue("$cap", _limits.MaxRequests);
-        command.Parameters.AddWithValue("$available", available);
-        BindCapabilities(command, target);
-        command.Parameters.AddWithValue("$provider", (object?)target?.Owner.Provider ?? DBNull.Value);
-        command.Parameters.AddWithValue("$model", (object?)target?.Owner.Model ?? DBNull.Value);
-        command.Parameters.AddWithValue("$owner", (object?)target?.Owner.AccountId ?? DBNull.Value);
-        command.Parameters.AddWithValue("$codex", ProviderIdentity.CODEX);
-        WorkSchedule trigger;
-        WorkItem template;
-        using (var row = command.ExecuteReader())
+        if (Select(command, now, target, available) is not { } entry)
         {
-            if (!row.Read())
-            {
-                return null;
-            }
-            trigger = WorkSnapshotCodec.Trigger(row);
-            template = WorkSnapshotCodec.Decode(row.GetString(row.GetOrdinal("body")), trigger.Name);
+            return null;
         }
+        var (trigger, template) = entry;
         var item = template with
         {
             Name = $"run-{Guid.NewGuid():N}",
@@ -129,19 +127,6 @@ internal sealed class WorkDispatcher : IWorkDispatcher
         command.Parameters.AddWithValue("$name", result.Name);
         return command.ExecuteNonQuery();
     });
-
-    private static void BindCapabilities(SqliteCommand command, ScheduleTarget? target)
-    {
-        command.Parameters.AddWithValue("$workflow", target?.Workflow ?? false);
-        command.Parameters.AddWithValue("$files", target?.Files ?? true);
-        command.Parameters.AddWithValue("$connector", (object?)target?.ConnectorId ?? DBNull.Value);
-    }
-
-    private const string COMPATIBLE = """
-        ($workflow = 0 OR json_extract(body,'$.Route') IS NULL)
-        AND ($files OR COALESCE(json_array_length(body,'$.Files'), 0) = 0)
-        AND (json_extract(body,'$.ConnectorId') IS NULL OR json_extract(body,'$.ConnectorId') = $connector)
-        """;
 
     private readonly IWorkDatabase _database;
     private readonly WorkOptions _limits;

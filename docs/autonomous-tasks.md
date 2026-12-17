@@ -743,6 +743,10 @@ until a compatible worker claims the plan. Other eligible plans can run in the m
 If a saved task cannot be decoded, task lists show the other tasks and report the unreadable name.
 The original row stays in SQLite. Opening or running it fails until the saved data is repaired.
 
+Workers skip damaged schedule rows and continue in priority order. The dashboard and
+`task schedules` report unreadable names. The CLI keeps the readable JSON array on stdout and
+writes warnings to stderr. Replace the schedule from a reviewed plan or use `task unschedule NAME`.
+
 Before dispatch, SQLite reserves the entire per-run request limit against the worker's UTC day and
 month of dispatch. Unused requests return at settlement. A crash retains the reservation. The
 settings are `SimpleAgent__Tasks__DailyRequests` (100) and `SimpleAgent__Tasks__MonthlyRequests`

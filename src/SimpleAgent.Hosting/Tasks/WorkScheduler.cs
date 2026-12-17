@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 
 namespace SimpleAgent.Hosting;
@@ -35,16 +36,24 @@ internal sealed class WorkScheduler : IWorkScheduler
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<WorkSchedule> Schedules() => _database.Execute(command =>
+    public ScheduleListing InspectSchedules() => _database.Execute(command =>
     {
-        command.CommandText = "SELECT name,due,frequency,priority FROM schedules ORDER BY due,name";
+        command.CommandText = "SELECT name,due,frequency,priority,body FROM schedules ORDER BY due,name";
         using var reader = command.ExecuteReader();
-        var rows = new List<WorkSchedule>();
+        var rows = ImmutableArray.CreateBuilder<WorkSchedule>();
+        var unreadable = ImmutableArray.CreateBuilder<string>();
         while (reader.Read())
         {
-            rows.Add(WorkSnapshotCodec.Trigger(reader));
+            if (WorkSnapshotCodec.ReadSchedule(reader) is { } entry)
+            {
+                rows.Add(entry.Trigger);
+            }
+            else
+            {
+                unreadable.Add(reader.GetString(reader.GetOrdinal("name")));
+            }
         }
-        return rows;
+        return new ScheduleListing(rows.ToImmutable(), unreadable.ToImmutable());
     });
 
     /// <inheritdoc/>
