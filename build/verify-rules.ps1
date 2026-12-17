@@ -2028,6 +2028,59 @@ internal sealed class ConversationState
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # Audit410 21 - Initialize codes from named values
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Stores an issue code.</summary>
+internal sealed class PlanIssue
+{
+    internal string Code { get; set; } = "bad_data";
+}
+'@
+    Invoke-Probe $false @('SAG019')
+    Invoke-Probe $true @()
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Stores an issue code.</summary>
+internal sealed class PlanIssue
+{
+    internal string Code { get; set; } = BAD_DATA;
+    private const string BAD_DATA = "bad_data";
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
+    # Audit410 21b - Trace conditional code aliases
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Stores an issue code.</summary>
+internal sealed class PlanIssue
+{
+    internal string Code { get; set; } = string.Empty;
+
+    internal void Update(bool state)
+    {
+        var value = state ? "bad_data" : "other";
+        Code = value;
+    }
+}
+'@
+    Invoke-Probe $false @('SAG019')
+    Invoke-Probe $true @()
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Stores an issue code.</summary>
+internal sealed class PlanIssue
+{
+    internal string Code { get; set; } = string.Empty;
+
+    internal void Update(bool state, string first, string second)
+    {
+        var value = state ? first : second;
+        Code = value;
+    }
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>
