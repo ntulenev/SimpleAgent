@@ -72,7 +72,7 @@ internal static class ParameterFlow
                     };
                     if (target is not null)
                     {
-                        if (RefersTo(assignment.Value, parameter, aliases))
+                        if (ReturnsParameter(assignment.Value, parameter, aliases))
                         {
                             aliases.Add(target);
                         }
@@ -134,6 +134,9 @@ internal static class ParameterFlow
             }
             var receiver = operation switch
             {
+                IIsPatternOperation { Pattern: IListPatternOperation } list => list.Value,
+                IIsPatternOperation { Pattern: INegatedPatternOperation { Pattern: IListPatternOperation } } notList
+                    => notList.Value,
                 IMemberReferenceOperation member => member.Instance,
                 IArrayElementReferenceOperation element => element.ArrayReference,
                 IInvocationOperation call when call.TargetMethod.IsExtensionMethod =>
@@ -165,9 +168,11 @@ internal static class ParameterFlow
     private static bool StartsFileWork(IOperation operation) => operation switch
     {
         IInvocationOperation directory when directory.TargetMethod.ContainingType?.ToDisplayString()
-            == "System.IO.Directory" => directory.TargetMethod.Name is "CreateDirectory" or "CreateTempSubdirectory",
+            == "System.IO.Directory" => directory.TargetMethod.Name is "CreateDirectory" or "CreateTempSubdirectory"
+                or "Move" or "Delete",
         IInvocationOperation call when call.TargetMethod.ContainingType?.ToDisplayString() == "System.IO.File" =>
-            call.TargetMethod.Name.StartsWith("Open", StringComparison.Ordinal)
+            call.TargetMethod.Name is "Move" or "Copy" or "Delete" or "Replace"
+                || call.TargetMethod.Name.StartsWith("Open", StringComparison.Ordinal)
                 || call.TargetMethod.Name.StartsWith("Read", StringComparison.Ordinal)
                 || call.TargetMethod.Name.StartsWith("Create", StringComparison.Ordinal)
                 || call.TargetMethod.Name.StartsWith("Write", StringComparison.Ordinal)
