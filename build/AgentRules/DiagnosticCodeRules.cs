@@ -39,6 +39,8 @@ internal static class DiagnosticCodeRules
         {
             switch (source)
             {
+                case IInvocationOperation call when call.TargetMethod.ContainingType.SpecialType
+                    == SpecialType.System_String && call.TargetMethod.Name is "Concat" or "Format":
                 case IInterpolatedStringOperation:
                     context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.DiagnosticCode,
                         source.Syntax.GetLocation(), source.Syntax.ToString()));

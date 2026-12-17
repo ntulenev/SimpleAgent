@@ -2613,6 +2613,33 @@ internal sealed class Probe
     Invoke-Probe $false @('SAG021') @{ SAG021 = 2 }
     Invoke-Probe $true @('SAG021') @{ SAG021 = 2 }
 
+    # Audit coverage 25
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+
+namespace RuleSamples;
+
+/// <summary>Exercises the rule with matching and nonmatching cases.</summary>
+internal sealed class ProbeIssue
+{
+    internal string Code { get; set; } = string.Empty;
+
+    internal void Update(string part)
+    {
+        Code = string.Concat("bad_", part);
+        var text = string.Format("bad_{0}", part);
+        Code = text;
+        Code = VALID_CODE;
+    }
+
+    internal string Message(string part) => string.Concat("message ", part);
+
+    private const string VALID_CODE = "valid";
+}
+'@
+    Invoke-Probe $false @('SAG019') @{ SAG019 = 2 }
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>
