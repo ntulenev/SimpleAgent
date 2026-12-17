@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.36** SAG012 follows required arguments across branches so discards and late checks cannot hide unguarded member reads.
+
 **v3.1.35** Reject invalid saved plans, counters and inconsistent completion states before recovery or execution.
 
 **v3.1.34** Isolate malformed schedule entries during selection and list their names in the dashboard and CLI.

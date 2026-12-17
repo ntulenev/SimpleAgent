@@ -76,7 +76,7 @@ internal static class ContractRules
             if (!tests && arg.ContainingSymbol.DeclaredAccessibility == Accessibility.Public && arg.Type.IsReferenceType
                 && arg.RefKind == RefKind.None && !arg.IsOptional
                 && arg.NullableAnnotation == NullableAnnotation.NotAnnotated
-                && !DependencyRules.IsLogger(arg.Type) && DereferencedFirst(context, method, arg))
+                && !DependencyRules.IsLogger(arg.Type) && ParameterFlow.UnsafeAccess(context, method, arg))
             {
                 context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.RequiredService, node.GetLocation(),
                     arg.Name));
@@ -112,20 +112,6 @@ internal static class ContractRules
             context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.RequiredService, node.GetLocation(),
                 arg.Name));
         }
-    }
-
-    private static bool DereferencedFirst(SyntaxNodeAnalysisContext context, MethodDeclarationSyntax method,
-        IParameterSymbol arg)
-    {
-        SyntaxNode? body = (SyntaxNode?)method.Body ?? method.ExpressionBody;
-        var first = body?.DescendantNodes(n => n is not (LocalFunctionStatementSyntax
-                or AnonymousFunctionExpressionSyntax))
-            .OfType<IdentifierNameSyntax>().FirstOrDefault(n => n.Identifier.ValueText == arg.Name
-                && SymbolEqualityComparer.Default.Equals(arg,
-                    context.SemanticModel.GetSymbolInfo(n, context.CancellationToken).Symbol));
-        return first?.Parent is MemberAccessExpressionSyntax access && access.Expression == first
-            && !access.Ancestors().Any(n => n is InvocationExpressionSyntax
-            { Expression: IdentifierNameSyntax { Identifier.ValueText: "nameof" } });
     }
 
     private static bool GuardedInitializer(TypeDeclarationSyntax owner, IParameterSymbol arg, SemanticModel model)

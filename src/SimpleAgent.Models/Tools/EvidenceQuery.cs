@@ -14,6 +14,7 @@ public sealed class EvidenceQuery
     /// <param name="text">An original tool result or a candidate section of it.</param>
     public (int Score, int Start) Locate(string text)
     {
+        ArgumentNullException.ThrowIfNull(text);
         var recent = new Queue<(int Index, string Term)>();
         var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         (int Score, int Start) best = default;

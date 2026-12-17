@@ -146,6 +146,7 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
     /// <inheritdoc/>
     public ToolExecution? Result(FunctionCall call)
     {
+        ArgumentNullException.ThrowIfNull(call);
         EnsureSettled();
         Verify(call);
         if (!_current.Results.TryGetValue(call.Id.Value, out var saved))
@@ -166,6 +167,7 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
     /// <inheritdoc/>
     public void BeginEffect(FunctionCall call)
     {
+        ArgumentNullException.ThrowIfNull(call);
         EnsureSettled();
         Verify(call);
         if (_current.Results.ContainsKey(call.Id.Value))

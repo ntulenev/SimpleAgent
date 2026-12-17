@@ -83,6 +83,8 @@ public static class RequestedResult
     /// <param name="records">Two unambiguous records from successful reads in requested order.</param>
     public static string CorrectComparison(string question, string answer, IReadOnlyList<string> records)
     {
+        ArgumentNullException.ThrowIfNull(answer);
+        ArgumentNullException.ThrowIfNull(question);
         if (records is not [var a, var b] || CodedRecord.Parse(a) is not { } left
             || CodedRecord.Parse(b) is not { } right || !_threeLines.IsMatch(question)
             || !left.Category.Equals(right.Category, StringComparison.OrdinalIgnoreCase)
