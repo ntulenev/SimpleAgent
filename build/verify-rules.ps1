@@ -1494,6 +1494,48 @@ internal sealed record PlanIssue(string Code)
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # Regression 17 - Check guards before direct returns and resource acquisition
+    Set-Content -LiteralPath $source -Value @'
+namespace Probe;
+
+/// <summary>Returns a caller-supplied label.</summary>
+internal static class Labels
+{
+    /// <summary>Returns the input.</summary>
+    /// <param name="label">Required name.</param>
+    public static string Read(string label) => label;
+
+    /// <summary>Opens the backing file.</summary>
+    /// <param name="path">Required path.</param>
+    public static Stream Open(string path) => File.OpenRead(path);
+}
+'@
+    Invoke-Probe $false @('SAG012') -Counts @{ SAG012 = 2 }
+    Invoke-Probe $true @()
+    Set-Content -LiteralPath $source -Value @'
+namespace Probe;
+
+/// <summary>Returns a caller-supplied label.</summary>
+internal static class Labels
+{
+    /// <summary>Returns the input.</summary>
+    /// <param name="label">Required name.</param>
+    public static string Read(string label) {
+        ArgumentNullException.ThrowIfNull(label);
+        return label;
+    }
+
+    /// <summary>Opens the backing file.</summary>
+    /// <param name="path">Required path.</param>
+    public static Stream Open(string path) {
+        ArgumentNullException.ThrowIfNull(path);
+        return File.OpenRead(path);
+    }
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>
