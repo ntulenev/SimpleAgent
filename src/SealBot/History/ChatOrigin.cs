@@ -17,7 +17,9 @@ internal sealed record ChatOrigin(ChatHeader Source, int Count)
         command.Parameters.AddWithValue("$source", Source.Id);
         command.Parameters.AddWithValue("$owner", owner);
         command.Parameters.AddWithValue("$revision", Source.Revision);
-        command.Parameters.AddWithValue("$count", Count);
+        // Editing the first question copies no turns but must still verify the source revision.
+        int required = Math.Max(1, Count);
+        command.Parameters.AddWithValue("$count", required);
         using var reader = command.ExecuteReader();
         var ids = new List<long>();
         while (reader.Read())
@@ -25,11 +27,11 @@ internal sealed record ChatOrigin(ChatHeader Source, int Count)
             ids.Add(reader.GetInt64(0));
         }
         reader.Close();
-        if (Count < 1 || ids.Count != Count)
+        if (Count < 0 || ids.Count != required)
         {
             throw new InvalidOperationException("Reopen the original conversation before branching.");
         }
-        foreach (long id in ids)
+        foreach (long id in ids.Take(Count))
         {
             command.Parameters.Clear();
             command.Parameters.AddWithValue("$id", id);

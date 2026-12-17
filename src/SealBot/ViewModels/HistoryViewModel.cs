@@ -85,7 +85,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         Notify();
     }
 
-    internal Task BranchAsync(int count) => RunAsync(async () =>
+    internal Task BranchAsync(int count, bool replace) => RunAsync(async () =>
     {
         if (!Saving || Temporary || (Active ?? _origin?.Source) is not { } source || count < 1 || count > Count)
         {
@@ -93,13 +93,22 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         }
         var owner = Current;
         var prefix = await Task.Run(() => _archive!.Read(owner, source, count));
-        if (owner == Current)
+        if (owner != Current)
         {
-            await StartAsync(prefix, false);
-            Active = null;
-            _origin = new ChatOrigin(source, count);
-            Notify();
+            throw new InvalidOperationException("The selected provider changed.");
         }
+        if (replace)
+        {
+            prefix = prefix with
+            {
+                DraftTurn = prefix.Turns[^1],
+                Turns = prefix.Turns.RemoveAt(prefix.Turns.Length - 1)
+            };
+        }
+        await StartAsync(prefix, false);
+        Active = null;
+        _origin = new ChatOrigin(source, prefix.Turns.Length);
+        Notify();
     });
 
     internal async Task SaveAsync(ChatExchange turn, ProviderIdentity owner)

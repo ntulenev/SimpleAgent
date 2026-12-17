@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.19.0** Edit a saved question in a new branch without changing the original conversation.
+
 **v4.18.0** Branch from a saved SealBot answer with the right earlier messages, files and research mode.
 
 **v4.17.0** Keep optional attachment snapshots with local SealBot chats, restore research mode and
