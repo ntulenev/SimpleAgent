@@ -11,7 +11,7 @@ dotnet run --project src/SimpleAgent -- ask --team --no-web --file examples/data
 
 ## Roles and limits
 
-1. [AgentRunner](../src/SimpleAgent.Logic/AgentRunner.cs) reserves one turn, then starts the usual
+1. [AgentRunner](../src/SimpleAgent.Logic/ResearchRunner.cs) reserves one turn, then starts the usual
    Microsoft Agent Framework `HarnessAgent`. Research can use up to three turns in the example above.
    The final research turn must produce the draft. The total limit must be at least two.
 2. [ReviewAgent](../src/SimpleAgent.Logic/Workflows/ReviewAgent.cs) creates a fresh `ChatClientAgent`

@@ -64,7 +64,7 @@ and the JSONL recording. Replay renders the stored events without calling the to
 
 1. A CLI invocation builds one host. Replay exits through the recording reader without registering model services. An evaluation shares its request ceiling across the batch.
 2. SealBot creates its host on first use. A new conversation clears the previous response ID and attachments. A successful MCP reconnection replaces the previous session. Closing the window disposes the connection and host. With [named sessions](running-tasks.md#named-sessions), the CLI and desktop use a shared [checkpoint store](../src/SimpleAgent.Hosting/Sessions/ConversationStore.cs) for the last completed response ID.
-3. [AgentRunner](../src/SimpleAgent.Logic/AgentRunner.cs) creates a HarnessAgent and an AgentSession per task. [RunContext](../src/SimpleAgent.Logic/RunContext.cs) owns the limits, document catalog, history and optional browser session. For [team review](team-review.md), the runner reserves a turn and starts a separate tool-free ChatClientAgent after research. Multiple calls in one response use the same snapshot. The next turn sees newly opened files.
+3. [AgentRunner](../src/SimpleAgent.Logic/ResearchRunner.cs) creates a HarnessAgent and an AgentSession per task. [RunContext](../src/SimpleAgent.Logic/RunContext.cs) owns the limits, document catalog, history and optional browser session. For [team review](team-review.md), the runner reserves a turn and starts a separate tool-free ChatClientAgent after research. Multiple calls in one response use the same snapshot. The next turn sees newly opened files.
 4. [RunHistory](../src/SimpleAgent.Logic/RunHistory.cs) allows one recovery for an empty failed search and one for a premature answer with pending checks. Each requires space for both a retry and a final turn. Unresolved checkpoints prevent completion. Transport failures preserve the HTTP status and do not trigger automatic resubmission.
 5. [RunUsage](../src/SimpleAgent.Models/Runs/RunUsage.cs) totals completed model turns. An unreported count makes the total unknown. The evaluation observer also checks for requests without a completed response.
 
@@ -100,7 +100,7 @@ composes instructions and trusted developer messages for each provider request. 
 available tools and recovery state change inside a single Harness run. The explicit invocation context
 constructor is experimental in 1.28. Direct model tests use the same composition without a session.
 
-The CLI [planner](../src/SimpleAgent.Logic/Planning/PlanRunner.cs) uses a separate HarnessAgent
+The CLI [planner](../src/SimpleAgent.Logic/Planning/PlanningRunner.cs) uses a separate HarnessAgent
 with the built-in todo and mode providers. Its [chat client](../src/SimpleAgent.OpenAI/PlanningChatClient.cs)
 disables stored output. This keeps history under the control of the harness's context window strategy.
 It shares the host's provider, timeout and request budget settings. It never binds research functions.

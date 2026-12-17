@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.0.7** Enforce namespace, partial type, timeout and protocol conventions.
+
 **v4.0.6** Enforce configuration and service contracts across assemblies.
 
 **v4.0.5** Detect live views and shared elements in SAG014.
@@ -15,6 +17,9 @@
 **v4.0.1** Inject semantic indexing and tool dispatch through contracts.
 
 **v4.0.0** Decouple orchestration and desktop skill selection from local storage.
+Standalone .NET callers must reference `SimpleAgent.Skills` and rebuild for the relocated
+`AgentRunner`, `PlanRunner` and `SelectedSkill` entry points. The `ISkillLoader` contract
+now lives in `SimpleAgent.Logic`. Namespaces and CLI syntax are unchanged.
 
 **v3.1.50** Validate download and MCP inputs at public boundaries.
 

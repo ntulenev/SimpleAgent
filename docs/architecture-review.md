@@ -35,7 +35,7 @@ P1 стоит закрыть перед повторным использова�
 ### 1.1. Объявление инструмента и право на его выполнение расходятся · P1
 
 [ToolAvailability.Initial](../src/SimpleAgent.Models/Runs/ToolAvailability.cs#L68) добавляет `write_report`
-только при `exportReport`. [AgentRunner.RunAsync](../src/SimpleAgent.Logic/AgentRunner.cs#L68) строит
+только при `exportReport`. [AgentRunner.RunAsync](https://github.com/ntulenev/SimpleAgent/blob/095dea7e6e230fe7e0aff753aaa7a913923345ee/src/SimpleAgent.Logic/AgentRunner.cs#L68) строит
 `turnTask` для запроса, отдельно обрабатывает последний ход и затем выбирает исполнителя без общей проверки
 доступности функции на этом ходу. [LocalFunctionDispatcher](../src/SimpleAgent.Tools/LocalFunctionDispatcher.cs#L33)
 вызывает любой переданный `IReportWriter`. Проверка результата через `allowance.Admit` происходит уже после вызова.
@@ -91,13 +91,13 @@ SealBot не регистрирует `IReportWriter`. [McpToolSession](../src/S
 [CLI](../src/SimpleAgent/Hosting/Composition.cs#L21) основные сервисы зарегистрированы как singleton.
 В проверенном графе нет прикладного scoped-сервиса, захваченного singleton. Настройки привязываются
 в композиции, для OpenAI и запуска заданы `IOptions<T>` и `ValidateOnStart`.
-[AgentRunner](../src/SimpleAgent.Logic/AgentRunner.cs#L19) принимает обязательный логгер и проверяет его до использования.
+[AgentRunner](https://github.com/ntulenev/SimpleAgent/blob/095dea7e6e230fe7e0aff753aaa7a913923345ee/src/SimpleAgent.Logic/AgentRunner.cs#L19) принимает обязательный логгер и проверяет его до использования.
 
 | Владелец и срок | Что проверено | Когда пересмотреть |
 |---|---|---|
 | [CLI](../src/SimpleAgent/Program.cs#L33), одна команда или серия GAIA | Хост в `using`, после успешного старта вызывается `StopAsync`. MCP-сессия в `await using`. [GAIA](../src/SimpleAgent/Evaluation/GaiaEvaluation.cs#L39) выполняет задания последовательно. | Перед распараллеливанием изолировать наблюдатель и таймеры на задание. Сохранить общий бюджет серии. |
 | Хост модели | [ModelConnection](../src/SimpleAgent.Hosting/Hosting/ModelConnection.cs) владеет клиентом и обработчиком. Общий бесконечный тайм-аут ограничен сроками отдельных вызовов в [ResponsesClient](../src/SimpleAgent.OpenAI/ResponsesClient.cs) и [TranscriptionClient](../src/SimpleAgent.OpenAI/TranscriptionClient.cs#L46). Адаптеры чтения веб-данных создаёт DI. | При добавлении нового потребителя клиента проверить передачу отмены и собственный тайм-аут. |
-| [Один запуск](../src/SimpleAgent.Logic/AgentRunner.cs#L60) | История и лимиты создаются заново. Интерактивная сессия живёт в `await using`. [SQLite](../src/SimpleAgent.Documents/SqliteWorksheetReader.cs#L16) закрывает базу и запрос внутри операции. | Проверить отказ при закрытии одной из нескольких страниц. |
+| [Один запуск](https://github.com/ntulenev/SimpleAgent/blob/095dea7e6e230fe7e0aff753aaa7a913923345ee/src/SimpleAgent.Logic/AgentRunner.cs#L60) | История и лимиты создаются заново. Интерактивная сессия живёт в `await using`. [SQLite](../src/SimpleAgent.Documents/SqliteWorksheetReader.cs#L16) закрывает базу и запрос внутри операции. | Проверить отказ при закрытии одной из нескольких страниц. |
 | [Диалог SealBot](../src/SealBot/Conversations/ChatSession.cs#L55) | Хост создаётся лениво и переиспользуется. [ViewModel](../src/SealBot/ViewModels/ConversationViewModel.cs#L54) отменяет работу и дожидается её перед закрытием. [ChatSession](../src/SealBot/Conversations/ChatSession.cs#L157) освобождает хост в `finally` после MCP. | Таймеры, файлы, предыдущий ответ и расход относятся к одному диалогу. Не разделять экземпляр между окнами. |
 
 ### Ошибки завершения · P2
@@ -168,7 +168,7 @@ SealBot не регистрирует `IReportWriter`. [McpToolSession](../src/S
 | [WidgetParser.Parse](../src/SealBot/Answers/Parsing/WidgetParser.cs#L10) | 47 | 25 | Проверить все теги, границы размеров и отклонение повреждённого JSON. |
 | [AnswerWidget.Parse](../src/SealBot/Answers/AnswerWidget.cs#L9) | 43 | 20 | Тест соответствия каждого принятого типа карточки визуальному представлению и вывода неизвестного блока как кода. |
 | [ResponsesRequestBuilder.Build](../src/SimpleAgent.OpenAI/ResponsesRequestBuilder.cs#L17) | 63 | 17 | Вынести календарные правила, оставить формирование сообщения протокола. |
-| [AgentRunner.RunAsync](../src/SimpleAgent.Logic/AgentRunner.cs#L56) | 82 | 16 | Отделить исполнение одного вызова от цикла ходов после фиксации правил из раздела 1. |
+| [AgentRunner.RunAsync](https://github.com/ntulenev/SimpleAgent/blob/095dea7e6e230fe7e0aff753aaa7a913923345ee/src/SimpleAgent.Logic/AgentRunner.cs#L56) | 82 | 16 | Отделить исполнение одного вызова от цикла ходов после фиксации правил из раздела 1. |
 | [DocumentCatalog.HandlesFor](../src/SimpleAgent.Models/Runs/DocumentCatalog.cs#L190) | 19 | 16 | Проверить общую матрицу «тип документа × допустимая операция» вместе с доступностью инструментов. |
 
 **Классы.** [ToolExecution](../src/SimpleAgent.Models/Tools/ToolExecution.cs) занимает 447 строк,
