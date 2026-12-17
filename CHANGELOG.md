@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.7.0** Bind desktop scheduling and restarts to the reviewed revision.
+
 **v4.6.0** Require named diagnostic codes with SAG019.
 
 **v4.5.0** Keep filesystem network and database access outside models with SAG018.

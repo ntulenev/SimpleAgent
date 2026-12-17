@@ -128,11 +128,20 @@ internal sealed class WorkEngine : IWorkEngine
     public Task<WorkItem> ReplanAsync(string name, Action<WorkItem>? progress, CancellationToken token) =>
         RestartAsync(name, false, true, progress, token);
 
-    private async Task<WorkItem> RestartAsync(string name, bool retry, bool replan, Action<WorkItem>? progress,
+    /// <inheritdoc/>
+    public Task<WorkItem> ResumeReviewedAsync(WorkItem snapshot, bool replan, Action<WorkItem>? progress,
         CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return RestartAsync(snapshot.Name, snapshot.State == WorkState.Failed, replan, progress, token, snapshot);
+    }
+
+    private async Task<WorkItem> RestartAsync(string name, bool retry, bool replan, Action<WorkItem>? progress,
+        CancellationToken token, WorkItem? expected = null)
     {
         using var lease = _lease.Acquire(name);
         var snapshot = _repository.Read(name);
+        snapshot.RequireCurrent(expected);
         var target = Identity;
         if (snapshot.Model != target.Model || snapshot.Provider != target.Provider)
         {
@@ -145,7 +154,10 @@ internal sealed class WorkEngine : IWorkEngine
         }
         var identity = await ResolveOwnerAsync(token);
         var item = _repository.Change(name, saved =>
-            WorkTransitions.Restart(saved, identity, _run, _limits, retry, replan));
+        {
+            saved.RequireCurrent(expected);
+            return WorkTransitions.Restart(saved, identity, _run, _limits, retry, replan);
+        });
         return await ExecuteAsync(item, item.ReviewPlan, progress, token);
     }
 

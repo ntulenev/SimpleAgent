@@ -49,6 +49,12 @@ public interface IWorkStore
     /// <param name="schedule">UTC trigger for the selected template.</param>
     void Schedule(WorkSchedule schedule);
 
+    /// <summary>Schedules only the reviewed revision of the selected plan.</summary>
+    /// <param name="schedule">Requested trigger for the reviewed plan.</param>
+    /// <param name="snapshot">Snapshot presented for confirmation.</param>
+    void Schedule(WorkSchedule schedule, WorkItem snapshot) =>
+        throw new NotSupportedException("The store cannot verify the reviewed plan.");
+
     /// <summary>Returns upcoming schedule entries in due order.</summary>
     IReadOnlyList<WorkSchedule> Schedules();
 

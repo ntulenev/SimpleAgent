@@ -80,7 +80,7 @@ internal sealed class WorkRepository : IWorkRepository
         });
     }
 
-    private static WorkItem Read(SqliteCommand command, string name)
+    internal static WorkItem Read(SqliteCommand command, string name)
     {
         WorkItem.ValidateName(name);
         command.CommandText = "SELECT body FROM jobs WHERE name=$name";

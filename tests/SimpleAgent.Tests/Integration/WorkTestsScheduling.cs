@@ -18,6 +18,31 @@ namespace SimpleAgent.Tests;
 [Trait("Category", "Integration")]
 public sealed class WorkTestsScheduling : WorkTestBase
 {
+    [Fact]
+    public async Task PaidActionsRejectChangesSinceConfirmationAsync()
+    {
+        var handler = new ScriptedHandler(PLAN);
+        using var host = Build(handler);
+        await host.StartAsync();
+        var store = host.Services.GetRequiredService<IWorkStore>();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        var viewed = await engine.StartAsync("paid", "Check", [], false, true, null, default);
+        var trigger = new WorkSchedule(viewed.Name, DateTimeOffset.UtcNow, "once", 1);
+        store.Schedule(trigger, viewed);
+        var updated = store.Edit(viewed, ["Changed"]);
+        Assert.Throws<InvalidOperationException>(() => store.Schedule(trigger with { Priority = 9 }, viewed));
+        Assert.Equal(trigger, Assert.Single(store.Schedules()));
+        foreach (bool replan in new[] { true, false })
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                engine.ResumeReviewedAsync(viewed, replan, null, default));
+        }
+        Assert.Single(handler.Requests);
+        store.Schedule(trigger with { Priority = 2 }, updated);
+        Assert.Equal(2, Assert.Single(store.Schedules()).Priority);
+        await host.StopAsync();
+    }
+
     [Theory]
     [InlineData("body = '{'")]
     [InlineData("body = json_set(body, '$.Name', 'other')")]

@@ -89,10 +89,7 @@ internal sealed class WorkStore : IWorkStore
         using var lease = _lease.Acquire(name);
         return _repository.Change(name, item =>
         {
-            if (expected is not null && (expected.Revision != item.Revision || expected.Updated != item.Updated))
-            {
-                throw new InvalidOperationException("The plan changed. Refresh the task before editing again.");
-            }
+            item.RequireCurrent(expected);
             var steps = item.Steps.Take(item.Results.Length).Concat(pending).ToImmutableArray();
             WorkItem.ValidateSteps(steps);
             WorkGraph.Validate(item, steps);
@@ -162,12 +159,23 @@ internal sealed class WorkStore : IWorkStore
     }
 
     /// <inheritdoc/>
-    public void Schedule(WorkSchedule schedule)
+    public void Schedule(WorkSchedule schedule) => ScheduleCurrent(schedule, null);
+
+    /// <inheritdoc/>
+    public void Schedule(WorkSchedule schedule, WorkItem snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(schedule);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ScheduleCurrent(schedule, snapshot);
+    }
+
+    private void ScheduleCurrent(WorkSchedule schedule, WorkItem? expected)
     {
         ArgumentNullException.ThrowIfNull(schedule);
         schedule.Validate();
         using var lease = _lease.Acquire(schedule.Name);
         var template = GetForSchedule(schedule.Name);
+        template.RequireCurrent(expected);
         _scheduler.Schedule(schedule, template);
     }
 

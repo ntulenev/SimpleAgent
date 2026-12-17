@@ -238,8 +238,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
                         ? engine.StartValidatedAsync(name, goal, setup.Files, setup.Web,
                             setup.PlanOnly, Show, stop.Token)
                         : engine.StartAsync(name, goal, setup.Files, setup.Web, setup.PlanOnly, Show, stop.Token)
-                : replan ? engine.ReplanAsync(name, Show, stop.Token)
-                : engine.ContinueAsync(name, selected.State == WorkState.Failed, Show, stop.Token), stop.Token);
+                : engine.ResumeReviewedAsync(selected, replan, Show, stop.Token), stop.Token);
             Select(result);
         }
         catch (Exception ex)
