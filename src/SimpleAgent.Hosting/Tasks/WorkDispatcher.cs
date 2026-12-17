@@ -85,6 +85,8 @@ internal sealed class WorkDispatcher : IWorkDispatcher
             Updated = now,
             Revision = 0,
             Requests = 0,
+            PriorRequests = 0,
+            PriorTokens = 0,
             Tokens = 0,
             Tools = 0,
             Timeline = [],

@@ -227,13 +227,18 @@ internal static class WorkInvariants
         }
         // Older tasks can have charges from before the first recorded request.
         int prefix = item.Requests - item.Timeline.Length;
+        if (prefix < 0 || item.PriorRequests < 0 || item.PriorTokens < 0
+            || (item.SchemaVersion != 0 || item.Policy is not null) && prefix != item.PriorRequests)
+        {
+            throw new InvalidDataException("Task history does not match the saved request count.");
+        }
         long remaining = item.Tokens;
         int tools = item.Tools;
         for (int index = 0; index < item.Timeline.Length; index++)
         {
             var row = item.Timeline[index];
             // Replanning can shorten the current plan. Earlier request numbers keep their original step.
-            if (prefix < 0 || row.Number != prefix + index + 1 || row.Step is <= 0 or > WorkItem.MAX_STEPS
+            if (row.Total < 0 || row.Number != prefix + index + 1 || row.Step is <= 0 or > WorkItem.MAX_STEPS
                 || row.EstimatedUsd is { } cost && (cost < 0
                     || cost != item.Limits.Estimate(row.Input, row.Output, row.Total))
                 || row.Duration < TimeSpan.Zero || row.Tools < 0 || row.ToolErrors < 0 || row.ToolErrors > row.Tools
@@ -251,7 +256,8 @@ internal static class WorkInvariants
             tools -= row.Tools;
         }
         // Local calculations can cost tools outside model turns.
-        if (prefix == 0 && remaining != 0)
+        if (prefix == 0 && remaining != 0
+            || (item.SchemaVersion != 0 || item.Policy is not null) && remaining != item.PriorTokens)
         {
             throw new InvalidDataException("Task token count does not match request usage.");
         }

@@ -19,6 +19,38 @@ namespace SimpleAgent.Tests;
 public sealed class WorkTestsBudgets : WorkTestBase
 {
     [Fact]
+    public void TruncatedHistoryCannotResetAPreviouslyChargedBudget()
+    {
+        var row = new WorkRequest { Number = 1, Step = 1, Total = 6, Duration = TimeSpan.Zero };
+        var task = new WorkItem
+        {
+            Name = "paid",
+            Goal = "Run",
+            Provider = "local",
+            Model = "m",
+            Limits = new WorkOptions { MaxTokens = 7 },
+            Policy = WorkExecutionPolicy.Capture(new RunOptions()),
+            Requests = 1,
+            Tokens = 6,
+            Timeline = [row]
+        };
+        var body = JsonNode.Parse(WorkSnapshotCodec.Encode(task))!.AsObject();
+        Assert.Equal(1, WorkSnapshotCodec.Decode(body.ToJsonString(), task.Name, 1).Budget.Tokens);
+        body["Timeline"] = new JsonArray();
+        body["Tokens"] = 0;
+        Assert.Throws<InvalidDataException>(() => WorkSnapshotCodec.Decode(body.ToJsonString(), task.Name, 1));
+        Assert.Throws<InvalidDataException>(() => WorkInvariants.Validate(task with
+        {
+            MissingUsage = true,
+            Timeline = [row with { Total = -3 }]
+        }));
+        body.Remove("SchemaVersion");
+        body["Tokens"] = 6;
+        var legacy = WorkSnapshotCodec.Decode(body.ToJsonString(), task.Name, 0);
+        Assert.Equal(1, WorkSnapshotCodec.Decode(WorkSnapshotCodec.Encode(legacy), task.Name, 1).Budget.Tokens);
+    }
+
+    [Fact]
     public void EstimatesRequireReproducibleChargesAtTheSavedRates()
     {
         var rates = new WorkOptions { InputUsdPerMillion = 2, OutputUsdPerMillion = 3 };
