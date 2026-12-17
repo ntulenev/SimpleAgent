@@ -110,7 +110,6 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
     {
         var declaration = (TypeDeclarationSyntax)context.Node;
         if (declaration.Modifiers.Any(SyntaxKind.PartialKeyword)
-            && !declaration.SyntaxTree.FilePath.EndsWith(".xaml.cs", StringComparison.OrdinalIgnoreCase)
             && context.SemanticModel.GetDeclaredSymbol(declaration, context.CancellationToken) is { } symbol
             && !symbol.DeclaringSyntaxReferences.Any(part => Generated(part.SyntaxTree, context.CancellationToken)))
         {
