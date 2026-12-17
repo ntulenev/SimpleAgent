@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.13.5** Require saved token totals to reconcile with a recorded legacy baseline.
+
 **v4.13.4** Verify completed calculation steps even when their evidence is removed.
 
 **v4.13.3** Reject unsupported task databases before creating tables or writing data.

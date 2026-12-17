@@ -73,6 +73,12 @@ public sealed record WorkItem
     [JsonInclude]
     internal int SchemaVersion { get; init; }
 
+    [JsonInclude]
+    internal int PriorRequests { get; init; }
+
+    [JsonInclude]
+    internal long PriorTokens { get; init; }
+
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     internal bool RequiresTurnReview { get; init; }
 

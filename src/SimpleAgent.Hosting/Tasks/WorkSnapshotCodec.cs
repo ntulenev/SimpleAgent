@@ -33,6 +33,19 @@ internal static class WorkSnapshotCodec
             {
                 item = item with { RequiresTurnReview = true };
             }
+            if (!versioned && !item.Timeline.IsDefault && item.Requests > item.Timeline.Length)
+            {
+                // Capture charges from before request logs existed only at the unversioned import boundary.
+                long prior = item.Tokens;
+                foreach (var row in item.Timeline)
+                {
+                    if (row?.Total is > 0 && row.Total <= prior)
+                    {
+                        prior -= row.Total.Value;
+                    }
+                }
+                item = item with { PriorRequests = item.Requests - item.Timeline.Length, PriorTokens = prior };
+            }
             WorkInvariants.Validate(item);
             return item;
         }
