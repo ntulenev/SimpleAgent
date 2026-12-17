@@ -176,6 +176,7 @@ internal sealed class WorkExecution : IRunObserver
     /// <inheritdoc/>
     public void ToolFinished(ToolExecution result)
     {
+        ArgumentNullException.ThrowIfNull(result);
         lock (_owner)
         {
             FinishTool(result);

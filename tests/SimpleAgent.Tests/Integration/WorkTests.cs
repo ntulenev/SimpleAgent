@@ -21,6 +21,25 @@ namespace SimpleAgent.Tests;
 public sealed class WorkTests : WorkTestBase
 {
     [Fact]
+    public async Task RequiredInputsAreCheckedBeforeDispatchAndSkillReadsAsync()
+    {
+        using var host = Build(new ScriptedHandler());
+        var queue = host.Services.GetRequiredService<IWorkDispatcher>();
+        Assert.Throws<ArgumentNullException>("target", () => queue.HasDue(default, null!));
+        Assert.Throws<ArgumentNullException>("result", () => queue.Settle(null!));
+        var task = new WorkItem { Name = "x", Goal = "Run", Model = "m", Provider = "local", Limits = new() };
+        var work = new WorkExecution(host.Services.GetRequiredService<IWorkRepository>(), task, null);
+        Assert.Throws<ArgumentNullException>("result", () => work.ToolFinished(null!));
+        Assert.Throws<ArgumentNullException>("records", () => RequestedResult.CorrectComparison("q", "r", null!));
+        var loader = host.Services.GetRequiredService<Skills.ISkillLoader>();
+        using var client = new CodexProvider(Options.Create(new CodexOptions()));
+        var error = await Assert.ThrowsAsync<ArgumentNullException>(() =>
+            loader.ResolveAsync("missing", null!, client, default));
+        Assert.Equal("preview", error.ParamName);
+        Assert.False(File.Exists(Path.Combine(_root.FullName, "tasks-v1.sqlite")));
+    }
+
+    [Fact]
     public void RequiredArgumentsFailBeforeRenderingOrOpeningStorage()
     {
         Assert.Throws<ArgumentNullException>("value", () => RequestedResult.RenderReport("Result:", null!, "a", "b"));
