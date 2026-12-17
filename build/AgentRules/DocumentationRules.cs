@@ -86,6 +86,7 @@ internal static class DocumentationRules
         element.Content.Any(child => child switch
         {
             XmlTextSyntax text => text.TextTokens.Any(t => IsDescription(t.ValueText)),
+            XmlCDataSectionSyntax data => data.TextTokens.Any(t => IsDescription(t.ValueText)),
             XmlElementSyntax nested => HasContent(nested, context),
             XmlEmptyElementSyntax reference => DescribesSymbol(reference, context),
             _ => false

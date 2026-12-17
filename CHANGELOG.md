@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.15.19** Recognize meaningful CDATA in XML summaries and parameter descriptions.
+
 **v4.15.18** Reject calculated diagnostic codes built with string concatenation or formatting.
 
 **v4.15.17** Follow ValueTask conversions and empty token constructors in SAG021.

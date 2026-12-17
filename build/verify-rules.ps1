@@ -2640,6 +2640,39 @@ internal sealed class ProbeIssue
     Invoke-Probe $false @('SAG019') @{ SAG019 = 2 }
     Invoke-Probe $true @()
 
+    # Audit coverage 26
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+
+namespace RuleSamples;
+
+/// <summary>Exercises the rule with matching and nonmatching cases.</summary>
+internal sealed class Probe
+{
+    /// <summary><![CDATA[Reads the saved comparison.]]></summary>
+    /// <param name="value"><![CDATA[Value to compare.]]></param>
+    public void Read(string value) { }
+
+    /// <summary><![CDATA[TODO]]></summary>
+    public void Empty() { }
+}
+'@
+    Invoke-Probe $false @('SAG001') @{ SAG001 = 1 }
+    Invoke-Probe $true @()
+    Set-Content -LiteralPath $source -Value @'
+namespace RuleSamples;
+
+/// <summary>Exercises the parameter content check.</summary>
+internal sealed class Probe
+{
+    /// <summary>Reads the comparison.</summary>
+    /// <param name="value"><![CDATA[   ]]></param>
+    public void Read(string value) { }
+}
+'@
+    Invoke-Probe $false @('SAG002') @{ SAG002 = 1 }
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>
