@@ -14,4 +14,8 @@ internal interface IWorkScheduler
     /// <summary>Removes future triggers.</summary>
     /// <param name="name">Scheduled template name.</param>
     void Unschedule(string name);
+
+    /// <summary>Removes only the reviewed occurrence of the current trigger.</summary>
+    /// <param name="snapshot">Trigger shown to the user.</param>
+    void Unschedule(WorkSchedule snapshot);
 }

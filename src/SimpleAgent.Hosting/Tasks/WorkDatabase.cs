@@ -47,7 +47,7 @@ internal sealed class WorkDatabase : IWorkDatabase
 
     private static void Upgrade(SqliteCommand command)
     {
-        if (Version(command) >= SNAPSHOT_SCHEMA)
+        if (Version(command) >= TRIGGER_SCHEMA)
         {
             return;
         }
@@ -66,6 +66,15 @@ internal sealed class WorkDatabase : IWorkDatabase
                 """;
             command.ExecuteNonQuery();
         }
+        if (Version(command) < TRIGGER_SCHEMA)
+        {
+            command.CommandText = $"""
+                ALTER TABLE schedules ADD COLUMN stamp TEXT;
+                UPDATE schedules SET stamp=hex(randomblob(16));
+                PRAGMA user_version = {TRIGGER_SCHEMA};
+                """;
+            command.ExecuteNonQuery();
+        }
         transaction.Commit();
         command.Transaction = null;
     }
@@ -77,5 +86,6 @@ internal sealed class WorkDatabase : IWorkDatabase
     }
 
     private const int SNAPSHOT_SCHEMA = 1;
+    private const int TRIGGER_SCHEMA = 2;
     private readonly string _root;
 }

@@ -26,15 +26,17 @@ internal sealed class WorkScheduler : IWorkScheduler
             current.RequireCurrent(template);
             command.Parameters.Clear();
             command.CommandText = """
-                INSERT INTO schedules(name,due,frequency,priority,body,generation)
-                VALUES($name,$due,$frequency,$priority,$body,$generation)
+                INSERT INTO schedules(name,due,frequency,priority,body,generation,stamp)
+                VALUES($name,$due,$frequency,$priority,$body,$generation,$stamp)
                 ON CONFLICT(name) DO UPDATE SET due=excluded.due,frequency=excluded.frequency,
-                priority=excluded.priority,body=excluded.body,generation=excluded.generation
+                priority=excluded.priority,body=excluded.body,generation=excluded.generation,
+                stamp=excluded.stamp
                 """;
             command.Parameters.AddWithValue("$name", schedule.Name);
             command.Parameters.AddWithValue("$due", schedule.Due.UtcTicks);
             command.Parameters.AddWithValue("$frequency", schedule.Frequency);
             command.Parameters.AddWithValue("$priority", schedule.Priority);
+            command.Parameters.AddWithValue("$stamp", Guid.NewGuid().ToString("N"));
             WorkSnapshotCodec.Bind(command, current);
             int changes = command.ExecuteNonQuery();
             transaction.Commit();
@@ -45,7 +47,9 @@ internal sealed class WorkScheduler : IWorkScheduler
     /// <inheritdoc/>
     public ScheduleListing InspectSchedules() => _database.Execute(command =>
     {
-        command.CommandText = "SELECT name,due,frequency,priority,body,generation FROM schedules ORDER BY due,name";
+        command.CommandText = """
+            SELECT name,due,frequency,priority,body,generation,stamp FROM schedules ORDER BY due,name
+            """;
         using var reader = command.ExecuteReader();
         var rows = ImmutableArray.CreateBuilder<WorkSchedule>();
         var unreadable = ImmutableArray.CreateBuilder<string>();
@@ -70,6 +74,29 @@ internal sealed class WorkScheduler : IWorkScheduler
         command.Parameters.AddWithValue("$name", name);
         return command.ExecuteNonQuery();
     });
+
+    /// <inheritdoc/>
+    public void Unschedule(WorkSchedule snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        int count = _database.Execute(command =>
+        {
+            command.CommandText = """
+                DELETE FROM schedules WHERE name=$name AND stamp=$stamp AND due=$due
+                    AND frequency=$frequency AND priority=$priority
+                """;
+            command.Parameters.AddWithValue("$name", snapshot.Name);
+            command.Parameters.AddWithValue("$stamp", snapshot.Stamp ?? string.Empty);
+            command.Parameters.AddWithValue("$due", snapshot.Due.UtcTicks);
+            command.Parameters.AddWithValue("$frequency", snapshot.Frequency);
+            command.Parameters.AddWithValue("$priority", snapshot.Priority);
+            return command.ExecuteNonQuery();
+        });
+        if (count != 1)
+        {
+            throw new InvalidOperationException("The schedule changed. Refresh before removing it.");
+        }
+    }
 
     private readonly IWorkDatabase _database;
 }

@@ -97,7 +97,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
     {
         if (_item is { } item && Confirm?.Invoke("Cancel this task permanently? Completed steps stay on disk.") == true)
         {
-            Select(_store.Cancel(item.Name));
+            Select(_store.Cancel(item));
             _stop?.Cancel();
         }
     }

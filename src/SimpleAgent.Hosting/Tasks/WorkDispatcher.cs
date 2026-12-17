@@ -26,7 +26,7 @@ internal sealed class WorkDispatcher : IWorkDispatcher
         ScheduleTarget? target, long? available)
     {
         command.CommandText = """
-            SELECT name,due,frequency,priority,body,generation FROM schedules WHERE due <= $now
+            SELECT name,due,frequency,priority,body,generation,stamp FROM schedules WHERE due <= $now
             ORDER BY priority DESC,due,name
             """;
         command.Parameters.AddWithValue("$now", now.UtcTicks);

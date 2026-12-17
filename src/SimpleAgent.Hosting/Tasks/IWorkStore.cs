@@ -21,6 +21,11 @@ public interface IWorkStore
     /// <param name="name">The local task name.</param>
     WorkItem Cancel(string name);
 
+    /// <summary>Cancels a reviewed revision or its active attempt.</summary>
+    /// <param name="snapshot">Task shown to the user.</param>
+    WorkItem Cancel(WorkItem snapshot) =>
+        throw new NotSupportedException("The store cannot verify the reviewed task.");
+
     /// <summary>Replaces pending instructions while retaining the committed prefix.</summary>
     /// <param name="name">The local task name.</param>
     /// <param name="pending">All remaining steps, in their new order.</param>
@@ -64,4 +69,9 @@ public interface IWorkStore
     /// <summary>Removes future runs without interrupting an active instance.</summary>
     /// <param name="name">Name of the scheduled template.</param>
     void Unschedule(string name);
+
+    /// <summary>Removes only the reviewed occurrence of the current trigger.</summary>
+    /// <param name="snapshot">Trigger shown to the user.</param>
+    void Unschedule(WorkSchedule snapshot) =>
+        throw new NotSupportedException("The store cannot verify the reviewed schedule.");
 }

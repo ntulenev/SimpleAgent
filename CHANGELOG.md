@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.12.0** Condition schedule removal and desktop cancellation on reviewed state.
+
 **v4.11.2** Align restored task limits, strategies and approval validation.
 
 **v4.11.1** Check completed file bindings before resuming synthesis.

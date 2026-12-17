@@ -208,7 +208,7 @@ public sealed class TasksTests : IDisposable
         panel.Confirm = _ => true;
         await board.Schedule.ExecuteAsync();
         Assert.Equal("weekly", Assert.Single(board.Schedules).Frequency);
-        await board.Remove.ExecuteAsync("sample");
+        await board.Remove.ExecuteAsync(Assert.Single(board.Schedules));
         Assert.Empty(store.Schedules());
         board.Page = "Usage";
         Assert.Contains("23 tokens", board.Totals);

@@ -7,6 +7,16 @@ namespace SimpleAgent.Hosting;
 /// <param name="Priority">Higher priority is served first.</param>
 public sealed record WorkSchedule(string Name, DateTimeOffset Due, string Frequency, int Priority)
 {
+    // The concurrency token is independent of the public trigger value.
+    internal string? Stamp { get; init; }
+
+    /// <inheritdoc/>
+    public bool Equals(WorkSchedule? other) => other is not null && Name == other.Name
+        && Due == other.Due && Frequency == other.Frequency && Priority == other.Priority;
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(Name, Due, Frequency, Priority);
+
     internal void Validate()
     {
         WorkItem.ValidateName(Name);
