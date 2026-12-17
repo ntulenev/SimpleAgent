@@ -34,9 +34,9 @@ internal static class SnapshotRules
                 return Shares(context, conversion.Operand, depth + 1);
             case IConditionalOperation choice:
                 return Shares(context, choice.WhenTrue, depth + 1) || Shares(context, choice.WhenFalse, depth + 1);
-            case ILocalReferenceOperation local when local.Local.DeclaringSyntaxReferences.FirstOrDefault()
-                ?.GetSyntax(context.CancellationToken) is VariableDeclaratorSyntax { Initializer.Value: { } value }:
-                return Shares(context, context.SemanticModel.GetOperation(value, context.CancellationToken), depth + 1);
+            case ILocalReferenceOperation local:
+                return ReachingValues.Of(context.Compilation, context.CancellationToken, local)
+                    .Any(value => Shares(context, value, depth + 1));
             case IFieldReferenceOperation field:
                 return ContractRules.Mutable(field.Field.Type);
             case IObjectCreationOperation wrapper when wrapper.Type?.Name is
@@ -80,11 +80,10 @@ internal static class SnapshotRules
         {
             return false;
         }
-        if (value is ILocalReferenceOperation local && local.Local.DeclaringSyntaxReferences.FirstOrDefault()
-            ?.GetSyntax(context.CancellationToken) is VariableDeclaratorSyntax { Initializer.Value: { } initializer }
-            && context.SemanticModel.GetOperation(initializer, context.CancellationToken) is { } source)
+        if (value is ILocalReferenceOperation local)
         {
-            return SharedElement(context, source, depth + 1);
+            return ReachingValues.Of(context.Compilation, context.CancellationToken, local)
+                .Any(source => SharedElement(context, source, depth + 1));
         }
         if (value is IConversionOperation conversion)
         {

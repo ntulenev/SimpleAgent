@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.8.5** Track reassigned collection aliases and mutable service inputs in SAG014.
+
 **v4.8.4** Guard direct argument returns and file operations in SAG012.
 
 **v4.8.3** Centralize required tool fields and verify serialized schemas.
