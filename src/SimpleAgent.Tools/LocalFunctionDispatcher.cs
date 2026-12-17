@@ -63,7 +63,7 @@ public sealed class LocalFunctionDispatcher : ILocalFunctionDispatcher
         ArgumentNullException.ThrowIfNull(call);
         try
         {
-            using JsonDocument document = JsonDocument.Parse(call.Arguments);
+            using JsonDocument document = ToolArguments.Parse(call.Arguments);
             JsonElement args = document.RootElement;
             if (args.ValueKind != JsonValueKind.Object)
             {

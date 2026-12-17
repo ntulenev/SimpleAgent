@@ -22,7 +22,7 @@ internal static class WebReadFunction
 
         try
         {
-            using var args = JsonDocument.Parse(call.Arguments);
+            using var args = ToolArguments.Parse(call.Arguments);
             if (!Uri.TryCreate(args.RootElement.Required(JsonFields.URL), UriKind.Absolute, out var address) ||
                 address.Scheme != Uri.UriSchemeHttps)
             {

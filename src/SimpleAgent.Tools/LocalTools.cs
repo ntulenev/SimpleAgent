@@ -81,7 +81,7 @@ public sealed class LocalTools : ILocalTools
         {
             try
             {
-                using var args = JsonDocument.Parse(call.Arguments);
+                using var args = ToolArguments.Parse(call.Arguments);
                 var root = args.RootElement;
                 if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty(NUMBER_KEY, out var number)
                     && number.ValueKind == JsonValueKind.Number && number.TryGetInt32(out int index))

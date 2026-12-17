@@ -19,7 +19,7 @@ internal static class InteractiveFunctions
 
         try
         {
-            using var document = JsonDocument.Parse(call.Arguments);
+            using var document = ToolArguments.Parse(call.Arguments);
             var args = document.RootElement;
             if (!Uri.TryCreate(args.Required(JsonFields.URL), UriKind.Absolute, out var url))
             {

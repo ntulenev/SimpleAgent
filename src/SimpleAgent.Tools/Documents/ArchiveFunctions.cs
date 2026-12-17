@@ -20,7 +20,7 @@ internal static class ArchiveFunctions
 
         try
         {
-            using var json = JsonDocument.Parse(call.Arguments);
+            using var json = ToolArguments.Parse(call.Arguments);
             var args = json.RootElement;
             if (call.Name == ToolNames.ARCHIVE_LIST)
             {

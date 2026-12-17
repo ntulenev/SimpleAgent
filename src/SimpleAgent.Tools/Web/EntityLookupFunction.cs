@@ -21,7 +21,7 @@ internal static class EntityLookupFunction
         EntityResolution? resolution = null;
         try
         {
-            using var json = JsonDocument.Parse(call.Arguments);
+            using var json = ToolArguments.Parse(call.Arguments);
             string entity = json.RootElement.Required(JsonFields.ENTITY);
             if (!allowance.TryLookupEntity())
             {
