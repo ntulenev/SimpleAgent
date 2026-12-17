@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace SimpleAgent.Models.Entities;
 
 /// <summary>An item-valued Wikidata property supported by the lookup tool.</summary>
@@ -21,7 +23,7 @@ public sealed class EntityProperty
     /// <summary>Gets the corresponding Wikidata property identifier.</summary>
     public string Code { get; }
 
-    private static readonly EntityProperty[] _properties =
+    private static readonly ImmutableArray<EntityProperty> _properties =
     [
         new("director", "P57"), new("place_of_birth", "P19"), new("child", "P40"), new("mother", "P25"),
         new("father", "P22"), new("spouse", "P26"), new("award_received", "P166"), new("author", "P50"),
