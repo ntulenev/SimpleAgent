@@ -151,6 +151,11 @@ public sealed class WorkTestsScheduling : WorkTestBase
     [InlineData("body = json_set(body, '$.Steps[0]', '[calc:invalid]')")]
     [InlineData("frequency = 'invalid'")]
     [InlineData("due = -1")]
+    [InlineData("due = 'bad'")]
+    [InlineData("priority = 'invalid'")]
+    [InlineData("priority = 1.5")]
+    [InlineData("priority = x'00'")]
+    [InlineData("priority = 4294967297")]
     public async Task CorruptTriggerCannotStarveAHealthyPlanAsync(string damage)
     {
         using var host = Build(new ScriptedHandler(PLAN, PLAN, Complete("a", Message("One")),

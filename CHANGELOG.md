@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.13.2** Reject schedule columns with invalid SQLite storage classes.
+
 **v4.13.1** Allow inspection and explicit replanning of tasks predating turn ceilings.
 
 **v4.13.0** Preserve review usage on success, rejection and interrupted responses.
