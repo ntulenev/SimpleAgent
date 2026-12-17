@@ -158,9 +158,11 @@ internal sealed class CodexChat : ISubscriptionAccount
     {
         await LoginAsync(token);
         verifyAccount?.Invoke(Account!);
+        bool continuing = _thread is not null;
         if (_thread is null)
         {
             string? resume = ResolveThread(previous, checkpoint);
+            continuing = resume is not null;
             var config = new Dictionary<string, object>
             {
                 ["web_search"] = web ? "live" : "disabled",
@@ -217,7 +219,7 @@ internal sealed class CodexChat : ISubscriptionAccount
         }
         Searches = 0;
         Sources.Clear();
-        _protocol.BeginTurn(previous is not null, _thread);
+        _protocol.BeginTurn(continuing, _thread);
         await _protocol.CallAsync(CodexProtocol.START_TURN, request, token);
         return await ReadAnswerAsync(token);
     }

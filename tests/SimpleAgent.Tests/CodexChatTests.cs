@@ -121,6 +121,27 @@ public sealed class CodexChatTests
         Assert.Equal(7, chat.Tokens);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("unowned-thread")]
+    public async Task FreshThreadsChargeTheFullFirstTotalAsync(string? previous)
+    {
+        const string input = """
+            {"id":1,"result":{}}
+            {"id":2,"result":{"account":{"type":"chatgpt","email":"a@example.org","planType":"plus"}}}
+            {"id":3,"result":{"thread":{"id":"a"}}}
+            {"id":4,"result":{}}
+            {"method":"thread/tokenUsage/updated","params":{"tokenUsage":{"total":{"totalTokens":7}}}}
+            {"method":"item/completed","params":{"item":{"type":"agentMessage","text":"ok"}}}
+            {"method":"turn/completed","params":{"turn":{"status":"completed"}}}
+            """;
+        using var output = new StringWriter();
+        using var chat = new CodexChat(new StringReader(input), output);
+        Assert.Equal("ok", await chat.SendAsync("test", default, persist: true, previous: previous));
+        Assert.Contains("thread/start", output.ToString());
+        Assert.Equal(7, chat.Tokens);
+    }
+
     [Fact]
     public async Task ReusesThreadAndReturnsFinalTextAsync()
     {
