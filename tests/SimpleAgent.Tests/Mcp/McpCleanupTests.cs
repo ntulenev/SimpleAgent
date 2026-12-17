@@ -8,6 +8,19 @@ namespace SimpleAgent.Tests;
 public sealed class McpCleanupTests
 {
     [Fact]
+    public async Task ManualSessionsValidateBeforeCreatingTransportAsync()
+    {
+        await Assert.ThrowsAsync<ArgumentNullException>(() => McpToolSession.OpenAsync(null!, default));
+        await Assert.ThrowsAsync<ArgumentException>(() => McpToolSession.OpenAsync(
+            Options.Create(new McpOptions()), default));
+        var settings = new McpOptions { Servers = new() { ["offline"] = null } };
+        await Assert.ThrowsAsync<ArgumentException>(() => McpToolSession.OpenAsync(
+            Options.Create(settings), () => throw new InvalidOperationException(), default));
+        settings.Servers["offline"] = new McpServerOptions();
+        await Assert.ThrowsAsync<ArgumentException>(() => McpToolSession.OpenAsync(Options.Create(settings), default));
+    }
+
+    [Fact]
     public async Task FailedSecondDiscoveryKeepsItsCauseWhenTransportCleanupAlsoFailsAsync()
     {
         await using var server = new McpFixture();

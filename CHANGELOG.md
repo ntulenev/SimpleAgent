@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.50** Validate download and MCP inputs at public boundaries.
+
 **v3.1.49** Serialize library catalog updates across processes.
 
 **v3.1.48** Block scheduling until plan review finishes.
