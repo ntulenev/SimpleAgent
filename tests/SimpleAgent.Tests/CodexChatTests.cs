@@ -6,6 +6,29 @@ namespace SimpleAgent.Tests;
 public sealed class CodexChatTests
 {
     [Fact]
+    public async Task ForeignAndStaleMessagesCannotCompleteTheActiveTurnAsync()
+    {
+        const string input = """
+            {"id":1,"result":{}}
+            {"id":2,"result":{"account":{"type":"chatgpt","email":"a@example.org","planType":"plus"}}}
+            {"id":3,"result":{"thread":{"id":"a"}}}
+            {"method":"item/completed","params":{"threadId":"b","turnId":"t","item":{"type":"webSearch"}}}
+            {"method":"item/completed","params":{"turnId":"old","item":{"type":"agentMessage","text":"old"}}}
+            {"method":"turn/completed","params":{"turn":{"id":"old","status":"completed"}}}
+            {"method":"thread/tokenUsage/updated","params":{"turnId":"t","tokenUsage":{"total":{"totalTokens":7}}}}
+            {"method":"item/completed","params":{"turnId":"t","item":{"type":"agentMessage","text":"ok"}}}
+            {"id":4,"result":{"turn":{"id":"t"}}}
+            {"method":"thread/tokenUsage/updated","params":{"turnId":"x","tokenUsage":{"total":{"totalTokens":1}}}}
+            {"method":"item/completed","params":{"turnId":"x","item":{"type":"agentMessage","text":"stale"}}}
+            {"method":"turn/completed","params":{"threadId":"a","turn":{"id":"t","status":"completed"}}}
+            """;
+        using var chat = new CodexChat(new StringReader(input), TextWriter.Null);
+        Assert.Equal("ok", await chat.SendAsync("test", default));
+        Assert.Equal(0, chat.Searches);
+        Assert.Equal(7, chat.Tokens);
+    }
+
+    [Fact]
     public async Task ReusesThreadAndReturnsFinalTextAsync()
     {
         using var output = new StringWriter();

@@ -198,8 +198,10 @@ internal sealed class CodexChat : IDisposable
         {
             request["outputSchema"] = schema;
         }
-        _protocol.BeginTurn(previous is not null);
-        await _protocol.CallAsync("turn/start", request, token);
+        Searches = 0;
+        Sources.Clear();
+        _protocol.BeginTurn(previous is not null, _thread);
+        await _protocol.CallAsync(CodexProtocol.START_TURN, request, token);
         return await ReadAnswerAsync(token);
     }
 
