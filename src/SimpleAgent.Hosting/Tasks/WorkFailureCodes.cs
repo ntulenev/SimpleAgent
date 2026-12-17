@@ -5,6 +5,7 @@ internal static class WorkFailureCodes
 {
     internal const string EXECUTION_FAILURE = "execution_failure";
     internal const string INPUT_FAILURE = "input_failure";
+    internal const string INTERRUPTED = "interrupted";
     internal const string INVALID_DATA = "invalid_data";
     internal const string MISSING_USAGE = "missing_usage";
     internal const string TIMEOUT = "timeout";

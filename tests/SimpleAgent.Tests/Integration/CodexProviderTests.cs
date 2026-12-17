@@ -29,7 +29,7 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
             {"id":3,"result":{"thread":{"id":"a"}}}
             {"id":4,"result":{"turn":{"id":"t"}}}
             {"method":"thread/tokenUsage/updated","params":{"turnId":"t","tokenUsage":{"total":{"totalTokens":7}}}}
-            {"method":"item/agentMessage/delta","params":{"turnId":"t","delta":"bad json"}}
+            {"method":"item/completed","params":{"turnId":"t","item":{"type":"agentMessage","text":"bad json"}}}
             {"method":"turn/completed","params":{"threadId":"a","turn":{"id":"t","status":"STATUS"}}}
             """.Replace("STATUS", status);
         using var provider = new CodexProvider(Options.Create(new CodexOptions()),
@@ -37,6 +37,10 @@ public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
         var options = new ChatOptions { Tools = [AIFunctionFactory.Create(() => "value", "read")] };
         var error = await Assert.ThrowsAnyAsync<Exception>(() =>
             provider.GetResponseAsync([new ChatMessage(ChatRole.User, "Read")], options));
+        if (status == "completed")
+        {
+            Assert.IsAssignableFrom<JsonException>(error);
+        }
         Assert.Equal(7, Assert.IsType<FailedUsage>(error.Data[typeof(FailedUsage)]).Total);
     }
 

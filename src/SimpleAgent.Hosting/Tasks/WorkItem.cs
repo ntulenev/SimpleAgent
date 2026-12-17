@@ -180,6 +180,12 @@ public sealed record WorkItem
     [JsonIgnore]
     public bool Active => State is WorkState.Running or WorkState.Planning or WorkState.Pausing;
 
+    /// <summary>Gets whether this task was recovered after its executor stopped.</summary>
+    [JsonIgnore]
+    public bool Interrupted => State == WorkState.Paused && (Failure?.Code == WorkFailureCodes.INTERRUPTED
+        || Failure is null && Error == LEGACY_INTERRUPTION);
+
+    internal const string LEGACY_INTERRUPTION = "Interrupted";
     internal const int MAX_FILES = 8;
     internal const int MAX_RESULT = 16_000;
     internal const int MAX_STEPS = 8;

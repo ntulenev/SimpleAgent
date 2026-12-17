@@ -30,7 +30,7 @@ internal sealed class CodexProtocol : IDisposable
                 _input = _server.StandardOutput;
                 _output = _server.StandardInput;
             }
-            await CallAsync("initialize", new { clientInfo = new { name = "simpleagent", version = "1.0" } }, token);
+            await CallAsync(INITIALIZE, new { clientInfo = new { name = "simpleagent", version = "1.0" } }, token);
             await WriteAsync(new { method = "initialized" }, token);
             _initialized = true;
         }
@@ -249,6 +249,13 @@ internal sealed class CodexProtocol : IDisposable
     }
 
     internal long? Tokens { get; private set; }
+    internal const string LOGOUT = "account/logout";
+    internal const string LIST_MODELS = "model/list";
+    internal const string READ_LIMITS = "account/rateLimits/read";
+    internal const string START_THREAD = "thread/start";
+    internal const string RESUME_THREAD = "thread/resume";
+    internal const string READ_ACCOUNT = "account/read";
+    internal const string INITIALIZE = "initialize";
     internal const string START_LOGIN = "account/login/start";
     internal const string LOGIN_COMPLETED = "account/login/completed";
     private const string LOGIN_ID = "loginId";

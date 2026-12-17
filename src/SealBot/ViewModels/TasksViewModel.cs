@@ -154,7 +154,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         PlanOnly = true;
         Validate = item?.Validate ?? false;
         Editing = false;
-        Message = item?.Error == "Interrupted" ? "Interrupted. Resume to retry the unfinished step."
+        Message = item?.Interrupted == true ? "Interrupted. Resume to retry the unfinished step."
             : item?.Failure is { } failure ? $"Step {failure.Step} · {failure.Phase} · {failure.Code}"
             : item?.Error ?? string.Empty;
         Update();

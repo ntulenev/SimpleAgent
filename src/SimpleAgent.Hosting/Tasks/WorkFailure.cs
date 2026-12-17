@@ -10,6 +10,10 @@ namespace SimpleAgent.Hosting;
 /// <param name="Unresolved">Number of outstanding checkpoints at the point of failure.</param>
 public sealed record WorkFailure(string Phase, int Step, int? Request, string Code, int Unresolved)
 {
+    internal static WorkFailure Interrupted(WorkItem item) =>
+        new(item.State == WorkState.Planning ? PLANNING : STEP, item.Results.Length + 1,
+            null, WorkFailureCodes.INTERRUPTED, 0);
+
     internal static WorkFailure Describe(Exception error, WorkItem item, string phase, int start)
     {
         int step = error.Data[typeof(WorkFailure)] is int branch ? branch : item.Results.Length + 1;

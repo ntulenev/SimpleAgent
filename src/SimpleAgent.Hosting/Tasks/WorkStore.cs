@@ -60,7 +60,13 @@ internal sealed class WorkStore : IWorkStore
         using (lease)
         {
             return _repository.Change(snapshot.Name, current => current.Active
-                ? current with { State = WorkState.Paused, Approval = null, Error = "Interrupted" } : current);
+                ? current with
+                {
+                    State = WorkState.Paused,
+                    Approval = null,
+                    Error = WorkItem.LEGACY_INTERRUPTION,
+                    Failure = WorkFailure.Interrupted(current)
+                } : current);
         }
     }
 

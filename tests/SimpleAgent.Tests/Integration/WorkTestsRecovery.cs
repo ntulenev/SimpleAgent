@@ -121,6 +121,10 @@ public sealed class WorkTestsRecovery : WorkTestBase
         }
         var interrupted = store.Get("test");
         Assert.Equal(WorkState.Paused, interrupted.State);
+        Assert.True(interrupted.Interrupted);
+        Assert.True((interrupted with { Error = "Localized" }).Interrupted);
+        Assert.True((interrupted with { Failure = null }).Interrupted);
+        Assert.False((interrupted with { Failure = null, Error = "Other" }).Interrupted);
         Assert.Equal("Interrupted", interrupted.Error);
         Assert.Equal(2, interrupted.Requests);
         Assert.Equal("First", Assert.Single(interrupted.Results));

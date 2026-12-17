@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.12.5** Separate interruption status from display text and name Codex RPC methods.
+
 **v4.12.4** Isolate standalone skill and result export factories.
 
 **v4.12.3** Move shared adapter contracts to Abstractions with assembly forwarders.
