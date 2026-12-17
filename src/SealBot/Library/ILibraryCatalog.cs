@@ -9,12 +9,12 @@ internal interface ILibraryCatalog
 
     /// <summary>Writes a new selection or replaces an existing one.</summary>
     /// <param name="entry">Selection to persist.</param>
-    /// <param name="previous">Original name when editing an entry.</param>
+    /// <param name="previous">Original entry as displayed before editing.</param>
     /// <param name="token">Cancels the write.</param>
-    Task<ImmutableArray<LibraryEntry>> SaveAsync(LibraryEntry entry, string? previous, CancellationToken token);
+    Task<ImmutableArray<LibraryEntry>> SaveAsync(LibraryEntry entry, LibraryEntry? previous, CancellationToken token);
 
     /// <summary>Removes a selection while retaining the source documents.</summary>
-    /// <param name="name">Name of the selection.</param>
+    /// <param name="entry">Original selection to remove.</param>
     /// <param name="token">Cancels the write.</param>
-    Task<ImmutableArray<LibraryEntry>> DeleteAsync(string name, CancellationToken token);
+    Task<ImmutableArray<LibraryEntry>> DeleteAsync(LibraryEntry entry, CancellationToken token);
 }

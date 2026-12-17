@@ -36,7 +36,7 @@ internal sealed class LibraryCatalog : ILibraryCatalog
     }
 
     /// <inheritdoc/>
-    public async Task<ImmutableArray<LibraryEntry>> SaveAsync(LibraryEntry entry, string? previous,
+    public async Task<ImmutableArray<LibraryEntry>> SaveAsync(LibraryEntry entry, LibraryEntry? previous,
         CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(entry);
@@ -44,12 +44,15 @@ internal sealed class LibraryCatalog : ILibraryCatalog
         token.ThrowIfCancellationRequested();
         using var lease = await AcquireAsync(token).ConfigureAwait(false);
         var existing = Read();
-        if (previous == entry.Name && existing.Any(item => item.Name == previous
-            && item.Skill == entry.Skill && item.Documents.SequenceEqual(entry.Documents)))
+        if (previous is not null)
         {
-            return existing;
+            RequireCurrent(existing, previous);
+            if (Same(previous, entry))
+            {
+                return existing;
+            }
         }
-        var remaining = existing.Where(item => item.Name != previous).ToList();
+        var remaining = existing.Where(item => item.Name != previous?.Name).ToList();
         if (remaining.Any(item => string.Equals(item.Name, entry.Name, StringComparison.OrdinalIgnoreCase)))
         {
             throw new ArgumentException("This library name is already in use.");
@@ -60,11 +63,24 @@ internal sealed class LibraryCatalog : ILibraryCatalog
     }
 
     /// <inheritdoc/>
-    public async Task<ImmutableArray<LibraryEntry>> DeleteAsync(string name, CancellationToken token)
+    public async Task<ImmutableArray<LibraryEntry>> DeleteAsync(LibraryEntry entry, CancellationToken token)
     {
-        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(entry);
         using var lease = await AcquireAsync(token).ConfigureAwait(false);
-        return await WriteAsync([.. Read().Where(item => item.Name != name)], token).ConfigureAwait(false);
+        var existing = Read();
+        RequireCurrent(existing, entry);
+        return await WriteAsync([.. existing.Where(item => item.Name != entry.Name)], token).ConfigureAwait(false);
+    }
+
+    private static bool Same(LibraryEntry left, LibraryEntry right) =>
+        left.Name == right.Name && left.Skill == right.Skill && left.Documents.SequenceEqual(right.Documents);
+
+    private static void RequireCurrent(ImmutableArray<LibraryEntry> entries, LibraryEntry expected)
+    {
+        if (!entries.Any(entry => Same(entry, expected)))
+        {
+            throw new InvalidOperationException("This library changed or was removed. Reopen the library editor.");
+        }
     }
 
     private async Task<FileStream> AcquireAsync(CancellationToken token)
