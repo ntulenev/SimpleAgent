@@ -1,3 +1,4 @@
+using SimpleAgent.Models.Tasks;
 using SimpleAgent.Models.Runs;
 using System.Collections.Immutable;
 
@@ -24,6 +25,7 @@ internal static class WorkInvariants
             throw new InvalidDataException("Invalid saved task structure.");
         }
 
+        ValidateEvidence(item);
         ValidateUsage(item);
         ValidateBuffer(item);
         if (!item.Steps.IsEmpty)
@@ -38,6 +40,62 @@ internal static class WorkInvariants
             || item.State == WorkState.WaitingForInput && string.IsNullOrWhiteSpace(item.Question))
         {
             throw new InvalidDataException("The saved task state does not match the plan.");
+        }
+    }
+
+    private static void ValidateEvidence(WorkItem item)
+    {
+        var sources = new HashSet<SourceId>();
+        var facts = new HashSet<FactId>();
+        var steps = new HashSet<int>();
+        // Older tasks may have a completed prefix with no structured findings.
+        foreach (var entry in item.Evidence)
+        {
+            if (entry.Step <= 0 || entry.Step > item.Results.Length || !steps.Add(entry.Step))
+            {
+                throw new InvalidDataException("Invalid completed evidence step.");
+            }
+            CheckReferences(entry, sources, facts);
+        }
+        if (item.PendingDraft is { } pending)
+        {
+            if (pending.Evidence.Step != item.Results.Length + 1 || pending.Evidence.Step > item.Steps.Length)
+            {
+                throw new InvalidDataException("Invalid pending draft step.");
+            }
+            CheckReferences(pending.Evidence, [.. sources], [.. facts]);
+        }
+        foreach (var draft in item.Buffered)
+        {
+            // Independent drafts cannot cite unpublished siblings.
+            CheckReferences(draft.Evidence, [.. sources], [.. facts]);
+        }
+    }
+
+    private static void CheckReferences(WorkEvidence entry, HashSet<SourceId> sources, HashSet<FactId> facts)
+    {
+        int ordinal = 0;
+        foreach (var source in entry.Sources)
+        {
+            if (source.Key != SourceId.Create(entry.Step, ++ordinal) || !sources.Add(source.Key)
+                || source.Excerpt is null || source.Tool is null || source.Origin is null)
+            {
+                throw new InvalidDataException("Invalid evidence source.");
+            }
+        }
+        ordinal = 0;
+        foreach (var fact in entry.Facts)
+        {
+            if (fact.Key != FactId.Create(entry.Step, ++ordinal) || !facts.Add(fact.Key)
+                || fact.Quote is null || !entry.Sources.Any(source => source.Key == fact.SourceKey))
+            {
+                throw new InvalidDataException("Invalid evidence fact.");
+            }
+        }
+        if (entry.Claims.Any(claim => claim.Claim is null || claim.Quote is null
+            || claim.SourceKey is { } key && !sources.Contains(key)))
+        {
+            throw new InvalidDataException("Invalid evidence claim.");
         }
     }
 

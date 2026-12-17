@@ -19,6 +19,37 @@ namespace SimpleAgent.Tests;
 public sealed class WorkTests : WorkTestBase
 {
     [Fact]
+    public void EvidenceReferencesRespectTheCommittedPrefix()
+    {
+        var source = new WorkSource("S1.1", "calculator", "result", "2", "1+1");
+        var fact = new WorkFact("F1.1", "S1.1", "2");
+        var evidence = new WorkEvidence { Step = 1, Sources = [source], Facts = [fact] };
+        var task = new WorkItem
+        {
+            Name = "proof",
+            Goal = "Compute",
+            Provider = "local",
+            Model = "m",
+            Limits = new(),
+            State = WorkState.Paused,
+            Steps = ["compute", "report"],
+            Results = ["2"],
+            Evidence = [evidence]
+        };
+        WorkInvariants.Validate(task);
+        WorkInvariants.Validate(task with { Evidence = [] });
+        void Reject(WorkItem invalid) => Assert.Throws<InvalidDataException>(() =>
+            WorkSnapshotCodec.Decode(JsonSerializer.Serialize(invalid), invalid.Name));
+        Reject(task with { Evidence = [evidence, evidence] });
+        Reject(task with { Evidence = [new WorkEvidence { Step = 99 }] });
+        Reject(task with { Evidence = [evidence with { Sources = [source, source] }] });
+        Reject(task with { Evidence = [evidence with { Facts = [fact, fact] }] });
+        Reject(task with { Evidence = [evidence with { Sources = [] }] });
+        Reject(task with { Evidence = [evidence with { Claims = [new WorkClaim("2", "2", "S1.2")] }] });
+        Reject(task with { PendingDraft = new WorkDraft("2", evidence, "stale") });
+    }
+
+    [Fact]
     public void ContradictoryUsageStopsRequestsAndCannotBeRestoredAsFree()
     {
         using var services = AgentHost.RegisterStorage(new ServiceCollection()
