@@ -736,7 +736,8 @@ review and resume. A pending question or approval still needs the user. Use `tas
 to stop future runs. Editing or cancelling the template or a copy does not remove a trigger.
 
 A worker requiring workflow mode leaves adaptive schedules pending. The same applies to a plan
-requiring file reads or MCP when the worker forbids that resource. The due time stays unchanged
+requiring file reads or MCP when the worker forbids that resource. A worker also skips MCP plans
+when its task connector configuration is absent or has a different fingerprint. The due time stays unchanged
 until a compatible worker claims the plan. Other eligible plans can run in the meantime.
 
 If a saved task cannot be decoded, task lists show the other tasks and report the unreadable name.

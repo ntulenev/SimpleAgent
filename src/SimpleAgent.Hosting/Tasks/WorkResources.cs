@@ -79,6 +79,10 @@ internal sealed class WorkResources : IWorkResources
     }
 
     /// <inheritdoc/>
+    public string? AvailableConnectorId =>
+        _connections.Settings is null || _run.AgentPolicies.ExternalMcp == ToolPermission.Deny ? null : ConnectorId();
+
+    /// <inheritdoc/>
     public string ConnectorId() => Convert.ToHexString(
         System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(Connections())));
 

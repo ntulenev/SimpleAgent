@@ -1062,6 +1062,55 @@ public sealed class WorkTests : IDisposable
     }
 
     [Fact]
+    public async Task OnlyTheMatchingMcpWorkerClaimsTheFrozenPlanAsync()
+    {
+        using var limit = new CancellationTokenSource(_mcpTimeout);
+        await using var server = ResearchMcp.Http.Program.Build(["--urls", "http://127.0.0.1:0"]);
+        await server.StartAsync(limit.Token);
+        var endpoint = new Uri(new Uri(Assert.Single(server.Urls)), ResearchMcp.Http.Program.MCP_PATH);
+        string Config(string tool)
+        {
+            var path = Path.Combine(_root.FullName, tool + ".json");
+            File.WriteAllText(path, JsonSerializer.Serialize(new
+            {
+                mcpServers = new { sample = new { url = endpoint, requireApproval = true, tools = new[] { tool } } }
+            }));
+            return path;
+        }
+
+        var handler = new ScriptedHandler(PLAN, PLAN,
+            Complete("one", Message("One")), Complete("two", Message("Two")));
+        using var host = WorkFixture.Create(_root.FullName, handler, config: Config("summarize_numbers"));
+        await host.StartAsync(limit.Token);
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        var store = host.Services.GetRequiredService<IWorkStore>();
+        await engine.CreateAsync("tools", "Summarize", new WorkSetup { Mcp = true, PlanOnly = true },
+            null, limit.Token);
+        await engine.StartAsync("plain", "Explain", [], false, true, null, limit.Token);
+        var due = DateTimeOffset.UtcNow.AddMinutes(-1);
+        store.Schedule(new WorkSchedule("tools", due, "once", 9));
+        store.Schedule(new WorkSchedule("plain", due, "once", 1));
+        foreach (var config in new[] { null, Config("compare_lists") })
+        {
+            var replies = new ScriptedHandler(Complete("a", Message("One")), Complete("b", Message("Two")));
+            using var other = WorkFixture.Create(_root.FullName, replies, config: config);
+            await other.StartAsync(limit.Token);
+            using var worker = ActivatorUtilities.CreateInstance<ScheduleWorker>(other.Services, TimeProvider.System);
+            Assert.Equal(config is null, await worker.DispatchAsync(limit.Token));
+            Assert.False(await worker.DispatchAsync(limit.Token));
+            Assert.Equal(due, Assert.Single(store.Schedules()).Due);
+            Assert.DoesNotContain(store.List(), item => item.ScheduledBy == "tools");
+            await other.StopAsync();
+        }
+        using var matching = ActivatorUtilities.CreateInstance<ScheduleWorker>(host.Services, TimeProvider.System);
+        Assert.True(await matching.DispatchAsync(limit.Token));
+        Assert.False(await matching.DispatchAsync(limit.Token));
+        Assert.Equal(WorkState.Completed, Assert.Single(store.List(), x => x.ScheduledBy == "tools").State);
+        Assert.Empty(store.Schedules());
+        await host.StopAsync();
+    }
+
+    [Fact]
     public async Task RunsExplicitlyApprovedLocalMcpToolInHarnessAsync()
     {
         using var limit = new CancellationTokenSource(_mcpTimeout);
