@@ -20,9 +20,9 @@ internal static class ParameterFlow
         }
 
         var graph = ControlFlowGraph.Create(body, context.CancellationToken);
-        var pending = new Stack<(BasicBlock Block, HashSet<ILocalSymbol> Aliases)>();
-        var seen = new Dictionary<int, HashSet<ILocalSymbol>>();
-        pending.Push((graph.Blocks[0], new HashSet<ILocalSymbol>(SymbolEqualityComparer.Default)));
+        var pending = new Stack<(BasicBlock Block, HashSet<ISymbol> Aliases)>();
+        var seen = new Dictionary<int, List<HashSet<ISymbol>>>();
+        pending.Push((graph.Blocks[0], new HashSet<ISymbol>(SymbolEqualityComparer.Default) { parameter }));
         while (pending.Count != 0)
         {
             context.CancellationToken.ThrowIfCancellationRequested();
@@ -33,15 +33,16 @@ internal static class ParameterFlow
             }
             if (!seen.TryGetValue(block.Ordinal, out var inputs))
             {
-                inputs = new HashSet<ILocalSymbol>(SymbolEqualityComparer.Default);
+                inputs = [];
                 seen.Add(block.Ordinal, inputs);
             }
-            else if (inputs.IsSupersetOf(aliases))
+            // A guard on a conditional alias only protects the paths where it still holds the input.
+            if (inputs.Any(path => path.SetEquals(aliases)))
             {
                 continue;
             }
-            inputs.UnionWith(aliases);
-            aliases = Copy(inputs);
+            inputs.Add(aliases);
+            aliases = Copy(aliases);
             // Roslyn omits exceptional edges from ordinary successors. A guard inside a try can itself throw.
             for (var region = block.EnclosingRegion; region is not null; region = region.EnclosingRegion)
             {
@@ -63,15 +64,21 @@ internal static class ParameterFlow
                 }
                 foreach (var assignment in operation.DescendantsAndSelf().OfType<ISimpleAssignmentOperation>())
                 {
-                    if (assignment.Target is ILocalReferenceOperation target)
+                    ISymbol? target = assignment.Target switch
+                    {
+                        ILocalReferenceOperation local => local.Local,
+                        IParameterReferenceOperation argument => argument.Parameter,
+                        _ => null
+                    };
+                    if (target is not null)
                     {
                         if (RefersTo(assignment.Value, parameter, aliases))
                         {
-                            aliases.Add(target.Local);
+                            aliases.Add(target);
                         }
                         else
                         {
-                            aliases.Remove(target.Local);
+                            aliases.Remove(target);
                         }
                     }
                 }
@@ -91,7 +98,7 @@ internal static class ParameterFlow
                 return true;
             }
 
-            bool? nullPath = NullBranch(block.BranchValue, parameter);
+            bool? nullPath = aliases.Contains(parameter) ? NullBranch(block.BranchValue, parameter) : null;
             bool onTrue = block.ConditionKind == ControlFlowConditionKind.WhenTrue;
             if (block.ConditionalSuccessor?.Destination is { } branch && (nullPath is null || nullPath == onTrue))
             {
@@ -105,10 +112,10 @@ internal static class ParameterFlow
         return false;
     }
 
-    private static HashSet<ILocalSymbol> Copy(HashSet<ILocalSymbol> symbols) =>
+    private static HashSet<ISymbol> Copy(HashSet<ISymbol> symbols) =>
         new(symbols, SymbolEqualityComparer.Default);
 
-    private static bool ReadsMember(IOperation root, IParameterSymbol parameter, HashSet<ILocalSymbol> aliases)
+    private static bool ReadsMember(IOperation root, IParameterSymbol parameter, HashSet<ISymbol> aliases)
     {
         foreach (var operation in root.DescendantsAndSelf())
         {
@@ -129,7 +136,7 @@ internal static class ParameterFlow
         return false;
     }
 
-    private static bool RefersTo(IOperation? value, IParameterSymbol parameter, HashSet<ILocalSymbol> aliases)
+    private static bool RefersTo(IOperation? value, IParameterSymbol parameter, HashSet<ISymbol> aliases)
     {
         while (value is IConversionOperation conversion)
         {
@@ -149,7 +156,7 @@ internal static class ParameterFlow
                 }
             }
         }
-        return IsParameter(value, parameter)
+        return value is IParameterReferenceOperation argument && aliases.Contains(argument.Parameter)
             || value is ILocalReferenceOperation local && aliases.Contains(local.Local);
     }
 
@@ -164,7 +171,7 @@ internal static class ParameterFlow
     }
 
     private static bool Guards(IInvocationOperation call, IParameterSymbol parameter,
-        HashSet<ILocalSymbol> aliases)
+        HashSet<ISymbol> aliases)
     {
         var method = call.TargetMethod;
         return (method.Name == "ThrowIfNull"

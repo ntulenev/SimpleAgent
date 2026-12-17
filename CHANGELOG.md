@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.3.5** Keep null guards tied to the original parameter value.
+
 **v4.3.4** Track reaching assignments for service types and loggers.
 
 **v4.3.3** Move task values and budget rules to Models and workflow orchestration to Logic.
