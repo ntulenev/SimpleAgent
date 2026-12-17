@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.3.7** Require a generated declaration for partial code behind.
+
 **v4.3.6** Detect shared storage in deferred and multi-source sequences.
 
 **v4.3.5** Keep null guards tied to the original parameter value.
