@@ -145,7 +145,9 @@ internal static class WorkInvariants
         {
             if (source.Key != SourceId.Create(entry.Step, ++ordinal) || !sources.TryAdd(source.Key, source)
                 || source.Excerpt is null || source.Tool is null || source.Origin is null || source.Detail is null
-                || !Present(source.Cells) || source.Documents is { } names && !Present(names))
+                || !Present(source.Cells) || source.Documents is { } names && !Present(names)
+                || source.Tool == SimpleAgent.Models.Tools.ToolNames.TABLE_READ && !source.Cells.IsEmpty
+                    && !source.Cells.SequenceEqual(WorkTableCells.Read(source.Excerpt, source.Truncated)))
             {
                 throw new InvalidDataException("Invalid evidence source.");
             }

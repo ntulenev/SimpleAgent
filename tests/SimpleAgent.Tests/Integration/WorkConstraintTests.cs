@@ -10,6 +10,32 @@ namespace SimpleAgent.Tests;
 public sealed class WorkConstraintTests
 {
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ClippedTableRetainsOnlyCompleteCells(bool addressed)
+    {
+        var task = TaskFor("Read") with { Steps = ["[file:a.txt] Read", "Report"] };
+        const string first = "approved \"€\"";
+        var sheet = new TableSheet("Status", [[first, new string('x', 1030)]]);
+        string json = addressed ? """{"sheet":"Status","range":"A1:B1","document":"local"}"""
+            : """{"sheet":"Status","range":"A1:B1"}""";
+        var call = new SimpleAgent.Models.Turns.FunctionCall(new("call"), ToolNames.TABLE_READ, json);
+        using var args = JsonDocument.Parse(json);
+        var receipt = Tools.TableFunctions.Execute(call, args.RootElement, Attachment.FromSheets("a.txt", [sheet]))
+            .WithDocument("a.txt", "Status");
+        var source = Assert.Single(WorkEvidence.ObserveSources(task, [receipt], [], 1));
+        Assert.True(source.Truncated);
+        Assert.Equal(first, Assert.Single(source.Cells));
+        var entry = new WorkEvidence { Step = 1, Sources = [source] };
+        var snapshot = task with { Results = [first], Evidence = [entry], State = WorkState.Paused };
+        WorkInvariants.Validate(snapshot);
+        Assert.Throws<InvalidDataException>(() => WorkInvariants.Validate(snapshot with
+        {
+            Evidence = [entry with { Sources = [source with { Cells = ["denied"] }] }]
+        }));
+    }
+
+    [Theory]
     [InlineData("table_read", "not approved")]
     [InlineData("pdf_read_page", "offset=0 end of page\nnot approved")]
     public void OneSourceCannotReverseTheMeaningOfARecord(string tool, string excerpt)
