@@ -162,6 +162,7 @@ public sealed class WorkTests : WorkTestBase
     [InlineData("Updated")]
     [InlineData("State")]
     [InlineData("ReviewPlan")]
+    [InlineData("RequiresTurnReview")]
     [InlineData("Validate")]
     [InlineData("Requests")]
     [InlineData("Tools")]
@@ -271,13 +272,13 @@ public sealed class WorkTests : WorkTestBase
         Reject(saved with { Results = ["2", "999"] });
         var current = saved with { Policy = WorkExecutionPolicy.Capture(new RunOptions()) };
         var body = JsonNode.Parse(WorkSnapshotCodec.Encode(current))!.AsObject();
-        Assert.Equal("4", WorkSnapshotCodec.Decode(body.ToJsonString(), current.Name, 1).Results[1]);
+        Assert.Equal("4", WorkSnapshotCodec.Decode(body.ToJsonString(), current.Name, 2).Results[1]);
         var findings = body["Evidence"]!.AsArray();
         findings[1]!.AsObject().Remove("ExecutedFormula");
         body["Results"]![1] = "999";
-        Assert.Throws<InvalidDataException>(() => WorkSnapshotCodec.Decode(body.ToJsonString(), current.Name, 1));
+        Assert.Throws<InvalidDataException>(() => WorkSnapshotCodec.Decode(body.ToJsonString(), current.Name, 2));
         findings.RemoveAt(1);
-        Assert.Throws<InvalidDataException>(() => WorkSnapshotCodec.Decode(body.ToJsonString(), current.Name, 1));
+        Assert.Throws<InvalidDataException>(() => WorkSnapshotCodec.Decode(body.ToJsonString(), current.Name, 2));
         Reject(saved with
         {
             Results = ["2", "999"],

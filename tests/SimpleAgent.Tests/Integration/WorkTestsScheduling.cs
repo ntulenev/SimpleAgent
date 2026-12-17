@@ -56,6 +56,15 @@ public sealed class WorkTestsScheduling : WorkTestBase
         Assert.Empty(host.Services.GetRequiredService<IWorkScheduler>().InspectSchedules().Items);
         var saved = repository.Change("old", value => value);
         Assert.True(repository.Read("old").RequiresTurnReview);
+        var upgraded = JsonNode.Parse(WorkSnapshotCodec.Encode(saved))!.AsObject();
+        Assert.True(upgraded.Remove("RequiresTurnReview"));
+        Assert.Throws<InvalidDataException>(() => WorkSnapshotCodec.Decode(upgraded.ToJsonString(), saved.Name));
+        upgraded["SchemaVersion"] = 1;
+        var firstVersion = WorkSnapshotCodec.Decode(upgraded.ToJsonString(), saved.Name, 1);
+        Assert.False(firstVersion.RequiresTurnReview);
+        Assert.False(JsonNode.Parse(WorkSnapshotCodec.Encode(firstVersion))!["RequiresTurnReview"]!.GetValue<bool>());
+        upgraded["RequiresTurnReview"] = true;
+        Assert.False(WorkSnapshotCodec.Decode(upgraded.ToJsonString(), saved.Name, 1).CanSchedule);
         WorkItem Restart(bool replan) => WorkTransitions.Restart(saved, new ProviderIdentity("local", "m"),
             new RunOptions { MaxTurns = 2 }, new WorkOptions(), false, replan);
         Assert.Throws<InvalidOperationException>(() => Restart(false));
