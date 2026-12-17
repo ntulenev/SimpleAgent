@@ -8,6 +8,7 @@
 
 Press **Ctrl+H** to [search and reopen local conversations](docs/sealbot.md#local-chat-history).
 SealBot saves completed exchanges on this device by default. Choose **Temporary chat** to skip saving.
+You can keep local copies of attachments to continue working with them after restarting SealBot.
 
 | Reopen a pinned chat | Search titles and messages |
 | --- | --- |

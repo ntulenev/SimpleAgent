@@ -8,7 +8,7 @@ namespace SealBot;
 /// <summary>Coordinates local chat selection, retention, search and explicit cross-provider copies.</summary>
 internal sealed class HistoryViewModel : INotifyPropertyChanged
 {
-    internal HistoryViewModel(IChatArchive? archive, Func<bool, ProviderIdentity?> owner, Action<SavedChat?> open,
+    internal HistoryViewModel(IChatArchive? archive, Func<bool, ProviderIdentity?> owner, Func<SavedChat?, Task> open,
         Action refresh)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -25,16 +25,13 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
             await LoadAsync();
         });
         ChangeSaving = Command(ChangeSavingAsync);
-        StartTemporary = Command(() =>
-        {
-            Start(null, true);
-            return Task.CompletedTask;
-        });
+        StartTemporary = Command(() => StartAsync(null, true));
         Open = Command(OpenAsync);
         Rename = Command(() => EditAsync(title: Title));
         Pin = Command(() => EditAsync(togglePin: true));
         Archive = Command(() => EditAsync(toggleArchive: true));
         Delete = Command(DeleteAsync);
+        ForgetFiles = Command(ForgetFilesAsync);
         Copy = Command(CopyAsync);
         Export = Command(ExportAsync);
     }
@@ -50,7 +47,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         await RunAsync(async () => Saving = await Task.Run(() => _archive.Enabled));
         if (!Saving)
         {
-            _open(null);
+            await _open(null);
         }
     }
 
@@ -76,9 +73,9 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         Notify();
     }
 
-    private void Start(SavedChat? chat, bool temporary)
+    private async Task StartAsync(SavedChat? chat, bool temporary)
     {
-        _open(chat);
+        await _open(chat);
         Active = chat?.Header;
         Temporary = temporary;
         Visible = false;
@@ -155,6 +152,8 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         Selected = Items.FirstOrDefault(item => item.Id == Active?.Id);
     }
 
+    internal bool Approve(string message) => Confirm?.Invoke(message) == true;
+
     private async Task ChangeSavingAsync()
     {
         if (Confirm?.Invoke(Saving
@@ -166,7 +165,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         bool enabled = !Saving;
         await Task.Run(() => _archive!.Enabled = enabled);
         Saving = enabled;
-        Start(null, false);
+        await StartAsync(null, false);
     }
 
     private async Task OpenAsync()
@@ -179,7 +178,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         var saved = await Task.Run(() => _archive!.Read(owner, chat));
         if (owner == Current)
         {
-            Start(saved, !Saving);
+            await StartAsync(saved, !Saving);
         }
     }
 
@@ -200,10 +199,27 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         Selected = Items.FirstOrDefault(item => item.Id == updated.Id);
     }
 
+    private async Task ForgetFilesAsync()
+    {
+        if (Selected is not { } chat || !Approve($"Remove saved attachments from “{chat.Title}”? " +
+            "This closes the chat if open. Messages, original files and other chats will stay intact."))
+        {
+            return;
+        }
+        var owner = Current;
+        await Task.Run(() => _archive!.ForgetFiles(owner, chat));
+        if (Active?.Id == chat.Id)
+        {
+            await StartAsync(null, false);
+        }
+        await LoadAsync();
+        Notice = "Saved attachments removed.";
+    }
+
     private async Task DeleteAsync()
     {
         if (Selected is not { } chat ||
-            Confirm?.Invoke($"Delete “{chat.Title}” and its local messages permanently?") != true)
+            Confirm?.Invoke($"Delete “{chat.Title}” and its local messages and files?") != true)
         {
             return;
         }
@@ -211,7 +227,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         await Task.Run(() => _archive!.Delete(owner, chat));
         if (Active?.Id == chat.Id)
         {
-            Start(null, false);
+            await StartAsync(null, false);
         }
         await LoadAsync();
     }
@@ -241,7 +257,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         }
         string target = destination.Provider == ProviderIdentity.CODEX ? "ChatGPT" : "the configured API";
         if (Confirm?.Invoke($"Copy “{chat.Title}” to {target} history on this device? " +
-            "Continuing the copy will share recent messages with that provider.") != true)
+            "Files and library settings stay behind. Continuing shares recent messages with that provider.") != true)
         {
             return;
         }
@@ -291,6 +307,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
     public ChatCommand Open { get; }
     public ChatCommand Pin { get; }
     public ChatCommand Archive { get; }
+    public ChatCommand ForgetFiles { get; }
     public ChatCommand Delete { get; }
     public ChatCommand Rename { get; }
     public ChatCommand Export { get; }
@@ -298,7 +315,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
     private ChatHeader? _selected;
     private bool _archived;
     private readonly Func<bool, ProviderIdentity?> _owner;
-    private readonly Action<SavedChat?> _open;
+    private readonly Func<SavedChat?, Task> _open;
     private readonly IChatArchive? _archive;
     private readonly Action _refresh;
 }

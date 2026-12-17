@@ -305,8 +305,13 @@ public sealed class SubscriptionTests
             const string email = "owner@example.org";
             var archive = ChatArchive.Open(folder.FullName);
             var identity = ProviderIdentity.Codex(null, ProviderIdentity.AccountKey(email));
+            var savedFile = new ChatFile("snapshot.txt", "offline sample"u8.ToArray());
             archive.Append(identity, null, new ChatExchange("Old question", "Reviewed answer", ["private citation"],
-                identity.Model));
+                identity.Model)
+            {
+                Files = [savedFile],
+                Settings = ChatSettings.Capture(SimpleAgent.Models.Runs.ResearchMode.Single, null, [savedFile])
+            });
             var settings = Options.Create(new SessionOptions
             {
                 SessionName = "named",
@@ -329,6 +334,7 @@ public sealed class SubscriptionTests
             Assert.DoesNotContain("turn/start", output.ToString());
             model.Draft = "Continue this";
             await model.Send.ExecuteAsync();
+            Assert.Contains("snapshot.txt", output.ToString());
             Assert.Contains("Reviewed answer", output.ToString());
             Assert.Contains("Old question", output.ToString());
             Assert.DoesNotContain("private citation", output.ToString());
@@ -341,6 +347,7 @@ public sealed class SubscriptionTests
             model.Draft = "Private turn";
             await model.Send.ExecuteAsync();
             Assert.Contains("Private turn", output.ToString());
+            Assert.DoesNotContain("snapshot.txt", output.ToString());
             Assert.DoesNotContain("Old question", output.ToString());
             Assert.DoesNotContain("thread/resume", output.ToString());
             Assert.Equal(original, named.Load()?.Value);

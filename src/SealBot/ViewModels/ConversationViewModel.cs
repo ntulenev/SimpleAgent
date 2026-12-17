@@ -18,7 +18,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         _desktop = desktop;
         _context = context;
         _session = createSession(this);
-        History = new HistoryViewModel(archive, HistoryOwner, OpenSavedChat, Refresh);
+        History = new HistoryViewModel(archive, HistoryOwner, OpenSavedChatAsync, Refresh);
         ShowHistory = new ChatCommand(_ => History.ToggleAsync(), () => Idle);
         _subscription = new SubscriptionState(_session, SubscriptionPreferences.Local(settingsFolder),
             new SubscriptionAccess(createChat), () => _closing, Refresh,
@@ -119,25 +119,47 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         return Account is { } account ? ProviderIdentity.Codex(Model?.Id, ProviderIdentity.AccountKey(account)) : null;
     }
 
-    private void OpenSavedChat(SavedChat? chat)
+    private async Task OpenSavedChatAsync(SavedChat? chat)
     {
+        var latest = chat?.Turns.LastOrDefault();
+        var settings = latest?.Settings;
+        ChatLibrary? restored = null;
+        if (settings?.Library is { } name && History.Approve(
+            $"Reload “{name}” from the current local documents and reviewed skill? Choose No to open without it."))
+        {
+            restored = await Task.Run(() => settings.RestoreAsync(Libraries, _session));
+        }
         ClearView();
         _session.BeginLocalChat(chat?.Context());
         if (chat is null)
         {
             return;
         }
+        _session.LocalFiles = latest!.Files;
+        _session.Library = restored;
+        if (settings is not null)
+        {
+            _session.Mode = settings.Mode;
+        }
         foreach (var turn in chat.Turns)
         {
-            Transcript.Message("You", turn.Question, MessageKind.User);
+            string names = turn.Settings is { Names.IsEmpty: false } input
+                ? "\n\n📎 " + string.Join(" · ", input.Names) : string.Empty;
+            Transcript.Message("You", turn.Question + names, MessageKind.User);
             Transcript.Message($"SealBot · {turn.Model}", turn.Answer, MessageKind.Answer, turn.Question);
             if (!turn.Sources.IsEmpty)
             {
                 Transcript.Message("Sources", string.Join(Environment.NewLine, turn.Sources));
             }
         }
+        string files = latest.Files.IsEmpty ? "Reattach any files you need."
+            : "Restored files: " + string.Join(" · ", latest.Files.Select(file => file.Name));
         Transcript.Message("SealBot", "Local history · Recent messages will be included with your next question. " +
-            "Reattach any files you need.");
+            files);
+        if (settings?.Library is { } expected && restored is null)
+        {
+            Transcript.Message("SealBot", $"Library “{expected}” was not loaded. Review it in Library before use.");
+        }
     }
 
     internal Task<ISubscriptionProvider?> TaskProviderAsync() => _subscription.TaskProviderAsync();
@@ -369,6 +391,10 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         }
 
         string[] paths = [.. _state.Paths];
+        _session.RetainFiles = paths.Length != 0 && History.Saving && !History.Temporary && History.Approve(
+            "Keep copies of these attachments in unencrypted local history for follow-ups? " +
+            "Choose No to use them for this session only. Up to 32 MiB per selection.");
+        var mode = _session.Mode;
         var names = string.Join(" · ", paths.Select(Path.GetFileName));
         Transcript.Message("You", names.Length == 0 ? text : text + "\n\n📎 " + names, MessageKind.User);
         Draft = string.Empty;
@@ -396,7 +422,16 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
             Transcript.Message("SealBot", answer, MessageKind.Answer, text);
             if (History.Saving && !History.Temporary && HistoryOwner(false) is { } owner)
             {
-                var turn = new ChatExchange(text, answer, _session.Sources, owner.Model);
+                var retained = _session.LocalFiles;
+                if (_session.RetainFiles && retained.IsEmpty)
+                {
+                    Transcript.Message("SealBot", "Selection exceeds 32 MiB. Files were not retained.");
+                }
+                var turn = new ChatExchange(text, answer, _session.Sources, owner.Model)
+                {
+                    Files = retained,
+                    Settings = ChatSettings.Capture(mode, _session.Library, retained)
+                };
                 await History.SaveAsync(turn, owner);
                 if (History.SaveFailed)
                 {

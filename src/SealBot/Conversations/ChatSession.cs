@@ -69,6 +69,9 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         _restored = context;
     }
 
+    public ImmutableArray<ChatFile> LocalFiles { get; set; } = [];
+    public bool RetainFiles { get; set; }
+
     public ChatLibrary? Library { get; set; }
 
     public ResearchMode Mode { get; set; }
@@ -99,6 +102,7 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         Sources = [];
         _previousReview = null;
         _files = [];
+        LocalFiles = [];
         _usage = new RunUsage();
     }
 
@@ -126,16 +130,30 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         }
         int turnLimit = AgentHost.DesktopTurnLimit(host);
         Trace("Run configuration", $"Turn limit: {turnLimit}\nConnected MCP servers: {Servers?.Count ?? 0}");
-        List<Attachment> files = [];
-        foreach (string path in selected)
+        var snapshots = selected.Length == 0 ? LocalFiles : RetainFiles
+            ? await ChatFile.CaptureAsync(selected, token) : [];
+        IReadOnlyList<Attachment> current = _files;
+        if (selected.Length != 0 || current.Count == 0 && !snapshots.IsEmpty)
         {
-            token.ThrowIfCancellationRequested();
-            files.Add(await host.Services.GetRequiredService<IAttachmentLoader>().LoadAsync(path, token));
-            Detail("File", Path.GetFileName(path));
+            List<Attachment> files = [];
+            foreach (var snapshot in snapshots)
+            {
+                files.Add(await snapshot.DecodeAsync(Attachments, token));
+                Detail("File", snapshot.Name);
+            }
+            if (snapshots.IsEmpty)
+            {
+                foreach (string path in selected)
+                {
+                    token.ThrowIfCancellationRequested();
+                    files.Add(await Attachments.LoadAsync(path, token));
+                    Detail("File", Path.GetFileName(path));
+                }
+            }
+            current = files;
         }
 
         var store = _local ? null : host.Services.GetRequiredService<IConversationStore>();
-        IReadOnlyList<Attachment> current = selected.Length == 0 ? _files : files;
         var task = Library is { } library
             ? library.CreateTask(text, current, _previous, token)
             : AgentTask.ForChat(text, current, _previous ?? (_fresh ? null : store?.Load()));
@@ -188,6 +206,7 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         _fresh = false;
         _previous = result.ResearchResponse;
         _files = current;
+        LocalFiles = snapshots;
         foreach (var source in result.Sources)
         {
             Detail(source.Title, source.Url);

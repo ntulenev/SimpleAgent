@@ -11,9 +11,9 @@ internal sealed record SavedChat(ChatHeader Header, ImmutableArray<ChatExchange>
 {
     internal string Context()
     {
-        // Only send recent visible text. Do not replay old tools, approvals, files or source metadata.
+        // Include only visible text. Keep tools, approvals and source metadata out of the replay.
         var context = new List<string>();
-        int remaining = CONTEXT_LIMIT;
+        int remaining = CONTEXT_LIMIT - (Turns.Length > MAX_TURNS ? SUMMARY_LIMIT : 0);
         foreach (var turn in Turns.Reverse().Take(MAX_TURNS))
         {
             int limit = remaining / 2;
@@ -34,6 +34,29 @@ internal sealed record SavedChat(ChatHeader Header, ImmutableArray<ChatExchange>
             {
                 break;
             }
+        }
+        if (Turns.Length > MAX_TURNS)
+        {
+            // Reserve room for extractive notes from older exchanges, including the original goal.
+            var older = Turns.Take(Turns.Length - context.Count).ToArray();
+            int available = SUMMARY_LIMIT;
+            var notes = new List<string>();
+            foreach (var turn in older.Take(1).Concat(older.Skip(1).Reverse()))
+            {
+                string note = JsonSerializer.Serialize(new
+                {
+                    earlierQuestion = Clip(turn.Question, NOTE_LENGTH),
+                    earlierAnswer = Clip(turn.Answer, NOTE_LENGTH)
+                }, _json);
+                available -= note.Length + Environment.NewLine.Length;
+                if (available < 0)
+                {
+                    break;
+                }
+                notes.Add(note);
+            }
+            context.AddRange(notes.Skip(1));
+            context.AddRange(notes.Take(1));
         }
         context.Reverse();
         return string.Join(Environment.NewLine, context);
@@ -62,6 +85,8 @@ internal sealed record SavedChat(ChatHeader Header, ImmutableArray<ChatExchange>
         return text.ToString();
     }
 
+    private const int SUMMARY_LIMIT = 2400;
+    private const int NOTE_LENGTH = 120;
     private const int MAX_TURNS = 12;
     private const int CONTEXT_LIMIT = 12000;
     private const int MIN_SPACE = 256;

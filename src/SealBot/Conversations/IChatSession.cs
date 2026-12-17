@@ -16,6 +16,9 @@ internal interface IChatSession : IAsyncDisposable
     /// <param name="context">Visible messages to supply once, or null for a blank temporary conversation.</param>
     void BeginLocalChat(string? context);
 
+    ImmutableArray<ChatFile> LocalFiles { get; set; }
+    bool RetainFiles { get; set; }
+
     ISubscriptionProvider? Subscription { get; set; }
     ChatLibrary? Library { get; set; }
     ISkillLoader Skills { get; }
