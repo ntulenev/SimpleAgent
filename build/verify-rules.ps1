@@ -1227,6 +1227,74 @@ internal static partial class Schema
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # Audit 15 - Service lookups and logger injection follow local reassignments across control-flow branches.
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace Sample;
+
+/// <summary>Exercises reassigned dependencies.</summary>
+internal sealed class Lookup
+{
+    internal Lookup(ILogger<Lookup> logger)
+    {
+        ArgumentNullException.ThrowIfNull(logger);
+    }
+
+    internal static object Create(IServiceProvider services, bool change)
+    {
+        var type = typeof(IDisposable);
+        if (change)
+        {
+            type = typeof(Lookup);
+        }
+        _ = services.GetService(type);
+        type = typeof(IOptions<Lookup>);
+        _ = services.GetService(type);
+        var logger = services.GetRequiredService<ILogger<Lookup>>();
+        logger = null!;
+        return new Lookup(logger);
+    }
+}
+'@
+    Invoke-Probe $false @('SAG004','SAG005','SAG009')
+    Invoke-Probe $true @('SAG009')
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace Sample;
+
+/// <summary>Exercises reassigned dependencies.</summary>
+internal sealed class Lookup
+{
+    internal Lookup(ILogger<Lookup> logger)
+    {
+        ArgumentNullException.ThrowIfNull(logger);
+    }
+
+    internal static object Create(IServiceProvider services, bool change)
+    {
+        var type = typeof(IDisposable);
+        if (change)
+        {
+            type = typeof(IServiceProvider);
+        }
+        _ = services.GetService(type);
+        type = typeof(IDisposable);
+        _ = services.GetService(type);
+        var logger = services.GetRequiredService<ILogger<Lookup>>();
+        logger = services.GetRequiredService<ILogger<Lookup>>();
+        return new Lookup(logger);
+    }
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

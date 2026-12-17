@@ -1,0 +1,95 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.FlowAnalysis;
+using Microsoft.CodeAnalysis.Operations;
+
+namespace SimpleAgent.Build;
+
+/// <summary>Finds the last local assignment on each path leading to a service lookup or injection.</summary>
+internal static class ReachingValues
+{
+    internal static IEnumerable<IOperation> Of(OperationAnalysisContext context, IOperation value)
+    {
+        while (value is IConversionOperation conversion)
+        {
+            value = conversion.Operand;
+        }
+        if (value is not ILocalReferenceOperation)
+        {
+            return [value];
+        }
+        var root = context.Operation;
+        while (root.Parent is { } parent)
+        {
+            root = parent;
+        }
+        var graph = root switch
+        {
+            IMethodBodyOperation body => ControlFlowGraph.Create(body, context.CancellationToken),
+            IConstructorBodyOperation ctor => ControlFlowGraph.Create(ctor, context.CancellationToken),
+            IBlockOperation block => ControlFlowGraph.Create(block, context.CancellationToken),
+            _ => null
+        };
+        var origin = graph?.Blocks.FirstOrDefault(block => block.Operations.Any(op =>
+            op.Syntax.Span.Contains(value.Syntax.Span)) || block.BranchValue?.Syntax.Span.Contains(value.Syntax.Span)
+                == true);
+        if (origin is null)
+        {
+            return Initializer(context, value);
+        }
+        var results = new List<IOperation>();
+        var paths = new Stack<(BasicBlock Block, IOperation Value, int Before)>();
+        var seen = new HashSet<(int, ISymbol, int)>();
+        paths.Push((origin, value, value.Syntax.SpanStart));
+        while (paths.Count > 0)
+        {
+            context.CancellationToken.ThrowIfCancellationRequested();
+            var (block, use, before) = paths.Pop();
+            while (use is IConversionOperation cast)
+            {
+                use = cast.Operand;
+            }
+            if (use is not ILocalReferenceOperation local)
+            {
+                results.Add(use);
+                continue;
+            }
+            if (!seen.Add((block.Ordinal, local.Local, before)))
+            {
+                continue;
+            }
+            var assignment = block.Operations.SelectMany(op => op.DescendantsAndSelf())
+                .OfType<ISimpleAssignmentOperation>().LastOrDefault(write =>
+                    write.Syntax.Span.End <= before && write.Target is ILocalReferenceOperation target
+                    && SymbolEqualityComparer.Default.Equals(local.Local, target.Local));
+            if (assignment is not null)
+            {
+                paths.Push((block, assignment.Value, assignment.Syntax.SpanStart));
+                continue;
+            }
+            foreach (var edge in block.Predecessors.Where(edge => edge.Source.IsReachable))
+            {
+                paths.Push((edge.Source, use, int.MaxValue));
+            }
+        }
+        return results.Count == 0 ? Initializer(context, value) : results;
+    }
+
+    private static IEnumerable<IOperation> Initializer(OperationAnalysisContext context, IOperation value)
+    {
+        var seen = new HashSet<ILocalSymbol>(SymbolEqualityComparer.Default);
+        while (value is ILocalReferenceOperation local && seen.Add(local.Local)
+            && local.Local.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(context.CancellationToken)
+                is VariableDeclaratorSyntax { Initializer.Value: { } initializer })
+        {
+            var model = context.Compilation.GetSemanticModel(initializer.SyntaxTree);
+            if (model.GetOperation(initializer, context.CancellationToken) is not { } source)
+            {
+                break;
+            }
+            value = source;
+        }
+        return [value];
+    }
+}

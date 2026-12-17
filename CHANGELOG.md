@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.3.4** Track reaching assignments for service types and loggers.
+
 **v4.3.3** Move task values and budget rules to Models and workflow orchestration to Logic.
 
 **v4.3.2** Centralize stable task and planner diagnostic codes.
