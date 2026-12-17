@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.IO;
 using SimpleAgent.Hosting;
 
@@ -209,7 +210,7 @@ internal sealed class SubscriptionState
             var limits = await client.LimitsAsync(timeout.Token);
             if (_metadata == timeout)
             {
-                Limits = limits;
+                Limits = limits.ToImmutableArray();
                 LimitsHint = limits.Count == 0 ? "No limits reported" : "Codex remaining · Click to refresh";
             }
         }
@@ -233,9 +234,9 @@ internal sealed class SubscriptionState
 
     internal void ApplyModels(IReadOnlyList<ChatModel> models)
     {
-        Models = models;
-        var model = models.FirstOrDefault(m => m.Id == _preferences.Selected)
-            ?? models.FirstOrDefault(m => m.Default) ?? models.FirstOrDefault();
+        Models = models.ToImmutableArray();
+        var model = Models.FirstOrDefault(m => m.Id == _preferences.Selected)
+            ?? Models.FirstOrDefault(m => m.Default) ?? Models.FirstOrDefault();
         Model = model;
         Effort = model is null ? null : _preferences.Resolve(model.Id, model.Efforts, model.DefaultEffort);
         _refresh();

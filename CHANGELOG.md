@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.15.7** Snapshot subscription models, reasoning efforts and quota windows in SealBot.
+
 **v4.15.6** Validate partial and complete token breakdowns when constructing model turns.
 
 **v4.15.5** Bound Codex model pagination and reject ambiguous or missing model identifiers.

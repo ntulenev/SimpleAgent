@@ -120,7 +120,7 @@ internal sealed class CodexChat : ISubscriptionAccount
                     : [];
                 models.Add(new ChatModel(id, display, item.GetProperty(IS_DEFAULT_KEY).GetBoolean())
                 {
-                    Efforts = levels,
+                    Efforts = [.. levels],
                     DefaultEffort = item.TryGetProperty(DEFAULT_REASONING_EFFORT_KEY, out var level)
                         ? level.GetString() : null
                 });
