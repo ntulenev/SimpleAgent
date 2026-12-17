@@ -37,18 +37,19 @@ internal static class TaskWorkflows
         }
     }
 
-    internal static async Task<WorkDecision> RouteAsync(Func<string> validate, Func<string, bool> canRetry,
+    internal static async Task<WorkDecision> RouteAsync(
+        Func<WorkFinding> validate, Func<WorkFinding, bool> canRetry,
         CancellationToken token)
     {
-        Func<string, string> check = _ => validate();
-        Func<string, WorkDecision> decide = reason => new(reason switch
+        Func<string, WorkFinding> check = _ => validate();
+        Func<WorkFinding, WorkDecision> decide = finding => new(finding.Kind switch
         {
-            ACCEPT => WorkAction.Accept,
-            INPUT_MISMATCH => WorkAction.Review,
-            _ when !canRetry(reason) => WorkAction.Review,
-            CONFLICT => WorkAction.Replan,
+            WorkFindingKind.Accept => WorkAction.Accept,
+            WorkFindingKind.InputMismatch => WorkAction.Review,
+            _ when !canRetry(finding) => WorkAction.Review,
+            WorkFindingKind.Conflict => WorkAction.Replan,
             _ => WorkAction.Repair
-        }, reason);
+        }, finding);
         var verify = check.BindAsExecutor(VALIDATE);
         var route = decide.BindAsExecutor(ROUTE);
         var graph = new WorkflowBuilder(verify).AddEdge(verify, route).WithOutputFrom(route).Build();
@@ -58,9 +59,6 @@ internal static class TaskWorkflows
             ?? throw new InvalidDataException("Task checks did not produce a decision.");
     }
 
-    internal const string INPUT_MISMATCH = "Cite the exact calculation inputs or review the formula";
-    internal const string CONFLICT = "Conflicting sources";
-    internal const string ACCEPT = "accept";
     private const string PARALLEL = "parallel";
     private const string VALIDATE = "validate";
     private const string ROUTE = "route";

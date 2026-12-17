@@ -9,35 +9,37 @@ namespace SimpleAgent.Hosting;
 internal static class WorkValidation
 {
     internal static Task<WorkDecision> RouteAsync(WorkItem item, WorkDraft draft, CancellationToken token) =>
-        TaskWorkflows.RouteAsync(() => Check(item, draft), reason =>
+        TaskWorkflows.RouteAsync(() => Inspect(item, draft), finding =>
             item.PendingDraft is null && HasBudget(item) && item.State != WorkState.Pausing
-            && !WorkReadRepair.CannotRetry(item, reason), token);
+            && !WorkReadRepair.CannotRetry(item, finding), token);
 
     internal static bool HasBudget(WorkItem item) =>
         item.Budget.CanContinue(item.MissingUsage, item.Elapsed, item.Limits.MaxMinutes);
 
-    internal static string Check(WorkItem item, WorkDraft draft)
+    internal static string Check(WorkItem item, WorkDraft draft) => Inspect(item, draft).Message;
+
+    internal static WorkFinding Inspect(WorkItem item, WorkDraft draft)
     {
         var evidence = draft.Evidence;
         if (!evidence.Structured)
         {
-            return WorkReadRepair.Check(item, evidence) ?? "Missing structured findings";
+            return WorkReadRepair.Check(item, evidence) ?? new("Missing structured findings");
         }
         if (!evidence.Conflicts.IsEmpty && !RequestedConflict(item, draft))
         {
-            return CONFLICT;
+            return new(CONFLICT, WorkFindingKind.Conflict);
         }
         if (!evidence.Questions.IsEmpty)
         {
-            return evidence.NeedsLookup ? "Read the assigned file for the current step" : "Unanswered question";
+            return new(evidence.NeedsLookup ? "Read the assigned file for the current step" : "Unanswered question");
         }
         if (!evidence.Fulfilled)
         {
-            return evidence.Step < item.Steps.Length ? "Finish just the current step" : "Goal incomplete";
+            return new(evidence.Step < item.Steps.Length ? "Finish just the current step" : "Goal incomplete");
         }
         if (evidence.Claims.IsEmpty)
         {
-            return "Missing claims";
+            return new("Missing claims");
         }
         var sources = item.Evidence.Append(evidence).SelectMany(step => step.Sources).ToDictionary(s => s.Key);
         foreach (var claim in evidence.Claims)
@@ -45,20 +47,20 @@ internal static class WorkValidation
             if (claim.SourceKey is null || !sources.TryGetValue(claim.SourceKey, out var source)
                 || !draft.Answer.Contains(claim.Claim, StringComparison.Ordinal))
             {
-                return "Unmatched claim or quote";
+                return new("Unmatched claim or quote");
             }
             if (!WorkQuantities.Supported(claim, source))
             {
-                return "Numeric claim differs from evidence";
+                return new("Numeric claim differs from evidence");
             }
             if (source.Tool == ToolNames.CALCULATOR && !ContainsNumber(claim.Claim, source.Excerpt))
             {
-                return "Calculation mismatch";
+                return new("Calculation mismatch");
             }
         }
         if (evidence.Step == item.Steps.Length && !WorkFormula.InputsCited(item, evidence.Claims))
         {
-            return INPUT_MISMATCH;
+            return new(INPUT_MISMATCH, WorkFindingKind.InputMismatch);
         }
         if (evidence.Step == item.Steps.Length
             && CalculationRequest.RequiredValue(item.Goal, draft.Answer) is { } expected
@@ -66,11 +68,11 @@ internal static class WorkValidation
                 && decimal.TryParse(calculator.Excerpt, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
                 && value == expected))
         {
-            return "Use the calculator and cite its matching result.";
+            return new("Use the calculator and cite its matching result.");
         }
         if (!WorkQuantities.Covered(draft.Answer, evidence.Claims))
         {
-            return "Unreported numerical statement";
+            return new("Unreported numerical statement");
         }
         var required = WorkDocuments.Required(item, item.Results.Length);
         foreach (string name in required)
@@ -78,13 +80,13 @@ internal static class WorkValidation
             var claims = evidence.Claims.Where(claim => sources[claim.SourceKey!].Covers(name)).ToArray();
             if (claims.Length == 0)
             {
-                return $"Missing evidence from {name}";
+                return new($"Missing evidence from {name}");
             }
             if (name.EndsWith(PDF, StringComparison.OrdinalIgnoreCase)
                 && DocumentRecords.RequiresCurrentSignedPage(item.Goal)
                 && claims.Any(claim => !sources[claim.SourceKey!].CurrentSignedPage))
             {
-                return $"Read the unique current signed page of {name} with pdf_read_page";
+                return new($"Read the unique current signed page of {name} with pdf_read_page");
             }
             if (DocumentRecords.Position(item.Goal, name) >= 0)
             {
@@ -93,7 +95,7 @@ internal static class WorkValidation
                     var source = sources[claim.SourceKey!];
                     if (source.Tool is ToolNames.TABLE_QUERY or ToolNames.TABLE_LIST)
                     {
-                        return $"Use table_read for an exact spreadsheet cell from {name}";
+                        return new($"Use table_read for an exact spreadsheet cell from {name}");
                     }
                     if (source.Tool is ToolNames.PDF_READ_PAGE or ToolNames.TABLE_READ or ToolNames.PDF_SEARCH)
                     {
@@ -105,7 +107,7 @@ internal static class WorkValidation
                         }
                         if (!records.Contains(claim.Quote, StringComparer.Ordinal))
                         {
-                            return $"Read and cite a complete PDF line or spreadsheet cell from {name}";
+                            return new($"Read and cite a complete PDF line or spreadsheet cell from {name}");
                         }
                     }
                 }
@@ -117,29 +119,29 @@ internal static class WorkValidation
         }
         if (evidence.Step == item.Steps.Length && !WorkEntities.Supported(item.Goal, draft, required, sources))
         {
-            return ENTITY_MISMATCH;
+            return new(ENTITY_MISMATCH);
         }
         if (evidence.Step == item.Steps.Length && WorkConstraints.Read(item) is { } constraints
             && !SelectionSupported(constraints, draft, required, sources))
         {
-            return RECORD_MISMATCH;
+            return new(RECORD_MISMATCH);
         }
         if (evidence.Step == item.Steps.Length && !ResultSupported(item.Goal, draft, required, sources))
         {
-            return "Give just the requested result in the first field and cite exact records in order.";
+            return new("Give just the requested result in the first field and cite exact records in order.");
         }
         if (evidence.Step == item.Steps.Length && item.Evidence.LastOrDefault() is { } previous
             && previous.Facts.Any(fact => previous.Sources.Any(source => source.Tool == ToolNames.CALCULATOR
                 && source.Key == fact.SourceKey) && !evidence.Claims.Any(claim => claim.SourceKey == fact.SourceKey)))
         {
-            return "Missing calculated result";
+            return new("Missing calculated result");
         }
         if (item.Results.Length + 1 == item.Steps.Length && !item.Files.IsEmpty
             && !evidence.Claims.Any(claim => sources[claim.SourceKey!].Document))
         {
-            return "Missing document evidence";
+            return new("Missing document evidence");
         }
-        return ACCEPT;
+        return new(ACCEPT, WorkFindingKind.Accept);
     }
 
     private static string ResultValue(WorkDraft draft)
@@ -255,10 +257,10 @@ internal static class WorkValidation
         "Check each record category and condition against the goal. Compare only the matching result fields.";
     internal const string ENTITY_MISMATCH =
         "Cite complete rows with the same requested name in each name column or matching unlabelled field";
-    internal const string INPUT_MISMATCH = TaskWorkflows.INPUT_MISMATCH;
+    internal const string INPUT_MISMATCH = "Cite the exact calculation inputs or review the formula";
     private const string PDF = ".pdf";
     private const string NUMBER = @"[-+]?\d+(?:[.,]\d+)?";
-    private const string CONFLICT = TaskWorkflows.CONFLICT;
-    internal const string ACCEPT = TaskWorkflows.ACCEPT;
+    private const string CONFLICT = "Conflicting sources";
+    internal const string ACCEPT = "accept";
     private static readonly System.Text.RegularExpressions.Regex _numbers = new(NUMBER);
 }

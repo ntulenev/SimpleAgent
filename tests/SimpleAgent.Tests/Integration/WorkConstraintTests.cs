@@ -9,6 +9,17 @@ namespace SimpleAgent.Tests;
 
 public sealed class WorkConstraintTests
 {
+    [Theory]
+    [InlineData("accept")]
+    [InlineData("Sources disagree on the current value")]
+    public async Task WordingCannotChangeTheConflictRouteAsync(string message)
+    {
+        var finding = new WorkFinding(message, WorkFindingKind.Conflict);
+        var decision = await Logic.TaskWorkflows.RouteAsync(() => finding, _ => true, default);
+        Assert.Equal(WorkAction.Replan, decision.Action);
+        Assert.Equal(message, decision.Reason);
+    }
+
     [Fact]
     public void TerminalCompletionWinsOverLateFailureOrPause()
     {
@@ -246,6 +257,13 @@ public sealed class WorkConstraintTests
         var issue = rejected.PendingDraft!.Issue;
         Assert.Equal(new WorkRepair("invalid_rows", null, "licence", "valid"), issue);
         var retry = item with { PendingDraft = draft with { Issue = issue } };
+        var operand = Models.Tasks.FactId.Create(1, 1);
+        var finding = new WorkFinding("Updated wording", WorkFindingKind.InvalidOperand, operand);
+        Assert.Equal(operand.Value, WorkReadRepair.Describe(item, evidence, finding)?.Reference);
+        Assert.Equal(issue, WorkReadRepair.Issue(retry with
+        {
+            PendingDraft = retry.PendingDraft! with { Reason = "Earlier wording" }
+        }, "a.txt"));
         Assert.Null(WorkReadRepair.Issue(retry, "b.txt"));
         Assert.Equal(issue, WorkReadRepair.Issue(retry, "a.txt"));
         Assert.Null(WorkReadRepair.Filters(retry, "b.txt"));
