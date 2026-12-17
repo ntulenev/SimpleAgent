@@ -43,6 +43,26 @@ internal static class RegistrationRules
             {
                 mappings.TryAdd(implementation, api);
             }
+            foreach (var argument in call.Arguments)
+            {
+                if (argument.Value is not IDelegateCreationOperation { Target: IAnonymousFunctionOperation factory })
+                {
+                    continue;
+                }
+                foreach (var result in factory.Body.Descendants().OfType<IReturnOperation>())
+                {
+                    var value = result.ReturnedValue;
+                    while (value is IConversionOperation conversion)
+                    {
+                        value = conversion.Operand;
+                    }
+                    if (value is IObjectCreationOperation { Type: INamedTypeSymbol concrete }
+                        && concrete.AllInterfaces.Contains(api, SymbolEqualityComparer.Default))
+                    {
+                        mappings.TryAdd(concrete, api);
+                    }
+                }
+            }
         }, OperationKind.Invocation);
 
         start.RegisterSyntaxNodeAction(ctx =>
@@ -68,14 +88,29 @@ internal static class RegistrationRules
             }
             foreach (var (arg, node, model) in consumers)
             {
-                if (mappings.TryGetValue(arg.Type, out var service)
-                    && !ContractRules.Forwarded(node.Parent!.Parent!, arg, service, model))
+                if (!mappings.TryGetValue(arg.Type, out var service)
+                    && !SymbolEqualityComparer.Default.Equals(arg.Type.ContainingAssembly, ctx.Compilation.Assembly))
+                {
+                    service = arg.Type.AllInterfaces.FirstOrDefault(IsProjectContract);
+                }
+                if (service is not null && !ContractRules.Forwarded(node.Parent!.Parent!, arg, service, model))
                 {
                     ctx.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.ConcreteService,
                         node.GetLocation(), service.Name));
                 }
             }
         });
+    }
+
+    private static bool IsProjectContract(INamedTypeSymbol type)
+    {
+        string assembly = type.ContainingAssembly.Name;
+        string ns = type.ContainingNamespace.ToDisplayString();
+        return type.DeclaredAccessibility == Accessibility.Public && assembly != "System"
+            && ns != "System" && !ns.StartsWith("System.", StringComparison.Ordinal)
+            && !assembly.StartsWith("System.", StringComparison.Ordinal)
+            && !assembly.StartsWith("Microsoft.", StringComparison.Ordinal)
+            && type.GetMembers().OfType<IMethodSymbol>().Any(member => !member.IsStatic);
     }
 
     private static void CheckOptions(OperationAnalysisContext context, IInvocationOperation call,
