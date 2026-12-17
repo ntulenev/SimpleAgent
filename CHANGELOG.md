@@ -2,6 +2,9 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.13** isolates CLI notifications from scheduled runs. A closed output stream no longer
+interrupts dispatch or prevents settlement of the worker's request reservation.
+
 **v3.1.12** adds [repository rules](AGENTS.md) and a [contributor guide](CONTRIBUTING.md).
 The build checks C# line length, explicit null options, optional logger lookups and configuration keys.
 CI also verifies C# whitespace.

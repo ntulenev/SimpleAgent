@@ -14,10 +14,38 @@ public sealed class ScheduleWorker : BackgroundService
     public ScheduleWorker(IWorkStore store, IWorkEngine engine, ILogger<ScheduleWorker> logger, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(engine);
+        ArgumentNullException.ThrowIfNull(clock);
         _logger = logger;
         _store = store;
         _engine = engine;
         _clock = clock;
+    }
+
+    internal ScheduleWorker(IWorkStore store, IWorkEngine engine, ILogger<ScheduleWorker> logger,
+        TimeProvider clock, IScheduleObserver observer) : this(store, engine, logger, clock)
+    {
+        ArgumentNullException.ThrowIfNull(observer);
+        _observer = observer;
+    }
+
+    private void Notify(Action<IScheduleObserver> send)
+    {
+        if (_observer is null)
+        {
+            return;
+        }
+
+        try
+        {
+            send(_observer);
+        }
+        catch (Exception error)
+        {
+            // Notification failures must never change execution or accounting.
+            _logger.LogWarning("Worker notification failed with {Category}", error.GetType().Name);
+        }
     }
 
     /// <inheritdoc/>
@@ -35,7 +63,7 @@ public sealed class ScheduleWorker : BackgroundService
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
                 _logger.LogWarning("Scheduled run stopped with {Category}", ex.GetType().Name);
-                Console.Error.WriteLine($"Worker stopped an attempt · {ex.GetType().Name}");
+                Notify(observer => observer.Failed(ex.GetType().Name));
             }
             await Task.Delay(_poll, _clock, stoppingToken);
         }
@@ -52,14 +80,14 @@ public sealed class ScheduleWorker : BackgroundService
         {
             return false;
         }
-        Console.WriteLine($"Started {job.Name} · template {job.ScheduledBy}");
         try
         {
+            Notify(observer => observer.Started(job.Name, job.ScheduledBy));
             await _engine.ContinueAsync(job.Name, false, item =>
             {
                 if (item.Approval is { Granted: null })
                 {
-                    Console.WriteLine($"Approval required · task show {job.Name}");
+                    Notify(observer => observer.ApprovalRequired(job.Name));
                 }
             }, token);
         }
@@ -67,7 +95,7 @@ public sealed class ScheduleWorker : BackgroundService
         {
             var result = _store.Get(job.Name);
             _store.Settle(result);
-            Console.WriteLine($"{job.Name} · {result.State} · {result.Requests} requests");
+            Notify(observer => observer.Finished(job.Name, result.State, result.Requests));
         }
         return true;
     }
@@ -76,5 +104,6 @@ public sealed class ScheduleWorker : BackgroundService
     private readonly ILogger<ScheduleWorker> _logger;
     private readonly IWorkStore _store;
     private readonly IWorkEngine _engine;
+    private readonly IScheduleObserver? _observer;
     private readonly TimeProvider _clock;
 }
