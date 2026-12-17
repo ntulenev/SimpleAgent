@@ -62,7 +62,9 @@ internal static class RegistrationRules
                 return;
             }
             if (api is { Name: "IValidateOptions", Arity: 1 }
-                && api.ContainingNamespace.ToDisplayString() == "Microsoft.Extensions.Options")
+                && api.ContainingNamespace.ToDisplayString() == "Microsoft.Extensions.Options"
+                && !method.Name.StartsWith("AddKeyed", StringComparison.Ordinal)
+                && !method.Name.StartsWith("TryAddKeyed", StringComparison.Ordinal))
             {
                 validators.TryAdd(api.TypeArguments[0], true);
             }

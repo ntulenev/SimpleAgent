@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.15.12** Require an unkeyed validator for ordinary startup options with SAG004.
+
 **v4.15.11** Name Codex wire keys and check RPC dictionary payloads with SAG015.
 
 **v4.15.10** Validate required conversation input before dispatching to the UI.
