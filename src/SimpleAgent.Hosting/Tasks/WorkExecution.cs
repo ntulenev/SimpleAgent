@@ -9,11 +9,11 @@ namespace SimpleAgent.Hosting;
 /// <summary>Persists charges before more work can start and preserves concurrent stop requests.</summary>
 internal sealed class WorkExecution : IRunObserver
 {
-    internal WorkExecution(IWorkStore store, WorkItem item, Action<WorkItem>? progress)
+    internal WorkExecution(IWorkRepository repository, WorkItem item, Action<WorkItem>? progress)
     {
-        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(item);
-        _store = store;
+        _repository = repository;
         _item = item;
         _owner = this;
         _elapsed = item.Elapsed;
@@ -21,7 +21,7 @@ internal sealed class WorkExecution : IRunObserver
     }
 
     internal WorkExecution(WorkExecution parent, int number, int allowance)
-        : this(parent._store, parent.Item, null)
+        : this(parent._repository, parent.Item, null)
     {
         _owner = parent;
         Number = number;
@@ -42,7 +42,7 @@ internal sealed class WorkExecution : IRunObserver
 
     private WorkItem Commit(WorkItem next, bool boundary, int? settlement)
     {
-        _item = _store.Change(Item.Name, saved =>
+        _item = _repository.Change(Item.Name, saved =>
             WorkTransitions.Commit(saved, next, boundary, settlement, _elapsed + _watch.Elapsed));
         _progress?.Invoke(Item);
         if (Item.State == WorkState.Cancelled)
@@ -200,7 +200,7 @@ internal sealed class WorkExecution : IRunObserver
     private readonly WorkExecution _owner;
     private int _position;
     private long _started;
-    private readonly IWorkStore _store;
+    private readonly IWorkRepository _repository;
     private readonly TimeSpan _elapsed;
     private readonly Stopwatch _watch = Stopwatch.StartNew();
     private readonly Action<WorkItem>? _progress;

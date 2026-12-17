@@ -7,13 +7,13 @@ namespace SimpleAgent.Hosting;
 /// <summary>Uses the framework approval channel to wait for a single decision from either user interface.</summary>
 internal sealed class WorkConsent : IUserClarification, IToolApproval
 {
-    internal WorkConsent(WorkExecution work, IWorkStore store, IReadOnlyList<ExternalToolDefinition> tools)
+    internal WorkConsent(WorkExecution work, IWorkRepository repository, IReadOnlyList<ExternalToolDefinition> tools)
     {
         ArgumentNullException.ThrowIfNull(work);
-        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(tools);
         _work = work;
-        _store = store;
+        _repository = repository;
         _tools = tools;
     }
 
@@ -33,7 +33,7 @@ internal sealed class WorkConsent : IUserClarification, IToolApproval
             while (true)
             {
                 token.ThrowIfCancellationRequested();
-                var current = _store.Get(_work.Item.Name);
+                var current = _repository.Read(_work.Item.Name);
                 if (current.Approval?.Id != pending.Id || current.State != WorkState.Running)
                 {
                     return false;
@@ -58,6 +58,6 @@ internal sealed class WorkConsent : IUserClarification, IToolApproval
     private const int MAX_ARGUMENTS = 8192;
     private static readonly TimeSpan _interval = TimeSpan.FromMilliseconds(350);
     private readonly WorkExecution _work;
-    private readonly IWorkStore _store;
+    private readonly IWorkRepository _repository;
     private readonly IReadOnlyList<ExternalToolDefinition> _tools;
 }

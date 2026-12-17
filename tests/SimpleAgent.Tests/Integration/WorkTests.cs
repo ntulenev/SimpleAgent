@@ -43,6 +43,16 @@ public sealed class WorkTests : IDisposable
     }
 
     [Fact]
+    public void StoreContractOnlyExposesUserActions()
+    {
+        Assert.Empty(typeof(IWorkStore).GetMethods(System.Reflection.BindingFlags.NonPublic
+            | System.Reflection.BindingFlags.Instance));
+        using var host = Build(new ScriptedHandler());
+        var source = Assert.IsAssignableFrom<IWorkDispatchSource>(host.Services.GetRequiredService<IWorkStore>());
+        Assert.Same(host.Services.GetRequiredService<IWorkDispatcher>(), source.Dispatcher);
+    }
+
+    [Fact]
     public void LocalTaskRecallDoesNotSwitchTheInteractiveProfile()
     {
         using var host = Build(new ScriptedHandler());
@@ -92,6 +102,7 @@ public sealed class WorkTests : IDisposable
         using var host = Build(handler);
         await host.StartAsync();
         var store = host.Services.GetRequiredService<IWorkStore>();
+        var repository = host.Services.GetRequiredService<IWorkRepository>();
         var engine = host.Services.GetRequiredService<IWorkEngine>();
         bool failed = false;
         var item = await engine.StartAsync("notify", "Report", [], false, false, snapshot =>
@@ -109,7 +120,7 @@ public sealed class WorkTests : IDisposable
         Assert.Equal(3, handler.Requests.Count);
 
         // A previous release could record Failed after the last result had already been committed.
-        store.Change(item.Name, saved => saved with { State = WorkState.Failed });
+        repository.Change(item.Name, saved => saved with { State = WorkState.Failed });
         await Assert.ThrowsAsync<InvalidOperationException>(() => engine.ContinueAsync(item.Name, true, null, default));
         Assert.Equal(3, handler.Requests.Count);
         Assert.Equal(2, store.Get(item.Name).Results.Length);
@@ -134,10 +145,10 @@ public sealed class WorkTests : IDisposable
         using var other = WorkFixture.Create(_root.FullName, new ScriptedHandler(),
             run: new RunOptions { UseWorkflow = true });
         await other.StartAsync();
-        var workerStore = other.Services.GetRequiredService<IWorkStore>();
+        var dispatcher = other.Services.GetRequiredService<IWorkDispatcher>();
         var target = await other.Services.GetRequiredService<IWorkEngine>().ScheduleTargetAsync(due, default);
         Assert.NotNull(target);
-        var manual = Assert.IsType<WorkItem>(workerStore.Take(due, target));
+        var manual = Assert.IsType<WorkItem>(dispatcher.Take(due, target));
         Assert.Equal("manual", manual.ScheduledBy);
         using var strict = ActivatorUtilities.CreateInstance<ScheduleWorker>(other.Services, TimeProvider.System);
         Assert.False(await strict.DispatchAsync(default));
@@ -187,8 +198,10 @@ public sealed class WorkTests : IDisposable
         using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
             .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
         var store = storeServices.GetRequiredService<IWorkStore>();
-        using var lease = store.Acquire("stop");
-        var item = store.Create(new WorkItem
+        var repository = storeServices.GetRequiredService<IWorkRepository>();
+        var leases = storeServices.GetRequiredService<IWorkLease>();
+        using var lease = leases.Acquire("stop");
+        var item = repository.Create(new WorkItem
         {
             Name = "stop",
             Goal = "Compare",
@@ -197,7 +210,7 @@ public sealed class WorkTests : IDisposable
             State = WorkState.Running,
             Limits = new WorkOptions()
         });
-        var parent = new WorkExecution(store, item, null);
+        var parent = new WorkExecution(repository, item, null);
         var left = new WorkExecution(parent, 1, 1);
         var right = new WorkExecution(parent, 2, 1);
         left.BeginRequest();
@@ -1092,8 +1105,10 @@ public sealed class WorkTests : IDisposable
         using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
             .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
         var store = storeServices.GetRequiredService<IWorkStore>();
-        using var lease = store.Acquire("task");
-        var item = store.Create(new WorkItem
+        var repository = storeServices.GetRequiredService<IWorkRepository>();
+        var leases = storeServices.GetRequiredService<IWorkLease>();
+        using var lease = leases.Acquire("task");
+        var item = repository.Create(new WorkItem
         {
             Name = "task",
             Goal = "Run",
@@ -1102,10 +1117,10 @@ public sealed class WorkTests : IDisposable
             Limits = new WorkOptions(),
             State = WorkState.Running
         });
-        var work = new WorkExecution(store, item, null);
+        var work = new WorkExecution(repository, item, null);
         var tool = new SimpleAgent.Models.Tools.ExternalToolDefinition("update", "Update", "{}")
         { Origin = "demo/update", RequiresApproval = true };
-        var channel = new WorkConsent(work, store, [tool, tool with { Name = "remove", Destructive = true }]);
+        var channel = new WorkConsent(work, repository, [tool, tool with { Name = "remove", Destructive = true }]);
         using var limit = new CancellationTokenSource(_approvalTimeout);
         Assert.False(await channel.ApproveAsync(new(new("d"), "remove", "{}"), limit.Token));
         var pending = channel.ApproveAsync(new(new("x"), "update", """{"id":42}"""), limit.Token);
@@ -1254,9 +1269,10 @@ public sealed class WorkTests : IDisposable
     {
         using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
             .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
-        var store = storeServices.GetRequiredService<IWorkStore>();
-        using var lease = store.Acquire("graph");
-        var item = store.Create(new WorkItem
+        var repository = storeServices.GetRequiredService<IWorkRepository>();
+        var leases = storeServices.GetRequiredService<IWorkLease>();
+        using var lease = leases.Acquire("graph");
+        var item = repository.Create(new WorkItem
         {
             Name = "graph",
             Goal = "Compare",
@@ -1269,7 +1285,7 @@ public sealed class WorkTests : IDisposable
             { AgentPolicies = new AgentPolicies { MaxToolCalls = ceiling } }),
             Limits = new WorkOptions { MaxRequests = 2, MaxTools = 5 }
         });
-        var parent = new WorkExecution(store, item, null);
+        var parent = new WorkExecution(repository, item, null);
         var both = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         int started = 0;
         using var timeout = new CancellationTokenSource(_parallelTimeout);
@@ -1340,10 +1356,12 @@ public sealed class WorkTests : IDisposable
         using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
             .AddSingleton(Options.Create(limits))).BuildServiceProvider();
         var store = storeServices.GetRequiredService<IWorkStore>();
+        var repository = storeServices.GetRequiredService<IWorkRepository>();
+        var queue = storeServices.GetRequiredService<IWorkDispatcher>();
         var now = new DateTimeOffset(2026, 12, 10, 9, 0, 0, TimeSpan.Zero);
         foreach (var name in new[] { "slow", "urgent" })
         {
-            store.Create(new WorkItem
+            repository.Create(new WorkItem
             {
                 Name = name,
                 Goal = "Run",
@@ -1357,16 +1375,17 @@ public sealed class WorkTests : IDisposable
             store.Schedule(new WorkSchedule(name, now.AddDays(-15), name == "urgent" ? "weekly" : "once",
                 name == "urgent" ? 9 : 0));
         }
-        var first = store.Take(now)!;
+        var first = queue.Take(now)!;
         Assert.Equal("urgent", first.ScheduledBy);
         Assert.Equal(now.AddDays(6), store.Schedules().Single(row => row.Name == "urgent").Due);
         using var reopenedServices = AgentHost.RegisterStorage(new ServiceCollection()
             .AddSingleton(Options.Create(limits))).BuildServiceProvider();
         var reopened = reopenedServices.GetRequiredService<IWorkStore>();
-        Assert.Null(reopened.Take(now));
-        Assert.Equal("slow", reopened.Take(now.AddDays(1))!.ScheduledBy);
-        Assert.Null(reopened.Take(now.AddDays(7)));
-        Assert.NotNull(reopened.Take(now.AddMonths(1)));
+        var reopenedQueue = reopenedServices.GetRequiredService<IWorkDispatcher>();
+        Assert.Null(reopenedQueue.Take(now));
+        Assert.Equal("slow", reopenedQueue.Take(now.AddDays(1))!.ScheduledBy);
+        Assert.Null(reopenedQueue.Take(now.AddDays(7)));
+        Assert.NotNull(reopenedQueue.Take(now.AddMonths(1)));
         reopened.Unschedule("urgent");
         Assert.Empty(store.Schedules());
     }
@@ -1378,8 +1397,11 @@ public sealed class WorkTests : IDisposable
         using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
             .AddSingleton(settings)).BuildServiceProvider();
         var store = storeServices.GetRequiredService<IWorkStore>();
+        var repository = storeServices.GetRequiredService<IWorkRepository>();
+        var queue = storeServices.GetRequiredService<IWorkDispatcher>();
+        var leases = storeServices.GetRequiredService<IWorkLease>();
         var due = new DateTimeOffset(2027, 3, 27, 9, 0, 0, TimeSpan.FromHours(1));
-        store.Create(new WorkItem
+        repository.Create(new WorkItem
         {
             Name = "daily",
             Goal = "Run",
@@ -1391,16 +1413,17 @@ public sealed class WorkTests : IDisposable
             Steps = ["Read"]
         });
         store.Schedule(new WorkSchedule("daily", due, "daily", 1));
-        var run = store.Take(due)!;
+        var run = queue.Take(due)!;
         var pending = new WorkApproval(Guid.NewGuid(), "local/update", "{}");
-        using (store.Acquire(run.Name))
+        using (leases.Acquire(run.Name))
         {
-            store.Change(run.Name, item => item with { State = WorkState.Running, Approval = pending });
+            repository.Change(run.Name, item => item with { State = WorkState.Running, Approval = pending });
         }
 
         using var reopenedServices = AgentHost.RegisterStorage(new ServiceCollection()
             .AddSingleton(settings)).BuildServiceProvider();
         var reopened = reopenedServices.GetRequiredService<IWorkStore>();
+        var reopenedQueue = reopenedServices.GetRequiredService<IWorkDispatcher>();
         var interrupted = reopened.Get(run.Name);
         Assert.Equal(WorkState.Paused, interrupted.State);
         Assert.Null(interrupted.Approval);
@@ -1408,11 +1431,11 @@ public sealed class WorkTests : IDisposable
         var tomorrow = due.AddDays(1).ToOffset(TimeSpan.FromHours(2));
         Assert.Equal(10, tomorrow.Hour);
         Assert.Equal(tomorrow.UtcDateTime, Assert.Single(reopened.Schedules()).Due.UtcDateTime);
-        Assert.Null(reopened.Take(tomorrow.AddHours(-1)));
-        var next = reopened.Take(tomorrow)!;
+        Assert.Null(reopenedQueue.Take(tomorrow.AddHours(-1)));
+        var next = reopenedQueue.Take(tomorrow)!;
         Assert.NotEqual(run.Name, next.Name);
         Assert.Null(next.Approval);
-        Assert.Null(reopened.Take(tomorrow));
+        Assert.Null(reopenedQueue.Take(tomorrow));
     }
 
     [Theory]
@@ -1526,6 +1549,7 @@ public sealed class WorkTests : IDisposable
         var output = new StringWriter();
         output.Dispose();
         using var worker = new ScheduleWorker(store, engine, logger, TimeProvider.System,
+            host.Services.GetRequiredService<IWorkDispatcher>(),
             new SimpleAgent.Terminal.ConsoleScheduleObserver(output, output));
 
         Assert.True(await worker.DispatchAsync(default));
@@ -1683,8 +1707,9 @@ public sealed class WorkTests : IDisposable
         using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
             .AddSingleton(Options.Create(original))).BuildServiceProvider();
         var store = storeServices.GetRequiredService<IWorkStore>();
+        var repository = storeServices.GetRequiredService<IWorkRepository>();
         var now = DateTimeOffset.UtcNow;
-        store.Create(new WorkItem
+        repository.Create(new WorkItem
         {
             Name = "cap",
             Goal = "Run",
@@ -1708,7 +1733,7 @@ public sealed class WorkTests : IDisposable
         };
         using var workerServices = AgentHost.RegisterStorage(new ServiceCollection()
             .AddSingleton(Options.Create(current))).BuildServiceProvider();
-        var worker = workerServices.GetRequiredService<IWorkStore>();
+        var worker = workerServices.GetRequiredService<IWorkDispatcher>();
         var run = worker.Take(now)!;
         Assert.Equal(2, run.Budget.Requests);
         Assert.Equal(3, run.Limits.MaxMinutes);
@@ -1727,12 +1752,13 @@ public sealed class WorkTests : IDisposable
         await host.StartAsync();
         var engine = host.Services.GetRequiredService<IWorkEngine>();
         var store = host.Services.GetRequiredService<IWorkStore>();
+        var leases = host.Services.GetRequiredService<IWorkLease>();
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             engine.StartAsync("job", "Goal", [], false, false, null, default));
         Assert.Equal(WorkState.Failed, store.Get("job").State);
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             engine.StartAsync("job", "Other goal", [], false, false, null, default));
-        using (store.Acquire("job"))
+        using (leases.Acquire("job"))
         {
             await Assert.ThrowsAsync<InvalidOperationException>(() => engine.ContinueAsync("job", true, null, default));
         }
@@ -2179,9 +2205,11 @@ public sealed class WorkTests : IDisposable
         using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
             .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
         var store = storeServices.GetRequiredService<IWorkStore>();
-        using (store.Acquire("test"))
+        var repository = storeServices.GetRequiredService<IWorkRepository>();
+        var leases = storeServices.GetRequiredService<IWorkLease>();
+        using (leases.Acquire("test"))
         {
-            store.Create(new WorkItem
+            repository.Create(new WorkItem
             {
                 Name = "test",
                 Goal = "Test",

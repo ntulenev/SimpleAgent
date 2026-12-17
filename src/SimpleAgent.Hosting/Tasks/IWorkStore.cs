@@ -52,11 +52,4 @@ public interface IWorkStore
     /// <summary>Removes future runs without interrupting an active instance.</summary>
     /// <param name="name">Name of the scheduled template.</param>
     void Unschedule(string name);
-
-    internal WorkItem? Take(DateTimeOffset now, ScheduleTarget? target = null);
-    internal bool HasDue(DateTimeOffset now, ScheduleTarget target);
-    internal void Settle(WorkItem result);
-    internal IDisposable Acquire(string name);
-    internal WorkItem Create(WorkItem item);
-    internal WorkItem Change(string name, Func<WorkItem, WorkItem> change);
 }

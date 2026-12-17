@@ -40,6 +40,7 @@ internal static class RestartCheck
         var token = deadline.Token;
         await host.StartAsync(token);
         var store = host.Services.GetRequiredService<IWorkStore>();
+        var repository = host.Services.GetRequiredService<IWorkRepository>();
         using var worker = ActivatorUtilities.CreateInstance<ScheduleWorker>(host.Services, TimeProvider.System);
         if (child)
         {
@@ -54,8 +55,8 @@ internal static class RestartCheck
                 State = WorkState.Paused,
                 Steps = ["Gather", "Summarize"]
             };
-            store.Create(plan);
-            store.Create(plan with { Name = QUEUED, Steps = ["Summarize"] });
+            repository.Create(plan);
+            repository.Create(plan with { Name = QUEUED, Steps = ["Summarize"] });
             var due = DateTimeOffset.UtcNow.Subtract(_overdue);
             store.Schedule(new WorkSchedule(TEMPLATE, due, "once", 1));
             store.Schedule(new WorkSchedule(QUEUED, due, "once", 0));
