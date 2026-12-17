@@ -1,5 +1,4 @@
 using System.IO;
-using Microsoft.Extensions.Options;
 using SimpleAgent.Hosting;
 
 namespace SealBot;
@@ -24,7 +23,7 @@ internal sealed class SubscriptionState
         _providerFile = Path.Combine(_folder, "provider.txt");
         _preferences = ModelPreferences.Load(_preferencesPath);
         _createChat = createChat ?? (() => new CodexChat());
-        _provider = new CodexProvider(Options.Create(new CodexOptions()), _createChat);
+        _provider = AgentHost.CreateSubscription(_createChat);
     }
 
     internal void Cancel()
@@ -83,7 +82,7 @@ internal sealed class SubscriptionState
     }
 
     /// <summary>Selects the task provider only after the saved selection is restored and its model is known.</summary>
-    internal async Task<CodexProvider?> TaskProviderAsync()
+    internal async Task<ISubscriptionProvider?> TaskProviderAsync()
     {
         await _restored.Task;
         if (!ApiMode && Model is null)
@@ -94,11 +93,7 @@ internal sealed class SubscriptionState
         {
             return null;
         }
-        var provider = new CodexProvider(Options.Create(new CodexOptions
-        {
-            CodexModel = Model?.Id,
-            CodexEffort = Effort
-        }), _createChat);
+        var provider = AgentHost.CreateSubscription(_createChat, Model?.Id, Effort);
         if (Account is { } account)
         {
             provider.BindAccount(account);
@@ -284,7 +279,7 @@ internal sealed class SubscriptionState
     private readonly Func<bool> _closing;
     private readonly Action _refresh;
     private readonly Action _preferenceError;
-    private readonly CodexProvider _provider;
+    private readonly ISubscriptionProvider _provider;
     private readonly Func<CodexChat> _createChat;
     private readonly TaskCompletionSource _restored = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private CancellationTokenSource? _metadata;

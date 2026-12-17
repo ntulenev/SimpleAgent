@@ -12,7 +12,7 @@ using SimpleAgent.OpenAI;
 namespace SimpleAgent.Hosting;
 
 /// <summary>Adapts one Codex completion to a framework turn. SimpleAgent owns tool execution and history.</summary>
-internal sealed class CodexProvider : IChatClient, ITranscriptionClient
+internal sealed class CodexProvider : ISubscriptionProvider
 {
     internal CodexProvider(IOptions<CodexOptions> options, Func<CodexChat>? create = null)
     {
@@ -205,7 +205,8 @@ internal sealed class CodexProvider : IChatClient, ITranscriptionClient
     /// <inheritdoc/>
     public void Dispose() { }
 
-    internal void BindAccount(string account)
+    /// <inheritdoc/>
+    public void BindAccount(string account)
     {
         string id = ProviderIdentity.AccountKey(account);
         if (Interlocked.CompareExchange(ref _accountId, id, null) is { } owner && owner != id)
@@ -214,9 +215,11 @@ internal sealed class CodexProvider : IChatClient, ITranscriptionClient
         }
     }
 
-    internal void ResetAccount() => Interlocked.Exchange(ref _accountId, null);
+    /// <inheritdoc/>
+    public void ResetAccount() => Interlocked.Exchange(ref _accountId, null);
 
-    internal async Task<ProviderIdentity> ResolveIdentityAsync(CancellationToken token)
+    /// <inheritdoc/>
+    public async Task<ProviderIdentity> ResolveIdentityAsync(CancellationToken token)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(Timeout);
@@ -239,7 +242,8 @@ internal sealed class CodexProvider : IChatClient, ITranscriptionClient
         }
     }
 
-    internal async Task<ProviderIdentity?> CheckWorkerAccountAsync(CancellationToken token)
+    /// <inheritdoc/>
+    public async Task<ProviderIdentity?> CheckWorkerAccountAsync(CancellationToken token)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(Timeout);
@@ -261,12 +265,12 @@ internal sealed class CodexProvider : IChatClient, ITranscriptionClient
         return _create();
     }
 
-    internal ProviderIdentity Identity => ProviderIdentity.Codex(Model, Volatile.Read(ref _accountId));
+    public ProviderIdentity Identity => ProviderIdentity.Codex(Model, Volatile.Read(ref _accountId));
     internal int? RequestLimit { get; init; }
-    internal TimeSpan Timeout { get; set; } = System.Threading.Timeout.InfiniteTimeSpan;
-    internal bool Checkpoint { get; init; }
-    internal string? Model { get; set; }
-    internal string? Effort { get; set; }
+    public TimeSpan Timeout { get; set; } = System.Threading.Timeout.InfiniteTimeSpan;
+    public bool Checkpoint { get; init; }
+    public string? Model { get; set; }
+    public string? Effort { get; set; }
     private const int MONO = 1;
     private const int PCM_BITS = sizeof(short) * 8;
     private const string ANSWER = "__final_answer__";

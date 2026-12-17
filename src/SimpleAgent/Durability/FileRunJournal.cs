@@ -30,7 +30,7 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
         _provider = provider.Value;
         if (_provider.UseCodex)
         {
-            _codex = client?.GetService<CodexProvider>()
+            _identitySource = client?.GetService<IProviderIdentitySource>()
                 ?? throw new InvalidOperationException("The Codex checkpoint client is unavailable.");
         }
         if (!_options.IsValid || _provider.ChatEndpoint is not null)
@@ -45,14 +45,15 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
     public async ValueTask OpenAsync(AgentTask task, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var identity = _codex is null ? ProviderIdentity.Api(_provider) : await _codex.ResolveIdentityAsync(token);
+        var identity = _identitySource is null ? ProviderIdentity.Api(_provider)
+            : await _identitySource.ResolveIdentityAsync(token);
         Open(task, identity);
     }
 
     /// <inheritdoc/>
     public void Open(AgentTask task)
     {
-        if (_codex is not null)
+        if (_identitySource is not null)
         {
             throw new InvalidOperationException("Open Codex checkpoints asynchronously to verify the account.");
         }
@@ -231,7 +232,7 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
             Servers = _options.McpConfig is { } path ? FileDigest(path) : null,
             External = task.ExternalTools.Values.OrderBy(tool => tool.Name, StringComparer.Ordinal)
         };
-        byte[] bytes = _codex is null ? JsonSerializer.SerializeToUtf8Bytes(contract)
+        byte[] bytes = _identitySource is null ? JsonSerializer.SerializeToUtf8Bytes(contract)
             : JsonSerializer.SerializeToUtf8Bytes(new { identity.Provider, identity.AccountId, contract });
         return Convert.ToHexString(SHA256.HashData(bytes));
     }
@@ -287,7 +288,7 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
     private readonly JournalOptions _options;
     private readonly RunOptions _run;
     private readonly OpenAiOptions _provider;
-    private readonly CodexProvider? _codex;
+    private readonly IProviderIdentitySource? _identitySource;
     private readonly string _path;
     private FileStream? _lease;
     private RunSnapshot _state = null!;

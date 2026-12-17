@@ -24,8 +24,8 @@ internal sealed class PlanningSessionStore : IAgentSessionStore
         {
             throw new ArgumentException("Invalid planner storage settings.", nameof(options));
         }
-        _codex = client.GetService<CodexProvider>();
-        _identity = _codex?.Identity ?? ProviderIdentity.Api(model.Value);
+        _identitySource = client.GetService<IProviderIdentitySource>();
+        _identity = _identitySource?.Identity ?? ProviderIdentity.Api(model.Value);
     }
 
     /// <inheritdoc/>
@@ -36,7 +36,7 @@ internal sealed class PlanningSessionStore : IAgentSessionStore
             return await agent.CreateSessionAsync(token);
         }
 
-        var identity = _codex is null ? _identity : await _codex.ResolveIdentityAsync(token);
+        var identity = _identitySource is null ? _identity : await _identitySource.ResolveIdentityAsync(token);
         string directory = identity.PlanningDirectory(_settings.DirectoryPath);
         _path = Path.Combine(directory, $"plan-v1-{name}.json");
         try
@@ -92,7 +92,7 @@ internal sealed class PlanningSessionStore : IAgentSessionStore
 
     private const int MAX_BYTES = 8 * 1024 * 1024;
     private readonly SessionOptions _settings;
-    private readonly CodexProvider? _codex;
+    private readonly IProviderIdentitySource? _identitySource;
     private readonly ProviderIdentity _identity;
     private string? _path;
 }

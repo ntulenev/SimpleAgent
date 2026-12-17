@@ -42,13 +42,13 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
 
     public IMemoryWorkspace Memory => ApiHost.Services.GetRequiredService<IMemoryWorkspace>();
 
-    public CodexProvider? Subscription { get; set; }
+    public ISubscriptionProvider? Subscription { get; set; }
 
     private IHost CurrentHost => Subscription is null ? ApiHost : _subscriptionHost ??= CreateHost(Subscription);
 
     private IHost ApiHost => _host ??= CreateHost(null);
 
-    private IHost CreateHost(CodexProvider? provider) =>
+    private IHost CreateHost(ISubscriptionProvider? provider) =>
         AgentHost.Desktop(this, this, Answers.AnswerView.ValidateReview, provider, _configure);
 
     public ChatLibrary? Library { get; set; }
