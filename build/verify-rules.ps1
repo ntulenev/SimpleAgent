@@ -212,7 +212,7 @@ internal readonly record struct Key(int Value);
     Invoke-Probe $false @("SAG008", "Move 'IWriter'", "Move 'Callback'", "Move 'Choice'", "Move 'Key'")
     Invoke-Probe $true @('SAG008')
     Set-Content -LiteralPath $source -Value 'internal partial class Example { }'
-    Set-Content -LiteralPath (Join-Path $probe 'Example.Part.cs') -Value @'
+    Set-Content -LiteralPath (Join-Path $probe 'Example.g.cs') -Value @'
 /// <summary>Another part of a single type.</summary>
 internal partial class Example { }
 '@
@@ -1170,6 +1170,58 @@ internal sealed class Consumer
 internal sealed class Consumer
 {
     internal Consumer(IChannel channel) => ArgumentNullException.ThrowIfNull(channel);
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Has no generated declaration.</summary>
+internal partial class Handwritten { }
+'@
+    Invoke-Probe $false @('SAG016')
+    Invoke-Probe $true @('SAG016')
+    Set-Content -LiteralPath $source -Value @'
+namespace Sample
+{
+    using System.Text;
+    /// <summary>Uses the wrong namespace and directive layout.</summary>
+    internal sealed class Layout
+    {
+        internal StringBuilder Create() => new();
+    }
+}
+'@
+    Invoke-Probe $false @('IDE0161','IDE0065')
+    Invoke-Probe $true @('IDE0161','IDE0065')
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Duplicates a protocol value and embeds a delay.</summary>
+internal sealed class Schema
+{
+    internal object Options() => new { @enum = new[] { "divide" } };
+    internal bool IsDivision(string operation) => operation == "divide";
+    internal Task PauseAsync() => Task.Delay(TimeSpan.FromSeconds(1));
+}
+'@
+    Invoke-Probe $false @('SAG007','SAG015')
+    Invoke-Probe $true @('SAG007')
+    Set-Content -LiteralPath $source -Value @'
+using System.Text.RegularExpressions;
+
+namespace Sample;
+
+/// <summary>Uses a generated regex and names protocol and timing values.</summary>
+internal static partial class Schema
+{
+    [GeneratedRegex("a")]
+    private static partial Regex Pattern();
+
+    internal static object Options() => new { @enum = new[] { DIVIDE } };
+    internal static bool IsDivision(string operation) => operation == DIVIDE;
+    internal static Task PauseAsync() => Task.Delay(_pause);
+
+    private const string DIVIDE = "divide";
+    private static readonly TimeSpan _pause = TimeSpan.FromSeconds(1);
 }
 '@
     Invoke-Probe $false @()

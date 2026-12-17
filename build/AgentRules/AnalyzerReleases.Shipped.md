@@ -1,3 +1,11 @@
+## Release 4.0.7
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
+SAG016 | Repository | Error | Reserve partial for generated declarations
+
 ## Release 3.1.20
 
 ### New Rules

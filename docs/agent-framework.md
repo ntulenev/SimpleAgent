@@ -1,6 +1,6 @@
 # From a hand-written agent loop to Microsoft Agent Framework
 
-[Back to the README](../Readme.md) · [Original AgentRunner](https://github.com/ntulenev/SimpleAgent/blob/0aef3709a96963b9d8e771da6b57deba0724a9d6/src/SimpleAgent.Logic/AgentRunner.cs) · [Current AgentRunner](../src/SimpleAgent.Logic/AgentRunner.cs)
+[Back to the README](../Readme.md) · [Original AgentRunner](https://github.com/ntulenev/SimpleAgent/blob/0aef3709a96963b9d8e771da6b57deba0724a9d6/src/SimpleAgent.Logic/AgentRunner.cs) · [Current AgentRunner](../src/SimpleAgent.Logic/ResearchRunner.cs)
 
 An **agent** takes a task, uses a model to decide what to do next and returns an answer.
 The **harness** is the code around the model. It decides which tools are available, runs them,
@@ -243,7 +243,7 @@ starts with a failed search, reads the wrong cell, rejects a guess, reads the co
 returns `T99`. Those five requests use the entire five-turn budget.
 
 Microsoft marks the loop evaluator API as experimental in 1.28.0. The opt-in for diagnostic `MAAI001`
-is scoped to `ConfigureRecovery` in [AgentRunner](../src/SimpleAgent.Logic/AgentRunner.cs).
+is scoped to `ConfigureRecovery` in [AgentRunner](../src/SimpleAgent.Logic/ResearchRunner.cs).
 Recheck the recovery tests when upgrading the package.
 
 ### Why these settings matter
@@ -282,7 +282,7 @@ Recheck the recovery tests when upgrading the package.
 See [context budgets](context.md) for sizing and examples. The planning settings below are defaults.
 
 
-The [CLI planner](../src/SimpleAgent.Logic/Planning/PlanRunner.cs) is a small example of a native
+The [CLI planner](../src/SimpleAgent.Logic/Planning/PlanningRunner.cs) is a small example of a native
 harness session. Try `dotnet run --project src/SimpleAgent -- plan "Design a release checklist"`.
 The shared provider is an OpenAI Responses client adapted with `AsIChatClient`.
 With `plan --session NAME`, the host restores the agent's serialized session before calling `RunAsync`

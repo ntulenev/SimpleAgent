@@ -36,14 +36,14 @@ internal static class WorkPlanCodec
         {
             var inner = node.GetProperty(left);
             if (node.EnumerateObject().Count() != outerFields || inner.EnumerateObject().Count() != fields
-                || !node.GetProperty(operation).ValueEquals("divide"))
+                || !node.GetProperty(operation).ValueEquals(OPERATION_DIVIDE))
             {
                 throw Error();
             }
             var op = inner.GetProperty(operation).GetString() switch
             {
-                "subtract" => ArithmeticOperation.Subtract,
-                "add" => ArithmeticOperation.Add,
+                OPERATION_SUBTRACT => ArithmeticOperation.Subtract,
+                OPERATION_ADD => ArithmeticOperation.Add,
                 _ => throw Error()
             };
             return new(op, inner.GetProperty(left).GetString() ?? throw Error(),
@@ -123,14 +123,14 @@ internal static class WorkPlanCodec
                 required = new[] { "operation", "left", "right" },
                 properties = new
                 {
-                    operation = new { type = "string", @enum = new[] { "add", "subtract" } },
+                    operation = new { type = "string", @enum = new[] { OPERATION_ADD, OPERATION_SUBTRACT } },
                     left = field,
                     right = field
                 }
             };
             variants = [.. variants, Variant(EXPRESSION, new
             {
-                operation = new { type = "string", @enum = new[] { "divide" } }, left, right = field
+                operation = new { type = "string", @enum = new[] { OPERATION_DIVIDE } }, left, right = field
             })];
         }
         return ChatResponseFormat.ForJsonSchema(JsonSerializer.SerializeToElement(new
@@ -150,6 +150,9 @@ internal static class WorkPlanCodec
             ? CreateSchema([.. WorkDocuments.Names(item)]) : Schema;
 
     private const string KIND = "kind";
+    private const string OPERATION_ADD = "add";
+    private const string OPERATION_SUBTRACT = "subtract";
+    private const string OPERATION_DIVIDE = "divide";
     private const int INPUT_FIELDS = 4;
     private const int RESEARCH_FIELDS = 3;
     private const int ANSWER_FIELDS = 2;

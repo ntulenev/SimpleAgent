@@ -201,8 +201,38 @@ internal static class ContractRules
             || collection.TypeArguments.Any(Mutable);
     }
 
+    private static void CheckProtocolValues(SyntaxNodeAnalysisContext context)
+    {
+        foreach (var schema in context.Node.DescendantNodes().OfType<AnonymousObjectMemberDeclaratorSyntax>())
+        {
+            if (schema.NameEquals?.Name.Identifier.ValueText != "enum"
+                || schema.FirstAncestorOrSelf<TypeDeclarationSyntax>() is not { } owner)
+            {
+                continue;
+            }
+            var options = schema.Expression.DescendantNodes().OfType<LiteralExpressionSyntax>()
+                .Where(value => value.IsKind(SyntaxKind.StringLiteralExpression)).ToArray();
+            if (options.Length == 0)
+            {
+                continue;
+            }
+            var literals = owner.DescendantNodes().OfType<LiteralExpressionSyntax>()
+                .Where(value => value.IsKind(SyntaxKind.StringLiteralExpression))
+                .ToLookup(value => value.Token.ValueText, StringComparer.Ordinal);
+            foreach (var option in options)
+            {
+                string key = option.Token.ValueText;
+                if (literals[key].Any(value => value.SpanStart != option.SpanStart))
+                {
+                    context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.JsonKey, option.GetLocation(), key));
+                }
+            }
+        }
+    }
+
     private static void CheckKeys(SyntaxNodeAnalysisContext context)
     {
+        CheckProtocolValues(context);
         var seen = new HashSet<(int Type, string Protocol, string Key)>();
         foreach (var call in context.Node.DescendantNodes().OfType<InvocationExpressionSyntax>())
         {
