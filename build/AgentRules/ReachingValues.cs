@@ -6,10 +6,13 @@ using Microsoft.CodeAnalysis.Operations;
 
 namespace SimpleAgent.Build;
 
-/// <summary>Finds the last local assignment on each path leading to a service lookup or injection.</summary>
+/// <summary>Finds the last local assignment on each path leading to an observed use.</summary>
 internal static class ReachingValues
 {
-    internal static IEnumerable<IOperation> Of(OperationAnalysisContext context, IOperation value)
+    internal static IEnumerable<IOperation> Of(OperationAnalysisContext context, IOperation value) =>
+        Of(context.Compilation, context.CancellationToken, value);
+
+    internal static IEnumerable<IOperation> Of(Compilation compilation, CancellationToken token, IOperation value)
     {
         while (value is IConversionOperation conversion)
         {
@@ -19,16 +22,16 @@ internal static class ReachingValues
         {
             return [value];
         }
-        var root = context.Operation;
+        var root = value;
         while (root.Parent is { } parent)
         {
             root = parent;
         }
         var graph = root switch
         {
-            IMethodBodyOperation body => ControlFlowGraph.Create(body, context.CancellationToken),
-            IConstructorBodyOperation ctor => ControlFlowGraph.Create(ctor, context.CancellationToken),
-            IBlockOperation block => ControlFlowGraph.Create(block, context.CancellationToken),
+            IMethodBodyOperation body => ControlFlowGraph.Create(body, token),
+            IConstructorBodyOperation ctor => ControlFlowGraph.Create(ctor, token),
+            IBlockOperation block => ControlFlowGraph.Create(block, token),
             _ => null
         };
         var origin = graph?.Blocks.FirstOrDefault(block => block.Operations.Any(op =>
@@ -36,7 +39,7 @@ internal static class ReachingValues
                 == true);
         if (origin is null)
         {
-            return Initializer(context, value);
+            return Initializer(compilation, token, value);
         }
         var results = new List<IOperation>();
         var paths = new Stack<(BasicBlock Block, IOperation Value, int Before)>();
@@ -44,7 +47,7 @@ internal static class ReachingValues
         paths.Push((origin, value, value.Syntax.SpanStart));
         while (paths.Count > 0)
         {
-            context.CancellationToken.ThrowIfCancellationRequested();
+            token.ThrowIfCancellationRequested();
             var (block, use, before) = paths.Pop();
             while (use is IConversionOperation cast)
             {
@@ -73,18 +76,19 @@ internal static class ReachingValues
                 paths.Push((edge.Source, use, int.MaxValue));
             }
         }
-        return results.Count == 0 ? Initializer(context, value) : results;
+        return results.Count == 0 ? Initializer(compilation, token, value) : results;
     }
 
-    private static IEnumerable<IOperation> Initializer(OperationAnalysisContext context, IOperation value)
+    private static IEnumerable<IOperation> Initializer(Compilation compilation,
+        CancellationToken token, IOperation value)
     {
         var seen = new HashSet<ILocalSymbol>(SymbolEqualityComparer.Default);
         while (value is ILocalReferenceOperation local && seen.Add(local.Local)
-            && local.Local.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(context.CancellationToken)
+            && local.Local.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(token)
                 is VariableDeclaratorSyntax { Initializer.Value: { } initializer })
         {
-            var model = context.Compilation.GetSemanticModel(initializer.SyntaxTree);
-            if (model.GetOperation(initializer, context.CancellationToken) is not { } source)
+            var model = compilation.GetSemanticModel(initializer.SyntaxTree);
+            if (model.GetOperation(initializer, token) is not { } source)
             {
                 break;
             }

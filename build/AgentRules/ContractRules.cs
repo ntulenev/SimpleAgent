@@ -69,7 +69,10 @@ internal static class ContractRules
             || owner is RecordDeclarationSyntax && arg.ContainingType.DeclaredAccessibility == Accessibility.Public
                 && !arg.ContainingType.Name.EndsWith("Options", StringComparison.Ordinal)))
         {
-            CheckCollection(context, arg.Type, node.Identifier);
+            if (arg.Type is not IArrayTypeSymbol || !CompatibleArray(arg))
+            {
+                CheckCollection(context, arg.Type, node.Identifier);
+            }
         }
         if (owner is MethodDeclarationSyntax method)
         {
@@ -177,10 +180,18 @@ internal static class ContractRules
         }
     }
 
+    private static bool CompatibleArray(IParameterSymbol parameter) => parameter.IsParams
+        || parameter is
+        {
+            Ordinal: FILE_PARAMETER_INDEX, Name: "files", Type: IArrayTypeSymbol
+            { Rank: 1, ElementType.SpecialType: SpecialType.System_String }
+        }
+            && parameter.ContainingType.ToDisplayString() == "SimpleAgent.Hosting.IWorkEngine"
+            && parameter.ContainingSymbol.Name is "StartAsync" or "StartValidatedAsync";
+
     private static void CheckCollection(SyntaxNodeAnalysisContext context, ITypeSymbol type, SyntaxToken token)
     {
-        if (Mutable(type) && !(type is IArrayTypeSymbol
-            && token.Parent is ParameterSyntax { Parent.Parent: MethodDeclarationSyntax }))
+        if (Mutable(type))
         {
             context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.Collection, token.GetLocation()));
         }
@@ -259,5 +270,6 @@ internal static class ContractRules
         }
     }
 
+    private const int FILE_PARAMETER_INDEX = 2;
     private const string COLLECTIONS = "System.Collections.Generic";
 }

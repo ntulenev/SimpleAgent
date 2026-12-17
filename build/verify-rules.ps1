@@ -1536,6 +1536,84 @@ internal static class Labels
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # Regression 18 - Check array inputs and reaching assignments
+    Set-Content -LiteralPath $source -Value @'
+namespace Probe;
+
+/// <summary>Provides document paths.</summary>
+internal interface IPaths
+{
+    /// <summary>Reads document paths.</summary>
+    /// <param name="files">Selected documents.</param>
+    void Read(string[] files);
+}
+'@
+    Invoke-Probe $false @('SAG014')
+    Invoke-Probe $true @()
+    Set-Content -LiteralPath $source -Value @'
+namespace Probe;
+
+/// <summary>Provides document paths.</summary>
+internal interface IPaths
+{
+    /// <summary>Reads document paths.</summary>
+    /// <param name="files">Selected documents.</param>
+    void Read(params string[] files);
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
+    # Regression 18 - Check array inputs and reaching assignments
+    Set-Content -LiteralPath $source -Value @'
+namespace Probe;
+
+/// <summary>Stores current paths.</summary>
+internal sealed class Folder
+{
+    public IReadOnlyList<string> Paths
+    {
+        get
+        {
+            IReadOnlyList<string> current = Array.Empty<string>();
+            if (_values.Count > 0)
+            {
+                current = _values;
+            }
+            return current;
+        }
+    }
+
+    private readonly List<string> _values = [];
+}
+'@
+    Invoke-Probe $false @('SAG014')
+    Invoke-Probe $true @()
+    Set-Content -LiteralPath $source -Value @'
+namespace Probe;
+
+/// <summary>Stores current paths.</summary>
+internal sealed class Folder
+{
+    public IReadOnlyList<string> Paths
+    {
+        get
+        {
+            IReadOnlyList<string> current = Array.Empty<string>();
+            if (_values.Count > 0)
+            {
+                current = _values.ToArray();
+            }
+            return current;
+        }
+    }
+
+    private readonly List<string> _values = [];
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>
