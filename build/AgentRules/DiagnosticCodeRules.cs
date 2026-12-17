@@ -39,6 +39,10 @@ internal static class DiagnosticCodeRules
         {
             switch (source)
             {
+                case IInterpolatedStringOperation:
+                    context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.DiagnosticCode,
+                        source.Syntax.GetLocation(), source.Syntax.ToString()));
+                    break;
                 case ILiteralOperation { IsImplicit: false, ConstantValue.Value: string code }:
                     context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.DiagnosticCode,
                         source.Syntax.GetLocation(), code));

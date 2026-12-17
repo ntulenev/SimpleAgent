@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.14.8** Prevent interpolated diagnostic codes with SAG019.
+
 **v4.14.7** Detect conditional and switch RPC literals with SAG015.
 
 **v4.14.6** Track shared read aliases and explicit empty cancellation tokens with SAG021.

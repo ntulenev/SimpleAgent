@@ -2371,6 +2371,26 @@ internal sealed class CodexProtocol
     Invoke-Probe $false @('SAG015') @{ SAG015 = 3 }
     Invoke-Probe $true @()
 
+    # Prevent interpolated diagnostic codes with SAG019.
+    Set-Content -LiteralPath $source -Value @'
+namespace Example;
+
+/// <summary>Checks an isolated rule boundary.</summary>
+internal sealed class SampleIssue
+{
+    internal string Code { get; set; } = string.Empty;
+    internal string Message { get; set; } = string.Empty;
+
+    internal void Update(string part)
+    {
+        Code = $"bad_{part}";
+        Message = $"Message {part}";
+    }
+}
+'@
+    Invoke-Probe $false @('SAG019') @{ SAG019 = 1 }
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>
