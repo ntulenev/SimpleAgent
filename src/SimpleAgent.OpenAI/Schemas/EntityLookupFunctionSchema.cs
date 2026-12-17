@@ -23,7 +23,7 @@ internal static class EntityLookupFunctionSchema
                 type = "string",
                 @enum = EntityProperty.Names.Prepend(SEARCH).ToArray()
             }
-        }, ["entity", "property"]);
+        });
 
     internal static AIFunctionDeclaration PathDefinition() => ToolSchemaMapper.Function(ToolNames.ENTITY_PATH,
         "Read a property of the entities connected to a starting item, with citations and statement years. " +
@@ -55,7 +55,7 @@ internal static class EntityLookupFunctionSchema
                 type = "boolean",
                 description = "True to read that same fact on the root too, for comparison. Otherwise false."
             }
-        }, ["entity", "via", "property", "include_root"]);
+        });
 
     private const string SEARCH = "search";
 }

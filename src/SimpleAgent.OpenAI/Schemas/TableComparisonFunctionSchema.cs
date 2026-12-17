@@ -14,20 +14,14 @@ internal static class TableComparisonFunctionSchema
     internal static AIFunctionDeclaration Definition(DocumentHandle[] handles)
     {
         var text = new { type = "string" };
-        var source = new
+        var source = ToolSchemaMapper.StrictObject(new
         {
-            type = "object",
-            properties = new
-            {
-                document = new { type = "string", @enum = handles.Select(handle => handle.Value) },
-                sheet = text,
-                range = new { type = new[] { "string", "null" } },
-                key_column = text,
-                value_column = text
-            },
-            required = new[] { "document", "sheet", "range", "key_column", "value_column" },
-            additionalProperties = false
-        };
+            document = new { type = "string", @enum = handles.Select(handle => handle.Value) },
+            sheet = text,
+            range = new { type = new[] { "string", "null" } },
+            key_column = text,
+            value_column = text
+        });
         return ToolSchemaMapper.Function(ToolNames.TABLE_COMPARE,
             "Match unique text keys across two table ranges. Left is the baseline, right is the later value. " +
             "Use exact sheet and column names. A null range uses the whole sheet with headers in row 1. " +
@@ -40,6 +34,6 @@ internal static class TableComparisonFunctionSchema
                 percentage = new { type = "boolean" },
                 descending = new { type = "boolean" },
                 limit = new { type = "integer", minimum = 1, maximum = TableComparison.MAX_RESULTS }
-            }, ["left", "right", "percentage", "descending", "limit"]);
+            });
     }
 }

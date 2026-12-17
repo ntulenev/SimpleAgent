@@ -18,18 +18,12 @@ internal static class DataQueryFunctionSchema
             .Select(handle => $"{handle.Value} = {catalog!.ResolveFile(handle).Name}").ToArray();
         string files = attached.Length == 0 ? string.Empty : " For cross-file analysis, pass each attachment " +
             $"as a separate source in the same query. Attached tables: {string.Join(", ", attached)}.";
-        var source = new
+        var source = ToolSchemaMapper.StrictObject(new
         {
-            type = "object",
-            properties = new
-            {
-                document = new { type = "string", @enum = handles.Select(handle => handle.Value) },
-                sheet = new { type = "string" },
-                range = new { type = new[] { "string", "null" } }
-            },
-            required = new[] { "document", "sheet", "range" },
-            additionalProperties = false
-        };
+            document = new { type = "string", @enum = handles.Select(handle => handle.Value) },
+            sheet = new { type = "string" },
+            range = new { type = new[] { "string", "null" } }
+        });
         return ToolSchemaMapper.Function(ToolNames.DATA_QUERY,
             "Run one read-only SQLite SELECT, including WITH and window functions, over opened worksheets. " +
             "Pass sources in order as t1, t2, t3. Null range uses the whole sheet. First row supplies column " +
@@ -40,6 +34,6 @@ internal static class DataQueryFunctionSchema
             {
                 sources = new { type = "array", items = source, minItems = 1, maxItems = WorksheetQuery.MAX_SOURCES },
                 sql = new { type = "string" }
-            }, ["sources", "sql"]);
+            });
     }
 }
