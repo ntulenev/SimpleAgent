@@ -39,7 +39,7 @@ internal partial class App : Application, IDesktopActions
     public ILibraryCatalog Libraries { get; } = LibraryCatalog.Local();
 
     /// <inheritdoc/>
-    public string[] PickFiles()
+    public IReadOnlyList<string> PickFiles()
     {
         var dialog = new OpenFileDialog
         {

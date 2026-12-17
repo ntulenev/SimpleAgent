@@ -3,7 +3,7 @@ namespace SealBot.Tests;
 internal sealed class DesktopFixture : IDesktopActions
 {
     public ILibraryCatalog Libraries { get; } = LibraryCatalog.Local();
-    public string[] PickFiles() => Files;
+    public IReadOnlyList<string> PickFiles() => Files;
     public string? PickConfiguration() => Path;
     public void ToggleTheme() => IsDark = !IsDark;
     public bool IsDark { get; private set; }

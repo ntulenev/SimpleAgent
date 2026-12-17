@@ -1832,6 +1832,56 @@ internal sealed class Provider
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # Audit410 18 - Protect method returns and coalescing storage
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Exposes the current values.</summary>
+internal sealed class Values
+{
+    /// <summary>Reads all values.</summary>
+    public IReadOnlyList<string> Read() => _values;
+    public IReadOnlyList<string> Current => _other ?? [];
+    private readonly List<string> _values = [];
+    private readonly List<string>? _other = [];
+}
+'@
+    Invoke-Probe $false @('SAG014') -Counts @{ SAG014 = 2 }
+    Invoke-Probe $true @()
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Exposes the current values.</summary>
+internal sealed class Values
+{
+    /// <summary>Reads all values.</summary>
+    public IReadOnlyList<string> Read() => _values.ToArray();
+    public IReadOnlyList<string> Current => _other?.ToArray() ?? [];
+    private readonly List<string> _values = [];
+    private readonly List<string>? _other = [];
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
+    # Audit410 18b - Mutable queue contracts
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Describes a pending queue.</summary>
+internal interface IPending
+{
+    /// <summary>Gets pending values.</summary>
+    Queue<string> Items { get; }
+}
+'@
+    Invoke-Probe $false @('SAG014')
+    Invoke-Probe $true @()
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Describes a pending queue.</summary>
+internal interface IPending
+{
+    /// <summary>Gets pending values.</summary>
+    IReadOnlyCollection<string> Items { get; }
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

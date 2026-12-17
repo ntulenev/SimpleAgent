@@ -17,6 +17,7 @@ internal static class ContractRules
         {
             start.RegisterSyntaxNodeAction(CheckKeys, SyntaxKind.CompilationUnit);
             start.RegisterSyntaxNodeAction(PayloadRules.Check, SyntaxKind.CompilationUnit);
+            start.RegisterSyntaxNodeAction(CheckMethod, SyntaxKind.MethodDeclaration);
             start.RegisterSyntaxNodeAction(CheckProperty, SyntaxKind.PropertyDeclaration);
         }
     }
@@ -148,6 +149,27 @@ internal static class ContractRules
             && SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(
                 a.Expression is CastExpressionSyntax cast ? cast.Expression : a.Expression).Symbol, arg));
 
+    private static void CheckMethod(SyntaxNodeAnalysisContext context)
+    {
+        var node = (MethodDeclarationSyntax)context.Node;
+        if (context.SemanticModel.GetDeclaredSymbol(node, context.CancellationToken) is not
+            { DeclaredAccessibility: Accessibility.Public, ReturnsVoid: false } method
+            || method.ContainingType.Name.EndsWith("Options", StringComparison.Ordinal))
+        {
+            return;
+        }
+        if (method.ContainingType.TypeKind == TypeKind.Interface)
+        {
+            CheckCollection(context, method.ReturnType, node.Identifier);
+        }
+        else if (method.ReturnType.SpecialType != SpecialType.System_String
+            && (method.ReturnType is IArrayTypeSymbol || method.ReturnType is INamedTypeSymbol { IsGenericType: true })
+            && SnapshotRules.ExposesStorage(context, node.ExpressionBody, node.Body))
+        {
+            context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.Collection, node.Identifier.GetLocation()));
+        }
+    }
+
     private static void CheckProperty(SyntaxNodeAnalysisContext context)
     {
         var node = (PropertyDeclarationSyntax)context.Node;
@@ -209,6 +231,7 @@ internal static class ContractRules
             return false;
         }
         return collection.Name is "List" or "Dictionary" or "HashSet" or "IList" or "IDictionary" or "ICollection"
+            or "Queue" or "Stack" or "ISet" or "SortedSet" or "SortedDictionary" or "LinkedList" or "SortedList"
             || collection.TypeArguments.Any(Mutable);
     }
 
