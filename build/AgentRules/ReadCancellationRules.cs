@@ -18,12 +18,14 @@ internal static class ReadCancellationRules
         {
             return;
         }
-        if (source is ILocalReferenceOperation local && !SingleUse(context, local))
+        var read = SingleInvocation(context, source);
+        if (read is { TargetMethod.Name: "AsTask", Instance: { } pending }
+            && read.TargetMethod.ContainingType.Name == "ValueTask"
+            && read.TargetMethod.ContainingNamespace.ToDisplayString() == "System.Threading.Tasks")
         {
-            return;
+            read = SingleInvocation(context, pending);
         }
-        var values = ReachingValues.Of(context, source).Take(2).ToArray();
-        if (values.Length != 1 || values[0] is not IInvocationOperation read || read.Instance is null
+        if (read?.Instance is null
             || read.Arguments.Any(arg => !arg.IsImplicit && !EmptyToken(arg))
             || read.TargetMethod.Name is not ("ReadLineAsync" or "ReadToEndAsync")
             || read.Syntax is not InvocationExpressionSyntax syntax)
@@ -45,6 +47,16 @@ internal static class ReadCancellationRules
         }
     }
 
+    private static IInvocationOperation? SingleInvocation(OperationAnalysisContext context, IOperation source)
+    {
+        if (source is ILocalReferenceOperation local && !SingleUse(context, local))
+        {
+            return null;
+        }
+        var values = ReachingValues.Of(context, source).Take(2).ToArray();
+        return values.Length == 1 ? values[0] as IInvocationOperation : null;
+    }
+
     private static bool EmptyToken(IArgumentOperation argument)
     {
         if (argument.Parameter?.Type.ToDisplayString() != "System.Threading.CancellationToken")
@@ -56,7 +68,8 @@ internal static class ReadCancellationRules
         {
             value = conversion.Operand;
         }
-        return value is IDefaultValueOperation || value is IPropertyReferenceOperation { Property.Name: "None" }
+        return value is IDefaultValueOperation or IObjectCreationOperation { Arguments.Length: 0 }
+            || value is IPropertyReferenceOperation { Property.Name: "None" }
             && value.Type?.ToDisplayString() == "System.Threading.CancellationToken";
     }
 
