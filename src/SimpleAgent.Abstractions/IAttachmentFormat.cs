@@ -3,7 +3,7 @@ using SimpleAgent.Models.Documents;
 namespace SimpleAgent.Tools;
 
 /// <summary>Recognizes one family of file extensions and owns the corresponding decoder.</summary>
-internal interface IAttachmentFormat
+public interface IAttachmentFormat
 {
     /// <summary>Reports whether the format owns this normalized extension.</summary>
     /// <param name="extension">The lowercase extension including its leading dot.</param>

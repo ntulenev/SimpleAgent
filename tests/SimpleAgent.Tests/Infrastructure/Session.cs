@@ -35,7 +35,8 @@ internal sealed class Session : IDisposable
                 new ArchiveReader(), new SqliteWorksheetReader(), entities),
             observeEvaluation ? Observer : trace, runOptions, Logger);
         ConsoleSession = new ConsoleSession(Runner, trace, options,
-            store ?? new ConversationStore(Options.Create(new SessionOptions())), clarification);
+            store ?? new ConversationStore(Options.Create(new SessionOptions())), AttachmentLoaderFactory.Default,
+            clarification);
     }
 
     internal static IAnsiConsole CreateConsole(TextWriter output, bool interactive = false)

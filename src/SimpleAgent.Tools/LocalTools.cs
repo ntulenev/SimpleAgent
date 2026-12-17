@@ -25,7 +25,8 @@ public sealed class LocalTools : ILocalTools
         IWebPageReader? pages = null, IOcrReader? ocr = null, IArchiveMemberReader? archives = null,
         IWorksheetQueryReader? queries = null,
         IEntityReader? entities = null)
-        : this(new LocalFunctionDispatcher(queries, reports), transcription, documents, pages, ocr, archives, entities)
+        : this(LocalDispatcherFactory.Create(queries, reports), transcription, documents, pages, ocr,
+            archives, entities)
     {
     }
 

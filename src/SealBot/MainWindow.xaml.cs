@@ -48,7 +48,7 @@ internal partial class MainWindow : Window
             {
                 await _desk.Model.Refresh.ExecuteAsync();
             }
-            var dialog = new TasksWindow(_desk.Model, _desk.Skills) { Owner = this };
+            var dialog = new TasksWindow(_desk.Model, _desk.Skills, _desk.Attachments) { Owner = this };
             dialog.ShowDialog();
         }
         catch (Exception ex)

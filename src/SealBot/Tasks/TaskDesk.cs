@@ -1,3 +1,4 @@
+using SimpleAgent.Abstractions;
 using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -25,6 +26,8 @@ internal sealed class TaskDesk : BackgroundService, IAsyncDisposable, IResponseP
         Model = new TasksViewModel(_host.Services.GetRequiredService<IWorkStore>(), catalog,
             _host.Services.GetRequiredService<IWorkResultExporter>(), ScheduleAsync);
     }
+
+    internal IAttachmentLoader Attachments => _host.Services.GetRequiredService<IAttachmentLoader>();
 
     internal ISkillLoader Skills => _host.Services.GetRequiredService<ISkillLoader>();
 
