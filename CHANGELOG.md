@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.13.4** Verify completed calculation steps even when their evidence is removed.
+
 **v4.13.3** Reject unsupported task databases before creating tables or writing data.
 
 **v4.13.2** Reject schedule columns with invalid SQLite storage classes.
