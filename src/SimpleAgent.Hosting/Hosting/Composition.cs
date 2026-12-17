@@ -178,6 +178,8 @@ public static class AgentHost
             sp.GetRequiredService<IOptions<OpenAiOptions>>(),
             sp.GetRequiredService<IResponseProgress>(), timeProvider,
             sp.GetRequiredService<IMemoryStore>()));
+        builder.Services.TryAddSingleton<IAttachmentLoader>(sp =>
+            AttachmentLoaderFactory.Create(sp.GetServices<IAttachmentFormat>()));
         builder.Services.AddSingleton<IDownloadDecoder, DownloadDecoder>();
         builder.Services.AddSingleton<IWebReader>(sp => WebAdapters.Reader(sp.GetRequiredService<IDownloadDecoder>()));
         builder.Services.AddSingleton<IOcrReader>(OcrReader.Create);
@@ -233,6 +235,8 @@ public static class AgentHost
             .ValidateOnStart();
         RegisterStorage(builder.Services);
     }
+
+    internal static IAttachmentLoader StandaloneAttachments => AttachmentLoaderFactory.Default;
 
     internal static IServiceCollection RegisterStorage(IServiceCollection services)
     {

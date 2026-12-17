@@ -49,7 +49,7 @@ public sealed class LibraryTests : IDisposable
         var path = Path.Combine(_root.FullName, "travel.md");
         await File.WriteAllTextAsync(path, "Railway private text");
         ChatLibrary? active = null;
-        var model = new LibraryViewModel(Catalog, Skills, null, value => { active = value; return true; })
+        var model = new LibraryViewModel(Catalog, Skills, Loader, null, value => { active = value; return true; })
         {
             Name = "Travel",
             SelectFiles = () => [path, path],
@@ -78,7 +78,7 @@ public sealed class LibraryTests : IDisposable
             active.CreateTask("Railway", [Attachment.FromUtf8("TRAVEL.md", "x"u8)], null, default));
         await model.Disable.ExecuteAsync();
         Assert.Null(active);
-        var reopened = new LibraryViewModel(Catalog, Skills, null, _ => true) { Confirm = _ => true };
+        var reopened = new LibraryViewModel(Catalog, Skills, Loader, null, _ => true) { Confirm = _ => true };
         Assert.Null(reopened.Selected);
         reopened.Selected = Assert.Single(reopened.Entries);
         Assert.Equal(path, Assert.Single(reopened.Files));
@@ -94,7 +94,7 @@ public sealed class LibraryTests : IDisposable
         var path = Path.Combine(skill.FullName, "SKILL.md");
         await File.WriteAllTextAsync(path, "---\nname: inspect\ndescription: Check\n---\nPrivate instructions");
         ChatLibrary? active = null;
-        var model = new LibraryViewModel(Catalog, Skills, null, value => { active = value; return true; })
+        var model = new LibraryViewModel(Catalog, Skills, Loader, null, value => { active = value; return true; })
         {
             SelectSkill = () => path,
             Confirm = _ => true
@@ -121,7 +121,7 @@ public sealed class LibraryTests : IDisposable
     public async Task BrokenDocumentsLeaveTheChatAndSavedEntryAloneAsync()
     {
         var file = Path.Combine(_root.FullName, "missing.md");
-        var model = new LibraryViewModel(Catalog, Skills, null,
+        var model = new LibraryViewModel(Catalog, Skills, Loader, null,
             _ => throw new InvalidOperationException("Unexpected reset"))
         {
             Name = "Guides",
@@ -137,7 +137,7 @@ public sealed class LibraryTests : IDisposable
         Assert.Empty(model.Files);
         Assert.False(model.Activate.CanExecute(null));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            ChatLibrary.OpenAsync(new LibraryEntry("Guides", [file], null), null, Skills,
+            ChatLibrary.OpenAsync(new LibraryEntry("Guides", [file], null), null, Skills, Loader,
                 new CancellationToken(true)));
     }
 
@@ -198,7 +198,7 @@ public sealed class LibraryTests : IDisposable
         await File.WriteAllTextAsync(path, "Local content");
         await Catalog.SaveAsync(new LibraryEntry("Guides", [path], null), null, default);
         int resets = 0;
-        var editor = new LibraryViewModel(Catalog, Skills, "Guides", _ => ++resets > 0) { Confirm = _ => true };
+        var editor = new LibraryViewModel(Catalog, Skills, Loader, "Guides", _ => ++resets > 0) { Confirm = _ => true };
         editor.Name = "Revised";
         using (File.Open(CatalogPath, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
@@ -222,7 +222,7 @@ public sealed class LibraryTests : IDisposable
         {
             new { Name = "History", Documents = new[] { path }, Skill = (string?)null }
         }));
-        var editor = new LibraryViewModel(Catalog, Skills, "History", _ => true);
+        var editor = new LibraryViewModel(Catalog, Skills, Loader, "History", _ => true);
         var original = Assert.Single(editor.Entries);
         Assert.Throws<NotSupportedException>(() => ((IList<string>)editor.Files)[0] = "changed");
         await editor.RemoveFile.ExecuteAsync(path);
@@ -234,6 +234,8 @@ public sealed class LibraryTests : IDisposable
     public void Dispose() => _root.Delete(true);
 
     private string CatalogPath => Path.Combine(_root.FullName, "catalog.json");
+    private static SimpleAgent.Abstractions.IAttachmentLoader Loader =>
+        SimpleAgent.Hosting.AgentHost.StandaloneAttachments;
     private static ISkillLoader Skills => new LocalSkillLoader();
     private LibraryCatalog Catalog => new(CatalogPath);
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory();

@@ -5,12 +5,18 @@ using SimpleAgent.Models.Documents;
 namespace SimpleAgent.Tools;
 
 /// <summary>Indexes local ZIP files and decodes selected entries in memory.</summary>
-public sealed class ArchiveReader : IArchiveMemberReader, IAttachmentFormat
+public sealed class ArchiveReader : IArchiveMemberReader
 {
-    bool IAttachmentFormat.Supports(string extension) => extension is ".zip";
+    /// <summary>Uses the built-in formats for a standalone reader.</summary>
+    public ArchiveReader() : this(AttachmentLoaderFactory.Default) { }
 
-    Task<Attachment> IAttachmentFormat.ReadAsync(Stream stream, string name, bool local, CancellationToken token) =>
-        LoadAsync(stream, name, token);
+    /// <summary>Uses the host's ordered attachment handlers.</summary>
+    /// <param name="loader">Dispatcher shared with local files.</param>
+    public ArchiveReader(IAttachmentLoader loader)
+    {
+        ArgumentNullException.ThrowIfNull(loader);
+        _loader = loader;
+    }
 
     internal static async Task<Attachment> LoadAsync(Stream stream, string name, CancellationToken token)
     {
@@ -83,6 +89,8 @@ public sealed class ArchiveReader : IArchiveMemberReader, IAttachmentFormat
         }
 
         using var data = new MemoryStream(bytes, writable: false);
-        return await AttachmentReader.ReadAsync(data, member.Path, false, token);
+        return await _loader.ReadAsync(data, member.Path, false, token);
     }
+
+    private readonly IAttachmentLoader _loader;
 }

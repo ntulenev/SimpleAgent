@@ -1,3 +1,4 @@
+using SimpleAgent.Abstractions;
 using System.Windows;
 using Microsoft.Win32;
 using SimpleAgent.Skills;
@@ -30,14 +31,15 @@ internal partial class TasksWindow : Window
         }
     }
 
-    internal TasksWindow(TasksViewModel model, ISkillLoader skills)
+    internal TasksWindow(TasksViewModel model, ISkillLoader skills, IAttachmentLoader attachments)
     {
+        ArgumentNullException.ThrowIfNull(attachments);
         ArgumentNullException.ThrowIfNull(skills);
         InitializeComponent();
         model.Board.Page = "Tasks";
         model.PickLibrary = (active, apply) =>
         {
-            var editor = new LibraryViewModel(model.Libraries, skills, active, apply);
+            var editor = new LibraryViewModel(model.Libraries, skills, attachments, active, apply);
             new LibraryWindow(editor) { Owner = this }.ShowDialog();
         };
         model.PickFiles = () =>

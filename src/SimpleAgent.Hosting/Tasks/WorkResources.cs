@@ -14,12 +14,15 @@ internal sealed class WorkResources : IWorkResources
     /// <param name="memory">Local profile search independent of interactive memory.</param>
     /// <param name="connections">Validated task connector settings.</param>
     /// <param name="run">Current host permissions.</param>
+    /// <param name="loader">Dispatcher for approved task inputs.</param>
     public WorkResources(ILocalRecall memory, IOptions<WorkConnections> connections,
-        IOptions<RunOptions> run)
+        IOptions<RunOptions> run, SimpleAgent.Abstractions.IAttachmentLoader loader)
     {
         ArgumentNullException.ThrowIfNull(memory);
         ArgumentNullException.ThrowIfNull(connections);
         ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(loader);
+        _loader = loader;
         _memory = memory;
         _connections = connections.Value;
         _run = run.Value;
@@ -48,7 +51,7 @@ internal sealed class WorkResources : IWorkResources
             {
                 throw new InvalidDataException("An input changed. Restore the original document.");
             }
-            files.Add(await AgentHost.LoadAttachmentAsync(file.Path, token));
+            files.Add(await _loader.LoadAsync(file.Path, token));
         }
         token.ThrowIfCancellationRequested();
         return files.ToImmutableArray();
@@ -91,6 +94,7 @@ internal sealed class WorkResources : IWorkResources
     public string ConnectorId() => Convert.ToHexString(
         System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(Connections())));
 
+    private readonly SimpleAgent.Abstractions.IAttachmentLoader _loader;
     private readonly ILocalRecall _memory;
     private readonly WorkConnections _connections;
     private readonly RunOptions _run;

@@ -1,3 +1,4 @@
+using SimpleAgent.Abstractions;
 using System.IO;
 using SimpleAgent.Hosting;
 using SimpleAgent.Logic;
@@ -15,9 +16,10 @@ namespace SealBot;
 internal sealed record ChatLibrary(LibraryEntry Entry, KnowledgeBase Knowledge, string? Preview)
 {
     internal static async Task<ChatLibrary> OpenAsync(LibraryEntry entry, string? preview, ISkillLoader skills,
-        CancellationToken token)
+        IAttachmentLoader attachments, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(skills);
+        ArgumentNullException.ThrowIfNull(attachments);
         token.ThrowIfCancellationRequested();
         entry.Validate();
         if (entry.Skill is not null && skills.Preview(Path.GetDirectoryName(entry.Skill)!) != preview)
@@ -32,7 +34,7 @@ internal sealed record ChatLibrary(LibraryEntry Entry, KnowledgeBase Knowledge, 
             {
                 throw new ArgumentException("Choose regular documents instead of links.");
             }
-            files.Add(await AgentHost.LoadAttachmentAsync(path, token));
+            files.Add(await attachments.LoadAsync(path, token));
         }
         return new(entry, new KnowledgeBase(files), preview);
     }

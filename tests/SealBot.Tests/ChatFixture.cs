@@ -1,3 +1,4 @@
+using SimpleAgent.Abstractions;
 using System.Collections.Immutable;
 using SimpleAgent.Models.Runs;
 using SimpleAgent.Skills;
@@ -6,6 +7,7 @@ namespace SealBot.Tests;
 
 internal sealed class ChatFixture : IChatSession
 {
+    public IAttachmentLoader Attachments => SimpleAgent.Hosting.AgentHost.StandaloneAttachments;
     public ISkillLoader Skills { get; } = new LocalSkillLoader();
 
     public SimpleAgent.Hosting.ISubscriptionProvider? Subscription { get; set; }

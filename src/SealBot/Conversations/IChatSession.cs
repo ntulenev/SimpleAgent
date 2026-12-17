@@ -1,3 +1,4 @@
+using SimpleAgent.Abstractions;
 using System.Collections.Immutable;
 using SimpleAgent.Hosting;
 using SimpleAgent.Models.Runs;
@@ -11,6 +12,9 @@ internal interface IChatSession : IAsyncDisposable
     ISubscriptionProvider? Subscription { get; set; }
     ChatLibrary? Library { get; set; }
     ISkillLoader Skills { get; }
+
+    /// <summary>Gets the attachment handlers registered for this conversation.</summary>
+    IAttachmentLoader Attachments { get; }
     IMemoryWorkspace Memory { get; }
     ResearchMode Mode { get; set; }
 

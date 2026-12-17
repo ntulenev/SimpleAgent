@@ -42,6 +42,9 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         _configure = configure;
     }
 
+    public IAttachmentLoader Attachments => CurrentHost.Services.GetRequiredService<IAttachmentLoader>();
+
+    /// <inheritdoc/>
     public ISkillLoader Skills => CurrentHost.Services.GetRequiredService<ISkillLoader>();
 
     public IMemoryWorkspace Memory => ApiHost.Services.GetRequiredService<IMemoryWorkspace>();
@@ -109,7 +112,7 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         foreach (string path in selected)
         {
             token.ThrowIfCancellationRequested();
-            files.Add(await AgentHost.LoadAttachmentAsync(path, token));
+            files.Add(await host.Services.GetRequiredService<IAttachmentLoader>().LoadAsync(path, token));
             Detail("File", Path.GetFileName(path));
         }
 

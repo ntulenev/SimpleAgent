@@ -6,6 +6,17 @@ namespace SimpleAgent.Tools;
 /// <summary>Allows tables and text PDFs without enabling local OCR for external content.</summary>
 public sealed class DownloadDecoder : IDownloadDecoder
 {
+    /// <summary>Uses the built-in formats for a standalone reader.</summary>
+    public DownloadDecoder() : this(AttachmentLoaderFactory.Default) { }
+
+    /// <summary>Uses the host's ordered attachment handlers.</summary>
+    /// <param name="loader">Dispatcher shared with local files.</param>
+    public DownloadDecoder(IAttachmentLoader loader)
+    {
+        ArgumentNullException.ThrowIfNull(loader);
+        _loader = loader;
+    }
+
     /// <inheritdoc/>
     public int Limit(string name)
     {
@@ -23,6 +34,8 @@ public sealed class DownloadDecoder : IDownloadDecoder
     {
         ArgumentNullException.ThrowIfNull(content);
         _ = Limit(name);
-        return AttachmentReader.ReadAsync(content, name, false, token);
+        return _loader.ReadAsync(content, name, false, token);
     }
+
+    private readonly IAttachmentLoader _loader;
 }

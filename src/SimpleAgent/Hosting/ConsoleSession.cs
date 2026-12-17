@@ -18,13 +18,16 @@ internal sealed class ConsoleSession : ITaskSession
     /// <param name="options">The live model configuration.</param>
     /// <param name="store">The optional conversation checkpoint for this command.</param>
     /// <param name="clarification">The terminal input channel when clarification was enabled.</param>
+    /// <param name="loader">Selected document handlers.</param>
     public ConsoleSession(IAgentRunner runner, IRunTrace trace, IOptions<OpenAiOptions> options,
-        IConversationStore store, IUserClarification? clarification = null)
+        IConversationStore store, IAttachmentLoader loader, IUserClarification? clarification = null)
     {
         ArgumentNullException.ThrowIfNull(runner);
         ArgumentNullException.ThrowIfNull(trace);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(loader);
+        _loader = loader;
         _store = store;
         _runner = runner;
         _trace = trace;
@@ -37,7 +40,7 @@ internal sealed class ConsoleSession : ITaskSession
         IExternalTools? externalTools = null)
     {
         ArgumentNullException.ThrowIfNull(command);
-        var attachment = command.File is null ? null : await AgentHost.LoadAttachmentAsync(command.File, token);
+        var attachment = command.File is null ? null : await _loader.LoadAsync(command.File, token);
         var task = new AgentTask(command.Question, command.Web, attachment, command.Evaluation is not null,
             command.Report is not null, allowWebDocuments: !command.Demo && command.Checkpoint is null);
         if (externalTools is not null)
@@ -84,6 +87,7 @@ internal sealed class ConsoleSession : ITaskSession
 
     private SimpleAgent.Models.Turns.ResponseId? _previous;
     private readonly IAgentRunner _runner;
+    private readonly IAttachmentLoader _loader;
     private readonly IConversationStore _store;
     private readonly IRunTrace _trace;
     private readonly string _model;
