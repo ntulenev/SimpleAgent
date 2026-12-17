@@ -38,17 +38,30 @@ internal sealed class WorkExecution : IRunObserver
         }
     }
 
-    internal WorkItem Save(WorkItem next, bool boundary = false)
+    internal WorkItem Save(WorkItem next, bool boundary = false) => _owner.Commit(next, boundary, null);
+
+    private WorkItem Commit(WorkItem next, bool boundary, int? settlement)
     {
-        if (_owner != this)
-        {
-            return _owner.Save(next, boundary);
-        }
         _item = _store.Change(Item.Name, saved =>
         {
             if (saved.State == WorkState.Cancelled)
             {
-                return saved;
+                // In-flight requests can still report usage. Never accept a step or another reservation here.
+                if (settlement is not { } slot || slot >= saved.Timeline.Length
+                    || saved.Timeline[slot].Duration.HasValue
+                    || saved.Timeline[slot].Number != next.Timeline[slot].Number)
+                {
+                    return saved;
+                }
+                var receipt = next.Timeline[slot];
+                return saved with
+                {
+                    Timeline = saved.Timeline.SetItem(slot, receipt),
+                    Tokens = receipt.Total is >= 0 ? checked(saved.Tokens + receipt.Total.Value) : saved.Tokens,
+                    MissingUsage = saved.MissingUsage || receipt.Total is null or < 0,
+                    Tools = checked(saved.Tools + receipt.Tools),
+                    Elapsed = _elapsed + _watch.Elapsed
+                };
             }
             var state = saved.State == WorkState.Pausing && next.Active
                 ? boundary ? WorkState.Paused : WorkState.Pausing : next.State;
@@ -72,6 +85,10 @@ internal sealed class WorkExecution : IRunObserver
 
     private void Reserve(bool planning)
     {
+        if (Item.State == WorkState.Cancelled)
+        {
+            throw new OperationCanceledException("The task was cancelled.");
+        }
         if (Item.MissingUsage || Item.Budget.Requests <= 0 || Item.Budget.Tokens <= 0)
         {
             throw new InvalidOperationException("The saved request or token budget is exhausted.");
@@ -99,6 +116,10 @@ internal sealed class WorkExecution : IRunObserver
     private void RecordUsage(long? tokens, long? input, long? output, int searches, int errors,
         bool failed = false)
     {
+        if (Item.Timeline[_position].Duration.HasValue)
+        {
+            return;
+        }
         var request = Item.Timeline[_position] with
         {
             Duration = Stopwatch.GetElapsedTime(_started),
@@ -111,13 +132,13 @@ internal sealed class WorkExecution : IRunObserver
         };
         WorkTelemetry.Record(request);
         bool missing = tokens is null or < 0;
-        Save(Update(request) with
+        _owner.Commit(Update(request) with
         {
             MissingUsage = Item.MissingUsage
                 || missing,
             Tokens = missing ? Item.Tokens : checked(Item.Tokens + tokens!.Value),
             Tools = checked(Item.Tools + searches)
-        });
+        }, false, _position);
         if (missing && !failed)
         {
             throw new InvalidDataException("The provider omitted usage required for task budgeting.");
