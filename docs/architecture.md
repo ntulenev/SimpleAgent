@@ -237,3 +237,9 @@ pwsh -File build/verify-publish.ps1
 
 SealBot compares the originally displayed library with the current catalog under the file lock
 before updating or deleting an entry. Reopen the editor if another window changed that selection.
+
+### Desktop adapter boundary
+
+SealBot uses shared progress and diagnostic contracts in SimpleAgent.Abstractions. Their existing
+namespaces and type forwarders preserve compatibility. The desktop assembly references only Hosting,
+Abstractions, Models and Logic among the SimpleAgent assemblies.
