@@ -66,6 +66,62 @@ public sealed class ChatBranchTests : IDisposable
         Assert.False(model.Branch.CanExecute(answer));
     }
 
+    [Theory]
+    [InlineData(0, "First")]
+    [InlineData(1, "Later")]
+    public async Task EditRestoresQuestionInputsWithoutSendingOrReplayingItsAnswerAsync(int index, string question)
+    {
+        var session = new ChatFixture();
+        var owner = session.ApiIdentity;
+        var store = ChatArchive.Open(_root.FullName);
+        var original = Seed(store, owner);
+        await using var model = session.CreateModel(new DesktopFixture(), store, _root.FullName);
+        await OpenAsync(model);
+        await model.EditQuestion.ExecuteAsync(Answers(model).ElementAt(index));
+        Assert.Equal(question, model.Draft);
+        Assert.Empty(session.Requests);
+        Assert.Single(store.List(owner, false, ""));
+        Assert.Equal(index, model.History.Count);
+        if (index == 0)
+        {
+            Assert.Null(session.Restored);
+            Assert.Equal("first.txt", Assert.Single(session.LocalFiles).Name);
+            Assert.True(model.AutoMode);
+        }
+        else
+        {
+            Assert.Contains("Earlier", session.Restored);
+            Assert.DoesNotContain("Later", session.Restored);
+            Assert.DoesNotContain("Last", session.Restored);
+            Assert.Empty(session.LocalFiles);
+            Assert.True(model.SingleMode);
+        }
+        model.Draft = "Revised question";
+        await model.Send.ExecuteAsync();
+        Assert.Equal("Revised question", Assert.Single(session.Requests).Text);
+        var branch = store.Read(owner, model.History.Active!);
+        Assert.Equal(index + 1, branch.Turns.Length);
+        Assert.Equal("Revised question", branch.Turns[^1].Question);
+        Assert.Equal(question, store.Read(owner, original).Turns[index].Question);
+        Assert.NotEqual(original.Id, branch.Header.Id);
+    }
+
+    [Fact]
+    public async Task FirstQuestionEditChecksForConcurrentDeletionBeforeSavingAsync()
+    {
+        var session = new ChatFixture();
+        var owner = session.ApiIdentity;
+        var store = ChatArchive.Open(_root.FullName);
+        var original = Seed(store, owner);
+        await using var model = session.CreateModel(new DesktopFixture(), store, _root.FullName);
+        await OpenAsync(model);
+        await model.EditQuestion.ExecuteAsync(Answers(model).First());
+        store.Delete(owner, original);
+        await model.Send.ExecuteAsync();
+        Assert.True(model.History.SaveFailed);
+        Assert.Empty(store.List(owner, false, ""));
+    }
+
     private static ChatHeader Seed(IChatArchive store, ProviderIdentity owner)
     {
         var file = new ChatFile("first.txt", "original"u8.ToArray());

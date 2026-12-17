@@ -9,6 +9,8 @@ namespace SealBot;
 /// <param name="Turns">Completed messages in send order.</param>
 internal sealed record SavedChat(ChatHeader Header, ImmutableArray<ChatExchange> Turns)
 {
+    internal ChatExchange? DraftTurn { get; init; }
+
     internal string Context()
     {
         // Include only visible text. Keep tools, approvals and source metadata out of the replay.

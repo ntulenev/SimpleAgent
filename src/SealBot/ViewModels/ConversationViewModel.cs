@@ -19,7 +19,8 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         _context = context;
         _session = createSession(this);
         History = new HistoryViewModel(archive, HistoryOwner, OpenSavedChatAsync, Refresh);
-        Branch = new ChatCommand(BranchAsync, () => Idle && History.Saving && !History.Temporary);
+        Branch = new ChatCommand(value => BranchAsync(value, false), CanBranch);
+        EditQuestion = new ChatCommand(value => BranchAsync(value, true), CanBranch);
         ShowHistory = new ChatCommand(_ => History.ToggleAsync(), () => Idle);
         _subscription = new SubscriptionState(_session, SubscriptionPreferences.Local(settingsFolder),
             new SubscriptionAccess(createChat), () => _closing, Refresh,
@@ -122,7 +123,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
 
     private async Task OpenSavedChatAsync(SavedChat? chat)
     {
-        var latest = chat?.Turns.LastOrDefault();
+        var latest = chat?.DraftTurn ?? chat?.Turns.LastOrDefault();
         var settings = latest?.Settings;
         ChatLibrary? restored = null;
         if (settings?.Library is { } name && History.Approve(
@@ -131,11 +132,12 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
             restored = await Task.Run(() => settings.RestoreAsync(Libraries, _session));
         }
         ClearView();
-        _session.BeginLocalChat(chat?.Context());
+        _session.BeginLocalChat(chat is { Turns.IsEmpty: false } ? chat.Context() : null);
         if (chat is null)
         {
             return;
         }
+        Draft = chat.DraftTurn?.Question ?? string.Empty;
         _session.LocalFiles = latest!.Files;
         _session.Library = restored;
         if (settings is not null)
@@ -157,15 +159,18 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         }
         string files = latest.Files.IsEmpty ? "Reattach any files you need."
             : "Restored files: " + string.Join(" · ", latest.Files.Select(file => file.Name));
-        Transcript.Message("SealBot", "Local history · Recent messages will be included with your next question. " +
-            files);
+        string notice = chat.Turns.IsEmpty ? "Starting from the first question."
+            : "Recent messages will be included with your next question.";
+        Transcript.Message("SealBot", $"Local history · {notice} {files}");
         if (settings?.Library is { } expected && restored is null)
         {
             Transcript.Message("SealBot", $"Library “{expected}” was not loaded. Review it in Library before use.");
         }
     }
 
-    private async Task BranchAsync(object? value)
+    private bool CanBranch() => Idle && History.Saving && !History.Temporary;
+
+    private async Task BranchAsync(object? value, bool replace)
     {
         if (value is not ChatMessage { Position: int position } answer ||
             !Transcript.Entries.Any(entry => ReferenceEquals(entry, answer)))
@@ -176,14 +181,16 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         {
             return;
         }
-        await History.BranchAsync(position);
+        await History.BranchAsync(position, replace);
         if (History.Notice.Length > 0)
         {
             Transcript.Message("SealBot", History.Notice, MessageKind.Error);
             return;
         }
-        Transcript.Message("SealBot", "New branch · Send a message to save it separately. The original stays intact.");
-        FocusRequested?.Invoke(false);
+        Transcript.Message("SealBot", replace
+            ? "Edit the question and send it to save a new branch. The original stays intact."
+            : "New branch · Send a message to save it separately. The original stays intact.");
+        FocusRequested?.Invoke(replace);
     }
 
     internal Task<ISubscriptionProvider?> TaskProviderAsync() => _subscription.TaskProviderAsync();
@@ -499,8 +506,8 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     private void Refresh()
     {
         Notify(null);
-        foreach (var command in new[] { Send, Stop, NewChat, Branch, ShowHistory, ManageMemory, ManageLibrary,
-            ManageTasks, Attach, RemoveFile,
+        foreach (var command in new[] { Send, Stop, NewChat, Branch, EditQuestion, ShowHistory,
+            ManageMemory, ManageLibrary, ManageTasks, Attach, RemoveFile,
                      UseExample, Connect, ToggleConnections, SwitchTheme, OpenProviders, OpenModels,
                      OpenEfforts, ReloadLimits, SelectProvider, ManageAccount })
         {
@@ -574,6 +581,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     public ChatCommand Stop { get; }
     public HistoryViewModel History { get; }
     public ChatCommand Branch { get; }
+    public ChatCommand EditQuestion { get; }
     public ChatCommand ShowHistory { get; }
     public ChatCommand NewChat { get; }
     public ChatCommand Attach { get; }

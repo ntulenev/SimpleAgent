@@ -122,6 +122,11 @@ Your first successful follow-up saves the new branch in history. Leaving before 
 no duplicate. Once saved, either conversation can be deleted without removing files used by the other.
 Branching is unavailable in temporary chats and when saving is off.
 
+Choose **Edit question** beside any saved answer to put the original question in the composer.
+The conversation now ends immediately before that question. SealBot reuses the saved files and mode
+from the selected question. You can attach replacements or change mode before sending. Editing
+alone makes no provider request. Reopen the original in history to abandon an unsent edit.
+
 ### What gets stored
 
 When you send new attachments, choose **Yes** to save copies with the chat or **No** to use them
