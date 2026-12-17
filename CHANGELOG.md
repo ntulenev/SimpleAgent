@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.15.3** Require explicit turn review status in version two task snapshots.
+
 **v4.15.2** Keep nameless SQLite rows visible for diagnosis without breaking task listings.
 
 **v4.15.1** Protect worker quotas against malformed SQLite reservation counters.

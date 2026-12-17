@@ -22,9 +22,10 @@ internal static class WorkSnapshotCodec
                 && root.TryGetProperty(nameof(WorkItem.Policy), out var policy)
                 && policy.ValueKind != JsonValueKind.Null;
             var item = root.Deserialize<WorkItem>(versioned ? _versioned : legacyPolicy ? _legacyPolicy : _options);
-            if (item is null || item.Name != name || item.SchemaVersion is not (0 or CURRENT)
+            if (item is null || item.Name != name || item.SchemaVersion is not (0 or INITIAL or CURRENT)
                 || generation.HasValue && item.SchemaVersion != generation
-                || item.SchemaVersion == CURRENT && item.Policy is null)
+                || versioned && item.Policy is null
+                || item.SchemaVersion == CURRENT && !root.TryGetProperty(nameof(WorkItem.RequiresTurnReview), out _))
             {
                 throw new InvalidDataException("Invalid saved task.");
             }
@@ -182,7 +183,8 @@ internal static class WorkSnapshotCodec
     }
 
     private const int SOURCE_ID_ORDER = -1;
-    private const int CURRENT = 1;
+    private const int INITIAL = 1;
+    private const int CURRENT = 2;
     private static readonly JsonSerializerOptions _options = new()
     {
         AllowDuplicateProperties = false,

@@ -63,7 +63,7 @@ public sealed record WorkItem : WorkSnapshot
     [JsonInclude]
     internal long PriorTokens { get; init; }
 
-    [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    [JsonInclude]
     internal bool RequiresTurnReview { get; init; }
 
     [JsonInclude]

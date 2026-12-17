@@ -741,6 +741,10 @@ MCP-enabled tasks stay sequential. Ordinary tasks remain sequential unless expli
 
 ## Codex task ownership
 
+Task snapshot format 2 persists RequiresTurnReview even when false. Readers still accept format 1,
+which omitted false values. Rewriting a task with a policy upgrades the snapshot. Older clients
+cannot open upgraded snapshots. Back up the database before downgrading.
+
 Codex tasks store a hash of the verified account. Resume, retry and replan require the original
 account and model. The worker checks sign-in before claiming a matching run. Other accounts leave
 the schedule and its reservation untouched. Restart the worker after switching accounts.

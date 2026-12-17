@@ -35,10 +35,10 @@ public sealed class WorkTestsBudgets : WorkTestBase
             Timeline = [row]
         };
         var body = JsonNode.Parse(WorkSnapshotCodec.Encode(task))!.AsObject();
-        Assert.Equal(1, WorkSnapshotCodec.Decode(body.ToJsonString(), task.Name, 1).Budget.Tokens);
+        Assert.Equal(1, WorkSnapshotCodec.Decode(body.ToJsonString(), task.Name, 2).Budget.Tokens);
         body["Timeline"] = new JsonArray();
         body["Tokens"] = 0;
-        Assert.Throws<InvalidDataException>(() => WorkSnapshotCodec.Decode(body.ToJsonString(), task.Name, 1));
+        Assert.Throws<InvalidDataException>(() => WorkSnapshotCodec.Decode(body.ToJsonString(), task.Name, 2));
         Assert.Throws<InvalidDataException>(() => WorkInvariants.Validate(task with
         {
             MissingUsage = true,
@@ -47,7 +47,7 @@ public sealed class WorkTestsBudgets : WorkTestBase
         body.Remove("SchemaVersion");
         body["Tokens"] = 6;
         var legacy = WorkSnapshotCodec.Decode(body.ToJsonString(), task.Name, 0);
-        Assert.Equal(1, WorkSnapshotCodec.Decode(WorkSnapshotCodec.Encode(legacy), task.Name, 1).Budget.Tokens);
+        Assert.Equal(1, WorkSnapshotCodec.Decode(WorkSnapshotCodec.Encode(legacy), task.Name, 2).Budget.Tokens);
     }
 
     [Fact]
