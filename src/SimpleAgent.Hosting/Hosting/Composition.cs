@@ -180,12 +180,10 @@ public static class AgentHost
             sp.GetRequiredService<IMemoryStore>()));
         builder.Services.TryAddSingleton<IAttachmentLoader>(sp =>
             AttachmentLoaderFactory.Create(sp.GetServices<IAttachmentFormat>()));
-        builder.Services.AddSingleton<IDownloadDecoder, DownloadDecoder>();
+        RegisterReaders(builder.Services);
         builder.Services.AddSingleton<IWebReader>(sp => WebAdapters.Reader(sp.GetRequiredService<IDownloadDecoder>()));
         builder.Services.AddSingleton<IOcrReader>(OcrReader.Create);
-        builder.Services.AddSingleton<IArchiveMemberReader, ArchiveReader>();
         builder.Services.AddSingleton<IEntityReader>(_ => WebAdapters.Entities());
-        builder.Services.AddSingleton<IWorksheetQueryReader, SqliteWorksheetReader>();
         builder.Services.AddSingleton<ILocalFunctionDispatcher>(sp => new LocalFunctionDispatcher(
             sp.GetRequiredService<IWorksheetQueryReader>(), sp.GetService<IReportWriter>()));
         builder.Services.AddSingleton<ILocalTools>(sp =>
@@ -201,6 +199,15 @@ public static class AgentHost
         });
         builder.Services.AddSingleton<IRunToolDispatcherFactory>(RunToolDispatcherFactory.Default);
         builder.Services.AddSingleton<IAgentRunner, AgentRunner>();
+    }
+
+    internal static IServiceCollection RegisterReaders(IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.TryAddSingleton<IDownloadDecoder, DownloadDecoder>();
+        services.TryAddSingleton<IArchiveMemberReader, ArchiveReader>();
+        services.TryAddSingleton<IWorksheetQueryReader, SqliteWorksheetReader>();
+        return services;
     }
 
     internal static ISubscriptionProvider CreateSubscription(Func<CodexChat> create,

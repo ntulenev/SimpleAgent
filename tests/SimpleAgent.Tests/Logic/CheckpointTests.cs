@@ -14,7 +14,7 @@ using static SimpleAgent.Tests.ResponseFrames;
 namespace SimpleAgent.Tests;
 
 [Trait("Category", "Logic")]
-public sealed class CheckpointTests
+public sealed class CheckpointTests(ReaderFixture readers) : IClassFixture<ReaderFixture>
 {
     [Fact]
     public async Task WrongRowCanBeCorrectedWithinTheSameBudgetAndReplayedAsync()
@@ -124,7 +124,7 @@ public sealed class CheckpointTests
     [Fact]
     public async Task LaterPageCanSupplyAMissingMarkerFromTheRequestedReportAsync()
     {
-        using var reader = new WebDocumentReader(new DownloadDecoder(), new DocumentHandler(url =>
+        using var reader = new WebDocumentReader(readers.Downloads, new DocumentHandler(url =>
             Body(Encoding.UTF8.GetBytes($"<p>Report for {url.AbsolutePath.Trim('/')}" +
                 "<a href='/2024'>See also</a></p>"), "text/html")));
         var responses = new ScriptedHandler(Complete("a", Call("old", ToolNames.READ_WEB_PAGE,

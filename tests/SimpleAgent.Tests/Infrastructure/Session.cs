@@ -32,7 +32,7 @@ internal sealed class Session : IDisposable
         Observer = new EvaluationObserver(trace);
         Runner = new AgentRunner(new ResponsesClient(_client, options, trace),
             new Toolbox(new TranscriptionClient(_client, options, trace), reports, documents, pages, ocr,
-                new ArchiveReader(), new SqliteWorksheetReader(), entities),
+                _readers.Archives, _readers.Worksheets, entities),
             observeEvaluation ? Observer : trace, runOptions, Logger);
         ConsoleSession = new ConsoleSession(Runner, trace, options,
             store ?? new ConversationStore(Options.Create(new SessionOptions())), AttachmentLoaderFactory.Default,
@@ -56,6 +56,7 @@ internal sealed class Session : IDisposable
     public void Dispose()
     {
         _client.Dispose();
+        _readers.Dispose();
         Output.Dispose();
     }
 
@@ -65,5 +66,6 @@ internal sealed class Session : IDisposable
     public EvaluationObserver Observer { get; }
     public RecordingLogger<AgentRunner> Logger { get; } = new();
     private const int TRACE_WIDTH = 180;
+    private readonly ReaderFixture _readers = new();
     private readonly HttpClient _client;
 }

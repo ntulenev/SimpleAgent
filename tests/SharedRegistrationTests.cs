@@ -14,6 +14,7 @@ public sealed class SharedRegistrationTests
     {
         var services = AgentHost.RegisterStorage(new ServiceCollection());
         AgentHost.RegisterSkills(services);
+        AgentHost.RegisterReaders(services);
         var implementations = services.Select(entry => entry.ImplementationType?.FullName)
             .OfType<string>().ToHashSet(StringComparer.Ordinal);
         Assert.NotEmpty(implementations);

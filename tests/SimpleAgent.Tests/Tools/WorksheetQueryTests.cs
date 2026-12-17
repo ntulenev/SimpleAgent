@@ -5,7 +5,7 @@ using Xunit;
 namespace SimpleAgent.Tests;
 
 [Trait("Category", "Tools")]
-public sealed class WorksheetQueryTests
+public sealed class WorksheetQueryTests(ReaderFixture readers) : IClassFixture<ReaderFixture>
 {
     [Fact]
     public void ReadsASelectedRangePreservingTextIdentifiersAndNulls()
@@ -17,7 +17,7 @@ public sealed class WorksheetQueryTests
         var query = new WorksheetQuery(""""
             SELECT "Quoted ""ID""", Amount FROM t1 ORDER BY CAST(Amount AS INTEGER)
             """", [source]);
-        var result = new SqliteWorksheetReader().Execute(query, default);
+        var result = readers.Worksheets.Execute(query, default);
 
         Assert.Equal(["Quoted \"ID\"", "Amount"], result.Columns.ToArray());
         Assert.Equal<string?>(["München", null], result.Rows[0]);
@@ -43,14 +43,14 @@ public sealed class WorksheetQueryTests
     public void RejectsUnsupportedStatements(string sql)
     {
         var query = new WorksheetQuery(sql, [Source("Value", 1)]);
-        Assert.Throws<FormatException>(() => new SqliteWorksheetReader().Execute(query, default));
+        Assert.Throws<FormatException>(() => readers.Worksheets.Execute(query, default));
     }
 
     [Fact]
     public void ReadsEmptyResultsAndHeaderOnlySources()
     {
         var query = new WorksheetQuery("SELECT Value FROM t1; -- keep column names", [Source("Value", 0)]);
-        var result = new SqliteWorksheetReader().Execute(query, default);
+        var result = readers.Worksheets.Execute(query, default);
         Assert.Empty(result.Rows);
         Assert.Equal("Value", Assert.Single(result.Columns));
         Assert.False(result.Truncated);
@@ -59,7 +59,7 @@ public sealed class WorksheetQueryTests
     [Fact]
     public void LimitsRowsAndDistinguishesExactlyFullResultsFromTruncatedOnes()
     {
-        var engine = new SqliteWorksheetReader();
+        var engine = readers.Worksheets;
         var result = engine.Execute(new WorksheetQuery("SELECT * FROM t1", [Source("Value", 26)]), default);
         Assert.True(result.Truncated);
         Assert.Equal(25, result.Rows.Length);
@@ -71,7 +71,7 @@ public sealed class WorksheetQueryTests
     {
         var source = Source("Value", 250);
         var query = new WorksheetQuery("SELECT COUNT(*) FROM t1 a, t1 b, t1 c", [source]);
-        var engine = new SqliteWorksheetReader();
+        var engine = readers.Worksheets;
         Assert.Throws<OperationCanceledException>(() => engine.Execute(query, new CancellationToken(true)));
         Assert.Contains("budget", Assert.Throws<FormatException>(() => engine.Execute(query, default)).Message);
     }
@@ -88,7 +88,7 @@ public sealed class WorksheetQueryTests
         var sheet = new TableSheet("sheet", [["id", "ID"]]);
         var duplicate = new QuerySource(sheet, CellRange.Resolve(null, 1, 2), "sheet");
         var query = new WorksheetQuery("SELECT 1", [duplicate]);
-        Assert.Throws<FormatException>(() => new SqliteWorksheetReader().Execute(query, default));
+        Assert.Throws<FormatException>(() => readers.Worksheets.Execute(query, default));
     }
 
     private static QuerySource Source(string header, int rows)

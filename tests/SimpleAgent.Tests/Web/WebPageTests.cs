@@ -16,7 +16,7 @@ using static SimpleAgent.Tests.ResponseFrames;
 namespace SimpleAgent.Tests;
 
 [Trait("Category", "Web")]
-public sealed class WebPageTests
+public sealed class WebPageTests(ReaderFixture readers) : IClassFixture<ReaderFixture>
 {
     [Fact]
     public async Task PageRowPairsHeadersWithValuesAndOmitsHiddenTextAsync()
@@ -29,7 +29,7 @@ public sealed class WebPageTests
             <tr><td>24 March<td><span>The&nbsp;Duo</span><td>West <em>Wing</em></table>
             """;
         var http = new DocumentHandler(_ => Body(Encoding.UTF8.GetBytes(html), "text/html"));
-        using var reader = new WebDocumentReader(new DownloadDecoder(), http);
+        using var reader = new WebDocumentReader(readers.Downloads, http);
         var page = await reader.ReadPageAsync(_pageUrl, "the duo", default);
         Assert.Equal("Spring concerts\nDate = 24 March | Act = The Duo | Venue = West Wing", page.Text);
         Assert.Equal("Concert programme", page.Source.Title);
@@ -52,7 +52,7 @@ public sealed class WebPageTests
             "/2026/assets/orders.xlsx" => Body(workbook, "application/octet-stream"),
             _ => throw new InvalidOperationException()
         });
-        using var reader = new WebDocumentReader(new DownloadDecoder(), http);
+        using var reader = new WebDocumentReader(readers.Downloads, http);
         const string download = "https://example.org/2026/assets/orders.xlsx?year=2026&month=4";
         var responses = new ScriptedHandler(Complete("a", PageCall("page", "order workbook")),
             Complete("b", Call("open", ToolNames.OPEN_DOCUMENT, JsonSerializer.Serialize(new { url = download }))),
@@ -73,7 +73,7 @@ public sealed class WebPageTests
         string prefix = new('a', 2500);
         string suffix = new('b', 2500);
         string html = $"<p>{prefix} target {suffix}<a href='https://example.org/{prefix}'>long link</a></p>";
-        using var reader = new WebDocumentReader(new DownloadDecoder(),
+        using var reader = new WebDocumentReader(readers.Downloads,
             new DocumentHandler(_ => Body(Encoding.UTF8.GetBytes(html), "text/html")));
         var page = await reader.ReadPageAsync(_pageUrl, "target", default);
         Assert.Contains("target", page.Text);
@@ -93,7 +93,7 @@ public sealed class WebPageTests
     [InlineData("<p>Café <span>ouvert</span></p>", "Café", "Café ouvert")]
     public async Task FindsFieldsTextAndDownloadLinksAsync(string html, string find, string expected)
     {
-        using var reader = new WebDocumentReader(new DownloadDecoder(), new DocumentHandler(_ =>
+        using var reader = new WebDocumentReader(readers.Downloads, new DocumentHandler(_ =>
         {
             var response = Body(Encoding.Latin1.GetBytes(html), "text/html");
             response.Content.Headers.ContentType!.CharSet = "iso-8859-1";
@@ -108,7 +108,7 @@ public sealed class WebPageTests
     [InlineData("application/pdf", "secret", "secret")]
     public async Task RejectsMissingStaticEvidenceAndBinaryInputsAsync(string mime, string body, string query)
     {
-        using var reader = new WebDocumentReader(new DownloadDecoder(),
+        using var reader = new WebDocumentReader(readers.Downloads,
             new DocumentHandler(_ => Body(Encoding.UTF8.GetBytes(body), mime)));
         await Assert.ThrowsAsync<InvalidDataException>(() => reader.ReadPageAsync(_pageUrl, query, default));
     }
@@ -117,14 +117,14 @@ public sealed class WebPageTests
     public async Task RejectsInvalidFindBeforeFetchAndChecksRedirectsAndUnannouncedSizeAsync()
     {
         var http = new DocumentHandler(_ => Redirect("https://127.0.0.1/private"));
-        using var reader = new WebDocumentReader(new DownloadDecoder(), http);
+        using var reader = new WebDocumentReader(readers.Downloads, http);
         await Assert.ThrowsAsync<FormatException>(() => reader.ReadPageAsync(_pageUrl, "   ", default));
         await Assert.ThrowsAsync<FormatException>(() => reader.ReadPageAsync(_pageUrl, new string('a', 121), default));
         Assert.Empty(http.Urls);
         await Assert.ThrowsAsync<InvalidDataException>(() => reader.ReadPageAsync(_pageUrl, "label", default));
         Assert.Single(http.Urls);
         var body = new MemoryStream(new byte[512 * 1024 + 1]);
-        using var chunked = new WebDocumentReader(new DownloadDecoder(), new DocumentHandler(_ =>
+        using var chunked = new WebDocumentReader(readers.Downloads, new DocumentHandler(_ =>
         {
             var content = new StreamContent(new NonSeekable(body));
             content.Headers.ContentType = new MediaTypeHeaderValue("text/html");
@@ -150,7 +150,7 @@ public sealed class WebPageTests
             content.Headers.ContentType = new MediaTypeHeaderValue("text/html");
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
         });
-        using var reader = new WebDocumentReader(new DownloadDecoder(), http);
+        using var reader = new WebDocumentReader(readers.Downloads, http);
         Task<ToolExecution> ReadAsync(AttachmentAllowance budget, string suffix, string find) =>
             WebReadFunction.ExecuteAsync(new FunctionCall(new ToolCallId("read"), ToolNames.READ_WEB_PAGE,
                 JsonSerializer.Serialize(new
@@ -173,7 +173,7 @@ public sealed class WebPageTests
     public async Task WebPermissionAndReadLimitApplyToEveryCallInTheBatchAsync(bool web, int expected)
     {
         var http = new DocumentHandler(_ => Body("<h2>Plan</h2><p>April</p>"u8.ToArray(), "text/html"));
-        using var reader = new WebDocumentReader(new DownloadDecoder(), http);
+        using var reader = new WebDocumentReader(readers.Downloads, http);
         var calls = Enumerable.Range(1, 4).Select(i => PageCall($"p{i}", "April")).ToArray();
         var responses = new ScriptedHandler(Complete("a", calls), Complete("end", Message("Done.")));
         using var session = new Session(responses, pages: reader);

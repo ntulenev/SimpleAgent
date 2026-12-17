@@ -6,7 +6,7 @@ using Xunit;
 namespace SimpleAgent.Tests;
 
 [Trait("Category", "Documents")]
-public sealed class ArchiveTests
+public sealed class ArchiveTests(ReaderFixture readers) : IClassFixture<ReaderFixture>
 {
     [Theory]
     [InlineData("../sales.csv")]
@@ -42,7 +42,7 @@ public sealed class ArchiveTests
             ("invalid.xlsx", [0]), ("nested.zip", []), ("long.txt", new byte[Attachment.MAX_BYTES + 1]));
         var attachment = await ArchiveReader.LoadAsync(stream, "input.zip", default);
         var archive = Assert.IsType<ArchiveBundle>(attachment.Archive);
-        var reader = new ArchiveReader();
+        var reader = readers.Archives;
         Assert.Equal(4, archive.Members.Length);
         Assert.Throws<FormatException>(() => archive.Find("files/NOTE.md"));
         Assert.Equal("Use the final report.", (await reader.OpenAsync(archive, archive.Find("files/note.md"),
