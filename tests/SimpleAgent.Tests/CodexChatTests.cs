@@ -5,6 +5,43 @@ namespace SimpleAgent.Tests;
 
 public sealed class CodexChatTests
 {
+    [Theory]
+    [InlineData(3, 19, 3, true, null)]
+    [InlineData(3, -1, 3, true, null)]
+    [InlineData(-1, null, 3, true, null)]
+    [InlineData(10, 4, 9, true, null)]
+    [InlineData(10, null, 12, false, null)]
+    [InlineData(10, 4, 10, false, 4)]
+    [InlineData(10, 4, 12, false, 6)]
+    public async Task ResumedUsageBaselineAsync(int first, int? last, int next, bool invalid, int? charge)
+    {
+        static string Update(int total, int? last) => System.Text.Json.JsonSerializer.Serialize(new
+        {
+            method = "thread/tokenUsage/updated",
+            @params = new
+            {
+                tokenUsage = new
+                {
+                    total = new { totalTokens = total },
+                    last = last.HasValue ? new { totalTokens = last.Value } : null
+                }
+            }
+        });
+        var input = string.Join("\n", Update(first, last), Update(next, 1),
+            """{"method":"turn/completed","params":{"turn":{"status":"completed"}}}""");
+        using var protocol = new CodexProtocol(new StringReader(input), TextWriter.Null);
+        protocol.BeginTurn(true);
+        if (invalid)
+        {
+            await Assert.ThrowsAsync<InvalidDataException>(() => protocol.ReceiveAsync(null, null, default));
+        }
+        else
+        {
+            await protocol.ReceiveAsync(null, null, default);
+        }
+        Assert.Equal((long?)charge, protocol.Tokens);
+    }
+
     [Fact]
     public async Task CancellingInitializationEndsTheUnderlyingReadAsync()
     {

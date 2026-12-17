@@ -42,6 +42,7 @@ internal sealed class CodexProtocol : IDisposable
         _turn = null;
         _resumed = resumed;
         _priorTokens = null;
+        _lastTotal = null;
         _events.Clear();
         Tokens = null;
     }
@@ -187,12 +188,21 @@ internal sealed class CodexProtocol : IDisposable
         {
             return;
         }
+        Tokens = null;
         long total = usage.GetProperty(TOTAL_KEY).GetProperty(TOTAL_TOKENS).GetInt64();
-        if (_resumed && usage.TryGetProperty(LAST_KEY, out var last))
+        long? recent = usage.TryGetProperty(LAST_KEY, out var last) && last.ValueKind != JsonValueKind.Null
+            ? last.GetProperty(TOTAL_TOKENS).GetInt64() : null;
+        if (total < 0 || total < _lastTotal || recent < 0 || recent > total)
         {
-            _priorTokens ??= total - last.GetProperty(TOTAL_TOKENS).GetInt64();
+            throw new InvalidDataException("Inconsistent Codex token usage.");
         }
-        Tokens = total - (_priorTokens ?? 0);
+        // Only the first update can establish the cost before a resumed turn.
+        if (_lastTotal is null)
+        {
+            _priorTokens = _resumed ? total - recent : 0;
+        }
+        _lastTotal = total;
+        Tokens = total - _priorTokens;
     }
 
     private static Process StartServer()
@@ -258,6 +268,7 @@ internal sealed class CodexProtocol : IDisposable
     private bool _initialized;
     private bool _resumed;
     private long? _priorTokens;
+    private long? _lastTotal;
     private int _id;
     private const string TOTAL_TOKENS = "totalTokens";
     internal const string METHOD = "method";
