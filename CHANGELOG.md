@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.24** Task lists show healthy snapshots alongside warnings about malformed records. Unreadable rows remain untouched and cannot be executed.
+
 **v3.1.23** Cancelled tasks retain usage reported by in-flight requests exactly once without publishing new results.
 
 **v3.1.22** Workers skip incompatible schedules before advancing triggers or reserving requests. Compatible lower-priority plans remain eligible.

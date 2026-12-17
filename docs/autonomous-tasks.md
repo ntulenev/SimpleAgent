@@ -739,6 +739,9 @@ A worker requiring workflow mode leaves adaptive schedules pending. The same app
 requiring file reads or MCP when the worker forbids that resource. The due time stays unchanged
 until a compatible worker claims the plan. Other eligible plans can run in the meantime.
 
+If a saved task cannot be decoded, task lists show the other tasks and report the unreadable name.
+The original row stays in SQLite. Opening or running it fails until the saved data is repaired.
+
 Before dispatch, SQLite reserves the entire per-run request limit against the worker's UTC day and
 month of dispatch. Unused requests return at settlement. A crash retains the reservation. The
 settings are `SimpleAgent__Tasks__DailyRequests` (100) and `SimpleAgent__Tasks__MonthlyRequests`

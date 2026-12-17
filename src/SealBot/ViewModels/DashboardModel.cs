@@ -85,7 +85,12 @@ internal sealed class DashboardModel : INotifyPropertyChanged
 
     private void Load() => Try(() =>
     {
-        _items = _store.List();
+        var listing = _store.Inspect();
+        _items = listing.Items;
+        if (!listing.Unreadable.IsEmpty)
+        {
+            Notice = "Unreadable saved tasks: " + string.Join(", ", listing.Unreadable);
+        }
         Schedules = _store.Schedules();
         if (Resources)
         {
