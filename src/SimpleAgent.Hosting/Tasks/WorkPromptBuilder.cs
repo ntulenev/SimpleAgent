@@ -23,7 +23,7 @@ internal static class WorkPromptBuilder
             evidence = item.History()
         }, PromptJson.Options);
         string stage = index + 1 == item.Steps.Length ? SYNTHESIZE : LOOKUP;
-        bool template = item.Validate && index + 1 == item.Steps.Length && item.Evidence.Any(e => !e.Facts.IsEmpty);
+        bool template = WorkTemplate.Available(item, index + 1);
         string format = stage + WorkEvidence.FORMAT;
         if (template)
         {

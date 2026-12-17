@@ -10,9 +10,12 @@ internal static class WorkTemplate
 {
     internal static bool IsTemplateField(string? name) => name is TEMPLATE or DECISION;
 
+    internal static bool Available(WorkItem item, int step) =>
+        item.Validate && step == item.Steps.Length && item.Evidence.Any(entry => !entry.Facts.IsEmpty);
+
     internal static WorkDraft? Render(WorkItem item, string response, WorkEvidence evidence)
     {
-        if (!item.Validate || evidence.Step != item.Steps.Length || !item.Evidence.Any(step => !step.Facts.IsEmpty))
+        if (!Available(item, evidence.Step))
         {
             return null;
         }

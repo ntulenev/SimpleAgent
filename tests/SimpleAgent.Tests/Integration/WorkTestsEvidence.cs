@@ -21,6 +21,21 @@ namespace SimpleAgent.Tests;
 public sealed class WorkTestsEvidence : WorkTestBase
 {
     [Theory]
+    [InlineData("{\"answer\":\"ok\",\"fulfilled\":false,")]
+    [InlineData("{\"template\":\"result\",\"fulfilled\":false}")]
+    [InlineData("```json\n{\"questions\":[\"Confirm?\"]}")]
+    public async Task BrokenControlResponsesRequireReviewAsync(string payload)
+    {
+        using var host = Build(new ScriptedHandler(PLAN, Complete("ask", Message(payload))));
+        await host.StartAsync();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        var item = await engine.StartAsync("broken", "Compute", [], false, false, null, default);
+        Assert.Equal(WorkState.NeedsReview, item.State);
+        Assert.Empty(item.Results);
+        await host.StopAsync();
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void AmbiguousStepFieldsNeverOverrideUserQuestions(bool validate)
