@@ -247,6 +247,17 @@ public sealed class WorkTests : WorkTestBase
         };
         WorkInvariants.Validate(bound);
         Reject(bound with { Files = [] });
+        Reject(task with { Goal = new string('a', WorkItem.MAX_GOAL_LENGTH + 1) });
+        Reject(task with { Files = [new WorkFile("x.csv", "a"), new WorkFile("dir/X.csv", "b")] });
+        Reject(task with { Route = new WorkRoute((WorkStrategy)99, "bad") });
+        Reject(task with { Route = new WorkRoute(WorkStrategy.Single, "bad"), Web = true, UseWorkflow = true });
+        Reject(task with { Approval = new WorkApproval(Guid.Empty, "", "") });
+        Reject(task with
+        {
+            State = WorkState.Running,
+            Attempt = Guid.NewGuid(),
+            Approval = new WorkApproval(Guid.NewGuid(), "tool", "{}") { Attempt = Guid.NewGuid() }
+        });
         Reject(task with { Evidence = [evidence, evidence] });
         Reject(task with { Evidence = [new WorkEvidence { Step = 99 }] });
         Reject(task with { Evidence = [evidence with { Sources = [source, source] }] });

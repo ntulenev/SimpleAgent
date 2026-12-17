@@ -25,7 +25,7 @@ internal sealed record WorkSchema(string Document, int? Pages, int? SignedPage, 
         {
             return [];
         }
-        return [.. files.Take(MAX_FILES).Select(file => Describe(file, constraints, item.Goal))];
+        return [.. files.Take(WorkItem.MAX_FILES).Select(file => Describe(file, constraints, item.Goal))];
     }
 
     private static WorkSchema Describe(Attachment file, WorkConstraints constraints, string goal)
@@ -89,7 +89,6 @@ internal sealed record WorkSchema(string Document, int? Pages, int? SignedPage, 
         return (length == content.Length ? lines : lines.SkipLast(1)).Take(MAX_ROWS);
     }
 
-    private const int MAX_FILES = 8;
     private const int MAX_ROWS = 64;
     private const int MAX_SHEETS = 3;
     private const int MAX_COLUMNS = 12;

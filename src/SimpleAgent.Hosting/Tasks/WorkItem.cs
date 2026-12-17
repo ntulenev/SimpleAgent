@@ -30,6 +30,16 @@ public sealed record WorkItem
         }
     }
 
+    internal static void ValidateResources(string goal, IReadOnlyList<string> files)
+    {
+        if (goal.Length > MAX_GOAL_LENGTH || files.Count > MAX_FILES
+            || files.DistinctBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase).Count() != files.Count)
+        {
+            throw new ArgumentException(
+                $"Use up to {MAX_FILES} distinct filenames and a goal of up to {MAX_GOAL_LENGTH} characters.");
+        }
+    }
+
     internal static void ValidateSteps(ImmutableArray<string> steps)
     {
         if (steps.IsDefaultOrEmpty || steps.Length > MAX_STEPS
@@ -169,6 +179,7 @@ public sealed record WorkItem
     [JsonIgnore]
     public bool Active => State is WorkState.Running or WorkState.Planning or WorkState.Pausing;
 
+    internal const int MAX_FILES = 8;
     internal const int MAX_RESULT = 16_000;
     internal const int MAX_STEPS = 8;
     internal const int MAX_STEP_LENGTH = 600;
