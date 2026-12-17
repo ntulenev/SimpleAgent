@@ -9,13 +9,17 @@ namespace SimpleAgent.Build;
 internal static class SnapshotRules
 {
     internal static bool ExposesStorage(SyntaxNodeAnalysisContext context, PropertyDeclarationSyntax property,
-        AccessorDeclarationSyntax? getter)
+        AccessorDeclarationSyntax? getter) =>
+        ExposesStorage(context, property.ExpressionBody ?? getter?.ExpressionBody, getter?.Body);
+
+    internal static bool ExposesStorage(SyntaxNodeAnalysisContext context, ArrowExpressionClauseSyntax? arrow,
+        BlockSyntax? block)
     {
-        if ((property.ExpressionBody ?? getter?.ExpressionBody)?.Expression is { } expression)
+        if (arrow?.Expression is { } expression)
         {
             return Shares(context, context.SemanticModel.GetOperation(expression, context.CancellationToken));
         }
-        return getter?.Body is { } body && body.DescendantNodes(node =>
+        return block is { } body && body.DescendantNodes(node =>
             node is not (LocalFunctionStatementSyntax or AnonymousFunctionExpressionSyntax))
             .OfType<ReturnStatementSyntax>().Any(statement => statement.Expression is { } value
                 && Shares(context, context.SemanticModel.GetOperation(value, context.CancellationToken)));
@@ -32,6 +36,8 @@ internal static class SnapshotRules
         {
             case IConversionOperation conversion:
                 return Shares(context, conversion.Operand, depth + 1);
+            case ICoalesceOperation fallback:
+                return Shares(context, fallback.Value, depth + 1) || Shares(context, fallback.WhenNull, depth + 1);
             case IConditionalOperation choice:
                 return Shares(context, choice.WhenTrue, depth + 1) || Shares(context, choice.WhenFalse, depth + 1);
             case ILocalReferenceOperation local:

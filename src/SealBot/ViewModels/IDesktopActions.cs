@@ -4,7 +4,7 @@ namespace SealBot;
 internal interface IDesktopActions
 {
     /// <summary>Returns the selected attachment paths or an empty list on cancellation.</summary>
-    string[] PickFiles();
+    IReadOnlyList<string> PickFiles();
 
     /// <summary>Returns the selected server configuration or null on cancellation.</summary>
     string? PickConfiguration();
