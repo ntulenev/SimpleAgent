@@ -1,3 +1,11 @@
+## Release 4.4.0
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
+SAG017 | Repository | Error | Use the registered service
+
 ## Release 4.0.7
 
 ### New Rules

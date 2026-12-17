@@ -36,6 +36,8 @@ coding agents follow the same rules. Everything needed to apply them is in this 
 - Inject service interfaces through explicit constructors, even for one implementation. Register and
   resolve services by interface, including in factories and tests. For example, use
   `services.AddScoped<IReader, Reader>()`. Models, requests and results are values.
+- Construct registered implementations only at composition, in DI registration callbacks or
+  in dedicated factories returning their service interface. Inject the interface elsewhere.
 - Read environment variables, access `IConfiguration`, select sections and bind options in the host's
   `Hosting/Composition.cs`. Set `AgentCompositionType` to the fully qualified composition type.
   Define section names and keys once. Chain validation and `ValidateOnStart()` on each `AddOptions<T>()`.

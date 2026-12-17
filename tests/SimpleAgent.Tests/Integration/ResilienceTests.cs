@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Extensions.DependencyInjection;
 using SimpleAgent.Hosting;
 using SimpleAgent.Tools;
 using Xunit;
@@ -25,8 +26,10 @@ public sealed class ResilienceTests
     public async Task ModelOutageOpensACircuitWithoutRepeatingRequestsAsync()
     {
         var handler = new ScriptedHandler("a", "b", "c", "d", "e") { Status = HttpStatusCode.ServiceUnavailable };
-        using var connection = new ModelConnection(handler);
-        var client = connection.Http;
+        using var services = new ServiceCollection()
+            .AddSingleton<IModelConnection>(_ => new ModelConnection(handler))
+            .BuildServiceProvider();
+        var client = services.GetRequiredService<IModelConnection>().Http;
         client.DefaultRequestHeaders.Authorization = new("Bearer", "fixture");
         const string endpoint = "https://api.openai.com/v1/responses";
         for (int attempt = 0; attempt < 5; attempt++)

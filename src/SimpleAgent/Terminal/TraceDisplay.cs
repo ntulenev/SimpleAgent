@@ -3,7 +3,7 @@ using Spectre.Console;
 namespace SimpleAgent.Terminal;
 
 /// <summary>Draws the same visible events for live sessions and offline recordings.</summary>
-internal sealed class TraceDisplay : ITracePlayback
+internal sealed class TraceDisplay : ITracePlayback, ITraceRenderer
 {
     /// <summary>Connects trace rendering to the selected terminal.</summary>
     /// <param name="console">The configured terminal output.</param>
@@ -33,8 +33,10 @@ internal sealed class TraceDisplay : ITracePlayback
         }
     }
 
-    internal void Render(TraceEntry entry, TraceMode mode)
+    /// <inheritdoc/>
+    public void Render(TraceEntry entry, TraceMode mode)
     {
+        ArgumentNullException.ThrowIfNull(entry);
         string label = Markup.Escape(RunTrace.Clean(entry.Label));
         string text = Markup.Escape(RunTrace.Clean(entry.Text));
         double seconds = entry.Milliseconds / (double)TimeSpan.MillisecondsPerSecond;

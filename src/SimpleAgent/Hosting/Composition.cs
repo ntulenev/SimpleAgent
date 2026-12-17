@@ -117,6 +117,7 @@ internal static class Composition
             builder.Services.AddSingleton<IReportWriter>(_ => new MarkdownReportWriter(report));
         }
 
+        builder.Services.AddSingleton<ITraceRenderer, TraceDisplay>();
         builder.Services.AddSingleton<IRunTrace, RunTrace>();
         if (command.Evaluation?.Report is not null)
         {

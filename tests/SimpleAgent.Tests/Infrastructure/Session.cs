@@ -17,6 +17,8 @@ namespace SimpleAgent.Tests;
 
 internal sealed class Session : IDisposable
 {
+    internal static IRunTrace CreateTrace(IAnsiConsole console) => new RunTrace(console, new TraceDisplay(console));
+
     public Session(HttpMessageHandler handler, int maxTurns = 6, int timeoutSeconds = 120, bool interactive = false,
         IReportWriter? reports = null, IWebDocumentReader? documents = null, IWebPageReader? pages = null,
         IOcrReader? ocr = null, bool observeEvaluation = false, IEntityReader? entities = null,
@@ -26,7 +28,7 @@ internal sealed class Session : IDisposable
         _client = new HttpClient(handler);
         var options = Options.Create(new OpenAiOptions { ApiKey = "fixture", TimeoutSeconds = timeoutSeconds });
         var runOptions = Options.Create(new RunOptions { MaxTurns = maxTurns });
-        var trace = new RunTrace(console);
+        var trace = Session.CreateTrace(console);
         Observer = new EvaluationObserver(trace);
         Runner = new AgentRunner(new ResponsesClient(_client, options, trace),
             new Toolbox(new TranscriptionClient(_client, options, trace), reports, documents, pages, ocr,

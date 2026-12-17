@@ -15,7 +15,8 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
     /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
         [Summary, Parameters, Layout, Configuration, Logger, MemberOrder, NamedLiteral, SingleType, InterfaceService,
-            LineLength, AsyncName, RequiredService, ConcreteService, Collection, JsonKey, PartialType];
+            LineLength, AsyncName, RequiredService, ConcreteService, Collection, JsonKey,
+            ManualService, PartialType];
 
     /// <inheritdoc />
     public override void Initialize(AnalysisContext context)
@@ -276,6 +277,9 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
         "Call ArgumentNullException.ThrowIfNull on '{0}' before use");
     internal static readonly DiagnosticDescriptor ConcreteService = Rule("SAG013", "Inject the service contract",
         "Accept the implemented service contract '{0}' in the constructor");
+    internal static readonly DiagnosticDescriptor ManualService = Rule("SAG017",
+        "Use the registered service",
+        "Resolve the registered service through {0} or its factory");
     internal static readonly DiagnosticDescriptor Collection = Rule("SAG014", "Narrow mutable collection contracts",
         "Use a read-only collection contract or store an immutable snapshot");
     internal static readonly DiagnosticDescriptor JsonKey = Rule("SAG015", "Name protocol fields",

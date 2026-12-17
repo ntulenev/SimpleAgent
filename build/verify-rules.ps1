@@ -1391,6 +1391,42 @@ internal sealed class Labels
     Invoke-Probe $true @()
     Remove-Item -LiteralPath $codeBehind, $generatedPart
 
+    # Audit 19 - Resolve implementations registered in this compilation through DI.
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Sample;
+
+/// <summary>Registers a disposable stream.</summary>
+internal sealed class Services
+{
+    internal static IDisposable Open(IServiceCollection services)
+    {
+        services.AddSingleton<IDisposable, MemoryStream>();
+        return new MemoryStream();
+    }
+}
+'@
+    Invoke-Probe $false @('SAG017')
+    Invoke-Probe $true @('SAG017')
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Sample;
+
+/// <summary>Registers a disposable stream.</summary>
+internal sealed class StreamFactory
+{
+    internal static IDisposable Open(IServiceCollection services)
+    {
+        services.AddSingleton<IDisposable, MemoryStream>();
+        return new MemoryStream();
+    }
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>
