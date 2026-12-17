@@ -290,6 +290,11 @@ Register overrides before AgentHost.Register to replace the host defaults.
 The IReviewAgent contract lives in SimpleAgent.Abstractions. SimpleAgent.Logic forwards the original
 type and retains the review orchestration and implementation.
 
+IAgentSessionStore and ISkillLoader expose Agent Framework sessions. IReviewFormat exposes
+ChatResponseFormat. These three SDK-specific contracts stay in Logic so that Abstractions only
+depends on Models. ProjectBoundaryTests checks both the exception list and project references.
+When a contract no longer requires the SDK, move it to Abstractions with a type forwarder.
+
 ## Saved task boundaries
 
 WorkSnapshot in Models owns the immutable plan, results and usage history. WorkItem keeps the host-specific
