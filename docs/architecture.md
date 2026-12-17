@@ -271,3 +271,6 @@ CLI sessions, saved tasks, desktop libraries, archive members and downloads shar
 IAttachmentLoader. Register IAttachmentFormat handlers in priority order before resolving it.
 Host handlers precede built-ins. The first matching handler owns malformed inputs as well.
 Standalone callers retain the built-in order and the text fallback through AttachmentReader.
+
+IPlanRunner and IRunJournal are defined in SimpleAgent.Abstractions. They retain their
+SimpleAgent.Logic namespace and assembly forwarders for existing consumers.

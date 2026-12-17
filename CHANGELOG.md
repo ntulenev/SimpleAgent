@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.8.1** Move independent planning and journal contracts to Abstractions.
+
 **v4.8.0** Compose attachment handlers and isolate standalone defaults.
 
 **v4.7.11** Snapshot chat attachments and use read-only task inputs.
