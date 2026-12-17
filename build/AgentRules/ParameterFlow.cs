@@ -95,12 +95,19 @@ internal static class ParameterFlow
             }
             if (block.BranchValue is { } test && (UnsafeUse(test, parameter, aliases)
                 || block.FallThroughSuccessor?.Semantics == ControlFlowBranchSemantics.Return
-                    && RefersTo(test, parameter, aliases)))
+                    && ReturnsParameter(test, parameter, aliases)))
             {
                 return true;
             }
 
             bool? nullPath = aliases.Contains(parameter) ? NullBranch(block.BranchValue, parameter) : null;
+            // A coalescing throw tests the captured argument before entering the filesystem call.
+            if (block.BranchValue is IIsNullOperation { Operand: IFlowCaptureReferenceOperation reference }
+                && block.Operations.OfType<IFlowCaptureOperation>().Any(capture =>
+                    capture.Id.Equals(reference.Id) && RefersTo(capture.Value, parameter, aliases)))
+            {
+                nullPath = true;
+            }
             bool onTrue = block.ConditionKind == ControlFlowConditionKind.WhenTrue;
             if (block.ConditionalSuccessor?.Destination is { } branch && (nullPath is null || nullPath == onTrue))
             {
@@ -121,7 +128,7 @@ internal static class ParameterFlow
     {
         foreach (var operation in root.DescendantsAndSelf())
         {
-            if (aliases.Count != 0 && OpensFile(operation))
+            if (aliases.Count != 0 && StartsFileWork(operation))
             {
                 return true;
             }
@@ -142,10 +149,26 @@ internal static class ParameterFlow
         return false;
     }
 
-    private static bool OpensFile(IOperation operation) => operation switch
+    private static bool ReturnsParameter(IOperation value, IParameterSymbol parameter, HashSet<ISymbol> aliases)
     {
+        while (value is IConversionOperation conversion)
+        {
+            value = conversion.Operand;
+        }
+        return RefersTo(value, parameter, aliases)
+            || value is IInvocationOperation { TargetMethod.Name: "FromResult" } call
+            && call.TargetMethod.ContainingType.ToDisplayString() is "System.Threading.Tasks.Task"
+                or "System.Threading.Tasks.ValueTask"
+            && call.Arguments.Any(arg => RefersTo(arg.Value, parameter, aliases));
+    }
+
+    private static bool StartsFileWork(IOperation operation) => operation switch
+    {
+        IInvocationOperation directory when directory.TargetMethod.ContainingType?.ToDisplayString()
+            == "System.IO.Directory" => directory.TargetMethod.Name is "CreateDirectory" or "CreateTempSubdirectory",
         IInvocationOperation call when call.TargetMethod.ContainingType?.ToDisplayString() == "System.IO.File" =>
             call.TargetMethod.Name.StartsWith("Open", StringComparison.Ordinal)
+                || call.TargetMethod.Name.StartsWith("Read", StringComparison.Ordinal)
                 || call.TargetMethod.Name.StartsWith("Create", StringComparison.Ordinal)
                 || call.TargetMethod.Name.StartsWith("Write", StringComparison.Ordinal)
                 || call.TargetMethod.Name.StartsWith("Append", StringComparison.Ordinal),
