@@ -17,11 +17,11 @@ internal sealed class WorkEngine : IWorkEngine
     /// <param name="model">Provider settings.</param>
     /// <param name="run">Research turn limits and host restrictions.</param>
     /// <param name="provider">Shared model connection.</param>
-    /// <param name="steps">Isolated worker for sequential and parallel plan steps.</param>
+    /// <param name="pipeline">Runs and validates the pending plan.</param>
     /// <param name="resources">Verified input documents, memory and connector access.</param>
     /// <param name="logger">Reports failed notifications without including task data.</param>
     public WorkEngine(IWorkStore store, IOptions<WorkOptions> limits, IOptions<OpenAiOptions> model,
-        IOptions<RunOptions> run, IChatClient provider, IWorkStepRunner steps,
+        IOptions<RunOptions> run, IChatClient provider, IWorkPipeline pipeline,
         IWorkResources resources, ILogger<WorkEngine> logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
@@ -31,7 +31,7 @@ internal sealed class WorkEngine : IWorkEngine
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(resources);
-        ArgumentNullException.ThrowIfNull(steps);
+        ArgumentNullException.ThrowIfNull(pipeline);
         _logger = logger;
         _resources = resources;
         _store = store;
@@ -39,7 +39,7 @@ internal sealed class WorkEngine : IWorkEngine
         _limits = limits.Value;
         _run = run.Value;
         _provider = provider;
-        _steps = steps;
+        _pipeline = pipeline;
     }
 
     /// <inheritdoc/>
@@ -139,27 +139,8 @@ internal sealed class WorkEngine : IWorkEngine
     private async Task<WorkItem> ExecuteAsync(WorkItem item, bool planOnly, Action<WorkItem>? progress,
         CancellationToken token)
     {
-        void Notify(WorkItem snapshot)
-        {
-            try
-            {
-                progress?.Invoke(snapshot);
-            }
-            catch (Exception error)
-            {
-                // A notification runs after commit. Even a failed log sink must leave that commit intact.
-                try
-                {
-                    _logger.LogWarning("Task progress notification failed with {Category}", error.GetType().Name);
-                }
-                catch (Exception)
-                {
-                    // The diagnostic sink may share the same closed output stream.
-                }
-            }
-        }
-
-        var work = new WorkExecution(_store, item, progress is null ? null : Notify);
+        var work = new WorkExecution(_store, item,
+            progress is null ? null : snapshot => Notify(progress, snapshot));
         string phase = WorkFailure.INPUT;
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         try
@@ -184,128 +165,9 @@ internal sealed class WorkEngine : IWorkEngine
                 work.Schemas = WorkSchema.Discover(item, files);
             }
             phase = WorkFailure.PLANNING;
-            if (item.State == WorkState.Planning && item.Route?.Strategy == WorkStrategy.Single)
-            {
-                work.Save(work.Item with
-                {
-                    Steps = [WorkRoute.DIRECT_STEP],
-                    ReviewPlan = false,
-                    State = planOnly ? WorkState.Paused : WorkState.Running
-                }, boundary: true);
-            }
-            else if (item.State == WorkState.Planning)
-            {
-                using var planner = new PlanningChatClient(_provider, _model);
-                var steps = await WorkTelemetry.MeasureAsync(item.Steps.IsEmpty ? "plan" : "replan",
-                    () => WorkPlanner.PlanAsync(planner, work, deadline.Token));
-                work.Save(work.Item with
-                {
-                    Steps = steps,
-                    ReviewPlan = false,
-                    FixedOperands = false,
-                    State = planOnly ? WorkState.Paused : WorkState.Running,
-                    Replans = item.Replans + (item.Steps.IsEmpty ? 0 : 1),
-                    PendingDraft = null,
-                    Buffered = []
-                }, boundary: true);
-            }
+            await PlanAsync(work, item, planOnly, deadline.Token);
             phase = WorkFailure.STEP;
-            while (work.Item.Active)
-            {
-                deadline.Token.ThrowIfCancellationRequested();
-                var local = WorkFinalizer.Render(work.Item);
-                if (work.Item.Validate && !WorkValidation.HasBudget(work.Item)
-                    && (local is null || work.Item.MissingUsage || work.Item.Budget.Tokens < 0)
-                    && !work.Item.Buffered.Any(draft => draft.Evidence.Step == work.Item.Results.Length + 1))
-                {
-                    work.Save(work.Item with { State = WorkState.NeedsReview, Error = "Budget exhausted" });
-                    break;
-                }
-                try
-                {
-                    await WorkGraph.GatherAsync(work, (child, ct) => _steps.RunAsync(child, files, ct), deadline.Token);
-                }
-                catch (InvalidDataException error) when (!deadline.IsCancellationRequested
-                    && error.Data[typeof(WorkFailure)] is int step
-                    && WorkFallback.Sequential(work.Item, step) is { } ordered)
-                {
-                    work.Save(ordered, boundary: true);
-                    continue;
-                }
-                var buffered = work.Item.Buffered.FirstOrDefault(entry =>
-                    entry.Evidence.Step == work.Item.Results.Length + 1);
-                var current = work.Item;
-                if (buffered is null && WorkFormula.Parse(current, current.Steps,
-                    current.Results.Length) is { } formula)
-                {
-                    formula = formula.Bind(current);
-                    if (!formula.MatchesMeasures(current))
-                    {
-                        return work.Save(current with
-                        {
-                            State = WorkState.NeedsReview,
-                            Error = "Check the selected fact against the subject and measure named in the goal."
-                        });
-                    }
-                    if (WorkRecord.MissingOperand(current, formula))
-                    {
-                        // Only the final synthesis remains. Keep both reads and do not invent a numeric fact.
-                        work.Save(current with { Steps = current.Steps.RemoveAt(current.Results.Length) },
-                            boundary: true);
-                        continue;
-                    }
-                    if (current.Budget.Tools > 0)
-                    {
-                        work.Save(current with { Tools = current.Tools + 1 });
-                        buffered = formula.Evaluate(current);
-                    }
-                    if (buffered is null)
-                    {
-                        work.Save(work.Item with
-                        {
-                            State = WorkState.NeedsReview,
-                            Error = "Check calculation inputs, decimal range and tool budget."
-                        });
-                        break;
-                    }
-                }
-                buffered ??= local;
-                (string Answer, WorkEvidence Evidence) result;
-                try
-                {
-                    result = buffered is null
-                        ? await WorkTelemetry.MeasureAsync("step", () => _steps.RunAsync(work, files, deadline.Token))
-                        : (buffered.Answer, buffered.Evidence);
-                }
-                catch (InvalidDataException error) when (!deadline.IsCancellationRequested
-                    && error.Data[typeof(EvidenceRejection)] is EvidenceRejection
-                    && WorkFallback.Checked(work.Item, work.Reads) is { } fallback)
-                {
-                    work.Save(fallback, boundary: true);
-                    continue;
-                }
-                if (!result.Evidence.Questions.IsEmpty && !CanRetryLookup(work.Item, result.Evidence))
-                {
-                    work.Save(work.Item with
-                    {
-                        State = WorkState.WaitingForInput,
-                        Buffered = [],
-                        PendingDraft = new WorkDraft(result.Answer, result.Evidence, "Answer required"),
-                        Error = null
-                    });
-                    break;
-                }
-                if (!result.Evidence.Facts.IsEmpty && WorkOperand.Select(work.Item, result.Evidence) is { } operand)
-                {
-                    result.Evidence = result.Evidence with { Operand = operand };
-                }
-                if (work.Item.Validate && !await AcceptAsync(work, result.Answer, result.Evidence, deadline.Token))
-                {
-                    continue;
-                }
-                work.Save(WorkTransitions.Accept(work.Item, result.Answer, result.Evidence), boundary: true);
-            }
-            return work.Item;
+            return await _pipeline.RunAsync(work, files, deadline.Token);
         }
         catch (OperationCanceledException) when (work.Item.State == WorkState.Cancelled)
         {
@@ -315,57 +177,66 @@ internal sealed class WorkEngine : IWorkEngine
         {
             return work.Save(work.Item with { State = WorkState.Paused });
         }
-        catch (Exception ex) when (work.Item.Validate && (deadline.IsCancellationRequested
-            || !WorkValidation.HasBudget(work.Item)) && work.Item.State != WorkState.Cancelled)
-        {
-            return work.Save(work.Item with
-            {
-                State = WorkState.NeedsReview,
-                Error = "Budget exhausted",
-                Failure = WorkFailure.Describe(ex, work.Item, phase, item.Requests)
-            });
-        }
         catch (Exception ex)
         {
-            string error = deadline.IsCancellationRequested ? "Time limit reached" : ex.GetType().Name;
-            var failure = WorkFailure.Describe(ex, work.Item,
-                work.Item.State == WorkState.Planning && phase == WorkFailure.STEP ? WorkFailure.PLANNING : phase,
-                item.Requests);
-            work.Save(work.Item with { State = WorkState.Failed, Error = error, Failure = failure });
+            var failure = WorkFailurePolicy.Apply(work.Item, ex, phase, item.Requests,
+                deadline.IsCancellationRequested);
+            var saved = work.Save(failure);
+            if (failure.State == WorkState.NeedsReview)
+            {
+                return saved;
+            }
             throw;
         }
     }
 
-    private static bool CanRetryLookup(WorkItem item, WorkEvidence evidence) =>
-        item is { Validate: true, ConnectorId: null, Web: false, PendingDraft: null, State: WorkState.Running }
-        && evidence.NeedsLookup && evidence.Conflicts.IsEmpty && evidence.Step < item.Steps.Length
-        && WorkDocuments.Binding(item, item.Steps[evidence.Step - 1]) is not null
-        && item.Budget.Tools > 0 && WorkValidation.HasBudget(item);
-
-    private async Task<bool> AcceptAsync(WorkExecution work, string answer, WorkEvidence evidence,
-        CancellationToken token)
+    private async Task PlanAsync(WorkExecution work, WorkItem item, bool planOnly, CancellationToken token)
     {
-        var item = work.Item;
-        var draft = new WorkDraft(answer, evidence, string.Empty);
-        var decision = await WorkValidation.RouteAsync(item, draft, token);
-        if (decision.Action == WorkAction.Accept)
+        if (item.State == WorkState.Planning && item.Route?.Strategy == WorkStrategy.Single)
         {
-            return true;
+            work.Save(work.Item with
+            {
+                Steps = [WorkRoute.DIRECT_STEP],
+                ReviewPlan = false,
+                State = planOnly ? WorkState.Paused : WorkState.Running
+            }, boundary: true);
         }
-        work.Save(WorkTransitions.Reject(item, draft, decision), boundary: true);
-        if (decision.Action == WorkAction.Replan && work.Item.Active)
+        else if (item.State == WorkState.Planning)
         {
             using var planner = new PlanningChatClient(_provider, _model);
-            var revised = await WorkTelemetry.MeasureAsync("replan",
+            var steps = await WorkTelemetry.MeasureAsync(item.Steps.IsEmpty ? "plan" : "replan",
                 () => WorkPlanner.PlanAsync(planner, work, token));
             work.Save(work.Item with
             {
-                Steps = revised,
-                State = WorkState.NeedsReview,
-                Replans = item.Replans + 1
-            });
+                Steps = steps,
+                ReviewPlan = false,
+                FixedOperands = false,
+                State = planOnly ? WorkState.Paused : WorkState.Running,
+                Replans = item.Replans + (item.Steps.IsEmpty ? 0 : 1),
+                PendingDraft = null,
+                Buffered = []
+            }, boundary: true);
         }
-        return false;
+    }
+
+    private void Notify(Action<WorkItem> progress, WorkItem snapshot)
+    {
+        try
+        {
+            progress.Invoke(snapshot);
+        }
+        catch (Exception error)
+        {
+            // A notification runs after commit. Even a failed log sink must leave that commit intact.
+            try
+            {
+                _logger.LogWarning("Task progress notification failed with {Category}", error.GetType().Name);
+            }
+            catch (Exception)
+            {
+                // The diagnostic sink may share the same closed output stream.
+            }
+        }
     }
 
     private ProviderIdentity Identity => ProviderIdentity.From(_provider, _model.Value);
@@ -405,5 +276,5 @@ internal sealed class WorkEngine : IWorkEngine
     private readonly IOptions<OpenAiOptions> _model;
     private readonly RunOptions _run;
     private readonly IChatClient _provider;
-    private readonly IWorkStepRunner _steps;
+    private readonly IWorkPipeline _pipeline;
 }

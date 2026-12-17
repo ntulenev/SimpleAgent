@@ -54,6 +54,7 @@ public static class AgentHost
         RegisterTasks(builder);
         builder.Services.AddSingleton<ILocalRecall, MemoryStore>();
         builder.Services.AddTransient<IWorkResources, WorkResources>();
+        builder.Services.AddTransient<IWorkPipeline, WorkPipeline>();
         builder.Services.AddTransient<IWorkEngine, WorkEngine>();
         builder.Services.AddTransient<IWorkStepRunner>(sp => new WorkStepRunner(
             sp.GetRequiredService<IWorkStore>(), sp.GetRequiredService<IOptions<RunOptions>>(),

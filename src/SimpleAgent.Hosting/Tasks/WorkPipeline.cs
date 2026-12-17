@@ -1,0 +1,165 @@
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Options;
+using SimpleAgent.Logic;
+using SimpleAgent.Models.Documents;
+using SimpleAgent.Models.Runs;
+using SimpleAgent.OpenAI;
+
+namespace SimpleAgent.Hosting;
+
+/// <summary>Coordinates parallel gathering, local calculations, evidence checks and step acceptance.</summary>
+internal sealed class WorkPipeline : IWorkPipeline
+{
+    /// <summary>Connects step execution and the planner used for validation retries.</summary>
+    /// <param name="steps">Isolated worker for individual steps.</param>
+    /// <param name="provider">Shared model connection.</param>
+    /// <param name="model">Original planning settings.</param>
+    public WorkPipeline(IWorkStepRunner steps, IChatClient provider, IOptions<OpenAiOptions> model)
+    {
+        ArgumentNullException.ThrowIfNull(steps);
+        ArgumentNullException.ThrowIfNull(provider);
+        ArgumentNullException.ThrowIfNull(model);
+        _steps = steps;
+        _provider = provider;
+        _model = model;
+    }
+
+    /// <inheritdoc/>
+    public async Task<WorkItem> RunAsync(WorkExecution work, IReadOnlyList<Attachment> files, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        ArgumentNullException.ThrowIfNull(files);
+        while (work.Item.Active)
+        {
+            token.ThrowIfCancellationRequested();
+            var local = WorkFinalizer.Render(work.Item);
+            if (work.Item.Validate && !WorkValidation.HasBudget(work.Item)
+                && (local is null || work.Item.MissingUsage || work.Item.Budget.Tokens < 0)
+                && !work.Item.Buffered.Any(draft => draft.Evidence.Step == work.Item.Results.Length + 1))
+            {
+                work.Save(work.Item with { State = WorkState.NeedsReview, Error = "Budget exhausted" });
+                break;
+            }
+            try
+            {
+                await WorkGraph.GatherAsync(work, (child, ct) => _steps.RunAsync(child, files, ct), token);
+            }
+            catch (InvalidDataException error) when (!token.IsCancellationRequested
+                && error.Data[typeof(WorkFailure)] is int step
+                && WorkFallback.Sequential(work.Item, step) is { } ordered)
+            {
+                work.Save(ordered, boundary: true);
+                continue;
+            }
+            var buffered = work.Item.Buffered.FirstOrDefault(entry =>
+                entry.Evidence.Step == work.Item.Results.Length + 1);
+            var current = work.Item;
+            if (buffered is null && WorkFormula.Parse(current, current.Steps,
+                current.Results.Length) is { } formula)
+            {
+                formula = formula.Bind(current);
+                if (!formula.MatchesMeasures(current))
+                {
+                    return work.Save(current with
+                    {
+                        State = WorkState.NeedsReview,
+                        Error = "Check the selected fact against the subject and measure named in the goal."
+                    });
+                }
+                if (WorkRecord.MissingOperand(current, formula))
+                {
+                    // Only the final synthesis remains. Keep both reads and do not invent a numeric fact.
+                    work.Save(current with { Steps = current.Steps.RemoveAt(current.Results.Length) },
+                        boundary: true);
+                    continue;
+                }
+                if (current.Budget.Tools > 0)
+                {
+                    work.Save(current with { Tools = current.Tools + 1 });
+                    buffered = formula.Evaluate(current);
+                }
+                if (buffered is null)
+                {
+                    work.Save(work.Item with
+                    {
+                        State = WorkState.NeedsReview,
+                        Error = "Check calculation inputs, decimal range and tool budget."
+                    });
+                    break;
+                }
+            }
+            buffered ??= local;
+            (string Answer, WorkEvidence Evidence) result;
+            try
+            {
+                result = buffered is null
+                    ? await WorkTelemetry.MeasureAsync("step", () => _steps.RunAsync(work, files, token))
+                    : (buffered.Answer, buffered.Evidence);
+            }
+            catch (InvalidDataException error) when (!token.IsCancellationRequested
+                && error.Data[typeof(EvidenceRejection)] is EvidenceRejection
+                && WorkFallback.Checked(work.Item, work.Reads) is { } fallback)
+            {
+                work.Save(fallback, boundary: true);
+                continue;
+            }
+            if (!result.Evidence.Questions.IsEmpty && !CanRetryLookup(work.Item, result.Evidence))
+            {
+                work.Save(work.Item with
+                {
+                    State = WorkState.WaitingForInput,
+                    Buffered = [],
+                    PendingDraft = new WorkDraft(result.Answer, result.Evidence, "Answer required"),
+                    Error = null
+                });
+                break;
+            }
+            if (!result.Evidence.Facts.IsEmpty && WorkOperand.Select(work.Item, result.Evidence) is { } operand)
+            {
+                result.Evidence = result.Evidence with { Operand = operand };
+            }
+            if (work.Item.Validate && !await AcceptAsync(work, result.Answer, result.Evidence, token))
+            {
+                continue;
+            }
+            work.Save(WorkTransitions.Accept(work.Item, result.Answer, result.Evidence), boundary: true);
+        }
+        return work.Item;
+    }
+
+    private static bool CanRetryLookup(WorkItem item, WorkEvidence evidence) =>
+        item is { Validate: true, ConnectorId: null, Web: false, PendingDraft: null, State: WorkState.Running }
+        && evidence.NeedsLookup && evidence.Conflicts.IsEmpty && evidence.Step < item.Steps.Length
+        && WorkDocuments.Binding(item, item.Steps[evidence.Step - 1]) is not null
+        && item.Budget.Tools > 0 && WorkValidation.HasBudget(item);
+
+    private async Task<bool> AcceptAsync(WorkExecution work, string answer, WorkEvidence evidence,
+        CancellationToken token)
+    {
+        var item = work.Item;
+        var draft = new WorkDraft(answer, evidence, string.Empty);
+        var decision = await WorkValidation.RouteAsync(item, draft, token);
+        if (decision.Action == WorkAction.Accept)
+        {
+            return true;
+        }
+        work.Save(WorkTransitions.Reject(item, draft, decision), boundary: true);
+        if (decision.Action == WorkAction.Replan && work.Item.Active)
+        {
+            using var planner = new PlanningChatClient(_provider, _model);
+            var revised = await WorkTelemetry.MeasureAsync("replan",
+                () => WorkPlanner.PlanAsync(planner, work, token));
+            work.Save(work.Item with
+            {
+                Steps = revised,
+                State = WorkState.NeedsReview,
+                Replans = item.Replans + 1
+            });
+        }
+        return false;
+    }
+
+    private readonly IWorkStepRunner _steps;
+    private readonly IChatClient _provider;
+    private readonly IOptions<OpenAiOptions> _model;
+}
