@@ -15,6 +15,7 @@ internal sealed class ResponseDiagnosticsPolicy : PipelinePolicy
     /// <inheritdoc/>
     public override void Process(PipelineMessage message, IReadOnlyList<PipelinePolicy> pipeline, int index)
     {
+        ArgumentNullException.ThrowIfNull(message);
         ProcessNext(message, pipeline, index);
         Observe(message.Response);
     }
@@ -23,6 +24,7 @@ internal sealed class ResponseDiagnosticsPolicy : PipelinePolicy
     public override async ValueTask ProcessAsync(PipelineMessage message, IReadOnlyList<PipelinePolicy> pipeline,
         int index)
     {
+        ArgumentNullException.ThrowIfNull(message);
         await ProcessNextAsync(message, pipeline, index);
         Observe(message.Response);
     }

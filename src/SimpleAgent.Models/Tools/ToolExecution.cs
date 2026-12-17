@@ -494,6 +494,7 @@ public sealed class ToolExecution
     /// <param name="offset">Character offset on that page.</param>
     public static ToolExecution FromPage(FunctionCall call, PdfTextDocument pdf, int page, int offset)
     {
+        ArgumentNullException.ThrowIfNull(call);
         ArgumentNullException.ThrowIfNull(pdf);
         var result = FromPdf(call, pdf.ReadPage(page, offset));
         result.CurrentSignedPage = call.Name == ToolNames.PDF_READ_PAGE && pdf.CurrentSignedPage == page;

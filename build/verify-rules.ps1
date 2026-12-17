@@ -867,6 +867,61 @@ internal sealed class Fetcher
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # A discard, a late check or a conditional guard cannot protect every path.
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Reads unguarded inputs.</summary>
+internal sealed class Parser
+{
+    /// <summary>Normalizes an input.</summary>
+    /// <param name="value">Input text.</param>
+    /// <param name="enabled">Whether to check the input.</param>
+    public string Normalize(string value, bool enabled)
+    {
+        _ = value;
+        if (enabled)
+        {
+            ArgumentNullException.ThrowIfNull(value);
+        }
+        return value.Trim();
+    }
+
+    /// <summary>Returns the length.</summary>
+    /// <param name="value">Input text.</param>
+    public int Length(string value)
+    {
+        _ = value;
+        int length = value.Length;
+        ArgumentNullException.ThrowIfNull(value);
+        return length;
+    }
+}
+'@
+    Invoke-Probe $false @('SAG012') -Counts @{ SAG012 = 2 }
+    Invoke-Probe $true @()
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Rejects missing values on each incoming path.</summary>
+internal sealed class Parser
+{
+    /// <summary>Normalizes an input.</summary>
+    /// <param name="value">Input text.</param>
+    /// <param name="strict">Whether to throw on null.</param>
+    public string Normalize(string value, bool strict)
+    {
+        if (strict)
+        {
+            ArgumentNullException.ThrowIfNull(value);
+        }
+        else if (value is null)
+        {
+            return string.Empty;
+        }
+        return value.Trim();
+    }
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

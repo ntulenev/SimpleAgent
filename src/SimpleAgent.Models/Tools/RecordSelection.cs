@@ -43,8 +43,11 @@ public static class RecordSelection
 
     /// <summary>Checks whether the subtracted quantity must also be the divisor.</summary>
     /// <param name="question">The original user question.</param>
-    public static bool ReusesSubtrahend(string question) =>
-        Dividend(question) == ArithmeticOperation.Subtract && _sameDivisor.IsMatch(question.Split(LINE_END)[0]);
+    public static bool ReusesSubtrahend(string question)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        return Dividend(question) == ArithmeticOperation.Subtract && _sameDivisor.IsMatch(question.Split(LINE_END)[0]);
+    }
 
     /// <summary>Verifies that a requested division uses an observed sum or difference of the cited amounts.</summary>
     /// <param name="question">Original user question.</param>

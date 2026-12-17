@@ -10,6 +10,8 @@ public static class DocumentRecords
     /// <param name="file">Exact name of the attached file.</param>
     public static int Position(string question, string file)
     {
+        ArgumentNullException.ThrowIfNull(file);
+        ArgumentNullException.ThrowIfNull(question);
         foreach (Match match in _request.Matches(question))
         {
             var rest = question.AsSpan(match.Index + match.Length);

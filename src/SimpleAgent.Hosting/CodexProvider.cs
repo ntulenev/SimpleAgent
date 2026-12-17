@@ -190,6 +190,7 @@ internal sealed class CodexProvider : ISubscriptionProvider
     /// <inheritdoc/>
     public object? GetService(Type serviceType, object? serviceKey = null)
     {
+        ArgumentNullException.ThrowIfNull(serviceType);
         if (serviceKey is not null)
         {
             return null;
