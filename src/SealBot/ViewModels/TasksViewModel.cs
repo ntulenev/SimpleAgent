@@ -34,7 +34,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
             && !string.IsNullOrWhiteSpace(_goal) && MemoryOptions.IsProfileName(_name.Trim()));
         InspectSource = new ChatCommand(value =>
         {
-            if (value is string id && AllSources.Any(entry => entry.Id == id))
+            if (value is string id && EvidenceView.Contains(id))
             {
                 _focus = id;
                 Section = EVIDENCE;
@@ -371,8 +371,9 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
     public string CurrentLabel => _item?.State is WorkState.Running ? "Current step" : "Task progress";
     public double Progress => _item is { Steps.Length: > 0 } item ? (double)item.Results.Length / item.Steps.Length : 0;
     public string Usage => _item is null ? string.Empty
-        : $"{Count(_item.Requests, "request")} · {Count(_item.Tools, "tool")} · {_item.Tokens:N0} tokens · " +
-            $"{_item.Elapsed.TotalSeconds:N1}s · {Cost(_item.EstimatedUsd)}";
+        : $"{TaskEvidenceView.Count(_item.Requests, "request")} · " +
+            $"{TaskEvidenceView.Count(_item.Tools, "tool")} · {_item.Tokens:N0} tokens · " +
+            $"{_item.Elapsed.TotalSeconds:N1}s · {TaskEvidenceView.Cost(_item.EstimatedUsd)}";
     public ChatCommand InspectSource { get; }
     public ChatCommand ClearFocus { get; }
     public IReadOnlyList<string> Sections { get; } = [OVERVIEW, PLAN, EVIDENCE, FINDINGS, TIMELINE, REPORT];
@@ -414,63 +415,19 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         WorkState.Cancelled => "Task cancelled",
         _ => item.Steps.Skip(item.Results.Length).FirstOrDefault() ?? "Preparing the plan"
     };
-    public string Summary => _item is not { } item ? string.Empty
-        : $"{AllSources.Count()} sources · {AllClaims.Count(c => c.SourceId is not null)} linked claims · " +
-            $"{item.Repairs} repairs · {item.Replans} replans";
-    public string Checks => _item?.Validate == true ? "Quoted evidence required" : "Standard checks";
-    public string RouteDescription => _item?.Route is { } route
-        ? $"Adaptive · {route.Label}{Environment.NewLine}{route.Reason}" : string.Empty;
-    public string Report => _item is { State: WorkState.Completed, Results.Length: > 0 } item
-        ? item.Results[^1] : "The final report will appear after the task completes.";
-    public string Notes => _item is not { } item ? string.Empty : string.Join("\n\n",
-        item.Evidence.SelectMany(e => NotesFor(e, $"Step {e.Step}"))
-            .Concat(item.PendingDraft is { } draft ? NotesFor(draft.Evidence, "Draft") : [])
-            .Concat(item.Replies.Select(reply => $"Your decision · {reply.Question}\n{reply.Answer}")));
-
-    private static IEnumerable<string> NotesFor(WorkEvidence evidence, string label) =>
-        evidence.Conflicts.Select(note => $"{label} · Conflict\n{note}")
-            .Concat(evidence.Assumptions.Select(note => $"{label} · Assumption\n{note}"))
-            .Concat(evidence.Questions.Select(note => $"{label} · Open question\n{note}"));
-
-    private IEnumerable<WorkSource> AllSources => (_item?.Evidence ?? []).SelectMany(e => e.Sources)
-        .Concat(_item?.PendingDraft?.Evidence.Sources ?? []);
-    private IEnumerable<WorkClaim> AllClaims => (_item?.Evidence ?? []).SelectMany(e => e.Claims);
-    public IEnumerable<WorkSource> Observations => AllSources.Where(entry => !Focused || entry.Id == _focus);
-    public string EvidenceHint => !AllSources.Any() ? "No recorded observations for this task."
-        : Focused ? "Selected source" : "Saved excerpts · Select a claim in Findings to inspect its source.";
-    private IEnumerable<WorkClaim> VisibleClaims => ShowReport
-        ? (_item?.Evidence.FirstOrDefault(e => _item.State == WorkState.Completed
-            && e.Step == _item.Results.Length)?.Claims ?? [])
-        : AllClaims;
-    public string ClaimsLabel => VisibleClaims.Any() ? "Claims and sources" : "No recorded claims.";
-    public IEnumerable<object> Claims => VisibleClaims.Select(claim => new
-    {
-        claim.Claim,
-        claim.Quote,
-        claim.SourceId,
-        Link = claim.SourceId is null ? "Unmatched" : $"View {claim.SourceId}  →",
-        Linked = claim.SourceId is not null
-    });
-
-    public string Budget => _item is null ? string.Empty
-        : $"Limits · {_item.Limits.MaxRequests} requests · {_item.Limits.MaxTools} tools · " +
-            $"{_item.Limits.MaxTokens:N0} tokens · {_item.Limits.MaxMinutes} min";
-    public string Coverage => _item is null || _item.Requests == _item.Timeline.Length ? string.Empty
-        : "Some older requests have no recorded measurements.";
-    public IEnumerable<object> Measurements => (_item?.Timeline ?? []).Select(entry => new
-    {
-        Sequence = $"#{entry.Number}",
-        Phase = entry.Planning ? "Plan" : $"Step {entry.Step}",
-        Time = entry.Duration is { } duration ? $"{duration.TotalSeconds:N2}s" : "Unfinished",
-        Tokens = entry.Total is { } count ? $"{count:N0} tokens" : "Unknown",
-        Breakdown = $"In {entry.Input?.ToString() ?? "?"} · Out {entry.Output?.ToString() ?? "?"}",
-        Tools = $"{Count(entry.Tools, "tool")} · {Count(entry.ToolErrors, "error")}",
-        Price = Cost(entry.EstimatedUsd)
-    });
-
-    private static string Count(int value, string label) => value == 1 ? $"1 {label}" : $"{value} {label}s";
-
-    private static string Cost(decimal? value) => value.HasValue ? $"~${value.Value:F5}" : "Cost unknown";
+    private TaskEvidenceView EvidenceView => new(_item, _focus, ShowReport);
+    public string Summary => EvidenceView.Summary;
+    public string Checks => EvidenceView.Checks;
+    public string RouteDescription => EvidenceView.RouteDescription;
+    public string Report => EvidenceView.Report;
+    public string Notes => EvidenceView.Notes;
+    public IEnumerable<WorkSource> Observations => EvidenceView.Observations;
+    public string EvidenceHint => EvidenceView.EvidenceHint;
+    public string ClaimsLabel => EvidenceView.ClaimsLabel;
+    public IEnumerable<object> Claims => EvidenceView.Claims;
+    public string Budget => EvidenceView.Budget;
+    public string Coverage => EvidenceView.Coverage;
+    public IEnumerable<object> Measurements => EvidenceView.Measurements;
     public string Details => _item is null ? string.Empty
         : (Parallel ? Graph + "\n\n" : string.Empty) + Review + string.Join("\n\n",
         _item.Steps.Select((step, index) => index < _item.Results.Length

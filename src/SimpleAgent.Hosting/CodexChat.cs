@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Text;
 using System.Text.Json;
 
 namespace SimpleAgent.Hosting;
@@ -10,12 +9,12 @@ internal sealed class CodexChat : IDisposable
 {
     internal CodexChat()
     {
+        _protocol = new CodexProtocol();
     }
 
     internal CodexChat(TextReader input, TextWriter output, Action<Uri>? openBrowser = null)
     {
-        _input = input;
-        _output = output;
+        _protocol = new CodexProtocol(input, output);
         _openBrowser = openBrowser ?? OpenBrowser;
     }
 
@@ -29,7 +28,7 @@ internal sealed class CodexChat : IDisposable
     {
         if (await CheckAccountAsync(token) is not null)
         {
-            await CallAsync("account/logout", new { }, token);
+            await _protocol.CallAsync("account/logout", new { }, token);
         }
 
         Account = Plan = null;
@@ -38,20 +37,9 @@ internal sealed class CodexChat : IDisposable
 
     internal async Task<string?> CheckAccountAsync(CancellationToken token, bool interactive = false)
     {
-        if (!_initialized)
-        {
-            if (_input is null)
-            {
-                _server = StartServer();
-                _input = _server.StandardOutput;
-                _output = _server.StandardInput;
-            }
-            await CallAsync("initialize", new { clientInfo = new { name = "simpleagent", version = "1.0" } }, token);
-            await WriteAsync(new { method = "initialized" }, token);
-            _initialized = true;
-        }
-
-        var account = (await CallAsync(READ_ACCOUNT, new { refreshToken = false }, token)).GetProperty(ACCOUNT);
+        await _protocol.InitializeAsync(token);
+        var account = (await _protocol.CallAsync(READ_ACCOUNT, new { refreshToken = false }, token))
+            .GetProperty(ACCOUNT);
         Account = Plan = null;
         if (!interactive && account.ValueKind == JsonValueKind.Null)
         {
@@ -60,7 +48,7 @@ internal sealed class CodexChat : IDisposable
 
         if (account.ValueKind == JsonValueKind.Null)
         {
-            var login = await CallAsync("account/login/start", new { type = CHATGPT }, token);
+            var login = await _protocol.CallAsync("account/login/start", new { type = CHATGPT }, token);
             var url = new Uri(login.GetProperty(AUTH_URL_KEY).GetString()!);
             if (url.Scheme != Uri.UriSchemeHttps)
             {
@@ -68,13 +56,14 @@ internal sealed class CodexChat : IDisposable
             }
 
             _openBrowser(url);
-            var result = await ReceiveAsync(null, "account/login/completed", token);
+            var result = await _protocol.ReceiveAsync(null, "account/login/completed", token);
             if (!result.GetProperty(SUCCESS_KEY).GetBoolean())
             {
                 throw new InvalidOperationException("ChatGPT sign-in failed. Please try again.");
             }
 
-            account = (await CallAsync(READ_ACCOUNT, new { refreshToken = false }, token)).GetProperty(ACCOUNT);
+            account = (await _protocol.CallAsync(READ_ACCOUNT, new { refreshToken = false }, token))
+            .GetProperty(ACCOUNT);
         }
 
         if (account.ValueKind != JsonValueKind.Object || account.GetProperty(TYPE_KEY).GetString() != CHATGPT)
@@ -97,7 +86,7 @@ internal sealed class CodexChat : IDisposable
         string? cursor = null;
         do
         {
-            var page = await CallAsync("model/list", new { cursor, includeHidden = false }, token);
+            var page = await _protocol.CallAsync("model/list", new { cursor, includeHidden = false }, token);
             foreach (var item in page.GetProperty(DATA_KEY).EnumerateArray())
             {
                 if (item.TryGetProperty(HIDDEN_KEY, out var hidden) && hidden.GetBoolean())
@@ -128,7 +117,7 @@ internal sealed class CodexChat : IDisposable
 
     internal async Task<List<ChatLimit>> LimitsAsync(CancellationToken token)
     {
-        var result = await CallAsync("account/rateLimits/read", new { }, token);
+        var result = await _protocol.CallAsync("account/rateLimits/read", new { }, token);
         var limits = result.GetProperty(RATE_LIMITS_KEY);
         List<ChatLimit> windows = [];
         foreach (string key in new[] { "primary", "secondary" })
@@ -186,8 +175,8 @@ internal sealed class CodexChat : IDisposable
             {
                 settings[THREAD_ID] = resume;
             }
-            var start = await CallAsync(resume is null ? "thread/start" : "thread/resume", settings, token);
-            _thread = start.GetProperty(THREAD_KEY).GetProperty(ID_KEY).GetString();
+            var start = await _protocol.CallAsync(resume is null ? "thread/start" : "thread/resume", settings, token);
+            _thread = start.GetProperty(THREAD_KEY).GetProperty(CodexProtocol.ID_KEY).GetString();
         }
 
         var request = new Dictionary<string, object?>
@@ -209,9 +198,8 @@ internal sealed class CodexChat : IDisposable
         {
             request["outputSchema"] = schema;
         }
-        _resumed = previous is not null;
-        Tokens = null;
-        await CallAsync("turn/start", request, token);
+        _protocol.BeginTurn(previous is not null);
+        await _protocol.CallAsync("turn/start", request, token);
         return await ReadAnswerAsync(token);
     }
 
@@ -220,9 +208,9 @@ internal sealed class CodexChat : IDisposable
         string? answer = null;
         while (true)
         {
-            var message = await ReceiveAsync(null, null, token);
-            var data = message.GetProperty(PARAMETERS);
-            if (message.GetProperty(METHOD).GetString() == ITEM_COMPLETED)
+            var message = await _protocol.ReceiveAsync(null, null, token);
+            var data = message.GetProperty(CodexProtocol.PARAMETERS);
+            if (message.GetProperty(CodexProtocol.METHOD).GetString() == CodexProtocol.ITEM_COMPLETED)
             {
                 var item = data.GetProperty(ITEM_KEY);
                 if (item.GetProperty(TYPE_KEY).GetString() == "webSearch")
@@ -246,75 +234,15 @@ internal sealed class CodexChat : IDisposable
                 var turn = data.GetProperty(TURN_KEY);
                 if (turn.GetProperty(STATUS_KEY).GetString() != "completed")
                 {
-                    throw new InvalidOperationException(turn.TryGetProperty(ERROR_KEY, out var error)
-                        && error.ValueKind == JsonValueKind.Object ? error.GetProperty(MESSAGE_KEY).GetString()
+                    throw new InvalidOperationException(turn.TryGetProperty(CodexProtocol.ERROR_KEY, out var error)
+                        && error.ValueKind == JsonValueKind.Object
+                            ? error.GetProperty(CodexProtocol.MESSAGE_KEY).GetString()
                         : "Codex turn interrupted.");
                 }
 
                 return answer ?? throw new InvalidOperationException("Codex returned no text.");
             }
         }
-    }
-
-    private async Task<JsonElement> CallAsync(string method, object parameters, CancellationToken token)
-    {
-        int id = ++_id;
-        await WriteAsync(new { id, method, @params = parameters }, token);
-        return await ReceiveAsync(id, null, token);
-    }
-
-    private Task WriteAsync(object message, CancellationToken token) =>
-        _output!.WriteLineAsync(JsonSerializer.Serialize(message).AsMemory(), token);
-
-    private async Task<JsonElement> ReceiveAsync(int? id, string? notification, CancellationToken token)
-    {
-        while (await _input!.ReadLineAsync().WaitAsync(token) is { } line)
-        {
-            var message = JsonSerializer.Deserialize<JsonElement>(line);
-            if (message.TryGetProperty(METHOD, out var method) && method.GetString() == "thread/tokenUsage/updated"
-                && message.GetProperty(PARAMETERS).TryGetProperty(TOKEN_USAGE_KEY, out var usage)
-                && usage.ValueKind == JsonValueKind.Object)
-            {
-                long total = usage.GetProperty(TOTAL_KEY).GetProperty(TOTAL_TOKENS).GetInt64();
-                if (_resumed && usage.TryGetProperty(LAST_KEY, out var last))
-                {
-                    _priorTokens ??= total - last.GetProperty(TOTAL_TOKENS).GetInt64();
-                }
-                Tokens = total - (_priorTokens ?? 0);
-            }
-            if (message.TryGetProperty(ID_KEY, out var key))
-            {
-                if (message.TryGetProperty(METHOD, out _))
-                {
-                    throw new InvalidOperationException(
-                        "Unexpected Codex tool request. Only SimpleAgent may dispatch tools.");
-                }
-
-                if (key.GetInt32() == id)
-                {
-                    if (message.TryGetProperty(ERROR_KEY, out var error))
-                    {
-                        throw new InvalidOperationException(error.GetProperty(MESSAGE_KEY).GetString());
-                    }
-
-                    return message.GetProperty(RESULT_KEY);
-                }
-            }
-            else if (id is null && message.TryGetProperty(METHOD, out var name))
-            {
-                if (notification is null && name.GetString() is ITEM_COMPLETED or TURN_COMPLETED)
-                {
-                    return message;
-                }
-
-                if (name.GetString() == notification)
-                {
-                    return message.GetProperty(PARAMETERS);
-                }
-            }
-        }
-
-        throw new IOException("Codex App Server exited. Check your Codex CLI installation.");
     }
 
     private static void OpenBrowser(Uri url)
@@ -329,46 +257,11 @@ internal sealed class CodexChat : IDisposable
         }
     }
 
-    private static Process StartServer()
-    {
-        string home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "SimpleAgent", "Codex");
-        var info = new ProcessStartInfo("codex", "app-server")
-        {
-            WorkingDirectory = Directory.CreateDirectory(Path.Combine(home, "chat")).FullName,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            StandardInputEncoding = new UTF8Encoding(false),
-            StandardOutputEncoding = Encoding.UTF8
-        };
-        info.Environment["CODEX_HOME"] = home;
-        info.Environment.Remove("OPENAI_API_KEY");
-        info.Environment.Remove("CODEX_API_KEY");
-        try
-        {
-            return Process.Start(info)!;
-        }
-        catch (Win32Exception)
-        {
-            throw new InvalidOperationException("Install Codex CLI and make codex available on PATH.");
-        }
-    }
-
     /// <summary>Stops the local process and ends the temporary conversation.</summary>
     public void Dispose()
     {
-        using var server = _server;
-        _server = null;
-        _initialized = false;
-        _input = null;
-        _output = null;
+        _protocol.Dispose();
         _thread = null;
-        if (server is { HasExited: false })
-        {
-            server.Kill(entireProcessTree: true);
-        }
     }
 
     internal string? ThreadReference => _thread is { } id && Account is { } account ? BindThread(account, id) : null;
@@ -397,26 +290,15 @@ internal sealed class CodexChat : IDisposable
     }
     internal int Searches { get; private set; }
     internal HashSet<string> Sources { get; } = [];
-    internal long? Tokens { get; private set; }
+    internal long? Tokens => _protocol.Tokens;
+    private readonly CodexProtocol _protocol;
     private const string THREAD_ID = "threadId";
-    private const string TOTAL_TOKENS = "totalTokens";
-    private const string METHOD = "method";
-    private const string PARAMETERS = "params";
-    private const string ITEM_COMPLETED = "item/completed";
-    private const string TURN_COMPLETED = "turn/completed";
     private const string READ_ACCOUNT = "account/read";
     private const string ACCOUNT = "account";
     private const string CHATGPT = "chatgpt";
     private const int FULL_PERCENT = 100;
     private readonly Action<Uri> _openBrowser = OpenBrowser;
-    private TextReader? _input;
-    private TextWriter? _output;
-    private bool _initialized;
-    private Process? _server;
     private string? _thread;
-    private bool _resumed;
-    private long? _priorTokens;
-    private int _id;
 
     private const string ACTION_KEY = "action";
     private const string AUTH_URL_KEY = "authUrl";
@@ -424,27 +306,20 @@ internal sealed class CodexChat : IDisposable
     private const string DEFAULT_REASONING_EFFORT_KEY = "defaultReasoningEffort";
     private const string DISPLAY_NAME_KEY = "displayName";
     private const string EMAIL_KEY = "email";
-    private const string ERROR_KEY = "error";
     private const string HIDDEN_KEY = "hidden";
-    private const string ID_KEY = "id";
     private const string IS_DEFAULT_KEY = "isDefault";
     private const string ITEM_KEY = "item";
-    private const string LAST_KEY = "last";
-    private const string MESSAGE_KEY = "message";
     private const string MODEL_KEY = "model";
     private const string NEXT_CURSOR_KEY = "nextCursor";
     private const string PLAN_TYPE_KEY = "planType";
     private const string RATE_LIMITS_KEY = "rateLimits";
     private const string REASONING_EFFORT_KEY = "reasoningEffort";
     private const string RESETS_AT_KEY = "resetsAt";
-    private const string RESULT_KEY = "result";
     private const string STATUS_KEY = "status";
     private const string SUCCESS_KEY = "success";
     private const string SUPPORTED_REASONING_EFFORTS_KEY = "supportedReasoningEfforts";
     private const string TEXT_KEY = "text";
     private const string THREAD_KEY = "thread";
-    private const string TOKEN_USAGE_KEY = "tokenUsage";
-    private const string TOTAL_KEY = "total";
     private const string TURN_KEY = "turn";
     private const string TYPE_KEY = "type";
     private const string URL_KEY = "url";
