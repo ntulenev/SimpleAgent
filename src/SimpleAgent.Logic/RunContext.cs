@@ -72,7 +72,8 @@ internal sealed class RunContext : IAsyncDisposable
             {
                 Rejection = ReviewRejection.MissingEvidence
             };
-            review = ModelTurn.FromReview(review.Id, originalAnswer, invalid, review.Tokens);
+            review = ModelTurn.FromReview(review.Id, originalAnswer, invalid, review.Tokens,
+                review.InputTokens, review.OutputTokens);
         }
         AgentTelemetry.RecordUsage(review.Tokens);
         _observer.ModelFinished(review);
