@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.0** Regenerate a saved answer with the selected model while keeping both versions in history.
+
 **v4.19.0** Edit a saved question in a new branch without changing the original conversation.
 
 **v4.18.0** Branch from a saved SealBot answer with the right earlier messages, files and research mode.

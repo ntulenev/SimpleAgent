@@ -19,8 +19,9 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         _context = context;
         _session = createSession(this);
         History = new HistoryViewModel(archive, HistoryOwner, OpenSavedChatAsync, Refresh);
-        Branch = new ChatCommand(value => BranchAsync(value, false), CanBranch);
-        EditQuestion = new ChatCommand(value => BranchAsync(value, true), CanBranch);
+        Branch = AnswerCommand(SavedAnswerAction.Branch);
+        EditQuestion = AnswerCommand(SavedAnswerAction.Edit);
+        Regenerate = AnswerCommand(SavedAnswerAction.Regenerate);
         ShowHistory = new ChatCommand(_ => History.ToggleAsync(), () => Idle);
         _subscription = new SubscriptionState(_session, SubscriptionPreferences.Local(settingsFolder),
             new SubscriptionAccess(createChat), () => _closing, Refresh,
@@ -168,16 +169,25 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         }
     }
 
-    private bool CanBranch() => Idle && History.Saving && !History.Temporary;
+    private ChatCommand AnswerCommand(SavedAnswerAction action) =>
+        new(value => BranchAsync(value, action), () => Idle && History.Saving && !History.Temporary);
 
-    private async Task BranchAsync(object? value, bool replace)
+    private async Task BranchAsync(object? value, SavedAnswerAction action)
     {
         if (value is not ChatMessage { Position: int position } answer ||
             !Transcript.Entries.Any(entry => ReferenceEquals(entry, answer)))
         {
             return;
         }
-        if ((Draft.Length > 0 || Files.Count > 0) && !History.Approve("Discard the draft and start a branch?"))
+        bool replace = action != SavedAnswerAction.Branch;
+        bool regenerate = action == SavedAnswerAction.Regenerate;
+        bool hasDraft = Draft.Length > 0 || Files.Count > 0;
+        string prompt = regenerate
+            ? "Send the saved question again with the current model in a new branch? " +
+                "Only saved attachments can be reused. This starts a new request and may use tools." +
+                (hasDraft ? " Your current draft will be discarded." : string.Empty)
+            : "Discard the draft and start a branch?";
+        if ((regenerate || hasDraft) && !History.Approve(prompt))
         {
             return;
         }
@@ -185,6 +195,16 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         if (History.Notice.Length > 0)
         {
             Transcript.Message("SealBot", History.Notice, MessageKind.Error);
+            return;
+        }
+        if (regenerate)
+        {
+            if (History.ExpectsLibrary && !LibraryActive || !Send.CanExecute(null))
+            {
+                Transcript.Message("SealBot", "Nothing sent. Check the context and send the draft when ready.");
+                return;
+            }
+            await Send.ExecuteAsync();
             return;
         }
         Transcript.Message("SealBot", replace
@@ -506,7 +526,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     private void Refresh()
     {
         Notify(null);
-        foreach (var command in new[] { Send, Stop, NewChat, Branch, EditQuestion, ShowHistory,
+        foreach (var command in new[] { Send, Stop, NewChat, Branch, EditQuestion, Regenerate, ShowHistory,
             ManageMemory, ManageLibrary, ManageTasks, Attach, RemoveFile,
                      UseExample, Connect, ToggleConnections, SwitchTheme, OpenProviders, OpenModels,
                      OpenEfforts, ReloadLimits, SelectProvider, ManageAccount })
@@ -582,6 +602,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     public HistoryViewModel History { get; }
     public ChatCommand Branch { get; }
     public ChatCommand EditQuestion { get; }
+    public ChatCommand Regenerate { get; }
     public ChatCommand ShowHistory { get; }
     public ChatCommand NewChat { get; }
     public ChatCommand Attach { get; }

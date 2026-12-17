@@ -127,6 +127,12 @@ The conversation now ends immediately before that question. SealBot reuses the s
 from the selected question. You can attach replacements or change mode before sending. Editing
 alone makes no provider request. Reopen the original in history to abandon an unsent edit.
 
+Choose **Regenerate** to ask the currently selected model the same question again. Confirm the
+new request, which can use tools and consume tokens. Only earlier messages and the selected
+question's retained files and mode are reused. The old answer and later messages stay in the
+original chat. If a required library cannot be reloaded or you decline it, SealBot leaves the
+question as a draft for review. **Stop** cancels generation without changing the original.
+
 ### What gets stored
 
 When you send new attachments, choose **Yes** to save copies with the chat or **No** to use them
