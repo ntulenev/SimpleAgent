@@ -169,6 +169,14 @@ public sealed class WorkTests : WorkTestBase
         WorkInvariants.Validate(task with { Evidence = [] });
         void Reject(WorkItem invalid) => Assert.Throws<InvalidDataException>(() =>
             WorkSnapshotCodec.Decode(JsonSerializer.Serialize(invalid), invalid.Name));
+        var next = new WorkEvidence
+        {
+            Step = 2,
+            Sources = [new WorkSource("S2.1", "calculator", "result", "2", "1+1")]
+        };
+        var done = task with { State = WorkState.Completed, Results = ["2", "2"] };
+        WorkInvariants.Validate(done with { Evidence = [next] });
+        Reject(done with { Evidence = [next, evidence with { Claims = [new WorkClaim("2", "2", "S2.1")] }] });
         Reject(task with { Evidence = [evidence, evidence] });
         Reject(task with { Evidence = [new WorkEvidence { Step = 99 }] });
         Reject(task with { Evidence = [evidence with { Sources = [source, source] }] });
