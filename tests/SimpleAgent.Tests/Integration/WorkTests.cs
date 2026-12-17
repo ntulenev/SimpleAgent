@@ -1114,6 +1114,18 @@ public sealed class WorkTests : IDisposable
     }
 
     [Fact]
+    public void WorkSetupKeepsAnIndependentCopyOfBothInputGroups()
+    {
+        string[] paths = ["first", "second"];
+        var setup = new WorkSetup { Files = paths, Knowledge = paths };
+        paths[0] = "changed";
+        setup.Files[1] = "replaced";
+        setup.Knowledge[1] = "replaced";
+        Assert.Equal(["first", "second"], setup.Files);
+        Assert.Equal(["first", "second"], setup.Knowledge);
+    }
+
+    [Fact]
     public void TaskEngineRejectsEachMissingDependencyBeforeStartingWork()
     {
         using var host = Build(new ScriptedHandler());

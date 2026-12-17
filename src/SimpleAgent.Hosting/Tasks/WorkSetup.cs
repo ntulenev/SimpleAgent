@@ -6,9 +6,27 @@ public sealed record WorkSetup
     /// <summary>Gets whether to select a local execution strategy before planning.</summary>
     public bool Adaptive { get; init; }
     /// <summary>Gets ordinary attachments.</summary>
-    public string[] Files { get; init; } = [];
+    public string[] Files
+    {
+        get => [.. _files];
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            _files = [.. value];
+        }
+    }
+
     /// <summary>Gets searchable documents to include in planning and step retrieval.</summary>
-    public string[] Knowledge { get; init; } = [];
+    public string[] Knowledge
+    {
+        get => [.. _knowledge];
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            _knowledge = [.. value];
+        }
+    }
+
     /// <summary>Gets the directory of an explicitly selected skill.</summary>
     public string? Skill { get; init; }
     /// <summary>Gets the exact manifest approved in a desktop preview.</summary>
@@ -25,4 +43,10 @@ public sealed record WorkSetup
     public bool PlanOnly { get; init; }
     /// <summary>Gets whether to check each step before committing it.</summary>
     public bool Validate { get; init; }
+
+    internal IReadOnlyList<string> Inputs => _files;
+    internal IReadOnlyList<string> References => _knowledge;
+
+    private readonly System.Collections.Immutable.ImmutableArray<string> _files = [];
+    private readonly System.Collections.Immutable.ImmutableArray<string> _knowledge = [];
 }

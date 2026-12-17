@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.ComponentModel;
 using System.IO;
 using System.Text.Json;
@@ -66,7 +67,7 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
     private void AddDocuments()
     {
         string[] paths = SelectFiles?.Invoke() ?? [];
-        var merged = Files.Concat(paths).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var merged = Files.Concat(paths).Distinct(StringComparer.OrdinalIgnoreCase).ToImmutableArray();
         if (merged.Length > KnowledgeBase.MAX_DOCUMENTS)
         {
             throw new ArgumentException($"Choose up to {KnowledgeBase.MAX_DOCUMENTS} documents.");
@@ -213,14 +214,14 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
     public bool Idle { get; private set; } = true;
     public string Message { get; private set; } = string.Empty;
     public string Status => _active is null ? "Off" : $"Active · {_active}";
-    public string[] Files { get; private set; } = [];
+    public ImmutableArray<string> Files { get; private set; } = [];
     public IEnumerable<object> Sources => Files.Select(path => new { Name = Path.GetFileName(path), Path = path });
     public string DocumentCount => $"{Files.Length} / {KnowledgeBase.MAX_DOCUMENTS}";
     public string? Preview { get; private set; }
     public string SkillLabel => _skill is null ? "No skill selected" : Path.GetFileName(Path.GetDirectoryName(_skill))!;
     public string? SkillPath => _skill;
     public int NameLimit => LibraryEntry.MAX_NAME;
-    public LibraryEntry[] Entries { get; private set; } = [];
+    public ImmutableArray<LibraryEntry> Entries { get; private set; } = [];
 
     public LibraryEntry? Selected
     {

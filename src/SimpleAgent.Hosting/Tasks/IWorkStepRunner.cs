@@ -10,5 +10,5 @@ internal interface IWorkStepRunner
     /// <param name="files">Verified input documents.</param>
     /// <param name="token">Cancels the model and tool calls.</param>
     Task<(string Answer, WorkEvidence Evidence)> RunAsync(WorkExecution work,
-        List<Attachment> files, CancellationToken token);
+        IReadOnlyList<Attachment> files, CancellationToken token);
 }

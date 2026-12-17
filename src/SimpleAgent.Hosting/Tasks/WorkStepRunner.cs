@@ -22,7 +22,7 @@ internal sealed class WorkStepRunner : IWorkStepRunner
 
     /// <inheritdoc/>
     public async Task<(string Answer, WorkEvidence Evidence)> RunAsync(WorkExecution work,
-        List<Attachment> files, CancellationToken token)
+        IReadOnlyList<Attachment> files, CancellationToken token)
     {
         var item = work.Item;
         var budget = item.Budget;
@@ -47,7 +47,8 @@ internal sealed class WorkStepRunner : IWorkStepRunner
             : AgentTask.ForChat(question, available, null);
         if (bound is null && selected is not null)
         {
-            task = task.SelectFile(available.FindIndex(file => file.Name == selected) + 1);
+            int position = available.TakeWhile(file => file.Name != selected).Count();
+            task = task.SelectFile(position < available.Count ? position + 1 : 0);
         }
         if (!extract && work.Library is { } library)
         {
