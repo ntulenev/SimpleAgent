@@ -27,6 +27,26 @@ public sealed class ProjectBoundaryTests
     }
 
     [Fact]
+    public void OnlyFrameworkBoundContractsRemainInLogic()
+    {
+        Type[] expected =
+        [
+            typeof(SimpleAgent.Logic.IAgentSessionStore),
+            typeof(SimpleAgent.Skills.ISkillLoader),
+            typeof(SimpleAgent.Logic.IReviewFormat)
+        ];
+        var logic = typeof(SimpleAgent.Logic.ResearchRunner).Assembly;
+        var contracts = logic.GetExportedTypes().Where(type => type.IsInterface).ToArray();
+        Assert.Equal(expected.OrderBy(type => type.Name), contracts.OrderBy(type => type.Name));
+        foreach (var contract in contracts)
+        {
+            var signatures = contract.GetMethods().SelectMany(method =>
+                method.GetParameters().Select(parameter => parameter.ParameterType).Append(method.ReturnType));
+            Assert.Contains(signatures, type => type.Namespace is "Microsoft.Agents.AI" or "Microsoft.Extensions.AI");
+        }
+    }
+
+    [Fact]
     public void EveryProjectHasExplicitDependencyAndPackageBoundaries()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);

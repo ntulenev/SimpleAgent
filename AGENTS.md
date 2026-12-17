@@ -26,6 +26,10 @@ coding agents follow the same rules. Everything needed to apply them is in this 
   ID types when mixing identifiers would be a bug. Carry those types through service and storage contracts.
   Guard required reference arguments with `ArgumentNullException.ThrowIfNull` at entry points.
 - Put shared interfaces in `SimpleAgent.Abstractions`. Keep orchestration in `SimpleAgent.Logic`.
+  Keep contracts that expose Agent Framework or Microsoft.Extensions.AI types with their orchestration
+  in Logic. The current exceptions are `IAgentSessionStore`, `ISkillLoader` and `IReviewFormat`.
+  Prefer framework-independent signatures for new shared contracts. Do not add SDK dependencies to
+  Abstractions to move a contract.
   These projects depend only on the layers allowed by
   [ProjectBoundaryTests](tests/SimpleAgent.Tests/Architecture/ProjectBoundaryTests.cs).
 - Keep HTTP, JSON, SQL and provider-specific details in adapters. Dispatchers select a handler and
