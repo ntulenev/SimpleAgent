@@ -48,6 +48,11 @@ internal sealed class CodexProtocol : IDisposable
 
     internal async Task<JsonElement> CallAsync(string method, object parameters, CancellationToken token)
     {
+        if (method == START_LOGIN)
+        {
+            _login = null;
+            _events.Clear();
+        }
         int id = ++_id;
         await WriteAsync(new { id, method, @params = parameters }, token);
         var result = await ReceiveAsync(id, null, token);
@@ -55,6 +60,11 @@ internal sealed class CodexProtocol : IDisposable
         {
             _turn = turn.GetProperty(ID_KEY).GetString();
             ArgumentException.ThrowIfNullOrWhiteSpace(_turn);
+        }
+        if (method == START_LOGIN && result.TryGetProperty(LOGIN_ID, out var login))
+        {
+            _login = login.GetString();
+            ArgumentException.ThrowIfNullOrWhiteSpace(_login);
         }
         return result;
     }
@@ -69,13 +79,13 @@ internal sealed class CodexProtocol : IDisposable
         {
             token.ThrowIfCancellationRequested();
             JsonElement message;
-            if (id is null && notification is null && _events.TryDequeue(out var pending))
+            if (id is null && _events.TryDequeue(out var pending))
             {
                 message = pending;
             }
             else
             {
-                var line = await _input!.ReadLineAsync().WaitAsync(token)
+                var line = await _input!.ReadLineAsync(token)
                     ?? throw new IOException("Codex App Server exited. Check your Codex CLI installation.");
                 message = JsonSerializer.Deserialize<JsonElement>(line);
             }
@@ -100,6 +110,21 @@ internal sealed class CodexProtocol : IDisposable
             else if (message.TryGetProperty(METHOD, out var method))
             {
                 string? name = method.GetString();
+                if (name == LOGIN_COMPLETED)
+                {
+                    if (id.HasValue)
+                    {
+                        Enqueue(message);
+                        continue;
+                    }
+                    var result = message.GetProperty(PARAMETERS);
+                    if (notification == LOGIN_COMPLETED && (_login is null
+                        || result.TryGetProperty(LOGIN_ID, out var login) && login.GetString() == _login))
+                    {
+                        return result;
+                    }
+                    continue;
+                }
                 if (name is ITEM_COMPLETED or TURN_COMPLETED or USAGE_UPDATED)
                 {
                     if (id.HasValue)
@@ -202,6 +227,8 @@ internal sealed class CodexProtocol : IDisposable
     {
         using var server = _server;
         _server = null;
+        _events.Clear();
+        _login = null;
         _initialized = false;
         _input = null;
         _output = null;
@@ -212,6 +239,10 @@ internal sealed class CodexProtocol : IDisposable
     }
 
     internal long? Tokens { get; private set; }
+    internal const string START_LOGIN = "account/login/start";
+    internal const string LOGIN_COMPLETED = "account/login/completed";
+    private const string LOGIN_ID = "loginId";
+    private string? _login;
     internal const string START_TURN = "turn/start";
     private const string USAGE_UPDATED = "thread/tokenUsage/updated";
     private const string THREAD_ID = "threadId";

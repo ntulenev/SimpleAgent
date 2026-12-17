@@ -6,6 +6,37 @@ namespace SimpleAgent.Tests;
 public sealed class CodexChatTests
 {
     [Fact]
+    public async Task LoginMatchesTheAcknowledgedAttemptEvenWhenEventsArriveEarlyAsync()
+    {
+        const string input = """
+            {"id":1,"result":{}}
+            {"id":2,"result":{"account":null}}
+            {"method":"account/login/completed","params":{"loginId":"stale","success":false}}
+            {"method":"account/login/completed","params":{"loginId":"active","success":true}}
+            {"id":3,"result":{"loginId":"active","authUrl":"https://example.org/"}}
+            {"id":4,"result":{"account":{"type":"chatgpt","email":"a@example.org","planType":"plus"}}}
+            """;
+        using var chat = new CodexChat(new StringReader(input), TextWriter.Null, _ => { });
+        await chat.LoginAsync(default);
+        Assert.Equal("a@example.org", chat.Account);
+    }
+
+    [Fact]
+    public async Task ForeignLoginCannotAuthorizeThePendingAttemptAsync()
+    {
+        const string input = """
+            {"id":1,"result":{}}
+            {"id":2,"result":{"account":null}}
+            {"id":3,"result":{"loginId":"active","authUrl":"https://example.org/"}}
+            {"method":"account/login/completed","params":{"loginId":"other","success":true}}
+            {"method":"account/login/completed","params":{"loginId":"active","success":false}}
+            """;
+        using var chat = new CodexChat(new StringReader(input), TextWriter.Null, _ => { });
+        await Assert.ThrowsAsync<InvalidOperationException>(() => chat.LoginAsync(default));
+        Assert.Null(chat.Account);
+    }
+
+    [Fact]
     public async Task ForeignAndStaleMessagesCannotCompleteTheActiveTurnAsync()
     {
         const string input = """
