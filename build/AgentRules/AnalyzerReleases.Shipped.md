@@ -1,3 +1,11 @@
+## Release 3.1.12
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
+SAG010 | Repository | Error | Wrap long C# lines
+
 ## Release 0.46.3
 
 ### New Rules

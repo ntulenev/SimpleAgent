@@ -2,6 +2,10 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.12** adds [repository rules](AGENTS.md) and a [contributor guide](CONTRIBUTING.md).
+The build checks C# line length, explicit null options, optional logger lookups and configuration keys.
+CI also verifies C# whitespace.
+
 **v3.1.11** normalizes C# whitespace and wraps lines to the repository's 120-character limit.
 
 **v3.1.10** checks options resolution through both generic and type-based DI calls.
