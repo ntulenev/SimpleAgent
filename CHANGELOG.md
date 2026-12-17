@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.26** MCP sessions publish immutable tool snapshots. The legacy array API returns independent copies for compatibility.
+
 **v3.1.25** Validate required review, transcription, task and observer inputs before accessing state or sending requests.
 
 **v3.1.24** Task lists show healthy snapshots alongside warnings about malformed records. Unreadable rows remain untouched and cannot be executed.

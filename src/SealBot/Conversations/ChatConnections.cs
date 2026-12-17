@@ -30,7 +30,7 @@ internal sealed class ChatConnections : IAsyncDisposable
         Current = next;
         try
         {
-            foreach (var (name, tools) in next.ConnectedServers)
+            foreach (var (name, tools) in next.ServerTools)
             {
                 ReportConnection("MCP connected", null,
                     $"{name} · {tools.Length} permitted tools\n{string.Join(", ", tools)}");

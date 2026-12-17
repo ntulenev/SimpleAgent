@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using SimpleAgent.Hosting;
 using SimpleAgent.Models.Runs;
 
@@ -25,5 +26,5 @@ internal interface IChatSession : IAsyncDisposable
     /// <param name="token">Cancels the run.</param>
     Task<string> SendAsync(string text, string[] paths, CancellationToken token);
 
-    IReadOnlyDictionary<string, string[]>? Servers { get; }
+    IReadOnlyDictionary<string, ImmutableArray<string>>? Servers { get; }
 }

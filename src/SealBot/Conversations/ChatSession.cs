@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Diagnostics;
 using System.IO;
 using Microsoft.Extensions.DependencyInjection;
@@ -58,7 +59,7 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
     public void RouteSelected(ResearchMode mode, string reason) =>
         Detail("Research mode", $"{mode} · {reason}");
 
-    public IReadOnlyDictionary<string, string[]>? Servers => _connections.Current?.ConnectedServers;
+    public IReadOnlyDictionary<string, ImmutableArray<string>>? Servers => _connections.Current?.ServerTools;
 
     /// <inheritdoc/>
     public void ResetConversation()
