@@ -2493,6 +2493,46 @@ internal sealed class Probe
     Invoke-Probe $false @('SAG005') @{ SAG005 = 1 }
     Invoke-Probe $true @('SAG005') @{ SAG005 = 1 }
 
+    # Audit coverage 21
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+
+namespace RuleSamples;
+
+/// <summary>Exercises the rule with matching and nonmatching cases.</summary>
+internal sealed class Probe
+{
+    /// <summary>Reads the input.</summary>
+    /// <param name="value">Input.</param>
+    public int Read(string value)
+    {
+        var wrapper = Task.FromResult(value);
+        ArgumentNullException.ThrowIfNull(wrapper);
+        return value.Length;
+    }
+
+    /// <summary>Moves a file.</summary>
+    /// <param name="value">Required input.</param>
+    public void Move(string value)
+    {
+        new FileInfo("before").MoveTo("after");
+        ArgumentNullException.ThrowIfNull(value);
+    }
+
+    /// <summary>Checks a task.</summary>
+    /// <param name="value">Input.</param>
+    public bool Check(string value)
+    {
+        var wrapper = Task.FromResult(value);
+        ArgumentNullException.ThrowIfNull(value);
+        new DirectoryInfo("before").MoveTo("after");
+        return wrapper.IsCompleted;
+    }
+}
+'@
+    Invoke-Probe $false @('SAG012') @{ SAG012 = 2 }
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

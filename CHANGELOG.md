@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.15.14** Separate wrapped returns from guarded aliases and track file system mutations with SAG012.
+
 **v4.15.13** Check logger use in every constructor initializer argument with SAG005.
 
 **v4.15.12** Require an unkeyed validator for ordinary startup options with SAG004.
