@@ -66,6 +66,45 @@ public sealed class WorkTestsScheduling : WorkTestBase
     }
 
     [Fact]
+    public void InvalidNamesRemainInspectableAfterUpgrade()
+    {
+        using var db = new SqliteConnection($"Data Source={_root.FullName}/tasks-v1.sqlite;Pooling=False");
+        db.Open();
+        using var sql = db.CreateCommand();
+        sql.CommandText = """
+            CREATE TABLE jobs(name TEXT PRIMARY KEY,body TEXT NOT NULL,updated INTEGER NOT NULL);
+            CREATE TABLE schedules(name TEXT PRIMARY KEY,due INTEGER NOT NULL,
+                frequency TEXT NOT NULL,priority INTEGER NOT NULL,body TEXT NOT NULL);
+            INSERT INTO jobs VALUES(NULL,'{}',0);
+            INSERT INTO schedules VALUES(NULL,0,'once',1,'{}');
+            """;
+        sql.ExecuteNonQuery();
+        using var services = Storage(_root.FullName);
+        var repository = services.GetRequiredService<IWorkRepository>();
+        var store = services.GetRequiredService<IWorkStore>();
+        repository.Create(new WorkItem
+        {
+            Name = "valid",
+            Goal = "Run",
+            Model = "m",
+            Provider = "local",
+            Policy = WorkExecutionPolicy.Capture(new()),
+            Limits = new(),
+            State = WorkState.Paused,
+            Steps = ["Read"]
+        });
+        store.Schedule(new WorkSchedule("valid", DateTimeOffset.UtcNow, "once", 1));
+        Assert.Equal("valid", Assert.Single(store.List()).Name);
+        Assert.Equal("valid", Assert.Single(store.Schedules()).Name);
+        Assert.Contains("invalid name", Assert.Single(store.Inspect().Unreadable));
+        Assert.Contains("invalid name", Assert.Single(store.InspectSchedules().Unreadable));
+        sql.CommandText = "UPDATE jobs SET name=NULL WHERE name='valid'";
+        Assert.Throws<SqliteException>(() => sql.ExecuteNonQuery());
+        sql.CommandText = "SELECT COUNT(*) FROM schedules WHERE name IS NULL";
+        Assert.Equal(1L, sql.ExecuteScalar());
+    }
+
+    [Fact]
     public void FutureDatabaseRemainsUntouched()
     {
         using var db = new SqliteConnection($"Data Source={_root.FullName}/tasks-v1.sqlite;Pooling=False");

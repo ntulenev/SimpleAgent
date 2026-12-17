@@ -39,7 +39,7 @@ internal sealed class WorkDatabase : IWorkDatabase
 
     private static void Upgrade(SqliteCommand command)
     {
-        if (SupportedVersion(command) == RESERVATION_SCHEMA)
+        if (SupportedVersion(command) == NAME_SCHEMA)
         {
             return;
         }
@@ -92,6 +92,24 @@ internal sealed class WorkDatabase : IWorkDatabase
             command.CommandText = $"PRAGMA user_version = {RESERVATION_SCHEMA}";
             command.ExecuteNonQuery();
         }
+        if (version < NAME_SCHEMA)
+        {
+            // Existing SQLite text primary keys can contain NULL. Protect writes without dropping damaged rows.
+            foreach (var table in new[] { "jobs", "schedules" })
+            {
+                foreach (var operation in new[] { "INSERT", "UPDATE" })
+                {
+                    command.CommandText = $"""
+                        CREATE TRIGGER IF NOT EXISTS require_name_{table}_{operation}
+                        BEFORE {operation} ON {table} WHEN typeof(NEW.name) <> 'text'
+                        BEGIN SELECT RAISE(ABORT, 'Expected a task name'); END;
+                        """;
+                    command.ExecuteNonQuery();
+                }
+            }
+            command.CommandText = $"PRAGMA user_version = {NAME_SCHEMA}";
+            command.ExecuteNonQuery();
+        }
         transaction.Commit();
         command.Transaction = null;
     }
@@ -100,12 +118,13 @@ internal sealed class WorkDatabase : IWorkDatabase
     {
         command.CommandText = "PRAGMA user_version";
         long version = (long)command.ExecuteScalar()!;
-        return version is >= 0 and <= RESERVATION_SCHEMA ? version
+        return version is >= 0 and <= NAME_SCHEMA ? version
             : throw new InvalidDataException("Unsupported task database version. Check the application version.");
     }
 
     private const int SNAPSHOT_SCHEMA = 1;
     private const int TRIGGER_SCHEMA = 2;
     private const int RESERVATION_SCHEMA = 3;
+    private const int NAME_SCHEMA = 4;
     private readonly string _root;
 }
