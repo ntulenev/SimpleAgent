@@ -122,6 +122,11 @@ public sealed class WorkTests : IDisposable
         // A previous release could record Failed after the last result had already been committed.
         repository.Change(item.Name, saved => saved with { State = WorkState.Failed });
         await Assert.ThrowsAsync<InvalidOperationException>(() => engine.ContinueAsync(item.Name, true, null, default));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => engine.ReplanAsync(item.Name, null, default));
+        Assert.Throws<InvalidDataException>(() =>
+            repository.Change(item.Name, saved => saved with { State = WorkState.Planning }));
+        Assert.Throws<InvalidDataException>(() => repository.Change(item.Name, saved => saved with { Name = "other" }));
+        Assert.Equal(WorkState.Failed, store.Get(item.Name).State);
         Assert.Equal(3, handler.Requests.Count);
         Assert.Equal(2, store.Get(item.Name).Results.Length);
         await host.StopAsync();

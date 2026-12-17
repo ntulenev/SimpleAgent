@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.43** Reject invalid task transitions before committing snapshots.
+
 **v3.1.42** Check the original orchestration assembly so coverage instrumentation cannot trigger the filesystem boundary test.
 
 **v3.1.41** Move the SealBot provider, model and quota menus into a dedicated control with explicit event cleanup.

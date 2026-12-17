@@ -62,6 +62,10 @@ internal sealed class WorkRepository : IWorkRepository
             using var transaction = command.Connection!.BeginTransaction();
             command.Transaction = transaction;
             var item = change(Read(command, name)) with { Updated = DateTimeOffset.UtcNow };
+            if (item.Name != name)
+            {
+                throw new InvalidDataException("A task cannot change its stored name.");
+            }
             command.CommandText = "UPDATE jobs SET body=$body, updated=$updated WHERE name=$name";
             WorkSnapshotCodec.Bind(command, item);
             command.ExecuteNonQuery();

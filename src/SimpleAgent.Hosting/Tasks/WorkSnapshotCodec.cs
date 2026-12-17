@@ -26,6 +26,7 @@ internal static class WorkSnapshotCodec
 
     internal static void Bind(SqliteCommand command, WorkItem item)
     {
+        WorkInvariants.Validate(item);
         command.Parameters.AddWithValue("$body", JsonSerializer.Serialize(item));
         command.Parameters.AddWithValue("$updated", item.Updated.UtcTicks);
     }

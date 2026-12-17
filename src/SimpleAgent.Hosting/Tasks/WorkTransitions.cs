@@ -23,10 +23,10 @@ internal static class WorkTransitions
         {
             throw new InvalidOperationException("Restore the original task account.");
         }
-        if (!replan && saved.State == WorkState.Failed && !saved.Steps.IsEmpty
+        if (saved.State == WorkState.Failed && !saved.Steps.IsEmpty
             && saved.Results.Length >= saved.Steps.Length)
         {
-            throw new InvalidOperationException("All steps are recorded. Review the results before replanning.");
+            throw new InvalidOperationException("All steps are recorded. Review the results or start a new task.");
         }
         var policy = WorkExecutionPolicy.Capture(run, saved.Policy);
         if (run.UseWorkflow && saved.Route is not null)
