@@ -164,6 +164,8 @@ A repeated envelope or claim field makes a step response unstructured. A later f
 
 Saved local formulas are replayed from the preceding facts. The operation, inputs and recorded answer must agree.
 
+Versioned tasks retain explicit ownership, scheduling and resource fields. An unbound Codex task cannot be scheduled.
+
 The task saves these limits at creation. Resume, retry, replan and scheduled runs use the lower
 saved and current limits for requests, tokens, tools, active time and parallelism. Prior usage counts
 against the tightened limits. The per-step `SimpleAgent__MaxTurns` ceiling follows the same rule.
