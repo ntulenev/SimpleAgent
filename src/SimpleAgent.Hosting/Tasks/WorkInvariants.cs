@@ -63,6 +63,10 @@ internal static class WorkInvariants
                 throw new InvalidDataException("Invalid completed evidence step.");
             }
             CheckReferences(entry, sources, facts);
+            if (entry.ExecutedFormula is not null)
+            {
+                VerifyCalculation(item, entry);
+            }
             previous = entry.Step;
         }
         if (item.PendingDraft is { } pending)
@@ -77,6 +81,29 @@ internal static class WorkInvariants
         {
             // Independent drafts cannot cite unpublished siblings.
             CheckReferences(draft.Evidence, new(sources), [.. facts]);
+        }
+    }
+
+    private static void VerifyCalculation(WorkItem item, WorkEvidence entry)
+    {
+        int index = entry.Step - 1;
+        var prefix = item with
+        {
+            Evidence = [.. item.Evidence.TakeWhile(step => step.Step < entry.Step)],
+            Results = item.Results[..index]
+        };
+        // Manual edits affect only future bindings. Earlier steps may have run with either operand policy.
+        var planned = WorkFormula.Parse(prefix, item.Steps, index);
+        if (planned is null || entry.ExecutedFormula is not { } actual
+            || actual != planned && actual != planned.Bind(prefix with { FixedOperands = false })
+            || actual.Evaluate(prefix) is not { } replay
+            || replay.Answer != item.Results[index] || !entry.Facts.SequenceEqual(replay.Evidence.Facts)
+            || !entry.Claims.SequenceEqual(replay.Evidence.Claims)
+            || entry.Sources is not [var source] || source.Tool != replay.Evidence.Sources[0].Tool
+            || source.Excerpt != replay.Answer || source.Detail != replay.Evidence.Sources[0].Detail
+            || source.Origin != replay.Evidence.Sources[0].Origin)
+        {
+            throw new InvalidDataException("Saved calculation does not match its plan and inputs.");
         }
     }
 
