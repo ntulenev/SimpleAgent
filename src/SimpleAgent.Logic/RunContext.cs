@@ -76,7 +76,7 @@ internal sealed class RunContext : IAsyncDisposable
         }
         AgentTelemetry.RecordUsage(review.Tokens);
         _observer.ModelFinished(review);
-        _budget.Record(review.Tokens);
+        _budget.Record(new TokenUsage(review.InputTokens, review.OutputTokens, review.Tokens));
         System.Diagnostics.Activity.Current?.SetTag("agent.review.verdict", review.Review?.Verdict.ToString());
         System.Diagnostics.Activity.Current?.SetTag("agent.review.rejection", review.Review?.Rejection?.ToString());
         return review;
@@ -166,7 +166,7 @@ internal sealed class RunContext : IAsyncDisposable
             }
             _remainingCalls = remaining - response.SearchStatuses.Length;
         }
-        _budget.Record(response.Tokens);
+        _budget.Record(new TokenUsage(response.InputTokens, response.OutputTokens, response.Tokens));
         if (!response.Calls.IsEmpty)
         {
             _budget.RequireCapacity();

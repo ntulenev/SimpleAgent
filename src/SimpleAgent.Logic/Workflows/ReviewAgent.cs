@@ -67,6 +67,14 @@ public sealed class ReviewAgent : IReviewAgent
             throw new InvalidDataException("The reviewer returned no answer.");
         }
         var id = new ResponseId(reply.ResponseId ?? Guid.NewGuid().ToString());
+        var counts = new TokenUsage(reply.Usage?.InputTokenCount, reply.Usage?.OutputTokenCount,
+            reply.Usage?.TotalTokenCount);
+        if (!counts.IsConsistent)
+        {
+            var error = new InvalidDataException("Invalid reviewer token counts.");
+            FailedUsage.Attach(error, counts.Total, counts.Input, counts.Output);
+            throw error;
+        }
         int? usage = checked((int?)reply.Usage?.TotalTokenCount);
         if (_format is null)
         {

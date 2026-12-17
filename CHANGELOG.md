@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.7.7** Validate token accounting across research planning and review.
+
 **v4.7.6** Reject impossible request measurements and unverifiable prices.
 
 **v4.7.5** Validate pending plan graphs and reply history before execution.

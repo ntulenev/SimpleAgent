@@ -7,7 +7,10 @@ namespace SimpleAgent.Models.Runs;
 public readonly record struct TokenUsage(long? Input, long? Output, long? Total)
 {
     /// <summary>Gets whether the total can be charged against the remaining budget.</summary>
-    public bool CanCharge => Total is >= 0 && Input is not < 0 && Output is not < 0
+    public bool CanCharge => Total.HasValue && IsConsistent;
+
+    /// <summary>Gets whether reported counts agree, allowing a missing total for unmetered runs.</summary>
+    public bool IsConsistent => Total is not < 0 && Input is not < 0 && Output is not < 0
         && !(Input > Total || Output > Total)
-        && (Input is null || Output is null || Total - Input == Output);
+        && (Total is null || Input is null || Output is null || Total - Input == Output);
 }
