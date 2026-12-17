@@ -18,6 +18,28 @@ namespace SimpleAgent.Tests;
 [Trait("Category", "Integration")]
 public sealed class CodexProviderTests : IResponseProgress, IResearchMemory
 {
+    [Theory]
+    [InlineData("failed")]
+    [InlineData("completed")]
+    public async Task FailedTurnOrInvalidToolReplyRetainsItsUsageAsync(string status)
+    {
+        var transcript = """
+            {"id":1,"result":{}}
+            {"id":2,"result":{"account":{"type":"chatgpt","email":"a@example.org","planType":"plus"}}}
+            {"id":3,"result":{"thread":{"id":"a"}}}
+            {"id":4,"result":{"turn":{"id":"t"}}}
+            {"method":"thread/tokenUsage/updated","params":{"turnId":"t","tokenUsage":{"total":{"totalTokens":7}}}}
+            {"method":"item/agentMessage/delta","params":{"turnId":"t","delta":"bad json"}}
+            {"method":"turn/completed","params":{"threadId":"a","turn":{"id":"t","status":"STATUS"}}}
+            """.Replace("STATUS", status);
+        using var provider = new CodexProvider(Options.Create(new CodexOptions()),
+            () => new CodexChat(new StringReader(transcript), TextWriter.Null));
+        var options = new ChatOptions { Tools = [AIFunctionFactory.Create(() => "value", "read")] };
+        var error = await Assert.ThrowsAnyAsync<Exception>(() =>
+            provider.GetResponseAsync([new ChatMessage(ChatRole.User, "Read")], options));
+        Assert.Equal(7, Assert.IsType<FailedUsage>(error.Data[typeof(FailedUsage)]).Total);
+    }
+
     IReadOnlyList<string> IResearchMemory.Recall(string question) => ["Remembered project Florence"];
 
     void IResponseProgress.Detail(string name, string detail) { }

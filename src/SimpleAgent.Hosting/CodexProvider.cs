@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using NAudio.Wave;
 using SimpleAgent.Abstractions;
 using SimpleAgent.Models.Documents;
+using SimpleAgent.Models.Runs;
 using SimpleAgent.Models.Tools;
 using SimpleAgent.Models.Turns;
 using SimpleAgent.OpenAI;
@@ -100,23 +101,31 @@ internal sealed class CodexProvider : ISubscriptionProvider
         using var chat = OpenChat();
         bool persist = options?.AdditionalProperties?.TryGetValue(OpenAiOptions.PERSIST_CODEX_KEY, out var flag) == true
             && flag is true;
-        string output = await chat.SendAsync(prompt, cancellationToken, Model, Effort, instructions, schema, media, web,
-            persist, persist ? options?.ConversationId : null, Checkpoint, BindAccount);
-        ChatMessage reply = choose ? Decode(output, names) : new ChatMessage(ChatRole.Assistant, output);
-        var id = persist ? chat.ThreadReference ?? throw new InvalidDataException("Missing Codex thread ID.")
-            : Guid.NewGuid().ToString("N");
-        return new ChatResponse(reply)
+        try
         {
-            ResponseId = id,
-            RawRepresentation = chat.Searches > 0 ? new ModelTurn(new ResponseId(id),
-                reply.Contents.OfType<FunctionCallContent>().Select(call => new FunctionCall(
-                    new ToolCallId(call.CallId), call.Name, JsonSerializer.Serialize(call.Arguments))), reply.Text,
-                chat.Sources.Select(url => new SourceCitation(new Uri(url).Host, url)), null,
-                Enumerable.Repeat("completed", chat.Searches)) : null,
-            FinishReason = reply.Contents.OfType<FunctionCallContent>().Any()
-                ? ChatFinishReason.ToolCalls : ChatFinishReason.Stop,
-            Usage = chat.Tokens is { } count ? new UsageDetails { TotalTokenCount = count } : null
-        };
+            string output = await chat.SendAsync(prompt, cancellationToken, Model, Effort, instructions, schema,
+                media, web, persist, persist ? options?.ConversationId : null, Checkpoint, BindAccount);
+            ChatMessage reply = choose ? Decode(output, names) : new ChatMessage(ChatRole.Assistant, output);
+            var id = persist ? chat.ThreadReference ?? throw new InvalidDataException("Missing Codex thread ID.")
+                : Guid.NewGuid().ToString("N");
+            return new ChatResponse(reply)
+            {
+                ResponseId = id,
+                RawRepresentation = chat.Searches > 0 ? new ModelTurn(new ResponseId(id),
+                    reply.Contents.OfType<FunctionCallContent>().Select(call => new FunctionCall(
+                        new ToolCallId(call.CallId), call.Name, JsonSerializer.Serialize(call.Arguments))), reply.Text,
+                    chat.Sources.Select(url => new SourceCitation(new Uri(url).Host, url)), null,
+                    Enumerable.Repeat("completed", chat.Searches)) : null,
+                FinishReason = reply.Contents.OfType<FunctionCallContent>().Any()
+                    ? ChatFinishReason.ToolCalls : ChatFinishReason.Stop,
+                Usage = chat.Tokens is { } count ? new UsageDetails { TotalTokenCount = count } : null
+            };
+        }
+        catch (Exception error) when (chat.Tokens is { } reported)
+        {
+            FailedUsage.Attach(error, reported, null, null);
+            throw;
+        }
     }
 
     private static object Image(List<object> media, DataContent data)

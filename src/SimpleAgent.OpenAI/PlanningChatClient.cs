@@ -57,9 +57,14 @@ public sealed class PlanningChatClient : DelegatingChatClient
         {
             throw ProviderFailure.ForStatus((HttpStatusCode)ex.Status);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException canceled) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new TimeoutException("The stateless turn exceeded the model timeout.");
+            var failure = new TimeoutException("The stateless turn exceeded the model timeout.");
+            if (canceled.Data[typeof(FailedUsage)] is FailedUsage usage)
+            {
+                failure.Data[typeof(FailedUsage)] = usage;
+            }
+            throw failure;
         }
     }
 
