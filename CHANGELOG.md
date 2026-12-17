@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.1.0** Check displayed task revisions before replacing pending steps.
+
 **v4.0.12** Reject decisions for interrupted task attempts.
 
 **v4.0.11** Preserve early Codex turn notifications.

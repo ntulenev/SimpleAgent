@@ -172,6 +172,8 @@ public sealed record WorkItem
 
     /// <summary>Gets the cumulative active duration.</summary>
     public TimeSpan Elapsed { get; init; }
+    /// <summary>Gets the committed revision for conditional edits. Legacy snapshots start at zero.</summary>
+    public long Revision { get; init; }
     /// <summary>Gets the last update in UTC.</summary>
     public DateTimeOffset Updated { get; init; }
     /// <summary>Gets whether an executor owns or last owned this task.</summary>

@@ -115,7 +115,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         }
         var steps = Pending.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries
             | StringSplitOptions.TrimEntries);
-        Select(_store.Edit(item.Name, steps));
+        Select(_store.Edit(item, steps));
         Reload();
     }
 

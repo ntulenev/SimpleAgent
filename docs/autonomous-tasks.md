@@ -130,6 +130,9 @@ resolvable references. A rejected draft belongs to the next step. Legacy steps m
 An approval or denial sent after the executor exits is rejected. The interrupted task is
 paused and its expired request is cleared even when the decision is the first command after a crash.
 
+SealBot checks the revision loaded by the editor when saving a plan. Refresh after a conflict
+before reapplying your edits. The direct CLI edit command replaces the current pending steps.
+
 The task saves these limits at creation. Resume, retry, replan and scheduled runs use the lower
 saved and current limits for requests, tokens, tools, active time and parallelism. Prior usage counts
 against the tightened limits. The per-step `SimpleAgent__MaxTurns` ceiling follows the same rule.

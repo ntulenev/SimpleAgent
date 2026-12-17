@@ -19,6 +19,24 @@ namespace SimpleAgent.Tests;
 public sealed class WorkTestsRecovery : WorkTestBase
 {
     [Fact]
+    public async Task PlanEditsRequireTheDisplayedRevisionAsync()
+    {
+        using var host = Build(new ScriptedHandler(PLAN));
+        await host.StartAsync();
+        var store = host.Services.GetRequiredService<IWorkStore>();
+        await host.Services.GetRequiredService<IWorkEngine>()
+            .StartAsync("edit", "Research", [], false, true, null, default);
+        var original = store.Get("edit");
+        var first = store.Edit(original, ["Read"]);
+        Assert.True(first.Revision > original.Revision);
+        var stale = original with { Updated = first.Updated };
+        Assert.Throws<InvalidOperationException>(() => store.Edit(stale, ["Overwrite"]));
+        Assert.Equal("Read", Assert.Single(store.Get("edit").Steps));
+        Assert.Equal("Verify", Assert.Single(store.Edit(first, ["Verify"]).Steps));
+        await host.StopAsync();
+    }
+
+    [Fact]
     public async Task ReplanIncludesCompletedEvidenceAndWaitsForReviewAsync()
     {
         var scripted = new ScriptedHandler(PLAN, Complete("one", Message("Evidence 42")),

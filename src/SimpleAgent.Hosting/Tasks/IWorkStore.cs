@@ -26,6 +26,12 @@ public interface IWorkStore
     /// <param name="pending">All remaining steps, in their new order.</param>
     WorkItem Edit(string name, IEnumerable<string> pending);
 
+    /// <summary>Replaces pending steps only if the displayed revision is still current.</summary>
+    /// <param name="snapshot">Task originally displayed in the editor.</param>
+    /// <param name="pending">Replacement instructions in execution order.</param>
+    WorkItem Edit(WorkItem snapshot, IEnumerable<string> pending) =>
+        throw new NotSupportedException("This store does not support conditional edits.");
+
     /// <summary>Answers the displayed question offline and leaves the task paused.</summary>
     /// <param name="snapshot">Displayed task including the pending question.</param>
     /// <param name="answer">User decision to include on the next explicit resume.</param>
