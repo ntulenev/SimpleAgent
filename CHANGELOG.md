@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.2.0** Publish task results through a shared Markdown exporter.
+
 **v4.1.2** Match execution locks to case-sensitive task names.
 
 **v4.1.1** Reject outdated library updates and deletions.

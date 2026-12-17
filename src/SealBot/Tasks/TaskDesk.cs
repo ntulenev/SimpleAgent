@@ -22,7 +22,8 @@ internal sealed class TaskDesk : BackgroundService, IAsyncDisposable, IResponseP
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(create);
         _host = create(this);
-        Model = new TasksViewModel(_host.Services.GetRequiredService<IWorkStore>(), catalog, ScheduleAsync);
+        Model = new TasksViewModel(_host.Services.GetRequiredService<IWorkStore>(), catalog,
+            _host.Services.GetRequiredService<IWorkResultExporter>(), ScheduleAsync);
     }
 
     internal ISkillLoader Skills => _host.Services.GetRequiredService<ISkillLoader>();
