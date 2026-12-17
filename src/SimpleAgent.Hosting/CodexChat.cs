@@ -176,24 +176,25 @@ internal sealed class CodexChat : ISubscriptionAccount
             continuing = resume is not null;
             var config = new Dictionary<string, object>
             {
-                ["web_search"] = web ? "live" : "disabled",
-                ["skills"] = new { include_instructions = false },
-                ["features"] = new { shell_tool = false, apps = false, plugins = false, multi_agent = false }
+                [WEB_SEARCH_KEY] = web ? "live" : "disabled",
+                [SKILLS_KEY] = new { include_instructions = false },
+                [FEATURES_KEY] = new { shell_tool = false, apps = false, plugins = false, multi_agent = false }
             };
             if (web)
             {
-                config["tools"] = new { web_search = new { context_size = "low" } };
+                config[TOOLS_KEY] = new { web_search = new { context_size = "low" } };
             }
             var settings = new Dictionary<string, object?>
             {
-                ["sandbox"] = "read-only",
-                ["approvalPolicy"] = "never",
-                ["baseInstructions"] = instructions ?? "Answer as a text chat assistant. Do not inspect local files.",
-                ["config"] = config
+                [SANDBOX_KEY] = "read-only",
+                [APPROVAL_POLICY_KEY] = "never",
+                [BASE_INSTRUCTIONS_KEY] = instructions
+                    ?? "Answer as a text chat assistant. Do not inspect local files.",
+                [CONFIG_KEY] = config
             };
             if (resume is null)
             {
-                settings["ephemeral"] = !persist;
+                settings[EPHEMERAL_KEY] = !persist;
             }
             else
             {
@@ -212,21 +213,21 @@ internal sealed class CodexChat : ISubscriptionAccount
         var request = new Dictionary<string, object?>
         {
             [THREAD_ID] = _thread,
-            ["input"] = new object[] { new { type = "text", text } }.Concat(media ?? [])
+            [INPUT_KEY] = new object[] { new { type = "text", text } }.Concat(media ?? [])
         };
         if (model is not null)
         {
-            request["model"] = model;
+            request[MODEL_KEY] = model;
         }
 
         if (effort is not null)
         {
-            request["effort"] = effort;
+            request[EFFORT_KEY] = effort;
         }
 
         if (schema is not null)
         {
-            request["outputSchema"] = schema;
+            request[OUTPUT_SCHEMA_KEY] = schema;
         }
         Searches = 0;
         Sources.Clear();
@@ -325,6 +326,18 @@ internal sealed class CodexChat : ISubscriptionAccount
     internal long? Tokens => _protocol.Tokens;
     private readonly CodexProtocol _protocol;
     private const int MAX_CATALOG_PAGES = 100;
+    private const string WEB_SEARCH_KEY = "web_search";
+    private const string SKILLS_KEY = "skills";
+    private const string FEATURES_KEY = "features";
+    private const string TOOLS_KEY = "tools";
+    private const string SANDBOX_KEY = "sandbox";
+    private const string APPROVAL_POLICY_KEY = "approvalPolicy";
+    private const string BASE_INSTRUCTIONS_KEY = "baseInstructions";
+    private const string CONFIG_KEY = "config";
+    private const string EPHEMERAL_KEY = "ephemeral";
+    private const string INPUT_KEY = "input";
+    private const string EFFORT_KEY = "effort";
+    private const string OUTPUT_SCHEMA_KEY = "outputSchema";
     private const string THREAD_ID = "threadId";
     private const string ACCOUNT = "account";
     private const string CHATGPT = "chatgpt";
