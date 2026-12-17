@@ -72,6 +72,21 @@ public sealed class Toolbox : ILocalTools
     public Toolbox(TranscriptionClient transcription, IReportWriter? reports, IWebDocumentReader? documents,
         IWebPageReader? pages, IOcrReader? ocr, IArchiveMemberReader? archives, IWorksheetQueryReader? queries,
         IEntityReader? entities)
+        : this((ITranscriptionClient)transcription, reports, documents, pages, ocr, archives, queries, entities) { }
+
+    /// <summary>Creates a toolbox with all configured local and public data readers.</summary>
+    /// <param name="transcription">The audio transport.</param>
+    /// <param name="reports">The authorized report writer.</param>
+    /// <param name="documents">The public document reader.</param>
+    /// <param name="pages">The public page reader.</param>
+    /// <param name="ocr">The scan reader.</param>
+    /// <param name="archives">The archive decoder.</param>
+    /// <param name="queries">The local worksheet query reader.</param>
+    /// <param name="entities">The Wikidata reader for web-enabled tasks.</param>
+    public Toolbox(ITranscriptionClient transcription, IReportWriter? reports, IWebDocumentReader? documents = null,
+        IWebPageReader? pages = null, IOcrReader? ocr = null, IArchiveMemberReader? archives = null,
+        IWorksheetQueryReader? queries = null,
+        IEntityReader? entities = null)
     {
         ArgumentNullException.ThrowIfNull(transcription);
         _tools = new LocalTools(transcription, reports, documents, pages, ocr, archives, queries, entities);

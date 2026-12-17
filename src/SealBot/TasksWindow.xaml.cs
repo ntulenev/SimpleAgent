@@ -35,7 +35,7 @@ internal partial class TasksWindow : Window
         model.Board.Page = "Tasks";
         model.PickLibrary = (active, apply) =>
         {
-            var editor = new LibraryViewModel(LibraryCatalog.Local(), active, apply);
+            var editor = new LibraryViewModel(model.Libraries, active, apply);
             new LibraryWindow(editor) { Owner = this }.ShowDialog();
         };
         model.PickFiles = () =>

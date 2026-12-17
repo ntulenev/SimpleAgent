@@ -12,5 +12,7 @@ internal interface IDesktopActions
     /// <summary>Applies and persists the alternate palette.</summary>
     void ToggleTheme();
 
+    ILibraryCatalog Libraries { get; }
+
     bool IsDark { get; }
 }

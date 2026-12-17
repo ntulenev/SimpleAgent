@@ -10,6 +10,7 @@ internal sealed class RunToolDispatcher
 {
     internal RunToolDispatcher(ILocalTools local, IExternalTools? external, IUserClarification? clarification)
     {
+        ArgumentNullException.ThrowIfNull(local);
         _local = local;
         _external = external;
         _clarification = clarification;

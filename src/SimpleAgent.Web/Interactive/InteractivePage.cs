@@ -10,6 +10,11 @@ internal sealed class InteractivePage : IAsyncDisposable
     private InteractivePage(IBrowserContext context, IPage page, IBrowserTransport transport, BrowserResource main,
         PageActionAllowance allowance)
     {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(transport);
+        ArgumentNullException.ThrowIfNull(main);
+        ArgumentNullException.ThrowIfNull(allowance);
         _context = context;
         _page = page;
         _transport = transport;

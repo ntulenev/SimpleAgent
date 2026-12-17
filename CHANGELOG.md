@@ -2,6 +2,9 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.15** guards required service dependencies and supports interface-based transcription and
+library catalogs. Existing public toolbox constructors continue to forward to the interface contract.
+
 **v3.1.14** applies the tighter saved and current task limits on resume, retry, replan and
 scheduled dispatch. Older plans adopt the host turn limit on their first run after upgrade.
 

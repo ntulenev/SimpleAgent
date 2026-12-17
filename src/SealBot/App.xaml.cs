@@ -36,6 +36,8 @@ internal partial class App : Application, IDesktopActions
         MainWindow.Show();
     }
 
+    public ILibraryCatalog Libraries { get; } = LibraryCatalog.Local();
+
     /// <inheritdoc/>
     public string[] PickFiles()
     {

@@ -10,6 +10,13 @@ namespace SimpleAgent.Tests;
 [Trait("Category", "OpenAI")]
 public sealed class ToolboxTests
 {
+    [Fact]
+    public void InterfaceConstructorRejectsMissingTranscription()
+    {
+        SimpleAgent.Abstractions.ITranscriptionClient missing = null!;
+        Assert.Throws<ArgumentNullException>("transcription", () => new Toolbox(missing, null));
+    }
+
     [Theory]
     [InlineData("multiply", "0.2", "3", "0.6")]
     [InlineData("add", "0.1", "0.2", "0.3")]

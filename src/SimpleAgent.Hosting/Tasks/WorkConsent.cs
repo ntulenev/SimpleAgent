@@ -9,6 +9,9 @@ internal sealed class WorkConsent : IUserClarification, IToolApproval
 {
     internal WorkConsent(WorkExecution work, IWorkStore store, IReadOnlyList<ExternalToolDefinition> tools)
     {
+        ArgumentNullException.ThrowIfNull(work);
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(tools);
         _work = work;
         _store = store;
         _tools = tools;
