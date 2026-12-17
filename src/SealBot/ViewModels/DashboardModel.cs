@@ -59,7 +59,7 @@ internal sealed class DashboardModel : INotifyPropertyChanged
         if (_tasks.Confirm?.Invoke($"Schedule {task.Name} ({Frequency}) for {Due} UTC? " +
             "This replaces its trigger and authorizes paid runs when the worker is running.") == true)
         {
-            _store.Schedule(schedule);
+            _store.Schedule(schedule, task);
             Load();
             Notice = "Saved. The separate worker must be running to process this schedule.";
         }

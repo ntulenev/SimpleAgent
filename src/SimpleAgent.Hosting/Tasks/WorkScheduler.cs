@@ -20,6 +20,11 @@ internal sealed class WorkScheduler : IWorkScheduler
         ArgumentNullException.ThrowIfNull(template);
         _database.Execute(command =>
         {
+            using var transaction = command.Connection!.BeginTransaction();
+            command.Transaction = transaction;
+            var current = WorkRepository.Read(command, schedule.Name);
+            current.RequireCurrent(template);
+            command.Parameters.Clear();
             command.CommandText = """
                 INSERT INTO schedules(name,due,frequency,priority,body) VALUES($name,$due,$frequency,$priority,$body)
                 ON CONFLICT(name) DO UPDATE SET due=excluded.due,frequency=excluded.frequency,
@@ -29,8 +34,10 @@ internal sealed class WorkScheduler : IWorkScheduler
             command.Parameters.AddWithValue("$due", schedule.Due.UtcTicks);
             command.Parameters.AddWithValue("$frequency", schedule.Frequency);
             command.Parameters.AddWithValue("$priority", schedule.Priority);
-            command.Parameters.AddWithValue("$body", WorkSnapshotCodec.Encode(template));
-            return command.ExecuteNonQuery();
+            command.Parameters.AddWithValue("$body", WorkSnapshotCodec.Encode(current));
+            int changes = command.ExecuteNonQuery();
+            transaction.Commit();
+            return changes;
         });
     }
 

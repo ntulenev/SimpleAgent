@@ -52,6 +52,14 @@ public interface IWorkEngine
         Action<WorkItem>? progress, CancellationToken token) =>
         throw new NotSupportedException("Task resources are unavailable.");
 
+    /// <summary>Continues or replans only the displayed revision.</summary>
+    /// <param name="snapshot">Task selected by the user.</param>
+    /// <param name="replan">Replace pending steps for review.</param>
+    /// <param name="progress">Receives committed snapshots.</param>
+    /// <param name="token">Pauses execution on cancellation.</param>
+    Task<WorkItem> ResumeReviewedAsync(WorkItem snapshot, bool replan, Action<WorkItem>? progress,
+        CancellationToken token) => throw new NotSupportedException("The engine cannot verify the reviewed plan.");
+
     /// <summary>Regenerates only pending steps and pauses for human review.</summary>
     /// <param name="name">Name of a paused or failed task.</param>
     /// <param name="progress">Receives committed snapshots.</param>

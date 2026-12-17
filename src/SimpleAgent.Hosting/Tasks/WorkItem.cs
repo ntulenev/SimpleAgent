@@ -13,6 +13,15 @@ public sealed record WorkItem
     internal string FinalResult => State == WorkState.Completed && !Results.IsEmpty ? Results[^1]
         : throw new InvalidOperationException("Complete the task before exporting.");
 
+    internal void RequireCurrent(WorkItem? expected)
+    {
+        if (expected is not null && (Name != expected.Name || Revision != expected.Revision
+            || Updated != expected.Updated))
+        {
+            throw new InvalidOperationException("The plan changed. Refresh the task before continuing.");
+        }
+    }
+
     internal static void ValidateName(string name)
     {
         if (!MemoryOptions.IsProfileName(name))
