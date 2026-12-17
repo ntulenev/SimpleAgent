@@ -23,11 +23,14 @@ internal sealed class WorkLease : IWorkLease
             return new FileStream(Path.Combine(_root, $"job-{name}.lock"), FileMode.OpenOrCreate,
                 FileAccess.ReadWrite, FileShare.None);
         }
-        catch (IOException error)
+        catch (IOException error) when ((error.HResult & ERROR_MASK) is SHARING_VIOLATION or WOULD_BLOCK)
         {
             throw new InvalidOperationException("Another executor holds this task.", error);
         }
     }
 
+    private const int ERROR_MASK = 0xFFFF;
+    private const int SHARING_VIOLATION = 32;
+    private const int WOULD_BLOCK = 11;
     private readonly string _root;
 }
