@@ -240,6 +240,13 @@ public sealed class WorkTests : WorkTestBase
                 Sources = [calc.Evidence.Sources[0] with { Excerpt = "999" }]
             }]
         });
+        var bound = task with
+        {
+            Steps = ["[file:data.csv] Read", "Report"],
+            Files = [new WorkFile("data.csv", new string('A', 64))]
+        };
+        WorkInvariants.Validate(bound);
+        Reject(bound with { Files = [] });
         Reject(task with { Evidence = [evidence, evidence] });
         Reject(task with { Evidence = [new WorkEvidence { Step = 99 }] });
         Reject(task with { Evidence = [evidence with { Sources = [source, source] }] });

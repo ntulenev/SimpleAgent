@@ -10,7 +10,7 @@ internal static class WorkGraph
 
     internal static void Validate(WorkItem item, ImmutableArray<string> steps)
     {
-        for (int index = item.Results.Length; index < steps.Length; index++)
+        for (int index = 0; index < steps.Length; index++)
         {
             try
             {
@@ -20,7 +20,10 @@ internal static class WorkGraph
             {
                 throw WorkPlanIssue.Invalid(WorkPlanIssueCodes.FILE_BINDING, error.Message, index + 1);
             }
-            WorkFormula.Parse(item, steps, index);
+            if (index >= item.Results.Length)
+            {
+                WorkFormula.Parse(item, steps, index);
+            }
         }
         if (item.Parallel && (Concurrent(steps[0]) || Concurrent(steps[^1])
             || steps.Any(step => Concurrent(step) && string.IsNullOrWhiteSpace(step[PREFIX.Length..]))))
