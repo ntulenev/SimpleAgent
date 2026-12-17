@@ -54,15 +54,16 @@ internal static class WorkInvariants
     {
         var sources = new Dictionary<SourceId, WorkSource>();
         var facts = new HashSet<FactId>();
-        var steps = new HashSet<int>();
+        int previous = 0;
         // Older tasks may have a completed prefix with no structured findings.
         foreach (var entry in item.Evidence)
         {
-            if (entry.Step <= 0 || entry.Step > item.Results.Length || !steps.Add(entry.Step))
+            if (entry.Step <= previous || entry.Step > item.Results.Length)
             {
                 throw new InvalidDataException("Invalid completed evidence step.");
             }
             CheckReferences(entry, sources, facts);
+            previous = entry.Step;
         }
         if (item.PendingDraft is { } pending)
         {
