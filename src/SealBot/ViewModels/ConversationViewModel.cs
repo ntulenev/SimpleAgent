@@ -17,7 +17,8 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         _desktop = desktop;
         _context = context;
         _session = createSession(this);
-        _subscription = new SubscriptionState(_session, settingsFolder, createChat, () => _closing, Refresh,
+        _subscription = new SubscriptionState(_session, SubscriptionPreferences.Local(settingsFolder),
+            createChat, () => _closing, Refresh,
             () => Transcript.Message("SealBot",
                 "Could not save your preferences. Changes apply to this session only."));
         _operation = new ConversationOperation(_state, Transcript, _subscription, Reset, LoadServers, FinishOperation);
