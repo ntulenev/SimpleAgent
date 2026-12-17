@@ -66,6 +66,24 @@ public sealed class WorkTestsScheduling : WorkTestBase
     }
 
     [Fact]
+    public void FutureDatabaseRemainsUntouched()
+    {
+        using var db = new SqliteConnection($"Data Source={_root.FullName}/tasks-v1.sqlite;Pooling=False");
+        db.Open();
+        using var sql = db.CreateCommand();
+        sql.CommandText = "PRAGMA user_version=9";
+        sql.ExecuteNonQuery();
+        using var host = Build(new ScriptedHandler());
+        var repository = host.Services.GetRequiredService<IWorkRepository>();
+        Assert.Throws<InvalidDataException>(() => repository.ReadAll());
+        Assert.Throws<InvalidDataException>(() => repository.Change("job", value => value));
+        sql.CommandText = "SELECT COUNT(*) FROM sqlite_master";
+        Assert.Equal(0L, sql.ExecuteScalar());
+        sql.CommandText = "PRAGMA user_version";
+        Assert.Equal(9L, sql.ExecuteScalar());
+    }
+
+    [Fact]
     public void UpgradedScheduleCanOnlyBeRemovedFromCurrentView()
     {
         var item = new WorkItem
