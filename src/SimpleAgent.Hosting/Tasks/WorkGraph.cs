@@ -19,14 +19,15 @@ internal static class WorkGraph
             }
             catch (InvalidDataException error)
             {
-                throw WorkPlanIssue.Invalid("file_binding", error.Message, index + 1);
+                throw WorkPlanIssue.Invalid(WorkPlanIssueCodes.FILE_BINDING, error.Message, index + 1);
             }
             WorkFormula.Parse(item, steps, index);
         }
         if (item.Parallel && (Concurrent(steps[0]) || Concurrent(steps[^1])
             || steps.Any(step => Concurrent(step) && string.IsNullOrWhiteSpace(step[PREFIX.Length..]))))
         {
-            throw WorkPlanIssue.Invalid("parallel_group", "A parallel plan needs an unmarked first and final step.");
+            throw WorkPlanIssue.Invalid(
+                WorkPlanIssueCodes.PARALLEL_GROUP, "A parallel plan needs an unmarked first and final step.");
         }
     }
 

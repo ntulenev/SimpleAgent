@@ -30,12 +30,12 @@ internal sealed record WorkFormula(ArithmeticOperation Operation,
         var match = _formula.Match(step);
         if (!match.Success)
         {
-            throw WorkPlanIssue.Invalid("formula_syntax", "Invalid calculation syntax.", index + 1);
+            throw WorkPlanIssue.Invalid(WorkPlanIssueCodes.FORMULA_SYNTAX, "Invalid calculation syntax.", index + 1);
         }
         if (!item.Validate || parallel || index + 1 == steps.Length
             || WorkGraph.Concurrent(steps[index + 1]))
         {
-            throw WorkPlanIssue.Invalid("formula_position",
+            throw WorkPlanIssue.Invalid(WorkPlanIssueCodes.FORMULA_POSITION,
                 "A checked calculation needs prior inputs and a later synthesis step.", index + 1);
         }
         FactId Reference(string key)
@@ -43,7 +43,7 @@ internal sealed record WorkFormula(ArithmeticOperation Operation,
             int number = int.Parse(match.Groups[key + "Step"].Value, CultureInfo.InvariantCulture);
             if (number > index)
             {
-                throw WorkPlanIssue.Invalid("formula_reference",
+                throw WorkPlanIssue.Invalid(WorkPlanIssueCodes.FORMULA_REFERENCE,
                     "Calculation inputs must refer to earlier steps.", index + 1);
             }
             return new FactId(match.Groups[key].Value);

@@ -31,7 +31,8 @@ internal static class WorkSubject
                 : WorkConstraints.Contains(text, subject);
             if (!present)
             {
-                throw WorkPlanIssue.Invalid(MISSING, "Repeat the shared subject in each operand read.", i + 1);
+                throw WorkPlanIssue.Invalid(
+                    WorkPlanIssueCodes.READ_SUBJECT, "Repeat the shared subject in each operand read.", i + 1);
             }
         }
     }
@@ -40,7 +41,6 @@ internal static class WorkSubject
         WorkFact.References(1).Contains(formula.Left) && WorkFact.References(SECOND_READ).Contains(formula.Right)
         || WorkFact.References(SECOND_READ).Contains(formula.Left) && WorkFact.References(1).Contains(formula.Right);
 
-    internal const string MISSING = "read_subject";
     private const int PAIRED_STEPS = 4;
     private const int FORMULA = 2;
     private const int SECOND_READ = 2;

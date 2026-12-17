@@ -13,7 +13,7 @@ internal sealed record WorkExpression(ArithmeticOperation Operation, FactId Left
 {
     internal static WorkExpression Read(WorkItem item, ImmutableArray<string> reads, WorkExpressionInput input)
     {
-        InvalidDataException Error() => WorkPlanIssue.Invalid("formula_expression",
+        InvalidDataException Error() => WorkPlanIssue.Invalid(WorkPlanIssueCodes.FORMULA_EXPRESSION,
             "Use approved input filenames and a single nested sum or difference.", READS + 1);
 
         FactId Field(string name)
@@ -71,13 +71,15 @@ internal sealed record WorkExpression(ArithmeticOperation Operation, FactId Left
             if (plan.Length != TWO_OPERATIONS || input.Operation != required
                 || WorkFormula.Parse(item, plan, READS + 1) is not { Operation: ArithmeticOperation.Divide } division)
             {
-                throw WorkPlanIssue.Invalid(WorkConstraints.CHAIN, "Compute the requested dividend before division.",
+                throw WorkPlanIssue.Invalid(
+                    WorkPlanIssueCodes.FORMULA_DIVIDEND, "Compute the requested dividend before division.",
                     READS + 1);
             }
             divisor = constraints.ReusesSubtrahend(item.Goal) ? input.Right : division.Right;
             if (divisor != input.Left && divisor != input.Right)
             {
-                throw WorkPlanIssue.Invalid("formula_divisor", "Identify the divisor in the two input facts.",
+                throw WorkPlanIssue.Invalid(
+                    WorkPlanIssueCodes.FORMULA_DIVISOR, "Identify the divisor in the two input facts.",
                     READS + 1);
             }
         }

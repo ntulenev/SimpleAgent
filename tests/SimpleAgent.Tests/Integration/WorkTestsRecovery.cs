@@ -19,6 +19,15 @@ namespace SimpleAgent.Tests;
 public sealed class WorkTestsRecovery : WorkTestBase
 {
     [Fact]
+    public void PersistedPlanCodesRetainTheirWireSpelling()
+    {
+        var error = WorkPlanIssue.Invalid(WorkPlanIssueCodes.STEP_SHAPE, "Invalid step", 1);
+        Assert.Equal("step_shape", WorkPlanIssue.From(error).Code);
+        Assert.Equal("plan_json", WorkPlanIssue.From(new JsonException()).Code);
+        Assert.Equal("invalid_plan", WorkPlanIssue.From(new InvalidDataException()).Code);
+    }
+
+    [Fact]
     public void ExportPublishesOnlyTheFinalResultAndNeverReplacesIt()
     {
         using var services = AgentHost.RegisterStorage(new ServiceCollection()
