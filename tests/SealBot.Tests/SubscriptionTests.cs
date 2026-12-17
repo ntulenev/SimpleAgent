@@ -11,6 +11,40 @@ namespace SealBot.Tests;
 public sealed class SubscriptionTests
 {
     [Fact]
+    public async Task BrokenPreferencesStillDiscoverSubscriptionAndRequireExplicitChoicesAsync()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            string provider = Path.Combine(folder.FullName, "provider.txt");
+            string models = Path.Combine(folder.FullName, "models.json");
+            File.WriteAllText(provider, "");
+            File.WriteAllText(models, "{");
+            using var output = new StringWriter();
+            await using var model = Create(folder.FullName, new ChatFixture(), output);
+            await model.RestoreProviderAsync();
+            model.Draft = "Question";
+            Assert.NotNull(model.Account);
+            Assert.False(model.ApiMode);
+            Assert.True(model.ChooseProvider);
+            Assert.True(model.ChooseNewModel);
+            Assert.False(model.Send.CanExecute(null));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => model.TaskProviderAsync());
+            Assert.Equal("", File.ReadAllText(provider));
+            Assert.True(model.SwitchProvider(false));
+            Assert.False(model.Send.CanExecute(null));
+            Assert.Equal("{", File.ReadAllText(models));
+            model.ChooseModel(model.Models.Last(), "high");
+            Assert.True(model.Send.CanExecute(null));
+            Assert.NotNull(await model.TaskProviderAsync());
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task HeaderTracksTheActiveConversationAndDetachesOnUnloadAsync()
     {
         var folder = Directory.CreateTempSubdirectory();

@@ -51,7 +51,16 @@ internal sealed class SubscriptionState
         _metadata = check;
         try
         {
-            saved = _preferences.ReadApiMode();
+            try
+            {
+                saved = _preferences.ReadApiMode();
+                ChooseProvider = false;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                ChooseProvider = true;
+            }
+            ChooseNewModel = _preferences.ModelReadFailed;
             using var probe = _createChat();
             await probe.CheckAccountAsync(check.Token);
             SetAccount(probe);
@@ -79,6 +88,10 @@ internal sealed class SubscriptionState
     internal async Task<ISubscriptionProvider?> TaskProviderAsync()
     {
         await _restored.Task;
+        if (ChoiceRequired)
+        {
+            throw new InvalidOperationException("Select the provider and model again before starting a task.");
+        }
         if (!ApiMode && Model is null)
         {
             await _loading;
@@ -97,6 +110,7 @@ internal sealed class SubscriptionState
 
     internal void Switch(bool api)
     {
+        ChooseProvider = false;
         ApiMode = api;
         _session.Subscription = api ? null : _provider;
         SavePreference(() => _preferences.SaveApiMode(api));
@@ -234,6 +248,7 @@ internal sealed class SubscriptionState
         Model = model;
         Effort = effort is not null && model.Efforts.Contains(effort)
             ? effort : _preferences.Resolve(model.Id, model.Efforts, model.DefaultEffort);
+        ChooseNewModel = false;
         SavePreference(() => _preferences.SaveModel(model.Id, Effort));
         _refresh();
     }
@@ -250,6 +265,9 @@ internal sealed class SubscriptionState
         }
     }
 
+    internal bool ChooseProvider { get; private set; }
+    internal bool ChooseNewModel { get; private set; }
+    internal bool ChoiceRequired => ChooseProvider || !ApiMode && ChooseNewModel;
     internal bool Restoring { get; private set; }
     public bool ApiMode { get; private set; } = true;
     internal string? Account { get; private set; }

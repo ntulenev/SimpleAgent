@@ -16,6 +16,9 @@ internal sealed class SubscriptionPreferences : ISubscriptionPreferences
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SealBot"));
 
     /// <inheritdoc/>
+    public bool ModelReadFailed => _models.ReadFailed;
+
+    /// <inheritdoc/>
     public string? Selected => _models.Selected;
 
     /// <inheritdoc/>

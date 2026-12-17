@@ -3,6 +3,9 @@ namespace SealBot;
 /// <summary>Persists provider selection and model effort independently of subscription state.</summary>
 internal interface ISubscriptionPreferences
 {
+    /// <summary>Gets whether saved model settings could not be read.</summary>
+    bool ModelReadFailed { get; }
+
     /// <summary>Gets the last successfully read or saved model choice.</summary>
     string? Selected { get; }
 

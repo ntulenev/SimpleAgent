@@ -93,18 +93,20 @@ internal partial class SubscriptionControl : UserControl
         string plan = vm.Plan is { Length: > 0 } value && value != "unknown"
             ? " " + char.ToUpperInvariant(value[0]) + value[1..] : "";
         string title = "ChatGPT" + plan;
-        ProviderLabel.Text = vm.ApiMode ? "OpenAI API" : title;
+        ProviderLabel.Text = vm.ChooseProvider ? "Select provider" : vm.ApiMode ? "OpenAI API" : title;
         Indicator.Fill = (vm.ApiMode ? vm.ApiVerified : signedIn)
             ? Brushes.MediumSeaGreen : (Brush)FindResource("Muted");
-        ChatChoice.Content = (vm.ApiMode ? "     " : "✓   ") + title;
-        ApiChoice.Content = (vm.ApiMode ? "✓   " : "     ") + "OpenAI API";
+        ChatChoice.Content = (vm.ChooseProvider || vm.ApiMode ? "     " : "✓   ") + title;
+        ApiChoice.Content = (!vm.ChooseProvider && vm.ApiMode ? "✓   " : "     ") + "OpenAI API";
         AccountLabel.Text = vm.Account ?? "ChatGPT";
         PlanLabel.Text = signedIn ? title : vm.ConnectionHint;
         Login.Content = signedIn ? "Sign out of ChatGPT" : "Sign in with ChatGPT";
-        Provider.ToolTip = vm.ApiMode ? "OpenAI API" : PlanLabel.Text;
+        Provider.ToolTip = vm.ChooseProvider ? "Could not read the saved provider. Select it again."
+            : vm.ApiMode ? "OpenAI API" : PlanLabel.Text;
         SubscriptionBar.Visibility = Visible(!vm.ApiMode);
         ModelButton.IsEnabled = vm.Models.Count > 0;
-        ModelLabel.Text = vm.Model?.Name ?? "Default";
+        ModelLabel.Text = vm.ChooseNewModel ? "Select model" : vm.Model?.Name ?? "Default";
+        ModelButton.ToolTip = vm.ChooseNewModel ? "Could not read model settings. Select a model again." : null;
         EffortButton.Visibility = Visible(vm.Model?.Efforts.Length > 0);
         EffortLabel.Text = EffortName(vm.Effort);
         LimitsButton.IsEnabled = signedIn && !vm.Loading;

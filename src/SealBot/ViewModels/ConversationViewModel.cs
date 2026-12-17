@@ -23,7 +23,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
                 "Could not save your preferences. Changes apply to this session only."));
         _operation = new ConversationOperation(_state, Transcript, _subscription, Reset, LoadServers, FinishOperation);
         Send = new ChatCommand(_ => SubmitAsync(), () => !_subscription.Restoring
-            && !ReadOnly && !string.IsNullOrWhiteSpace(Draft));
+            && !_subscription.ChoiceRequired && !ReadOnly && !string.IsNullOrWhiteSpace(Draft));
         Stop = new ChatCommand(_ => Cancel(), () => Busy && !_state.Stopping && !_closing);
         NewChat = new ChatCommand(_ => Reset(), () => Idle);
         ManageTasks = new ChatCommand(_ => TasksRequested?.Invoke(), () => !_closing);
@@ -115,7 +115,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     private void RequestSwitch(bool api)
     {
         CloseMenuRequested?.Invoke();
-        if (ApiMode != api && ((!Transcript.HasContent && Files.Count == 0) ||
+        if (ChooseProvider && ApiMode == api || ApiMode != api && ((!Transcript.HasContent && Files.Count == 0) ||
             ConfirmSwitch?.Invoke() == true))
         {
             SwitchProvider(api);
@@ -141,6 +141,12 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
 
     internal bool SwitchProvider(bool api)
     {
+        if (Idle && ChooseProvider && api == ApiMode)
+        {
+            _subscription.Switch(api);
+            Refresh();
+            return true;
+        }
         if (!Idle || api == ApiMode)
         {
             return false;
@@ -409,6 +415,8 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     public ChatCommand ManageAccount { get; }
     public ChatCommand ReloadLimits { get; }
     internal bool ApiVerified { get; private set; }
+    internal bool ChooseProvider => _subscription.ChooseProvider;
+    internal bool ChooseNewModel => _subscription.ChooseNewModel;
     public bool ApiMode => _subscription.ApiMode;
     internal string? Account => _subscription.Account;
     internal string? Plan => _subscription.Plan;
