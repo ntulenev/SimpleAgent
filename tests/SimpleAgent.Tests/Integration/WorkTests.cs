@@ -18,6 +18,45 @@ namespace SimpleAgent.Tests;
 [Trait("Category", "Integration")]
 public sealed class WorkTests : WorkTestBase
 {
+    [Theory]
+    [InlineData("Policy.Permissions", "MaxToolCalls")]
+    [InlineData("Policy", "MaxTurns")]
+    [InlineData("Policy", "MaxTokens")]
+    [InlineData("Policy", "MaxExternalTools")]
+    [InlineData("Limits", "MaxParallelism")]
+    [InlineData("Limits", "MaxRequests")]
+    [InlineData("Limits", "MaxTokens")]
+    [InlineData("Limits", "MaxTools")]
+    [InlineData("Limits", "MaxMinutes")]
+    [InlineData("Limits", "DailyRequests")]
+    [InlineData("Limits", "MonthlyRequests")]
+    public void MissingCeilingsCannotIncreaseTheSavedAllowance(string section, string field)
+    {
+        var item = new WorkItem
+        {
+            Name = "budget",
+            Goal = "Test",
+            Model = "m",
+            Provider = "local",
+            Limits = new WorkOptions { MaxRequests = 2 },
+            Policy = WorkExecutionPolicy.Capture(new RunOptions
+            {
+                MaxTokens = 7,
+                AgentPolicies = new AgentPolicies { MaxToolCalls = 1 }
+            })
+        };
+        var body = JsonNode.Parse(WorkSnapshotCodec.Encode(item))!.AsObject();
+        WorkItem Read() => WorkSnapshotCodec.Decode(body.ToJsonString(), item.Name);
+        Assert.Equal(7, Read().Budget.Tokens);
+        Assert.Equal(1, Read().Budget.Tools);
+        Assert.Equal(2, Read().Budget.Requests);
+        var parent = section.Split('.').Aggregate((JsonNode)body, (current, key) => current[key]!);
+        Assert.True(parent.AsObject().Remove(field));
+        Assert.Throws<InvalidDataException>(() => Read());
+        body.Remove("SchemaVersion");
+        Assert.Equal(item.Name, Read().Name);
+    }
+
     [Fact]
     public void EvidenceReferencesRespectTheCommittedPrefix()
     {

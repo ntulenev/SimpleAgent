@@ -12,7 +12,12 @@ internal static class WorkSnapshotCodec
     {
         try
         {
-            var item = JsonSerializer.Deserialize<WorkItem>(json, _options);
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+            bool versioned = root.ValueKind == JsonValueKind.Object
+                && root.TryGetProperty(nameof(WorkItem.SchemaVersion), out var version)
+                && version.ValueKind == JsonValueKind.Number && version.TryGetInt32(out int number) && number != 0;
+            var item = root.Deserialize<WorkItem>(versioned ? _versioned : _options);
             if (item is null || item.Name != name || item.SchemaVersion is not (0 or CURRENT)
                 || item.SchemaVersion == CURRENT && item.Policy is null)
             {
@@ -75,6 +80,19 @@ internal static class WorkSnapshotCodec
         }
     }
 
+    private static void RequireLimits(JsonTypeInfo info)
+    {
+        if (info.Type == typeof(AgentPolicies) || info.Type == typeof(WorkExecutionPolicy)
+            || info.Type == typeof(WorkOptions))
+        {
+            foreach (var field in info.Properties.Where(field => field.Set is not null))
+            {
+                // A missing nullable ceiling must not silently become an explicit unlimited value.
+                field.IsRequired = true;
+            }
+        }
+    }
+
     private static void OrderSourceFields(JsonTypeInfo info)
     {
         if (info.Type == typeof(WorkSource))
@@ -89,5 +107,9 @@ internal static class WorkSnapshotCodec
     {
         AllowDuplicateProperties = false,
         TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { RequirePermissions, OrderSourceFields } }
+    };
+    private static readonly JsonSerializerOptions _versioned = new(_options)
+    {
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { RequireLimits, OrderSourceFields } }
     };
 }
