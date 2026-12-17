@@ -1,3 +1,11 @@
+## Release 4.5.0
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
+SAG018 | Repository | Error | Keep infrastructure outside models
+
 ## Release 4.4.0
 
 ### New Rules

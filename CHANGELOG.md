@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.5.0** Keep filesystem network and database access outside models with SAG018.
+
 **v4.4.0** Enforce DI boundaries for registered implementations with SAG017.
 
 **v4.3.7** Require a generated declaration for partial code behind.

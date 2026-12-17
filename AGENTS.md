@@ -17,6 +17,7 @@ coding agents follow the same rules. Everything needed to apply them is in this 
 
 - Group related entities, value objects and rules by domain responsibility in `SimpleAgent.Models`.
   Preserve namespaces and public contracts when moving files. Models have no project dependencies.
+- Access files, HTTP transports and database connections through adapters outside domain models.
 - Parse external input at the boundary. Use immutable value objects for constrained values and distinct
   ID types when mixing identifiers would be a bug. Carry those types through service and storage contracts.
   Guard required reference arguments with `ArgumentNullException.ThrowIfNull` at entry points.
