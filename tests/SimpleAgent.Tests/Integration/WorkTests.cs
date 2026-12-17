@@ -1320,6 +1320,15 @@ public sealed class WorkTests : IDisposable
         }, timeout.Token);
         Assert.Equal(3, parent.Item.Tokens);
         Assert.Equal(2, parent.Item.Buffered.Length);
+        var snapshot = parent.Item;
+        var first = snapshot.Buffered.Single(draft => draft.Evidence.Step == 1);
+        Assert.Throws<InvalidDataException>(() => WorkInvariants.Validate(snapshot with { Parallel = false }));
+        Assert.Throws<InvalidDataException>(() => WorkInvariants.Validate(snapshot with { Buffered = [first, first] }));
+        Assert.Throws<InvalidDataException>(() => WorkInvariants.Validate(snapshot with { Results = ["done"] }));
+        Assert.Throws<InvalidDataException>(() => WorkInvariants.Validate(snapshot with
+        {
+            Steps = ["Read A", "Read B", "+ Read C", "Compare"]
+        }));
         Assert.Equal(expected, parent.Item.Buffered.Sum(draft => int.Parse(draft.Answer)));
         Assert.All(parent.Item.Timeline, row => Assert.Equal(row.Step, row.Total));
         Assert.Throws<InvalidOperationException>(() => parent.BeginRequest());
