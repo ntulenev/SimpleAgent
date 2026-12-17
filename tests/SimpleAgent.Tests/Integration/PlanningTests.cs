@@ -106,7 +106,7 @@ public sealed class PlanningTests
     private static PlanRunner CreatePlanner(HttpClient http, int maxTurns, IOptions<SessionOptions>? settings = null)
     {
         var options = Options.Create(new OpenAiOptions { ApiKey = "fixture" });
-        var trace = new RunTrace(Session.CreateConsole(TextWriter.Null));
+        var trace = Session.CreateTrace(Session.CreateConsole(TextWriter.Null));
         var provider = ResponsesClient.CreateProvider(http, options, trace);
         var store = settings is null ? null : new PlanningSessionStore(settings, provider, options);
         return new PlanRunner(new PlanningChatClient(provider, options),

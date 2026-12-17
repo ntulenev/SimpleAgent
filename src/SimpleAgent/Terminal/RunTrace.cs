@@ -15,11 +15,13 @@ internal sealed class RunTrace : IRunTrace
 {
     /// <summary>Connects the run timeline to the selected terminal.</summary>
     /// <param name="console">The terminal used for timeline and answer rendering.</param>
-    public RunTrace(IAnsiConsole console)
+    /// <param name="display">The renderer bound to this console.</param>
+    public RunTrace(IAnsiConsole console, ITraceRenderer display)
     {
         ArgumentNullException.ThrowIfNull(console);
+        ArgumentNullException.ThrowIfNull(display);
         _console = console;
-        _display = new TraceDisplay(console);
+        _display = display;
     }
 
     /// <inheritdoc/>
@@ -205,7 +207,7 @@ internal sealed class RunTrace : IRunTrace
     private static string Escape(string value) => Markup.Escape(Clean(value));
 
     private readonly IAnsiConsole _console;
-    private readonly TraceDisplay _display;
+    private readonly ITraceRenderer _display;
     private TraceMode _mode;
     private TraceRecording? _recording;
     private string _waiting = string.Empty;

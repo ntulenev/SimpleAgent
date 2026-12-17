@@ -290,7 +290,7 @@ public sealed class ReviewAgentTests
     private static AgentRunner Runner(Scenario scenario, HttpClient http, int turns, long? tokens = null)
     {
         var options = Options.Create(new OpenAiOptions { ApiKey = "fixture" });
-        var trace = new RunTrace(Session.CreateConsole(TextWriter.Null));
+        var trace = Session.CreateTrace(Session.CreateConsole(TextWriter.Null));
         var provider = ResponsesClient.CreateProvider(http, options, trace);
         return new AgentRunner(scenario, scenario, scenario,
             Options.Create(new RunOptions { MaxTurns = turns, MaxTokens = tokens }), new RecordingLogger<AgentRunner>(),

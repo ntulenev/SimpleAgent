@@ -167,7 +167,7 @@ public sealed class PromptContractTests
     {
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
         AgentHost.Register(builder, true, false, null, () => transport, clock);
-        builder.Services.AddSingleton<IResponseProgress>(new RunTrace(Session.CreateConsole(TextWriter.Null)));
+        builder.Services.AddSingleton<IResponseProgress>(Session.CreateTrace(Session.CreateConsole(TextWriter.Null)));
         return builder.Build();
     }
 

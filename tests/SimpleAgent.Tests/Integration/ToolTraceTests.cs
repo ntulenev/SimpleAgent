@@ -128,7 +128,7 @@ public sealed class ToolTraceTests
             string log = Path.Combine(directory.FullName, "run.jsonl");
             var command = Command.Parse(["ask", "Read.", "--record", log]);
             using var live = new StringWriter();
-            var trace = new RunTrace(Session.CreateConsole(live));
+            var trace = Session.CreateTrace(Session.CreateConsole(live));
             trace.Begin(command, new AgentTask(command.Question, true, null), "fixture");
             foreach (var result in results)
             {

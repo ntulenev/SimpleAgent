@@ -190,7 +190,7 @@ internal static class DependencyRules
         }
     }
 
-    private static bool IsComposition(AnalyzerOptions options, ISymbol? symbol, SyntaxTree tree)
+    internal static bool IsComposition(AnalyzerOptions options, ISymbol? symbol, SyntaxTree tree)
     {
         var globals = options.AnalyzerConfigOptionsProvider.GlobalOptions;
         return globals.TryGetValue("build_property.AgentCompositionType", out string? allowedType)

@@ -12,6 +12,18 @@ internal static class RegistrationRules
 {
     internal static void Register(CompilationStartAnalysisContext start, bool tests)
     {
+        var creations = new ConcurrentBag<(ITypeSymbol Type, Location Location)>();
+        start.RegisterOperationAction(ctx =>
+        {
+            var creation = (IObjectCreationOperation)ctx.Operation;
+            if (creation.Type is not INamedTypeSymbol { IsRecord: false } type || type.AllInterfaces.IsEmpty
+                || DependencyRules.IsComposition(ctx.Options, ctx.ContainingSymbol, creation.Syntax.SyntaxTree)
+                || IsServiceFactory(ctx, creation, type))
+            {
+                return;
+            }
+            creations.Add((type, creation.Syntax.GetLocation()));
+        }, OperationKind.ObjectCreation);
         var validators = new ConcurrentDictionary<ITypeSymbol, bool>(SymbolEqualityComparer.Default);
         var pending = new ConcurrentBag<(ITypeSymbol Options, Location Location)>();
         var mappings = new ConcurrentDictionary<ITypeSymbol, INamedTypeSymbol>(SymbolEqualityComparer.Default);
@@ -79,6 +91,13 @@ internal static class RegistrationRules
         }, SyntaxKind.Parameter);
         start.RegisterCompilationEndAction(ctx =>
         {
+            foreach (var (type, location) in creations)
+            {
+                if (mappings.TryGetValue(type, out var contract))
+                {
+                    ctx.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.ManualService, location, contract.Name));
+                }
+            }
             foreach (var check in pending)
             {
                 if (!validators.ContainsKey(check.Options))
@@ -100,6 +119,26 @@ internal static class RegistrationRules
                 }
             }
         });
+    }
+
+    private static bool IsServiceFactory(OperationAnalysisContext context, IObjectCreationOperation creation,
+        INamedTypeSymbol implementation)
+    {
+        if (context.ContainingSymbol is IMethodSymbol method
+            && method.ContainingType?.Name.EndsWith("Factory", StringComparison.Ordinal) == true
+            && implementation.AllInterfaces.Contains(method.ReturnType, SymbolEqualityComparer.Default))
+        {
+            return true;
+        }
+        for (var parent = creation.Parent; parent is not null; parent = parent.Parent)
+        {
+            if (parent is IInvocationOperation call && DependencyRules.IsServiceOperation(call.TargetMethod)
+                && call.TargetMethod.Name.Contains("Add"))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static bool IsProjectContract(INamedTypeSymbol type)
