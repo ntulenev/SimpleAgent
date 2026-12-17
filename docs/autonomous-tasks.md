@@ -714,7 +714,7 @@ SimpleAgent task worker
 
 Use a UTC minute, `once`, `daily` or `weekly`, and priority 0–9 (highest first). Scheduling an
 existing name replaces its future trigger. The worker polls every 15 seconds and logs notifications to
-its console. Stop with Ctrl+C. To run after reboot, configure your OS scheduler to start the published
+its console. A closed console does not interrupt execution or settlement. Stop with Ctrl+C. To run after reboot, configure your OS scheduler to start the published
 executable with arguments `task worker` as the same user with the same environment. No system service
 or startup entry is installed automatically. A missed series produces one catch-up run. The next
 occurrence keeps the UTC cadence. Local wall time can change with daylight saving.

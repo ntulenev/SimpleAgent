@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -1110,6 +1111,43 @@ public sealed class WorkTests : IDisposable
         Assert.Equal(WorkState.Completed, item.State);
         Assert.Equal(1, item.Tools);
         Assert.False(handler.Requests[^1].TryGetProperty("tools", out var tools) && tools.GetArrayLength() > 0);
+    }
+
+    [Fact]
+    public async Task ClosedWorkerOutputPreservesDispatchAndSettlementAsync()
+    {
+        var handler = new ScriptedHandler(PLAN, Complete("one", Message("First")), Complete("two", Message("Done")));
+        using var host = Build(handler, 3);
+        await host.StartAsync();
+        var store = host.Services.GetRequiredService<IWorkStore>();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        await engine.StartAsync("notify", "Report", [], false, true, null, default);
+        store.Schedule(new WorkSchedule("notify", DateTimeOffset.UtcNow.AddMinutes(-1), "once", 1));
+        var logger = new RecordingLogger<ScheduleWorker>();
+        var output = new StringWriter();
+        output.Dispose();
+        using var worker = new ScheduleWorker(store, engine, logger, TimeProvider.System,
+            new SimpleAgent.Terminal.ConsoleScheduleObserver(output, output));
+
+        Assert.True(await worker.DispatchAsync(default));
+        Assert.False(await worker.DispatchAsync(default));
+        Assert.Empty(store.Schedules());
+        var run = Assert.Single(store.List(), entry => entry.ScheduledBy == "notify");
+        Assert.Equal(WorkState.Completed, run.State);
+        Assert.Equal(2, run.Requests);
+        Assert.Equal(2, logger.Messages.Count);
+        using var db = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(_root.FullName, "tasks-v1.sqlite"),
+            Mode = SqliteOpenMode.ReadOnly,
+            Pooling = false
+        }.ConnectionString);
+        db.Open();
+        using var query = db.CreateCommand();
+        query.CommandText = "SELECT calls FROM reservations WHERE name = $name";
+        query.Parameters.AddWithValue("$name", run.Name);
+        Assert.Equal((long)run.Requests, query.ExecuteScalar());
+        await host.StopAsync();
     }
 
     [Fact]
