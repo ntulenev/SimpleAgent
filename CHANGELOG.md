@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.12.3** Move shared adapter contracts to Abstractions with assembly forwarders.
+
 **v4.12.2** Reject missing report values and task names before use.
 
 **v4.12.1** Separate account discovery from preference recovery and display read failures.
