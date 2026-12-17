@@ -284,6 +284,11 @@ public sealed class WorkTests : IDisposable
     [InlineData("$.Limits.MaxRequests", "0")]
     [InlineData("$.Buffered", "[{}]")]
     [InlineData("$.Policy.Permissions", "null")]
+    [InlineData("$.Policy.Permissions.WebSearch", "99")]
+    [InlineData("$.Policy.Permissions.WebRead", "99")]
+    [InlineData("$.Policy.Permissions.FileRead", "99")]
+    [InlineData("$.Policy.Permissions.FileWrite", "99")]
+    [InlineData("$.Policy.Permissions.ExternalMcp", "99")]
     public async Task InconsistentSnapshotsAreRejectedBeforeExecutionAsync(string path, string value)
     {
         var handler = new ScriptedHandler(PLAN);

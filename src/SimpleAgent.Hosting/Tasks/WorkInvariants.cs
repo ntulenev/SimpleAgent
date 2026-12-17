@@ -9,7 +9,7 @@ internal static class WorkInvariants
     {
         if (!MemoryOptions.IsProfileName(item.Name) || string.IsNullOrWhiteSpace(item.Goal)
             || string.IsNullOrWhiteSpace(item.Provider) || string.IsNullOrWhiteSpace(item.Model)
-            || item.Limits is not { IsValid: true } || item.Policy is { Permissions: null }
+            || item.Limits is not { IsValid: true } || item.Policy is { IsValid: false }
             || !Enum.IsDefined(item.State) || item.Requests < 0 || item.Tokens < 0 || item.Tools < 0
             || item.Elapsed < TimeSpan.Zero || item.KnowledgeCount < 0 || !Present(item.Files)
             || item.KnowledgeCount > item.Files.Length || item.Files.Any(file =>
