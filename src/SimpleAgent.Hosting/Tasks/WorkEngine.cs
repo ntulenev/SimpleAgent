@@ -75,12 +75,7 @@ internal sealed class WorkEngine : IWorkEngine
         ArgumentNullException.ThrowIfNull(setup);
         var route = WorkRoute.Choose(goal, setup, _limits, _run);
         var files = setup.Inputs.Concat(setup.References).ToArray();
-        if (goal.Length > WorkItem.MAX_GOAL_LENGTH || files.Length > MAX_FILES
-            || files.DistinctBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase).Count() != files.Length)
-        {
-            throw new ArgumentException(
-                $"Use up to {MAX_FILES} distinct filenames and a goal of up to 4000 characters.");
-        }
+        WorkItem.ValidateResources(goal, files);
         WorkTransitions.RequireFileAccess(files.Length, _run.AgentPolicies);
         using var lease = _lease.Acquire(name);
         var identity = await ResolveOwnerAsync(token);
@@ -303,7 +298,6 @@ internal sealed class WorkEngine : IWorkEngine
         return _repository.Change(name, item => item with { AccountId = owner.AccountId });
     }
 
-    private const int MAX_FILES = 8;
     private readonly SimpleAgent.Skills.ISkillLoader _skills;
     private readonly IWorkResources _resources;
     private readonly ILogger<WorkEngine> _logger;

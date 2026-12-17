@@ -28,6 +28,22 @@ internal static class WorkInvariants
             throw new InvalidDataException("Invalid saved task structure.");
         }
 
+        try
+        {
+            WorkItem.ValidateResources(item.Goal, item.Files.Select(file => file.Path).ToArray());
+        }
+        catch (ArgumentException error)
+        {
+            throw new InvalidDataException("Invalid task goal or attachments.", error);
+        }
+        if (item.Route?.IsValidFor(item) == false || item.Results.Any(value => value.Length > WorkItem.MAX_RESULT)
+            || item.Approval is { } approval && (!item.Active || approval.Id == Guid.Empty
+                || item.Attempt == Guid.Empty || item.Attempt != approval.Attempt
+                || string.IsNullOrWhiteSpace(approval.Tool) || string.IsNullOrWhiteSpace(approval.Arguments)
+                || approval.Arguments.Length > WorkConsent.MAX_ARGUMENTS))
+        {
+            throw new InvalidDataException("Invalid saved strategy, result or approval.");
+        }
         ValidateEvidence(item);
         ValidateUsage(item);
         if (!item.Steps.IsEmpty)

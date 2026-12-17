@@ -13,6 +13,18 @@ public sealed record WorkRoute(WorkStrategy Strategy, string Reason)
     /// <summary>Gets the initial strategy when a limited recovery changed the route.</summary>
     public WorkStrategy? FallbackFrom { get; init; }
 
+    internal bool IsValidFor(WorkItem item) =>
+        Enum.IsDefined(Strategy) && !string.IsNullOrWhiteSpace(Reason)
+        && (FallbackFrom is null || Strategy == WorkStrategy.CheckedSequential
+            && FallbackFrom is WorkStrategy.Single or WorkStrategy.CheckedParallel)
+        && Compatible(item.Web, item.ConnectorId is not null, !item.Notes.IsEmpty, item.Skill, item.KnowledgeCount,
+            item.UseWorkflow)
+        && (item.Policy is null || item.Parallel == (Strategy == WorkStrategy.CheckedParallel)
+            && item.Validate == (Strategy != WorkStrategy.Single));
+
+    private static bool Compatible(bool web, bool mcp, bool memory, string? skill, int references, bool workflow) =>
+        !web && !mcp && !memory && skill is null && references == 0 && !workflow;
+
     internal static bool Supported(string path) => _extensions.Contains(Path.GetExtension(path));
 
     internal static WorkRoute? Choose(string goal, WorkSetup setup, WorkOptions limits, RunOptions run)
@@ -21,8 +33,8 @@ public sealed record WorkRoute(WorkStrategy Strategy, string Reason)
         {
             return null;
         }
-        if (setup.Validate || setup.Parallel || setup.Web || setup.Mcp || setup.Profile is not null
-            || setup.Skill is not null || setup.References.Count != 0 || run.UseWorkflow)
+        if (setup.Validate || setup.Parallel || !Compatible(setup.Web, setup.Mcp, setup.Profile is not null,
+            setup.Skill, setup.References.Count, run.UseWorkflow))
         {
             throw new ArgumentException(
                 "Adaptive routing accepts local files and plan review. Use manual mode for other options.");

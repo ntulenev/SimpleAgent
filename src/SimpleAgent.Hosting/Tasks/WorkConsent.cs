@@ -63,7 +63,7 @@ internal sealed class WorkConsent : IUserClarification, IToolApproval
         return Task.FromResult(ToolExecution.Failed(call, "Use the questions array to request a user decision."));
     }
 
-    private const int MAX_ARGUMENTS = 8192;
+    internal const int MAX_ARGUMENTS = 8192;
     private static readonly TimeSpan _interval = TimeSpan.FromMilliseconds(350);
     private readonly WorkExecution _work;
     private readonly IWorkRepository _repository;

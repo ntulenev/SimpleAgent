@@ -158,10 +158,16 @@ public sealed class WorkTestsScheduling : WorkTestBase
         Assert.True(store.Edit(schedule.Name, ["Read"]).CanSchedule);
         store.Schedule(schedule);
         var run = queue.Take(due)!;
-        var pending = new WorkApproval(Guid.NewGuid(), "local/update", "{}");
+        var attempt = Guid.NewGuid();
+        var pending = new WorkApproval(Guid.NewGuid(), "local/update", "{}") { Attempt = attempt };
         using (leases.Acquire(run.Name))
         {
-            repository.Change(run.Name, item => item with { State = WorkState.Running, Approval = pending });
+            repository.Change(run.Name, item => item with
+            {
+                State = WorkState.Running,
+                Attempt = attempt,
+                Approval = pending
+            });
         }
 
         using var reopenedServices = AgentHost.RegisterStorage(new ServiceCollection()
