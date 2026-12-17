@@ -143,7 +143,7 @@ public sealed class WorkTestsPlanning : WorkTestBase
         };
         var json = """{"steps":[""" + step + """,{"kind":"answer","instruction":"Done"}]}""";
         var error = Assert.Throws<InvalidDataException>(() => WorkPlanner.Parse(item, json));
-        Assert.Equal(new WorkPlanIssue(expected, 1), WorkPlanIssue.From(error));
+        Assert.Equal(new WorkPlanIssue(expected, 1), WorkPlanCodec.Issue(error));
     }
 
     [Theory]
@@ -178,7 +178,7 @@ public sealed class WorkTestsPlanning : WorkTestBase
             return;
         }
         var error = Assert.Throws<InvalidDataException>(() => WorkPlanner.Parse(item, json));
-        Assert.Equal(new WorkPlanIssue("read_subject", missing), WorkPlanIssue.From(error));
+        Assert.Equal(new WorkPlanIssue("read_subject", missing), WorkPlanCodec.Issue(error));
     }
 
     [Theory]
@@ -246,7 +246,7 @@ public sealed class WorkTestsPlanning : WorkTestBase
             return;
         }
         var error = Assert.Throws<InvalidDataException>(() => WorkPlanner.Parse(item, json));
-        Assert.Equal(new WorkPlanIssue(code, 3), WorkPlanIssue.From(error));
+        Assert.Equal(new WorkPlanIssue(code, 3), WorkPlanCodec.Issue(error));
     }
 
     [Theory]

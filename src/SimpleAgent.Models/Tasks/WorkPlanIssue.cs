@@ -12,17 +12,6 @@ public sealed record WorkPlanIssue(string Code, int? Step)
         return error;
     }
 
-    internal static WorkPlanIssue From(Exception error)
-    {
-        if (error.Data[typeof(WorkPlanIssue)] is WorkPlanIssue issue)
-        {
-            return issue;
-        }
-        return error is System.Text.Json.JsonException json
-            ? new(WorkPlanIssueCodes.PLAN_JSON, null) { Line = json.LineNumber, Byte = json.BytePositionInLine }
-            : new(error is ArgumentException ? WorkPlanIssueCodes.PLAN_STEPS : WorkPlanIssueCodes.INVALID_PLAN, null);
-    }
-
     /// <summary>Gets the message count for malformed or ambiguous model output.</summary>
     public int? Messages { get; init; }
     /// <summary>Gets the content block count across those messages.</summary>

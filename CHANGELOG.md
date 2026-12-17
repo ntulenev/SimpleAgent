@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.3.3** Move task values and budget rules to Models and workflow orchestration to Logic.
+
 **v4.3.2** Centralize stable task and planner diagnostic codes.
 
 **v4.3.1** Guard required inputs before early returns and task operations.

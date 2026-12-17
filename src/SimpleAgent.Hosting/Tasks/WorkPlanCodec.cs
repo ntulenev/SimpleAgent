@@ -10,6 +10,17 @@ namespace SimpleAgent.Hosting;
 /// <summary>Maps the planner wire schema to typed steps before applying local task rules.</summary>
 internal static class WorkPlanCodec
 {
+    internal static WorkPlanIssue Issue(Exception error)
+    {
+        if (error.Data[typeof(WorkPlanIssue)] is WorkPlanIssue issue)
+        {
+            return issue;
+        }
+        return error is System.Text.Json.JsonException json
+            ? new(WorkPlanIssueCodes.PLAN_JSON, null) { Line = json.LineNumber, Byte = json.BytePositionInLine }
+            : new(error is ArgumentException ? WorkPlanIssueCodes.PLAN_STEPS : WorkPlanIssueCodes.INVALID_PLAN, null);
+    }
+
     internal static ImmutableArray<WorkPlanStep> Decode(JsonElement steps, int completed)
     {
         var result = ImmutableArray.CreateBuilder<WorkPlanStep>(steps.GetArrayLength());

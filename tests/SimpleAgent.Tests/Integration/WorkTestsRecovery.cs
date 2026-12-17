@@ -22,9 +22,9 @@ public sealed class WorkTestsRecovery : WorkTestBase
     public void PersistedPlanCodesRetainTheirWireSpelling()
     {
         var error = WorkPlanIssue.Invalid(WorkPlanIssueCodes.STEP_SHAPE, "Invalid step", 1);
-        Assert.Equal("step_shape", WorkPlanIssue.From(error).Code);
-        Assert.Equal("plan_json", WorkPlanIssue.From(new JsonException()).Code);
-        Assert.Equal("invalid_plan", WorkPlanIssue.From(new InvalidDataException()).Code);
+        Assert.Equal("step_shape", WorkPlanCodec.Issue(error).Code);
+        Assert.Equal("plan_json", WorkPlanCodec.Issue(new JsonException()).Code);
+        Assert.Equal("invalid_plan", WorkPlanCodec.Issue(new InvalidDataException()).Code);
     }
 
     [Fact]

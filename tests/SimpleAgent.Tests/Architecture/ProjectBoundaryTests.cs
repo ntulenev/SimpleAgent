@@ -8,6 +8,18 @@ namespace SimpleAgent.Tests;
 public sealed class ProjectBoundaryTests
 {
     [Fact]
+    public void TaskValuesAndWorkflowsRemainIndependentOfTheHost()
+    {
+        var models = typeof(SimpleAgent.Models.Tasks.SourceId).Assembly;
+        Assert.Same(models, typeof(SimpleAgent.Hosting.WorkSource).Assembly);
+        Assert.Same(models, typeof(SimpleAgent.Hosting.WorkBudget).Assembly);
+        Assert.Same(models, typeof(SimpleAgent.Hosting.WorkRequest).Assembly);
+        var logic = typeof(SimpleAgent.Logic.TaskWorkflows).Assembly;
+        Assert.Same(typeof(SimpleAgent.Logic.ResearchRunner).Assembly, logic);
+        Assert.DoesNotContain(logic.GetReferencedAssemblies(), reference => reference.Name == "SimpleAgent.Hosting");
+    }
+
+    [Fact]
     public void EveryProjectHasExplicitDependencyAndPackageBoundaries()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);

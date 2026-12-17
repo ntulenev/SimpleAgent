@@ -75,10 +75,19 @@ internal static class WorkSnapshotCodec
         }
     }
 
+    private static void OrderSourceFields(JsonTypeInfo info)
+    {
+        if (info.Type == typeof(WorkSource))
+        {
+            info.Properties.Single(field => field.Name == nameof(WorkSource.Id)).Order = SOURCE_ID_ORDER;
+        }
+    }
+
+    private const int SOURCE_ID_ORDER = -1;
     private const int CURRENT = 1;
     private static readonly JsonSerializerOptions _options = new()
     {
         AllowDuplicateProperties = false,
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { RequirePermissions } }
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { RequirePermissions, OrderSourceFields } }
     };
 }

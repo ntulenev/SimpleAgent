@@ -60,6 +60,7 @@ public sealed class WorkTestsParallelism : WorkTestBase
             Attempt = attempt,
             Approval = request
         });
+        Assert.Equal(attempt, repository.Read(task.Name).Approval?.Attempt);
         Assert.Throws<InvalidOperationException>(() => store.Decide(task.Name, request.Id, approved));
         var recovered = repository.Read(task.Name);
         Assert.Equal(WorkState.Paused, recovered.State);

@@ -52,7 +52,7 @@ internal static class WorkPlanner
             catch (Exception error) when (response.Text is not null && error is JsonException or InvalidDataException
                 or ArgumentException || error.Data[typeof(WorkPlanIssue)] is WorkPlanIssue)
             {
-                var issue = WorkPlanIssue.From(error);
+                var issue = WorkPlanCodec.Issue(error);
                 if (error is JsonException || issue.Code == WorkPlanIssueCodes.PLAN_MESSAGES)
                 {
                     issue = issue with { Messages = response.Messages, Blocks = response.Blocks };

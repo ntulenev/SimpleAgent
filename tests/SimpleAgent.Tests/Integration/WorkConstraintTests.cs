@@ -125,7 +125,7 @@ public sealed class WorkConstraintTests
             return;
         }
         var error = Assert.Throws<InvalidDataException>(() => WorkPlanner.Parse(item, plan));
-        Assert.Equal(new WorkPlanIssue("read_subject", 2), WorkPlanIssue.From(error));
+        Assert.Equal(new WorkPlanIssue("read_subject", 2), WorkPlanCodec.Issue(error));
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public sealed class WorkConstraintTests
             "[calc:divide F3.1 F1.1]","Report"]}
             """;
         var error = Assert.Throws<InvalidDataException>(() => WorkPlanner.Parse(item, plan));
-        Assert.Equal(new WorkPlanIssue("formula_divisor", 4), WorkPlanIssue.From(error));
+        Assert.Equal(new WorkPlanIssue("formula_divisor", 4), WorkPlanCodec.Issue(error));
         Assert.Equal(5, WorkPlanner.Parse(item, plan.Replace("F3.1 F1", "F3.1 F2")).Length);
     }
 
@@ -150,7 +150,7 @@ public sealed class WorkConstraintTests
             "[calc:divide F1.1 F2.1]","Report"]}
             """;
         var error = Assert.Throws<InvalidDataException>(() => WorkPlanner.Parse(item, plan));
-        Assert.Equal(new WorkPlanIssue("formula_dividend", 4), WorkPlanIssue.From(error));
+        Assert.Equal(new WorkPlanIssue("formula_dividend", 4), WorkPlanCodec.Issue(error));
         Assert.Equal(5, WorkPlanner.Parse(item, plan.Replace("divide F1", "divide F3")).Length);
     }
 

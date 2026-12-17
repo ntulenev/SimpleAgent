@@ -42,7 +42,7 @@ public sealed record WorkRoute(WorkStrategy Strategy, string Reason)
             return new(WorkStrategy.Single, "Keep potentially conflicting or missing evidence in one session.");
         }
         int tools = PAIR + REPAIR_READS + (constraints.Dividend is not null ? CHAIN : 1);
-        int available = WorkBudget.ToolLimit(limits, run.AgentPolicies);
+        int available = WorkBudget.ToolLimit(limits.MaxTools, run.AgentPolicies.MaxToolCalls);
         if (limits.MaxRequests < CHECKED_REQUESTS || available < tools || run.MaxTurns < READ_TURNS)
         {
             return new(WorkStrategy.Single, "Insufficient capacity for two checked reads, repair and synthesis.");
