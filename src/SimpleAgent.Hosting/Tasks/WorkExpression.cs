@@ -1,3 +1,4 @@
+using SimpleAgent.Models.Tasks;
 using System.Collections.Immutable;
 using SimpleAgent.Models.Tools;
 
@@ -8,27 +9,27 @@ namespace SimpleAgent.Hosting;
 /// <param name="Left">Input from the first side of the operation.</param>
 /// <param name="Right">Input from the second side of the operation.</param>
 /// <param name="Divisor">Document input for a subsequent division, when requested.</param>
-internal sealed record WorkExpression(ArithmeticOperation Operation, string Left, string Right, string? Divisor)
+internal sealed record WorkExpression(ArithmeticOperation Operation, FactId Left, FactId Right, FactId? Divisor)
 {
     internal static WorkExpression Read(WorkItem item, ImmutableArray<string> reads, WorkExpressionInput input)
     {
         InvalidDataException Error() => WorkPlanIssue.Invalid("formula_expression",
             "Use approved input filenames and a single nested sum or difference.", READS + 1);
 
-        string Field(string name)
+        FactId Field(string name)
         {
             for (int i = 0; i < reads.Length; i++)
             {
                 if (WorkDocuments.Binding(item, reads[i]) == name)
                 {
-                    return WorkFact.Reference(i + 1, 1);
+                    return FactId.Create(i + 1, 1);
                 }
             }
             throw Error();
         }
 
-        string a = Field(input.Left);
-        string b = Field(input.Right);
+        var a = Field(input.Left);
+        var b = Field(input.Right);
         if (a == b || input.Operation != WorkConstraints.Read(item)?.Dividend)
         {
             throw Error();
@@ -41,7 +42,7 @@ internal sealed record WorkExpression(ArithmeticOperation Operation, string Left
         yield return Step(Operation, Left, Right);
         if (Divisor is { } divisor)
         {
-            yield return Step(ArithmeticOperation.Divide, WorkFact.Reference(READS + 1, 1), divisor);
+            yield return Step(ArithmeticOperation.Divide, FactId.Create(READS + 1, 1), divisor);
         }
     }
 
@@ -58,13 +59,13 @@ internal sealed record WorkExpression(ArithmeticOperation Operation, string Left
         {
             return plan;
         }
-        bool FromFirst(string id) => WorkFact.References(1).Contains(id);
+        bool FromFirst(FactId id) => WorkFact.References(1).Contains(id);
         if (FromFirst(input.Left) == FromFirst(input.Right))
         {
             return plan;
         }
 
-        string? divisor = null;
+        FactId? divisor = null;
         if (constraints.Dividend is { } required)
         {
             if (plan.Length != TWO_OPERATIONS || input.Operation != required
@@ -89,8 +90,8 @@ internal sealed record WorkExpression(ArithmeticOperation Operation, string Left
         return [.. plan.Take(READS), .. expression.Steps(), plan[^1]];
     }
 
-    private static string Step(ArithmeticOperation operation, string left, string right) =>
-        $"[calc:{operation.ToString().ToLowerInvariant()} {left} {right}]";
+    private static string Step(ArithmeticOperation operation, FactId left, FactId right) =>
+        $"[calc:{operation.ToString().ToLowerInvariant()} {left.Value} {right.Value}]";
 
     private const int READS = 2;
     private const int ONE_OPERATION = 4;

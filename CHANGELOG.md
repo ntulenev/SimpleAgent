@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.27** Bind, validate and evaluate calculations using typed fact IDs. Existing formula and operand snapshots keep their scalar JSON representation.
+
 **v3.1.26** MCP sessions publish immutable tool snapshots. The legacy array API returns independent copies for compatibility.
 
 **v3.1.25** Validate required review, transcription, task and observer inputs before accessing state or sending requests.

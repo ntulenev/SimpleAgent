@@ -42,7 +42,7 @@ internal sealed class WorkStepRunner : IWorkStepRunner
         var available = bound is null ? files : files.Where(file => file.Name == bound).ToList();
         bool extract = item.Validate && bound is not null && index + 1 < item.Steps.Length;
         bool direct = item.Route?.Strategy == WorkStrategy.Single;
-        string question = direct ? item.Goal : extract ? WorkFact.Question(item, step, bound!)
+        string question = direct ? item.Goal : extract ? WorkFactCodec.Question(item, step, bound!)
             : WorkPromptBuilder.Build(item, index, step, selected ?? available.FirstOrDefault()?.Name, bound);
         var task = extract ? AgentTask.ForExtraction(question, available.Single())
             : available.Count == 0 ? new AgentTask(question, item.Web, null)

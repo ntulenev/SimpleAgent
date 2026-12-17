@@ -97,7 +97,7 @@ internal static class WorkTemplate
             || !line.Equals(RESULT + result.Quote, StringComparison.OrdinalIgnoreCase)
             || WorkFormula.Executed(item, prior) is not { } formula
             || formula.Left == formula.Right || ids.Count != MIN_SOURCES
-            || !ids.Contains(formula.Left) || !ids.Contains(formula.Right))
+            || !ids.Contains(formula.Left.Value) || !ids.Contains(formula.Right.Value))
         {
             return null;
         }

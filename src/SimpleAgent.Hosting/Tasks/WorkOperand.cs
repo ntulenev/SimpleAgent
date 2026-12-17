@@ -1,3 +1,5 @@
+using SimpleAgent.Models.Tasks;
+
 namespace SimpleAgent.Hosting;
 
 /// <summary>A unique document row selected after a checked read for a planned cross-document calculation.</summary>
@@ -5,6 +7,15 @@ namespace SimpleAgent.Hosting;
 /// <param name="FactId">Local reference to its selected quotation in this run.</param>
 public sealed record WorkOperand(string Key, string FactId)
 {
+    /// <summary>Gets the fact identifier in the original checkpoint format.</summary>
+    public string FactId
+    {
+        get => Reference.Value;
+        init => Reference = new FactId(value);
+    }
+
+    internal FactId Reference { get; private init; } = new FactId(FactId);
+
     internal static WorkOperand? Select(WorkItem item, WorkEvidence evidence)
     {
         if (item.FixedOperands || item.Files.Length != READS || evidence.Step is < 1 or > READS
@@ -18,7 +29,7 @@ public sealed record WorkOperand(string Key, string FactId)
         {
             return null;
         }
-        var references = WorkFact.References(evidence.Step).ToHashSet(StringComparer.Ordinal);
+        var references = WorkFact.References(evidence.Step).ToHashSet();
         if (references.Contains(first.Left) == references.Contains(first.Right))
         {
             return null;
@@ -35,7 +46,7 @@ public sealed record WorkOperand(string Key, string FactId)
         }
         var rows = WorkRow.Read(item, evidence).Where(row => row.Matches(constraints)).Take(MULTIPLE).ToArray();
         return rows is [var match] && match.Fact is { } fact && !match.Row.Unavailable
-            ? new WorkOperand(match.Key, fact.Id) : null;
+            ? new WorkOperand(match.Key, fact.Key.Value) : null;
     }
 
     private const int READS = 2;

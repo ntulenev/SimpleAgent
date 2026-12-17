@@ -548,9 +548,9 @@ public sealed class WorkTests : IDisposable
     {
         const string question = """{"facts":[],"question":"Which month?","conflict":"","needsLookup":false}""";
         var evidence = new WorkEvidence { Step = 1, Sources = [new("S1.1", "read_file", "a", "row", "", true)] };
-        Assert.Empty(WorkFact.Extract(question, evidence, "a", out var blocked));
+        Assert.Empty(WorkFactCodec.Extract(question, evidence, "a", out var blocked));
         Assert.Equal("Which month?", Assert.Single(blocked!.Questions));
-        Assert.Empty(WorkFact.Extract(question.Replace("[]", "[\"row\"]"), evidence, "a", out blocked));
+        Assert.Empty(WorkFactCodec.Extract(question.Replace("[]", "[\"row\"]"), evidence, "a", out blocked));
         Assert.Null(blocked);
     }
 

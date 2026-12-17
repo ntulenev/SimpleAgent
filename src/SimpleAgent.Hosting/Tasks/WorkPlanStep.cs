@@ -31,7 +31,7 @@ internal sealed record WorkPlanStep
             pending.Add(step.Format(item, number, index + 1 == steps.Length, available));
             if (step.Kind == READ)
             {
-                available.UnionWith(WorkFact.References(number).Select(id => new FactId(id)));
+                available.UnionWith(WorkFact.References(number));
             }
             else if (step.Kind == CALCULATE)
             {
@@ -143,5 +143,6 @@ internal sealed record WorkPlanStep
     internal static readonly ImmutableArray<string> Operations =
         [.. Enum.GetNames<ArithmeticOperation>().Select(name => name.ToLowerInvariant())];
     internal static readonly ImmutableArray<string> Operands =
-        [.. Enumerable.Range(1, WorkItem.MAX_STEPS - CALCULATION_AND_ANSWER).SelectMany(WorkFact.References)];
+        [.. Enumerable.Range(1, WorkItem.MAX_STEPS - CALCULATION_AND_ANSWER)
+            .SelectMany(WorkFact.References).Select(id => id.Value)];
 }

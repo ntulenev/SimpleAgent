@@ -90,7 +90,7 @@ internal static class WorkReadRepair
         bool Eligible(WorkFact fact) => observations.Any(source => source.Key == fact.SourceKey
             && WorkRecord.Parse(fact.Quote) is not null && WorkRecord.Eligible(constraints, source, fact.Quote));
 
-        var ids = WorkFact.References(evidence.Step).ToHashSet(StringComparer.Ordinal);
+        var ids = WorkFact.References(evidence.Step).ToHashSet();
         for (int index = evidence.Step; index < item.Steps.Length; index++)
         {
             if (WorkFormula.Parse(item, item.Steps, index) is not { } formula)
@@ -99,10 +99,10 @@ internal static class WorkReadRepair
             }
             foreach (var id in new[] { formula.Left, formula.Right }.Where(ids.Contains))
             {
-                string selected = evidence.Operand?.FactId ?? id;
-                if (evidence.Facts.FirstOrDefault(fact => fact.Id == selected) is not { } input || !Eligible(input))
+                var selected = evidence.Operand?.Reference ?? id;
+                if (evidence.Facts.FirstOrDefault(fact => fact.Key == selected) is not { } input || !Eligible(input))
                 {
-                    return OPERAND + id;
+                    return OPERAND + id.Value;
                 }
             }
         }

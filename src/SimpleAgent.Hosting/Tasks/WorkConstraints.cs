@@ -1,3 +1,4 @@
+using SimpleAgent.Models.Tasks;
 using System.Collections.Immutable;
 using System.Text.RegularExpressions;
 using SimpleAgent.Models.Tools;
@@ -72,7 +73,7 @@ internal sealed record WorkConstraints(WorkResultKind Result, ImmutableArray<str
         for (int index = item.Results.Length; index < steps.Length; index++)
         {
             if (WorkFormula.Parse(item, steps, index) is { Operation: ArithmeticOperation.Divide } division
-                && (index == 0 || division.Left != WorkFact.Reference(index, 1)
+                && (index == 0 || division.Left != FactId.Create(index, 1)
                     || WorkFormula.Parse(item, steps, index - 1)?.Operation != operation))
             {
                 throw WorkPlanIssue.Invalid(CHAIN, "Use the preceding sum or difference as dividend.", index + 1);
