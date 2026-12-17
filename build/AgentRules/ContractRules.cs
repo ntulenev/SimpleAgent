@@ -1,6 +1,7 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
 using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace SimpleAgent.Build;
@@ -15,6 +16,7 @@ internal static class ContractRules
         start.RegisterSyntaxNodeAction(ctx => CheckParameter(ctx, tests), SyntaxKind.Parameter);
         if (!tests)
         {
+            start.RegisterOperationAction(CheckRpc, OperationKind.Argument);
             start.RegisterSyntaxNodeAction(CheckKeys, SyntaxKind.CompilationUnit);
             start.RegisterSyntaxNodeAction(PayloadRules.Check, SyntaxKind.CompilationUnit);
             start.RegisterSyntaxNodeAction(CheckMethod, SyntaxKind.MethodDeclaration);
@@ -260,6 +262,24 @@ internal static class ContractRules
                 {
                     context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.JsonKey, option.GetLocation(), key));
                 }
+            }
+        }
+    }
+
+    private static void CheckRpc(OperationAnalysisContext context)
+    {
+        if (context.Operation is not IArgumentOperation { Parameter.Name: "method", Parent: IInvocationOperation call }
+            argument || call.TargetMethod.Name != "CallAsync" || call.TargetMethod.ContainingType.ToDisplayString()
+                != "SimpleAgent.Hosting.CodexProtocol")
+        {
+            return;
+        }
+        foreach (var source in ReachingValues.Of(context, argument.Value))
+        {
+            if (source is ILiteralOperation { IsImplicit: false, ConstantValue.Value: string method })
+            {
+                context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.JsonKey,
+                    source.Syntax.GetLocation(), method));
             }
         }
     }

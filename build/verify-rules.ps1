@@ -2158,6 +2158,33 @@ internal sealed class Reader
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # Audit410 23 - Use named protocol methods without restricting payload data
+    Set-Content -LiteralPath $source -Value @'
+namespace SimpleAgent.Hosting;
+
+/// <summary>Routes protocol messages by method.</summary>
+internal sealed class CodexProtocol
+{
+    internal Task CallAsync(string method, string value) => Task.CompletedTask;
+    internal Task ListAsync() => CallAsync(value: "data", method: "model/list");
+}
+'@
+    Invoke-Probe $false @('SAG015')
+    Invoke-Probe $true @()
+    Set-Content -LiteralPath $source -Value @'
+namespace SimpleAgent.Hosting;
+
+/// <summary>Routes protocol messages by method.</summary>
+internal sealed class CodexProtocol
+{
+    internal Task CallAsync(string method, string value) => Task.CompletedTask;
+    internal Task ListAsync() => CallAsync(value: "data", method: LIST);
+    private const string LIST = "model/list";
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>
