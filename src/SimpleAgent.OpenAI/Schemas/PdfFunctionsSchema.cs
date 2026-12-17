@@ -29,13 +29,12 @@ internal static class PdfFunctionsSchema
         {
             ToolNames.PDF_SEARCH => ToolSchemaMapper.Function(name,
                 "Search the PDF for a literal phrase and return short matches with page numbers." + guide,
-                new { query = new { type = "string" } }, ["query"], handles),
+                new { query = new { type = "string" } }, handles),
             ToolNames.PDF_READ_PAGE => ToolSchemaMapper.Function(name,
                 (handles is null ? $"Read a passage on page 1 to {pdf!.PageCount}."
                     : "Read a numbered physical page.") +
                 " Start at offset 0. Continue with next_offset if needed." + guide,
-                new { page = new { type = "integer" }, offset = new { type = "integer" } },
-                ["page", "offset"], handles),
+                new { page = new { type = "integer" }, offset = new { type = "integer" } }, handles),
             _ => throw new ArgumentOutOfRangeException(nameof(name))
         };
     }

@@ -13,18 +13,12 @@ internal static class InteractiveFunctionsSchema
     internal static AIFunctionDeclaration Definition()
     {
         var label = new { type = "string" };
-        var item = new
+        var item = ToolSchemaMapper.StrictObject(new
         {
-            type = "object",
-            properties = new
-            {
-                kind = new { type = "string", @enum = new[] { PageAction.CLICK, PageAction.SELECT } },
-                label,
-                value = label
-            },
-            additionalProperties = false,
-            required = new[] { "kind", "label", "value" }
-        };
+            kind = new { type = "string", @enum = new[] { PageAction.CLICK, PageAction.SELECT } },
+            label,
+            value = label
+        });
         return ToolSchemaMapper.Function(ToolNames.INTERACT_WEB_PAGE,
             "Inspect a public HTTPS page, including JavaScript results. Use actions=[] to discover controls and " +
             "their options. Select by accessible label and option text, or click a button/tab with value=''. " +
@@ -41,7 +35,6 @@ internal static class InteractiveFunctionsSchema
                     maxItems = PageAction.LIMIT
                 },
                 find = label
-            },
-            ["url", "actions", "find"]);
+            });
     }
 }

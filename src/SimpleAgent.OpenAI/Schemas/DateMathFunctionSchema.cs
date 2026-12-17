@@ -24,8 +24,7 @@ internal static class DateMathFunctionSchema
                 start_zone = text,
                 end = new { type = new[] { "string", "null" } },
                 end_zone = text
-            },
-            ["operation", "start", "start_zone", "end", "end_zone"]);
+            });
     }
 
     private const string CONVERT = "convert";

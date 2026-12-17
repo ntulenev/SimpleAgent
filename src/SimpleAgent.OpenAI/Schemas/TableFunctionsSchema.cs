@@ -19,12 +19,11 @@ internal static class TableFunctionsSchema
                 "CSV has one sheet named CSV. Use the listed endpoints when choosing cells. " +
                 "A table_read can return up to 200 cells. " +
                 "If fewer headers than columns are shown, use table_read for the remaining cells.",
-                new { }, [], handles),
+                new { }, handles),
             ToolNames.TABLE_READ => ToolSchemaMapper.Function(name,
                 "Read an A1 rectangle of up to 200 cells. Set bottom_right=true when the task asks for the last " +
                 "cell of the last row. The reader checks the actual sheet bounds and reports the value.",
-                new { sheet = _text, range = _text, bottom_right = new { type = "boolean" } },
-                ["sheet", "range", "bottom_right"], handles),
+                new { sheet = _text, range = _text, bottom_right = new { type = "boolean" } }, handles),
             ToolNames.TABLE_QUERY => ToolSchemaMapper.Function(name,
                 "Aggregate a header-based rectangle. Null range selects the whole sheet. Use exact column headers. " +
                 "Filters combine with AND. Use null group_by for one total and null value_column for count. " +
@@ -37,23 +36,17 @@ internal static class TableFunctionsSchema
                     operation = new { type = "string", @enum = TableQuery.OperationNames },
                     value_column = _optionalText,
                     group_by = _optionalText
-                }, ["sheet", "range", "filters", "operation", "value_column", "group_by"], handles),
+                }, handles),
             _ => throw new InvalidOperationException("Unknown table function.")
         };
 
     internal static object FilterSchema => _filterSchema;
     private static readonly object _text = new { type = "string" };
     private static readonly object _optionalText = new { type = new[] { "string", "null" } };
-    private static readonly object _filterSchema = new
+    private static readonly object _filterSchema = ToolSchemaMapper.StrictObject(new
     {
-        type = "object",
-        properties = new
-        {
-            column = _text,
-            op = new { type = "string", @enum = TableFilter.OperatorNames },
-            value = _text
-        },
-        required = new[] { "column", "op", "value" },
-        additionalProperties = false
-    };
+        column = _text,
+        op = new { type = "string", @enum = TableFilter.OperatorNames },
+        value = _text
+    });
 }
