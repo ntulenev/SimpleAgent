@@ -375,7 +375,7 @@ internal sealed class WorkEngine : IWorkEngine
 
     async ValueTask<ScheduleTarget?> IWorkEngine.ScheduleTargetAsync(DateTimeOffset now, CancellationToken token)
     {
-        var target = ScheduleTarget.From(Identity, _run);
+        var target = ScheduleTarget.From(Identity, _run, _resources.AvailableConnectorId);
         if (_provider.GetService<IProviderIdentitySource>() is not { } source)
         {
             return target;

@@ -134,13 +134,13 @@ internal sealed class WorkDispatcher : IWorkDispatcher
     {
         command.Parameters.AddWithValue("$workflow", target?.Workflow ?? false);
         command.Parameters.AddWithValue("$files", target?.Files ?? true);
-        command.Parameters.AddWithValue("$mcp", target?.Mcp ?? true);
+        command.Parameters.AddWithValue("$connector", (object?)target?.ConnectorId ?? DBNull.Value);
     }
 
     private const string COMPATIBLE = """
         ($workflow = 0 OR json_extract(body,'$.Route') IS NULL)
         AND ($files OR COALESCE(json_array_length(body,'$.Files'), 0) = 0)
-        AND ($mcp OR json_extract(body,'$.ConnectorId') IS NULL)
+        AND (json_extract(body,'$.ConnectorId') IS NULL OR json_extract(body,'$.ConnectorId') = $connector)
         """;
 
     private readonly IWorkDatabase _database;

@@ -22,6 +22,9 @@ internal interface IWorkResources
     /// <param name="goal">Search query for the notes.</param>
     IReadOnlyList<string> Recall(string profile, string goal);
 
+    /// <summary>Gets the fingerprint for dispatch without connecting or requiring a configuration.</summary>
+    string? AvailableConnectorId { get; }
+
     /// <summary>Returns the fingerprint of the allowed external tools.</summary>
     string ConnectorId();
 

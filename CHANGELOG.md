@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.33** Leave scheduled MCP tasks pending until a worker has the matching task connector configuration.
+
 **v3.1.32** Extend compiler checks and probes for startup validators, async local functions, argument guards, registered contracts, nested mutable collections, serialized field names and interface naming.
 
 **v3.1.31** Name asynchronous test helpers and share field constants for local tool arguments and outbound Responses requests.
