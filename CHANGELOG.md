@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.13.1** Allow inspection and explicit replanning of tasks predating turn ceilings.
+
 **v4.13.0** Preserve review usage on success, rejection and interrupted responses.
 
 **v4.12.14** Reject duplicate Codex decisions, MCP arguments and usage counters.

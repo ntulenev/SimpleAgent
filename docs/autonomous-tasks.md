@@ -844,3 +844,9 @@ manual and scheduled tasks. Open a row for per-request timing. **Back to chat** 
 ![Reviewing a simulated external tool call](sealbot-approvals.png)
 
 ![Example request counts and partial cost estimates](sealbot-usage.png)
+
+### Older turn limits
+
+Unversioned tasks whose policy predates MaxTurns can be inspected. Resume and scheduling are blocked.
+After checking current limits, explicitly replan the task and review its new plan before execution.
+Old schedules with incomplete policies must be recreated. Versioned records still require all limits.
