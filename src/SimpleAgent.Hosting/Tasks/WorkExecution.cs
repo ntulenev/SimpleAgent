@@ -141,7 +141,7 @@ internal sealed class WorkExecution : IRunObserver
         ArgumentNullException.ThrowIfNull(usage);
         lock (_owner)
         {
-            RecordUsage(usage.Total, usage.Input, usage.Output, 0, 0, failed: true);
+            RecordUsage(usage.Total, usage.Input, usage.Output, usage.Searches, usage.SearchErrors, failed: true);
         }
     }
 

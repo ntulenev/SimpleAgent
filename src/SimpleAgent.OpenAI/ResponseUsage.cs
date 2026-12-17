@@ -17,7 +17,30 @@ internal static class ResponseUsage
     internal static void Attach(Exception error, JsonElement response)
     {
         var counts = Read(response);
-        FailedUsage.Attach(error, counts.Total, counts.Input, counts.Output);
+        int searches = 0;
+        int errors = 0;
+        if (response.ValueKind == JsonValueKind.Object
+            && response.EnumerateObject().Count(field => field.NameEquals(JsonFields.OUTPUT)) == 1
+            && response.GetProperty(JsonFields.OUTPUT) is { ValueKind: JsonValueKind.Array } output)
+        {
+            foreach (var item in output.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object
+                    || item.EnumerateObject().Count(field => field.NameEquals(JsonFields.TYPE)) != 1
+                    || item.GetProperty(JsonFields.TYPE) is not { ValueKind: JsonValueKind.String } type
+                    || !type.ValueEquals("web_search_call"))
+                {
+                    continue;
+                }
+                searches++;
+                if (item.TryGetProperty(JsonFields.STATUS, out var status) && status.ValueKind == JsonValueKind.String
+                    && status.GetString() is "failed" or "incomplete")
+                {
+                    errors++;
+                }
+            }
+        }
+        FailedUsage.Attach(error, counts.Total, counts.Input, counts.Output, searches, errors);
     }
 
     internal static TokenUsage Read(JsonElement response)

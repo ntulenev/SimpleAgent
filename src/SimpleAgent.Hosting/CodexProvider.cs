@@ -121,9 +121,9 @@ internal sealed class CodexProvider : ISubscriptionProvider
                 Usage = chat.Tokens is { } count ? new UsageDetails { TotalTokenCount = count } : null
             };
         }
-        catch (Exception error) when (chat.Tokens is { } reported)
+        catch (Exception error) when (chat.Tokens.HasValue || chat.Searches > 0)
         {
-            FailedUsage.Attach(error, reported, null, null);
+            FailedUsage.Attach(error, chat.Tokens, null, null, chat.Searches, 0);
             throw;
         }
     }

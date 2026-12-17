@@ -144,8 +144,9 @@ public sealed class ResponsesClient : IModelClient
         }
         catch (Exception error) when (reply is not null)
         {
+            var searches = (reply.RawRepresentation as ModelTurn)?.SearchStatuses ?? [];
             FailedUsage.Attach(error, reply.Usage?.TotalTokenCount, reply.Usage?.InputTokenCount,
-                reply.Usage?.OutputTokenCount);
+                reply.Usage?.OutputTokenCount, searches.Length, searches.Count(s => s is "failed" or "incomplete"));
             throw;
         }
         catch (ClientResultException ex) when (ex.Status > 0)

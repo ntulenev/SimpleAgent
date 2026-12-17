@@ -315,6 +315,51 @@ public sealed class WorkTests : WorkTestBase
         Reject(task with { PendingDraft = new WorkDraft("2", evidence, "stale") });
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task IncompleteRepliesRetainSearchChargesAfterReopeningAsync(bool cancel)
+    {
+        using var services = Storage(_root.FullName);
+        var repository = services.GetRequiredService<IWorkRepository>();
+        var item = repository.Create(new WorkItem
+        {
+            Name = "search",
+            Goal = "Check",
+            Model = "m",
+            Provider = "local",
+            State = WorkState.Running,
+            Limits = new WorkOptions { MaxTools = 2 }
+        });
+        var work = new WorkExecution(repository, item, null);
+        work.BeginRequest();
+        const string payload = """
+            {"type":"response.incomplete","response":{"id":"r","incomplete_details":{"reason":"limit"},
+            "output":[{"type":"web_search_call","status":"completed"},{"type":"web_search_call","status":"failed"}],
+            "usage":{"total_tokens":5}}}
+            """;
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(
+            "data: " + payload.ReplaceLineEndings("") + "\n\n"));
+        var reader = new ResponsesStreamReader(new DiagnosticEvents(), new ResponseParser(false));
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => reader.ReadStreamAsync(stream, default));
+        var receipt = Assert.IsType<FailedUsage>(error.Data[typeof(FailedUsage)]);
+        if (cancel)
+        {
+            repository.Change(item.Name, current => current with { State = WorkState.Cancelled });
+            Assert.Throws<OperationCanceledException>(() => work.ModelFailed(receipt));
+        }
+        else
+        {
+            work.ModelFailed(receipt);
+        }
+        work.ModelFailed(receipt);
+        var saved = repository.Read(item.Name);
+        Assert.Equal(5, saved.Tokens);
+        Assert.Equal(2, saved.Tools);
+        Assert.Equal(0, saved.Budget.Tools);
+        Assert.Equal(1, Assert.Single(saved.Timeline).ToolErrors);
+    }
+
     [Fact]
     public void ContradictoryUsageStopsRequestsAndCannotBeRestoredAsFree()
     {
