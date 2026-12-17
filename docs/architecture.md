@@ -286,3 +286,6 @@ Implementations and their dependencies remain in Tools, Web and Hosting.
 SelectedSkill, legacy runner constructors and WorkItem.Export use standalone factories.
 Applications with a host resolve ISkillLoader and IWorkResultExporter from the service provider.
 Register overrides before AgentHost.Register to replace the host defaults.
+
+The IReviewAgent contract lives in SimpleAgent.Abstractions. SimpleAgent.Logic forwards the original
+type and retains the review orchestration and implementation.

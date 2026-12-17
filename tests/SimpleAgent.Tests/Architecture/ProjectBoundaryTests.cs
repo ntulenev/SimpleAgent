@@ -16,6 +16,9 @@ public sealed class ProjectBoundaryTests
         Assert.Same(models, typeof(SimpleAgent.Hosting.WorkRequest).Assembly);
         var logic = typeof(SimpleAgent.Logic.TaskWorkflows).Assembly;
         Assert.Same(typeof(SimpleAgent.Logic.ResearchRunner).Assembly, logic);
+        var reviewer = typeof(SimpleAgent.Logic.IReviewAgent);
+        Assert.Same(typeof(SimpleAgent.Abstractions.IAgentRunner).Assembly, reviewer.Assembly);
+        Assert.Contains(reviewer, logic.GetForwardedTypes());
         Assert.DoesNotContain(logic.GetReferencedAssemblies(), reference => reference.Name == "SimpleAgent.Hosting");
     }
 
