@@ -88,6 +88,17 @@ internal static class WorkInvariants
             }
             previous = entry.Step;
         }
+        if (item.Policy is not null && item.Validate)
+        {
+            for (int index = 0; index < item.Results.Length; index++)
+            {
+                if (WorkFormula.Parse(item, item.Steps, index) is not null
+                    && !item.Evidence.Any(step => step.Step == index + 1 && step.ExecutedFormula is not null))
+                {
+                    throw new InvalidDataException("A completed calculation requires its executed formula.");
+                }
+            }
+        }
         if (item.PendingDraft is { } pending)
         {
             if (pending.Evidence.Step != item.Results.Length + 1 || pending.Evidence.Step > item.Steps.Length)

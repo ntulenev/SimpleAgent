@@ -247,6 +247,15 @@ public sealed class WorkTests : WorkTestBase
         Assert.Equal("4", WorkSnapshotCodec.Decode(WorkSnapshotCodec.Encode(saved), saved.Name).Results[1]);
         Reject(saved with { Steps = ["Read source", "[calc:subtract F1.1 F1.1]", "Report"] });
         Reject(saved with { Results = ["2", "999"] });
+        var current = saved with { Policy = WorkExecutionPolicy.Capture(new RunOptions()) };
+        var body = JsonNode.Parse(WorkSnapshotCodec.Encode(current))!.AsObject();
+        Assert.Equal("4", WorkSnapshotCodec.Decode(body.ToJsonString(), current.Name, 1).Results[1]);
+        var findings = body["Evidence"]!.AsArray();
+        findings[1]!.AsObject().Remove("ExecutedFormula");
+        body["Results"]![1] = "999";
+        Assert.Throws<InvalidDataException>(() => WorkSnapshotCodec.Decode(body.ToJsonString(), current.Name, 1));
+        findings.RemoveAt(1);
+        Assert.Throws<InvalidDataException>(() => WorkSnapshotCodec.Decode(body.ToJsonString(), current.Name, 1));
         Reject(saved with
         {
             Results = ["2", "999"],
