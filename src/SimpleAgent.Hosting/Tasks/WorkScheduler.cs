@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Text.Json;
 
 namespace SimpleAgent.Hosting;
 
@@ -30,7 +29,7 @@ internal sealed class WorkScheduler : IWorkScheduler
             command.Parameters.AddWithValue("$due", schedule.Due.UtcTicks);
             command.Parameters.AddWithValue("$frequency", schedule.Frequency);
             command.Parameters.AddWithValue("$priority", schedule.Priority);
-            command.Parameters.AddWithValue("$body", JsonSerializer.Serialize(template));
+            command.Parameters.AddWithValue("$body", WorkSnapshotCodec.Encode(template));
             return command.ExecuteNonQuery();
         });
     }
