@@ -1427,6 +1427,40 @@ internal sealed class StreamFactory
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # Audit 20 - Move filesystem, HTTP and database operations out of the Models assembly and SimpleAgent.Models namespaces.
+    Set-Content -LiteralPath $source -Value @'
+namespace SimpleAgent.Models.Tasks;
+
+/// <summary>Exercises adapter calls.</summary>
+internal static class Data
+{
+    internal static void Read(string path, System.Data.IDbConnection connection)
+    {
+        _ = File.ReadAllText(path);
+        using var client = new System.Net.Http.HttpClient();
+        connection.Open();
+    }
+}
+'@
+    Invoke-Probe $false @('SAG018') -Counts @{ SAG018 = 3 }
+    Invoke-Probe $true @('SAG018') -Counts @{ SAG018 = 3 }
+    Set-Content -LiteralPath $source -Value @'
+namespace Sample.Adapters;
+
+/// <summary>Exercises adapter calls.</summary>
+internal static class Data
+{
+    internal static void Read(string path, System.Data.IDbConnection connection)
+    {
+        _ = File.ReadAllText(path);
+        using var client = new System.Net.Http.HttpClient();
+        connection.Open();
+    }
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

@@ -1,0 +1,64 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Operations;
+
+namespace SimpleAgent.Build;
+
+/// <summary>Rejects filesystem, network and database operations in domain code.</summary>
+internal static class InfrastructureRules
+{
+    internal static void Register(CompilationStartAnalysisContext start)
+    {
+        bool models = start.Compilation.AssemblyName == MODEL_ASSEMBLY;
+        start.RegisterOperationAction(context =>
+        {
+            if (!models && !InModels(context.ContainingSymbol.ContainingNamespace))
+            {
+                return;
+            }
+            var owner = context.Operation switch
+            {
+                IInvocationOperation call => call.TargetMethod.ContainingType,
+                IObjectCreationOperation creation => creation.Constructor?.ContainingType,
+                IPropertyReferenceOperation property => property.Property.ContainingType,
+                _ => null
+            };
+            for (var type = owner; type is not null; type = type.BaseType)
+            {
+                if (IsInfrastructure(type))
+                {
+                    context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.ModelInfrastructure,
+                        context.Operation.Syntax.GetLocation(), type.Name));
+                    return;
+                }
+            }
+        }, OperationKind.Invocation, OperationKind.ObjectCreation, OperationKind.PropertyReference);
+    }
+
+    private static bool InModels(INamespaceSymbol? scope)
+    {
+        for (; scope is { IsGlobalNamespace: false }; scope = scope.ContainingNamespace)
+        {
+            if (scope.Name == "Models" && scope.ToDisplayString() == MODEL_ASSEMBLY)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool IsInfrastructure(INamedTypeSymbol type) => type.ContainingNamespace?.ToDisplayString() switch
+    {
+        "System.IO" => type.Name is "File" or "Directory" or "FileStream" or "FileSystemInfo"
+            or "DriveInfo" or "FileSystemWatcher" or "RandomAccess",
+        "System.Net.Http" => type.Name is "HttpClient" or "HttpMessageInvoker" or "IHttpClientFactory",
+        "System.Net.Http.Json" => type.Name == "HttpClientJsonExtensions",
+        "System.Net" => type.Name is "WebRequest" or "WebClient",
+        "System.Data.Common" => type.Name is "DbConnection" or "DbCommand" or "DbTransaction" or "DbDataSource",
+        "System.Data" => type.Name is "IDbConnection" or "IDbCommand" or "IDbTransaction",
+        "Microsoft.EntityFrameworkCore" => type.Name is "DbContext" or "DbSet",
+        _ => false
+    };
+
+    private const string MODEL_ASSEMBLY = "SimpleAgent.Models";
+}
