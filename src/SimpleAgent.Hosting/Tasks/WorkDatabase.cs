@@ -28,14 +28,6 @@ internal sealed class WorkDatabase : IWorkDatabase
             }.ConnectionString);
             db.Open();
             using var command = db.CreateCommand();
-            command.CommandText = """
-                CREATE TABLE IF NOT EXISTS jobs(name TEXT PRIMARY KEY,body TEXT NOT NULL,updated INTEGER NOT NULL);
-                CREATE TABLE IF NOT EXISTS schedules(name TEXT PRIMARY KEY,due INTEGER NOT NULL,
-                    frequency TEXT NOT NULL,priority INTEGER NOT NULL,body TEXT NOT NULL);
-                CREATE TABLE IF NOT EXISTS reservations(name TEXT PRIMARY KEY,
-                    started INTEGER NOT NULL,calls INTEGER NOT NULL);
-                """;
-            command.ExecuteNonQuery();
             Upgrade(command);
             return operation(command);
         }
@@ -47,13 +39,22 @@ internal sealed class WorkDatabase : IWorkDatabase
 
     private static void Upgrade(SqliteCommand command)
     {
-        if (Version(command) >= TRIGGER_SCHEMA)
+        if (SupportedVersion(command) == TRIGGER_SCHEMA)
         {
             return;
         }
         using var transaction = command.Connection!.BeginTransaction();
         command.Transaction = transaction;
-        if (Version(command) < SNAPSHOT_SCHEMA)
+        long version = SupportedVersion(command);
+        command.CommandText = """
+            CREATE TABLE IF NOT EXISTS jobs(name TEXT PRIMARY KEY,body TEXT NOT NULL,updated INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS schedules(name TEXT PRIMARY KEY,due INTEGER NOT NULL,
+                frequency TEXT NOT NULL,priority INTEGER NOT NULL,body TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS reservations(name TEXT PRIMARY KEY,
+                started INTEGER NOT NULL,calls INTEGER NOT NULL);
+            """;
+        command.ExecuteNonQuery();
+        if (version < SNAPSHOT_SCHEMA)
         {
             command.CommandText = $"""
                 ALTER TABLE jobs ADD COLUMN generation INTEGER NOT NULL DEFAULT 0;
@@ -66,7 +67,7 @@ internal sealed class WorkDatabase : IWorkDatabase
                 """;
             command.ExecuteNonQuery();
         }
-        if (Version(command) < TRIGGER_SCHEMA)
+        if (version < TRIGGER_SCHEMA)
         {
             command.CommandText = $"""
                 ALTER TABLE schedules ADD COLUMN stamp TEXT;
@@ -79,10 +80,12 @@ internal sealed class WorkDatabase : IWorkDatabase
         command.Transaction = null;
     }
 
-    private static long Version(SqliteCommand command)
+    private static long SupportedVersion(SqliteCommand command)
     {
         command.CommandText = "PRAGMA user_version";
-        return (long)command.ExecuteScalar()!;
+        long version = (long)command.ExecuteScalar()!;
+        return version is >= 0 and <= TRIGGER_SCHEMA ? version
+            : throw new InvalidDataException("Unsupported task database version. Check the application version.");
     }
 
     private const int SNAPSHOT_SCHEMA = 1;

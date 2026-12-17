@@ -850,3 +850,6 @@ manual and scheduled tasks. Open a row for per-request timing. **Back to chat** 
 Unversioned tasks whose policy predates MaxTurns can be inspected. Resume and scheduling are blocked.
 After checking current limits, explicitly replan the task and review its new plan before execution.
 Old schedules with incomplete policies must be recreated. Versioned records still require all limits.
+
+Opening a task database from an unsupported newer schema stops before any table changes.
+Use the matching application version or restore a compatible backup.
