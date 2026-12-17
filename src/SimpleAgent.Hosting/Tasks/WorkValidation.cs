@@ -1,3 +1,4 @@
+using SimpleAgent.Models.Tasks;
 using System.Globalization;
 using Microsoft.Agents.AI.Workflows;
 using SimpleAgent.Models.Tools;
@@ -54,10 +55,10 @@ internal static class WorkValidation
         {
             return "Missing claims";
         }
-        var sources = item.Evidence.Append(evidence).SelectMany(step => step.Sources).ToDictionary(s => s.Id);
+        var sources = item.Evidence.Append(evidence).SelectMany(step => step.Sources).ToDictionary(s => s.Key);
         foreach (var claim in evidence.Claims)
         {
-            if (claim.SourceId is null || !sources.TryGetValue(claim.SourceId, out var source)
+            if (claim.SourceKey is null || !sources.TryGetValue(claim.SourceKey, out var source)
                 || !draft.Answer.Contains(claim.Claim, StringComparison.Ordinal))
             {
                 return "Unmatched claim or quote";
@@ -77,7 +78,7 @@ internal static class WorkValidation
         }
         if (evidence.Step == item.Steps.Length
             && CalculationRequest.RequiredValue(item.Goal, draft.Answer) is { } expected
-            && !evidence.Claims.Any(claim => sources[claim.SourceId!] is { Tool: ToolNames.CALCULATOR } calculator
+            && !evidence.Claims.Any(claim => sources[claim.SourceKey!] is { Tool: ToolNames.CALCULATOR } calculator
                 && decimal.TryParse(calculator.Excerpt, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
                 && value == expected))
         {
@@ -90,14 +91,14 @@ internal static class WorkValidation
         var required = WorkDocuments.Required(item, item.Results.Length);
         foreach (string name in required)
         {
-            var claims = evidence.Claims.Where(claim => sources[claim.SourceId!].Covers(name)).ToArray();
+            var claims = evidence.Claims.Where(claim => sources[claim.SourceKey!].Covers(name)).ToArray();
             if (claims.Length == 0)
             {
                 return $"Missing evidence from {name}";
             }
             if (name.EndsWith(PDF, StringComparison.OrdinalIgnoreCase)
                 && DocumentRecords.RequiresCurrentSignedPage(item.Goal)
-                && claims.Any(claim => !sources[claim.SourceId!].CurrentSignedPage))
+                && claims.Any(claim => !sources[claim.SourceKey!].CurrentSignedPage))
             {
                 return $"Read the unique current signed page of {name} with pdf_read_page";
             }
@@ -105,7 +106,7 @@ internal static class WorkValidation
             {
                 foreach (var claim in claims)
                 {
-                    var source = sources[claim.SourceId!];
+                    var source = sources[claim.SourceKey!];
                     if (source.Tool is ToolNames.TABLE_QUERY or ToolNames.TABLE_LIST)
                     {
                         return $"Use table_read for an exact spreadsheet cell from {name}";
@@ -145,12 +146,12 @@ internal static class WorkValidation
         }
         if (evidence.Step == item.Steps.Length && item.Evidence.LastOrDefault() is { } previous
             && previous.Facts.Any(fact => previous.Sources.Any(source => source.Tool == ToolNames.CALCULATOR
-                && source.Id == fact.SourceId) && !evidence.Claims.Any(claim => claim.SourceId == fact.SourceId)))
+                && source.Key == fact.SourceKey) && !evidence.Claims.Any(claim => claim.SourceKey == fact.SourceKey)))
         {
             return "Missing calculated result";
         }
         if (item.Results.Length + 1 == item.Steps.Length && !item.Files.IsEmpty
-            && !evidence.Claims.Any(claim => sources[claim.SourceId!].Document))
+            && !evidence.Claims.Any(claim => sources[claim.SourceKey!].Document))
         {
             return "Missing document evidence";
         }
@@ -184,8 +185,8 @@ internal static class WorkValidation
             var rows = (from entry in item.Evidence
                         from fact in entry.Facts
                         from source in entry.Sources
-                        where source.Id == fact.SourceId && source.Covers(document)
-                            && evidence.Claims.Any(claim => claim.SourceId == source.Id && claim.Quote == fact.Quote)
+                        where source.Key == fact.SourceKey && source.Covers(document)
+                            && evidence.Claims.Any(claim => claim.SourceKey == source.Key && claim.Quote == fact.Quote)
                             && WorkRecord.Lines(source).Contains(fact.Quote, StringComparer.Ordinal)
                             && WorkRecord.Eligible(constraints, source, fact.Quote)
                         select fact.Quote).Distinct().ToArray();
@@ -199,7 +200,7 @@ internal static class WorkValidation
     }
 
     private static bool SelectionSupported(WorkConstraints constraints, WorkDraft draft, string[] required,
-        IReadOnlyDictionary<string, WorkSource> sources)
+        IReadOnlyDictionary<SourceId, WorkSource> sources)
     {
         if (required.Length != PAIR || constraints.Result == WorkResultKind.General
             && !constraints.AllowUnknown && !constraints.AllowAmbiguous)
@@ -209,8 +210,8 @@ internal static class WorkValidation
         List<string> selected = [];
         foreach (var name in required)
         {
-            var claims = draft.Evidence.Claims.Where(claim => sources[claim.SourceId!].Covers(name)).ToArray();
-            if (claims.Any(claim => !WorkRecord.Eligible(constraints, sources[claim.SourceId!], claim.Quote)))
+            var claims = draft.Evidence.Claims.Where(claim => sources[claim.SourceKey!].Covers(name)).ToArray();
+            if (claims.Any(claim => !WorkRecord.Eligible(constraints, sources[claim.SourceKey!], claim.Quote)))
             {
                 return false;
             }
@@ -228,7 +229,7 @@ internal static class WorkValidation
     }
 
     private static bool ResultSupported(string goal, WorkDraft draft, string[] required,
-        IReadOnlyDictionary<string, WorkSource> sources)
+        IReadOnlyDictionary<SourceId, WorkSource> sources)
     {
         if (!RequestedResult.IsRequested(goal))
         {
@@ -242,7 +243,7 @@ internal static class WorkValidation
         foreach (var file in requested)
         {
             string? row = lines.Skip(1).FirstOrDefault(line => draft.Evidence.Claims.Any(claim =>
-                claim.Quote == line && sources[claim.SourceId!].Covers(file.Name)));
+                claim.Quote == line && sources[claim.SourceKey!].Covers(file.Name)));
             if (row is null)
             {
                 return false;

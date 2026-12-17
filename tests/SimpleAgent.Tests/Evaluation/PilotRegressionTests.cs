@@ -1004,7 +1004,8 @@ public sealed class PilotRegressionTests : IDisposable
         var assertion = new WorkAssertion("565", "calculator", "565");
         var first = Saved(3);
         Assert.Null(WorkEvidence.SavedCalculation([first, Saved(4)], assertion));
-        Assert.Equal("S3.1", WorkEvidence.SavedCalculation([first, Saved(4)], assertion with { Source = "F3.1" }));
+        Assert.Equal("S3.1",
+            WorkEvidence.SavedCalculation([first, Saved(4)], assertion with { Source = "F3.1" })?.Value);
         Assert.Null(WorkEvidence.SavedCalculation([first], assertion with { Quote = "56" }));
         Assert.Null(WorkEvidence.SavedCalculation([first with { Facts = [] }], assertion));
         Assert.Null(WorkEvidence.SavedCalculation([first with
@@ -1058,7 +1059,7 @@ public sealed class PilotRegressionTests : IDisposable
         var second = Read(2, "east.txt");
         var claim = new WorkAssertion("Indigo", "read_file", row);
         Assert.Null(WorkEvidence.SavedDocument([first, second], claim));
-        Assert.Equal("S2.1", WorkEvidence.SavedDocument([first, second], claim with { Source = "F2.1" }));
+        Assert.Equal("S2.1", WorkEvidence.SavedDocument([first, second], claim with { Source = "F2.1" })?.Value);
         Assert.Null(WorkEvidence.SavedDocument([first], claim with { Quote = "Indigo" }));
         Assert.Null(WorkEvidence.SavedDocument([first with { Sources = [] }], claim));
     }

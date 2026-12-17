@@ -1,3 +1,4 @@
+using SimpleAgent.Models.Tasks;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.RegularExpressions;
@@ -83,7 +84,7 @@ internal sealed record WorkFormula(ArithmeticOperation Operation, string Left, s
                 continue;
             }
             var result = entry.Facts[0];
-            if (!required.Contains(result.Id) && !claims.Any(claim => claim.SourceId == result.SourceId))
+            if (!required.Contains(result.Id) && !claims.Any(claim => claim.SourceKey == result.SourceKey))
             {
                 continue;
             }
@@ -96,7 +97,7 @@ internal sealed record WorkFormula(ArithmeticOperation Operation, string Left, s
         }
         foreach (var fact in item.Evidence.SelectMany(entry => entry.Facts))
         {
-            if (required.Contains(fact.Id) && claims.Any(claim => claim.SourceId == fact.SourceId
+            if (required.Contains(fact.Id) && claims.Any(claim => claim.SourceKey == fact.SourceKey
                 && claim.Quote == fact.Quote && claim.Claim.Contains(fact.Quote, StringComparison.Ordinal)))
             {
                 required.Remove(fact.Id);
@@ -112,7 +113,7 @@ internal sealed record WorkFormula(ArithmeticOperation Operation, string Left, s
         {
             foreach (var fact in entry.Facts.Where(fact => fact.Id == Left || fact.Id == Right))
             {
-                var source = entry.Sources.FirstOrDefault(s => s.Id == fact.SourceId && s.Document);
+                var source = entry.Sources.FirstOrDefault(s => s.Key == fact.SourceKey && s.Document);
                 if (source is null)
                 {
                     continue;
@@ -183,7 +184,7 @@ internal sealed record WorkFormula(ArithmeticOperation Operation, string Left, s
 
     internal WorkDraft? Evaluate(WorkItem item)
     {
-        var facts = item.Evidence.SelectMany(entry => entry.Facts).ToDictionary(f => f.Id);
+        var facts = item.Evidence.SelectMany(entry => entry.Facts).ToDictionary(f => f.Key);
         if (!Operand(facts, Left, out decimal left) || !Operand(facts, Right, out decimal right))
         {
             return null;
@@ -199,24 +200,24 @@ internal sealed record WorkFormula(ArithmeticOperation Operation, string Left, s
         }
         string value = calculation.Value.ToString(CultureInfo.InvariantCulture);
         int step = item.Results.Length + 1;
-        string id = FormattableString.Invariant($"S{step}.1");
-        var source = new WorkSource(id, ToolNames.CALCULATOR, $"{Left}, {Right}", value, calculation.Equation);
+        var id = SourceId.Create(step, 1);
+        var source = new WorkSource(id.Value, ToolNames.CALCULATOR, $"{Left}, {Right}", value, calculation.Equation);
         return new WorkDraft(value, new WorkEvidence
         {
             Step = step,
             Structured = true,
             Fulfilled = true,
             ExecutedFormula = this,
-            Claims = [new WorkClaim(value, value, id)],
+            Claims = [WorkClaim.Resolve(value, value, id)],
             Sources = [source],
-            Facts = [new WorkFact(WorkFact.Reference(step, 1), id, value)]
+            Facts = [WorkFact.Create(FactId.Create(step, 1), id, value)]
         }, string.Empty);
     }
 
-    private static bool Operand(Dictionary<string, WorkFact> facts, string key, out decimal value)
+    private static bool Operand(IReadOnlyDictionary<FactId, WorkFact> facts, string key, out decimal value)
     {
         value = default;
-        if (!facts.TryGetValue(key, out var fact))
+        if (FactId.ParseOrNull(key) is not { } id || !facts.TryGetValue(id, out var fact))
         {
             return false;
         }

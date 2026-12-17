@@ -1,3 +1,4 @@
+using SimpleAgent.Models.Tasks;
 using System.Collections.Immutable;
 using SimpleAgent.Models.Tools;
 using System.Text.Json;
@@ -10,7 +11,31 @@ namespace SimpleAgent.Hosting;
 /// <param name="Quote">Literal text found in that observation.</param>
 public sealed record WorkFact(string Id, string SourceId, string Quote)
 {
-    internal static string Reference(int step, int ordinal) => FormattableString.Invariant($"F{step}.{ordinal}");
+    /// <summary>Gets the serialized fact reference.</summary>
+    public string Id
+    {
+        get => Key.Value;
+        init => Key = new FactId(value);
+    }
+
+    internal FactId Key { get; private init; } = new FactId(Id);
+
+    /// <summary>Gets the serialized source reference.</summary>
+    public string SourceId
+    {
+        get => SourceKey.Value;
+        init => SourceKey = new SourceId(value);
+    }
+
+    internal SourceId SourceKey { get; private init; } = new SourceId(SourceId);
+
+    /// <summary>Gets the literal passage in the linked observation.</summary>
+    public string Quote { get; init; } = Quote;
+
+    internal static WorkFact Create(FactId id, SourceId source, string quote) =>
+        new(id.Value, source.Value, quote);
+
+    internal static string Reference(int step, int ordinal) => FactId.Create(step, ordinal).Value;
 
     internal static IEnumerable<string> References(int step) =>
         Enumerable.Range(1, MAX_FACTS).Select(ordinal => Reference(step, ordinal));
@@ -100,8 +125,8 @@ public sealed record WorkFact(string Id, string SourceId, string Quote)
                 {
                     return [];
                 }
-                string id = Reference(evidence.Step, facts.Count + 1);
-                facts.Add(new WorkFact(id, matches[0].Id, quote));
+                var id = FactId.Create(evidence.Step, facts.Count + 1);
+                facts.Add(Create(id, matches[0].Key, quote));
             }
             return facts.ToImmutable();
         }

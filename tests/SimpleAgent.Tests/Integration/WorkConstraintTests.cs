@@ -9,6 +9,28 @@ namespace SimpleAgent.Tests;
 
 public sealed class WorkConstraintTests
 {
+    [Fact]
+    public void SavedFactRetainsWireFormatAndTypedProvenance()
+    {
+        const string json = """{"Id":"F1.2","SourceId":"S1.12","Quote":"row"}""";
+        var fact = Assert.IsType<WorkFact>(JsonSerializer.Deserialize<WorkFact>(json));
+        Assert.Equal(SimpleAgent.Models.Tasks.FactId.Create(1, 2), fact.Key);
+        Assert.Equal(SimpleAgent.Models.Tasks.SourceId.Create(1, 12), fact.SourceKey);
+        Assert.Equal(json, JsonSerializer.Serialize(fact));
+        Assert.Throws<ArgumentException>(() => fact with { SourceId = fact.Id });
+    }
+
+    [Theory]
+    [InlineData("S1.1", "F1.1")]
+    [InlineData("F1.1", "F1.2")]
+    [InlineData("F0.1", "S1.1")]
+    [InlineData("F1.1", "S1.01")]
+    public void InvalidEvidenceReferencesAreRejected(string id, string source)
+    {
+        string json = JsonSerializer.Serialize(new { Id = id, SourceId = source, Quote = "row" });
+        Assert.Throws<ArgumentException>(() => JsonSerializer.Deserialize<WorkFact>(json));
+    }
+
     [Theory]
     [InlineData("F1 | coats | shipped | 18", true)]
     [InlineData("F2 | coats | reserved | 18", false)]

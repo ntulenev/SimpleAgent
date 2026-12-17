@@ -1,3 +1,4 @@
+using SimpleAgent.Models.Tasks;
 using System.Collections.Immutable;
 
 namespace SimpleAgent.Hosting;
@@ -33,7 +34,7 @@ internal static class WorkReadRepair
             return null;
         }
         var facts = existing.AddRange(missing.Select((row, i) =>
-            new WorkFact(WorkFact.Reference(entry.Step, existing.Length + i + 1), row.Source.Id, row.Quote)));
+            WorkFact.Create(FactId.Create(entry.Step, existing.Length + i + 1), row.Source.Key, row.Quote)));
         if (constraints.Result == WorkResultKind.Integer
             && WorkOperand.Select(item, entry with { Facts = facts }) is null)
         {
@@ -86,7 +87,7 @@ internal static class WorkReadRepair
         {
             return null;
         }
-        bool Eligible(WorkFact fact) => observations.Any(source => source.Id == fact.SourceId
+        bool Eligible(WorkFact fact) => observations.Any(source => source.Key == fact.SourceKey
             && WorkRecord.Parse(fact.Quote) is not null && WorkRecord.Eligible(constraints, source, fact.Quote));
 
         var ids = WorkFact.References(evidence.Step).ToHashSet(StringComparer.Ordinal);

@@ -1,3 +1,5 @@
+using SimpleAgent.Models.Tasks;
+
 namespace SimpleAgent.Hosting;
 
 /// <summary>A bounded observation from a successful tool or a provider citation.</summary>
@@ -10,6 +12,16 @@ namespace SimpleAgent.Hosting;
 public sealed record WorkSource(string Id, string Tool, string Origin, string Excerpt, string Detail,
     bool Document = false)
 {
+    /// <summary>Gets the serialized source reference.</summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(-1)]
+    public string Id
+    {
+        get => Key.Value;
+        init => Key = new SourceId(value);
+    }
+
+    internal SourceId Key { get; private init; } = new SourceId(Id);
+
     /// <summary>Gets exact input names reported by the reader, independent of display labels.</summary>
     public System.Collections.Immutable.ImmutableArray<string>? Documents { get; init; }
 

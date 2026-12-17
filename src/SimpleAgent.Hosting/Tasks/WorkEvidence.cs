@@ -1,3 +1,4 @@
+using SimpleAgent.Models.Tasks;
 using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -42,7 +43,7 @@ public sealed record WorkEvidence
                     Structured = true,
                     Fulfilled = true,
                     Facts = facts,
-                    Claims = [.. facts.Select(fact => new WorkClaim(fact.Quote, fact.Quote, fact.SourceId))]
+                    Claims = [.. facts.Select(fact => WorkClaim.Resolve(fact.Quote, fact.Quote, fact.SourceKey))]
                 });
             }
         }
@@ -64,7 +65,7 @@ public sealed record WorkEvidence
                     && (source.Tool == ToolNames.CALCULATOR ? source.Excerpt == assertion.Quote
                         : source.Excerpt.Contains(assertion.Quote, StringComparison.Ordinal)))
                 .Take(MAX_MATCHES).ToArray();
-            string? id = matches.Length == 1 ? matches[0].Id : null;
+            SourceId? id = matches.Length == 1 ? matches[0].Key : null;
             if (matches.Length == 0 && item.Validate && step == item.Steps.Length)
             {
                 if (!sources.Any(source => source.Tool == assertion.Source))
@@ -76,7 +77,7 @@ public sealed record WorkEvidence
                     id = SavedCalculation(item.Evidence, assertion);
                 }
             }
-            return new WorkClaim(assertion.Claim, assertion.Quote, id);
+            return WorkClaim.Resolve(assertion.Claim, assertion.Quote, id);
         });
         return (draft.Answer, evidence with
         {
@@ -90,30 +91,30 @@ public sealed record WorkEvidence
         });
     }
 
-    internal static string? SavedDocument(ImmutableArray<WorkEvidence> previous, WorkAssertion assertion)
+    internal static SourceId? SavedDocument(ImmutableArray<WorkEvidence> previous, WorkAssertion assertion)
     {
         var matches = from entry in previous
                       from fact in entry.Facts
                       where fact.Quote == assertion.Quote
                       from source in entry.Sources
-                      where source.Document && source.Id == fact.SourceId
+                      where source.Document && source.Key == fact.SourceKey
                           && (assertion.Source == fact.Id || source.Covers(assertion.Source)
                               || assertion.Source == source.Tool)
                           && source.Excerpt.Contains(fact.Quote, StringComparison.Ordinal)
-                      select source.Id;
+                      select source.Key;
         return matches.Take(MAX_MATCHES).ToArray() is [var match] ? match : null;
     }
 
-    internal static string? SavedCalculation(ImmutableArray<WorkEvidence> previous, WorkAssertion assertion)
+    internal static SourceId? SavedCalculation(ImmutableArray<WorkEvidence> previous, WorkAssertion assertion)
     {
         var matches = from entry in previous
                       from fact in entry.Facts
                       where fact.Quote == assertion.Quote
                           && (assertion.Source == ToolNames.CALCULATOR || assertion.Source == fact.Id)
                       from source in entry.Sources
-                      where source.Id == fact.SourceId && source.Tool == ToolNames.CALCULATOR
+                      where source.Key == fact.SourceKey && source.Tool == ToolNames.CALCULATOR
                           && source.Excerpt == fact.Quote
-                      select source.Id;
+                      select source.Key;
         return matches.Take(MAX_MATCHES).ToArray() is [var match] ? match : null;
     }
 
@@ -121,7 +122,7 @@ public sealed record WorkEvidence
         IEnumerable<SourceCitation> citations, int step)
     {
         var entries = ImmutableArray.CreateBuilder<WorkSource>();
-        string NextId() => FormattableString.Invariant($"S{step}.{entries.Count + 1}");
+        SourceId NextId() => SourceId.Create(step, entries.Count + 1);
         var files = item.Files.Select(file => Path.GetFileName(file.Path)).ToArray();
         foreach (var run in executions.Where(run => run.Error is null
             && run.Call.Name is not (ToolNames.SELECT_ATTACHMENT or ToolNames.ASK_USER or ToolNames.WRITE_REPORT)
@@ -138,7 +139,7 @@ public sealed record WorkEvidence
             IEnumerable<string?> documents = run.Query is { } sql
                 ? sql.Sources.Select(entry => entry.Origin.Split(SOURCE_SEPARATOR).ElementAtOrDefault(1))
                 : [run.DocumentName];
-            entries.Add(new(NextId(), tool, Clip(origin), Clip(run.Output),
+            entries.Add(new(NextId().Value, tool, Clip(origin), Clip(run.Output),
                 Clip(run.Calculation?.Equation ?? run.TableSummary ?? run.Call.Arguments), document && files.Length > 0)
             {
                 CurrentSignedPage = run.CurrentSignedPage,
@@ -149,7 +150,7 @@ public sealed record WorkEvidence
         }
         foreach (var source in citations.Take(MAX_SOURCES - entries.Count))
         {
-            entries.Add(new(NextId(), ToolNames.WEB, Clip(source.Url), Clip(source.Title), string.Empty));
+            entries.Add(new(NextId().Value, ToolNames.WEB, Clip(source.Url), Clip(source.Title), string.Empty));
         }
         return entries.ToImmutable();
     }

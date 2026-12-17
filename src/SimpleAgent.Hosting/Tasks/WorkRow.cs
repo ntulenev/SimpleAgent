@@ -42,7 +42,7 @@ internal sealed record WorkRow(string Key, string Document, WorkSource Source, s
                 {
                     continue;
                 }
-                var fact = entry.Facts.FirstOrDefault(f => f.SourceId == source.Id && f.Quote == quote);
+                var fact = entry.Facts.FirstOrDefault(f => f.SourceKey == source.Key && f.Quote == quote);
                 byte[] identity = JsonSerializer.SerializeToUtf8Bytes(new[] { name, file.Digest, quote });
                 yield return new(Convert.ToHexString(SHA256.HashData(identity)), name, source, quote, record, fact);
             }
