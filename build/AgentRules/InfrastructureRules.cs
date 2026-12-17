@@ -25,7 +25,8 @@ internal static class InfrastructureRules
             };
             for (var type = owner; type is not null; type = type.BaseType)
             {
-                if (IsInfrastructure(type))
+                if (IsInfrastructure(type) || context.Operation is IObjectCreationOperation creationOp
+                    && OpensPath(creationOp))
                 {
                     context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.ModelInfrastructure,
                         context.Operation.Syntax.GetLocation(), type.Name));
@@ -46,6 +47,11 @@ internal static class InfrastructureRules
         }
         return false;
     }
+
+    internal static bool OpensPath(IObjectCreationOperation creation) =>
+        creation.Constructor?.Parameters.FirstOrDefault()?.Type.SpecialType == SpecialType.System_String
+        && creation.Type?.ToDisplayString() is "System.IO.FileStream" or "System.IO.StreamReader"
+            or "System.IO.StreamWriter";
 
     private static bool IsInfrastructure(INamedTypeSymbol type) => type.ContainingNamespace?.ToDisplayString() switch
     {

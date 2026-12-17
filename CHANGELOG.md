@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.8.7** Detect file-backed text streams in models with SAG018.
+
 **v4.8.6** Recognize runtime DI registrations and descriptors in SAG017.
 
 **v4.8.5** Track reassigned collection aliases and mutable service inputs in SAG014.

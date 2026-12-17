@@ -1656,6 +1656,32 @@ internal static class Services
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # Regression 20 - Distinguish paths from already open streams
+    Set-Content -LiteralPath $source -Value @'
+namespace SimpleAgent.Models.Tasks;
+
+/// <summary>Decodes a text stream.</summary>
+internal static class Reader
+{
+    internal static TextReader Open(string path) => new StreamReader(path);
+    internal static TextWriter Write(string path) => new StreamWriter(path, append: true);
+}
+'@
+    Invoke-Probe $false @('SAG018') -Counts @{ SAG018 = 2 }
+    Invoke-Probe $true @('SAG018') -Counts @{ SAG018 = 2 }
+    Set-Content -LiteralPath $source -Value @'
+namespace SimpleAgent.Models.Tasks;
+
+/// <summary>Decodes a text stream.</summary>
+internal static class Reader
+{
+    internal static TextReader Open(Stream stream) => new StreamReader(stream);
+    internal static TextWriter Write(Stream stream) => new StreamWriter(stream);
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>
