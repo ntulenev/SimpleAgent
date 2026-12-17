@@ -149,6 +149,8 @@ internal sealed class CodexProvider : IChatClient, ITranscriptionClient
     /// <inheritdoc/>
     public async Task<ToolExecution> TranscribeAsync(FunctionCall call, VoiceNote audio, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(audio);
+        ArgumentNullException.ThrowIfNull(call);
         token.ThrowIfCancellationRequested();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(Timeout);

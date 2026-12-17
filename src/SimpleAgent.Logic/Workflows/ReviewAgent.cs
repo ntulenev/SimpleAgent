@@ -28,6 +28,8 @@ public sealed class ReviewAgent : IReviewAgent
     /// <inheritdoc/>
     public async Task<ModelTurn> ReviewAsync(AgentTask task, RunResult draft, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(task);
+        ArgumentNullException.ThrowIfNull(draft);
         bool table = task.Attachment is { Sheets.IsEmpty: false };
         string role = table ? TABLE_REVIEWER : GENERAL_REVIEWER;
         string instructions = REVIEW + (table ? TABLE_CHECK : GENERAL_CHECK)

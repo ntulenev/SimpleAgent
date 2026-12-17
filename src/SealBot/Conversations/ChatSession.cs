@@ -190,6 +190,7 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
     /// <inheritdoc/>
     public void ModelFinished(ModelTurn response)
     {
+        ArgumentNullException.ThrowIfNull(response);
         _usage.Include(response.Tokens);
         if (response.Review is { } review)
         {
@@ -216,6 +217,7 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
     /// <inheritdoc/>
     public void ToolFinished(ToolExecution result)
     {
+        ArgumentNullException.ThrowIfNull(result);
         string output = result.Call.Name == ToolNames.ASK_USER && result.Error is null
             ? "Clarification received" : result.Error ?? result.Output;
         string status = result.Error is null ? "Completed" : "Failed";
@@ -226,10 +228,13 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
     }
 
     /// <inheritdoc/>
-    public void CheckpointObserved(TaskCheckpoint checkpoint, int remainingTurns) =>
+    public void CheckpointObserved(TaskCheckpoint checkpoint, int remainingTurns)
+    {
+        ArgumentNullException.ThrowIfNull(checkpoint);
         _feedback.Report(checkpoint.Requirement, checkpoint.Evidence,
             $"{(checkpoint.Verified ? "Verified" : "Retry")} · {remainingTurns} turns remaining\n" +
             $"Source: {checkpoint.Source}\n{checkpoint.Evidence}");
+    }
 
     private static string Preview(string value) =>
         value.Length <= MAX_PREVIEW_LENGTH ? value : value[..MAX_PREVIEW_LENGTH] + "…";

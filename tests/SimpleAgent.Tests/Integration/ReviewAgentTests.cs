@@ -18,6 +18,29 @@ namespace SimpleAgent.Tests;
 public sealed class ReviewAgentTests
 {
     [Fact]
+    public async Task MissingInputsAreRejectedBeforeProviderCallsAsync()
+    {
+        var handler = new ScriptedHandler();
+        using var http = new HttpClient(handler);
+        var config = Options.Create(new OpenAiOptions { ApiKey = "fixture" });
+        var trace = new DiagnosticEvents();
+        var client = new TranscriptionClient(http, config, trace);
+        var call = new FunctionCall(new ToolCallId("test"), "transcribe", "{}");
+        var missing = await Assert.ThrowsAsync<ArgumentNullException>(() =>
+            client.TranscribeAsync(call, null!, default));
+        Assert.Equal("audio", missing.ParamName);
+        var provider = new CodexProvider(Options.Create(new CodexOptions()));
+        var review = new ReviewAgent(provider);
+        Assert.Equal("task", (await Assert.ThrowsAsync<ArgumentNullException>(() =>
+            review.ReviewAsync(null!, null!, default))).ParamName);
+        Assert.Equal("draft", (await Assert.ThrowsAsync<ArgumentNullException>(() =>
+            review.ReviewAsync(new AgentTask("Check", false, null), null!, default))).ParamName);
+        Assert.Equal("audio", (await Assert.ThrowsAsync<ArgumentNullException>(() =>
+            provider.TranscribeAsync(call, null!, default))).ParamName);
+        Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
     public async Task RejectsReviewerCorrectionThatDropsRequiredResultLabelAsync()
     {
         var scenario = new Scenario(Read(), new ModelTurn(new("draft"), [], "Result: 41", [], 2));

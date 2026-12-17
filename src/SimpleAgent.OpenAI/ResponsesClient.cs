@@ -107,6 +107,7 @@ public sealed class ResponsesClient : IModelClient
     /// <inheritdoc/>
     public async Task<ModelTurn> SendAsync(AgentTask task, ToolContinuation? continuation, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(task);
         token.ThrowIfCancellationRequested();
         System.Diagnostics.Activity.Current?.SetTag("agent.prompt.revision", PromptRevision);
         var notes = continuation is null && _memory is not null
