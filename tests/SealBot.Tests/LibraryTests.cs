@@ -8,6 +8,22 @@ namespace SealBot.Tests;
 public sealed class LibraryTests : IDisposable
 {
     [Fact]
+    public async Task OutdatedEditorCannotRecreateOrOverwriteAnotherSelectionAsync()
+    {
+        var entry = new LibraryEntry("Guides", [Path.Combine(_root.FullName, "a.md")], null);
+        await Catalog.SaveAsync(entry, null, default);
+        var original = Assert.Single(Catalog.Read());
+        var changed = entry with { Documents = [Path.Combine(_root.FullName, "b.md")] };
+        await Catalog.SaveAsync(changed, original, default);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Catalog.DeleteAsync(original, default));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Catalog.SaveAsync(entry, original, default));
+        await Catalog.DeleteAsync(changed, default);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Catalog.SaveAsync(changed with { Name = "Notes" }, changed, default));
+        Assert.Empty(Catalog.Read());
+    }
+
+    [Fact]
     public async Task SeparateCatalogsSerializeConcurrentEditsAsync()
     {
         var file = Path.Combine(_root.FullName, "notes.md");
@@ -15,12 +31,12 @@ public sealed class LibraryTests : IDisposable
         var second = first with { Name = "B" };
         await Task.WhenAll(Catalog.SaveAsync(first, null, default), Catalog.SaveAsync(second, null, default));
         Assert.Equal(["A", "B"], Catalog.Read().Select(entry => entry.Name));
-        await Task.WhenAll(Catalog.DeleteAsync("A", default),
+        await Task.WhenAll(Catalog.DeleteAsync(first, default),
             Catalog.SaveAsync(first with { Name = "C" }, null, default));
         Assert.Equal(["B", "C"], Catalog.Read().Select(entry => entry.Name));
         using var lease = File.Open(CatalogPath + ".lock", FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         using var cancellation = new CancellationTokenSource();
-        var blocked = Catalog.DeleteAsync("B", cancellation.Token);
+        var blocked = Catalog.DeleteAsync(second, cancellation.Token);
         Assert.False(blocked.IsCompleted);
         cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => blocked);
@@ -139,7 +155,7 @@ public sealed class LibraryTests : IDisposable
             Catalog.SaveAsync(new("Bad", [file + ".exe"], null), null, default));
         await Assert.ThrowsAsync<ArgumentException>(() =>
             Catalog.SaveAsync(new("Bad", [], file), null, default));
-        await Catalog.SaveAsync(entry with { Name = "Updated" }, "Guides", default);
+        await Catalog.SaveAsync(entry with { Name = "Updated" }, entry, default);
         Assert.Equal("Updated", Assert.Single(Catalog.Read()).Name);
     }
 

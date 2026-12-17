@@ -88,6 +88,7 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
     private async Task ActivateAsync()
     {
         var entry = new LibraryEntry(Name.Trim(), Files, _skill);
+        var previous = _selected;
         string? preview = Preview;
         if (!ConfirmSwitch())
         {
@@ -96,7 +97,7 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
         await RunAsync("Reading documents…", async token =>
         {
             var library = await Task.Run(() => ChatLibrary.OpenAsync(entry, preview, _skills, token), token);
-            Entries = await _catalog.SaveAsync(entry, _selected?.Name, token);
+            Entries = await _catalog.SaveAsync(entry, previous, token);
             _selected = entry;
             token.ThrowIfCancellationRequested();
             Switch(library);
@@ -169,7 +170,7 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
         {
             await RunAsync("Removing library…", async token =>
             {
-                Entries = await _catalog.DeleteAsync(entry.Name, token);
+                Entries = await _catalog.DeleteAsync(entry, token);
                 Select(null);
             });
         }

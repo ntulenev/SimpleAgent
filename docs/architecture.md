@@ -232,3 +232,8 @@ pwsh -File build/verify-publish.ps1
 ```
 
 [Offline verification](../.github/workflows/verify.yml) runs these checks on Windows. The browser tests use local fixtures. Coverage reports are separate for the two test hosts.
+
+### Concurrent library edits
+
+SealBot compares the originally displayed library with the current catalog under the file lock
+before updating or deleting an entry. Reopen the editor if another window changed that selection.
