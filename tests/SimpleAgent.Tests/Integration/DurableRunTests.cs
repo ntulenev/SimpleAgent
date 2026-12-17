@@ -18,6 +18,21 @@ namespace SimpleAgent.Tests;
 public sealed class DurableRunTests : IDisposable
 {
     [Fact]
+    public void ReadsLegacyCheckpointsAndKeepsEarlierReceiptsFrozen()
+    {
+        const string json = """
+            {"Version":1,"Fingerprint":"original","Turns":[{"Id":"first","Calls":[],"Answer":"ok",
+             "Sources":[],"Tokens":7,"Searches":["completed"],"Results":{}}],"PendingEffect":null,"ReportHash":null}
+            """;
+        var snapshot = System.Text.Json.JsonSerializer.Deserialize<RunSnapshot>(json)!;
+        var turn = Assert.Single(snapshot.Turns);
+        var next = turn with { Results = turn.Results.Add("call", new SavedResult("done", null, false)) };
+        Assert.Empty(snapshot.Turns[0].Results);
+        Assert.Single(next.Results);
+        Assert.Equal("completed", Assert.Single(turn.Restore().SearchStatuses));
+    }
+
+    [Fact]
     public async Task CliResumesAtTheNextRequestAndChecksThePublishedFileAsync()
     {
         var path = Path.Combine(_root.FullName, "answer.md");

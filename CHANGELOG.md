@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.0.2** Keep durable run snapshots immutable across journal updates.
+
 **v4.0.1** Inject semantic indexing and tool dispatch through contracts.
 
 **v4.0.0** Decouple orchestration and desktop skill selection from local storage.

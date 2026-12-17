@@ -93,13 +93,13 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
             }
             _state = saved.Deserialize<RunSnapshot>() ?? throw new InvalidDataException("Empty checkpoint.");
         }
-        if (_state.Version != VERSION || _state.Fingerprint != fingerprint || _state.Turns is null
-            || _state.Turns.Count > _run.MaxTurns)
+        if (_state.Version != VERSION || _state.Fingerprint != fingerprint || _state.Turns.IsDefault
+            || _state.Turns.Length > _run.MaxTurns)
         {
             throw new InvalidDataException("Checkpoint version, question, account, model, tools or settings differ.");
         }
         EnsureSettled();
-        Console.WriteLine($"Restoring {_state.Turns.Count} saved model turns and their completed tool receipts.");
+        Console.WriteLine($"Restoring {_state.Turns.Length} saved model turns and their completed tool receipts.");
         if (_options.Report is { } path)
         {
             string? digest = File.Exists(path) ? FileDigest(path) : null;
@@ -114,10 +114,12 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
     public ModelTurn? Restore(int index)
     {
         EnsureSettled();
-        if (index < _state.Turns.Count)
+        if (index < _state.Turns.Length)
         {
+            _position = index;
             _current = _state.Turns[index] ?? throw new InvalidDataException("Missing saved turn.");
-            if (_current.Results is null || _current.Searches is null || _current.Calls is null
+            if (_current.Results is null || _current.Searches.IsDefault || _current.Calls.IsDefault
+                || _current.Sources.IsDefault
                 || _current.Calls.Any(call => call is null) || _current.Results.Any(pair =>
                     pair.Value is null || !_current.Calls.Any(c => c.Id.Value == pair.Key)))
             {
@@ -139,7 +141,8 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
         EnsureSettled();
         _current = new SavedTurn(turn.Id.Value, [.. turn.Calls], turn.Answer, [.. turn.Sources],
             turn.Tokens, [.. turn.SearchStatuses]);
-        _state.Turns.Add(_current);
+        _position = _state.Turns.Length;
+        _state = _state with { Turns = _state.Turns.Add(_current) };
         Save();
     }
 
@@ -174,7 +177,7 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
         {
             throw new InvalidOperationException("This operation already has a receipt.");
         }
-        _state.PendingEffect = call.Id.Value;
+        _state = _state with { PendingEffect = call.Id.Value };
         Save();
     }
 
@@ -195,10 +198,10 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
         }
         if (_options.Report is { } path && call.Name == ToolNames.WRITE_REPORT && result.Error is null)
         {
-            _state.ReportHash = FileDigest(path);
+            _state = _state with { ReportHash = FileDigest(path) };
         }
-        _current.Results[call.Id.Value] = receipt;
-        _state.PendingEffect = null;
+        _current = _current with { Results = _current.Results.SetItem(call.Id.Value, receipt) };
+        _state = _state with { Turns = _state.Turns.SetItem(_position, _current), PendingEffect = null };
         Save();
     }
 
@@ -298,5 +301,6 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
     private readonly string _path;
     private FileStream? _lease;
     private RunSnapshot _state = null!;
+    private int _position;
     private SavedTurn _current = null!;
 }
