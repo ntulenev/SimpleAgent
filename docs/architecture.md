@@ -129,6 +129,10 @@ uses IWorkDispatcher for atomic claims and quota settlement.
 scrolling and the final close event stay in the view. Enter invokes the same command as the send button.
 Shift + Enter inserts a line break.
 
+[SubscriptionControl](../src/SealBot/Views/SubscriptionControl.xaml) owns provider, model and effort
+menus and remaining quota. It detaches from the conversation on unload or replacement. The window
+continues to adapt the brand and display modes to the available header width.
+
 The session reports progress and questions through [IChatFeedback](../src/SealBot/Conversations/IChatFeedback.cs).
 A pending clarification temporarily enables the editor while keeping file changes and new runs disabled.
 Stop cancels the active run. Closing waits for it to finish before disposing of the session exactly once.

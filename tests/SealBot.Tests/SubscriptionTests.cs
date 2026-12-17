@@ -11,6 +11,46 @@ namespace SealBot.Tests;
 public sealed class SubscriptionTests
 {
     [Fact]
+    public async Task HeaderTracksTheActiveConversationAndDetachesOnUnloadAsync()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var output = new StringWriter();
+            await using var model = Create(folder.FullName, new ChatFixture(), output);
+            await model.RestoreProviderAsync();
+            await AnswerViewTests.OnDesktopAsync(() =>
+            {
+                var control = new SubscriptionControl { DataContext = model };
+                control.Resources["Muted"] = System.Windows.Media.Brushes.Gray;
+                control.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.FrameworkElement.LoadedEvent));
+                Assert.Equal("ChatGPT Plus", control.ProviderLabel.Text);
+                Assert.Equal(System.Windows.Visibility.Visible, control.SubscriptionBar.Visibility);
+                control.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
+                Assert.Same(control.ModelButton, control.ModelsMenu.PlacementTarget);
+                model.ChooseModel(model.Models.Last(), "high");
+                Assert.Equal("Other", control.ModelLabel.Text);
+                Assert.Equal("High", control.EffortLabel.Text);
+                control.DataContext = null;
+                Assert.Equal(System.Windows.Visibility.Collapsed, control.Visibility);
+                control.DataContext = model;
+                Assert.Equal(System.Windows.Visibility.Visible, control.Visibility);
+                control.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.FrameworkElement.UnloadedEvent));
+                Assert.True(model.SwitchProvider(true));
+                Assert.Equal("ChatGPT Plus", control.ProviderLabel.Text);
+                control.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.FrameworkElement.LoadedEvent));
+                Assert.Equal("OpenAI API", control.ProviderLabel.Text);
+                Assert.Equal(System.Windows.Visibility.Collapsed, control.SubscriptionBar.Visibility);
+                control.DataContext = null;
+            });
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task AccountChangeBlocksTheTurnAndClearsHistoryAndAttachmentsAsync()
     {
         var folder = Directory.CreateTempSubdirectory();

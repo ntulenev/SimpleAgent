@@ -20,8 +20,12 @@ public sealed class BindingTests
         }
 
         Assert.NotNull(root);
-        var window = XDocument.Load(Path.Combine(root.FullName, "src", "SealBot", "MainWindow.xaml"));
-        var buttons = window.Descendants().Where(node => node.Name.LocalName == "Button").ToArray();
+        var desktop = Path.Combine(root.FullName, "src", "SealBot");
+        var window = XDocument.Load(Path.Combine(desktop, "MainWindow.xaml"));
+        Assert.Single(window.Descendants(), node => node.Name.LocalName == nameof(SubscriptionControl));
+        var subscription = XDocument.Load(Path.Combine(desktop, "Views", "SubscriptionControl.xaml"));
+        var buttons = window.Descendants().Concat(subscription.Descendants())
+            .Where(node => node.Name.LocalName == "Button").ToArray();
         var commands = typeof(ConversationViewModel).GetProperties()
             .Where(property => typeof(ICommand).IsAssignableFrom(property.PropertyType))
             .Select(property => property.Name).Order();

@@ -1,0 +1,79 @@
+<UserControl x:Class="SealBot.SubscriptionControl" x:ClassModifier="internal"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Foreground="{DynamicResource Ink}" Focusable="False"
+    FontFamily="{Binding FontFamily, RelativeSource={RelativeSource AncestorType=Window}}"
+    FontSize="{Binding FontSize, RelativeSource={RelativeSource AncestorType=Window}}">
+    <StackPanel Orientation="Horizontal">
+        <Button x:Name="Provider" IsEnabled="{Binding Idle}" Command="{Binding OpenProviders}" Margin="16,0,0,0" Padding="12,7"
+                VerticalAlignment="Center" Background="{DynamicResource Hover}"
+                WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Choose provider">
+            <StackPanel Orientation="Horizontal">
+                <Ellipse x:Name="Indicator" Width="8" Height="8" Margin="0,0,8,0"/>
+                <TextBlock x:Name="ProviderLabel" FontWeight="SemiBold" MaxWidth="135" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="10"
+                           VerticalAlignment="Center" Margin="10,0,0,0"/>
+            </StackPanel>
+        </Button>
+        <StackPanel x:Name="SubscriptionBar" IsEnabled="{Binding Idle}" Orientation="Horizontal" Visibility="Collapsed"
+                    WindowChrome.IsHitTestVisibleInChrome="True" VerticalAlignment="Center">
+            <Button x:Name="ModelButton" Command="{Binding OpenModels}" Padding="8,7" Margin="4,0,0,0"
+                    AutomationProperties.Name="Choose ChatGPT model">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="ModelLabel" Text="Default" MaxWidth="125" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="10"
+                               VerticalAlignment="Center" Margin="7,0,0,0"/>
+                </StackPanel>
+            </Button>
+            <Popup x:Name="ModelsMenu" PlacementTarget="{Binding ElementName=ModelButton}" Placement="Bottom"
+                   StaysOpen="False" AllowsTransparency="True" VerticalOffset="6">
+                <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}"
+                        BorderThickness="1" CornerRadius="12" Padding="7" Width="218">
+                    <ScrollViewer MaxHeight="350" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="ModelItems"/>
+                    </ScrollViewer>
+                </Border>
+            </Popup>
+            <Button x:Name="EffortButton" Command="{Binding OpenEfforts}" Padding="8,7" Visibility="Collapsed"
+                    ToolTip="Reasoning effort for this model" AutomationProperties.Name="Reasoning effort">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="EffortLabel" MaxWidth="88" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="10"
+                               VerticalAlignment="Center" Margin="7,0,0,0"/>
+                </StackPanel>
+            </Button>
+            <Popup x:Name="EffortMenu" PlacementTarget="{Binding ElementName=EffortButton}" Placement="Bottom"
+                   StaysOpen="False" AllowsTransparency="True" VerticalOffset="6">
+                <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}"
+                        BorderThickness="1" CornerRadius="12" Padding="7" Width="186">
+                    <StackPanel>
+                        <TextBlock Text="Reasoning effort" FontWeight="SemiBold" Margin="10,6"
+                                   Foreground="{DynamicResource Muted}"/>
+                        <StackPanel x:Name="EffortItems"/>
+                    </StackPanel>
+                </Border>
+            </Popup>
+            <Button x:Name="LimitsButton" Command="{Binding ReloadLimits}" Padding="9,4" Margin="4,0,0,0"
+                    Background="{DynamicResource Tint}" AutomationProperties.Name="Refresh remaining Codex limits">
+                <TextBlock x:Name="LimitsLabel" Text="Limits …" Foreground="{DynamicResource Accent}"
+                           FontSize="12" FontWeight="SemiBold" MaxWidth="118" TextTrimming="CharacterEllipsis"/>
+            </Button>
+        </StackPanel>
+        <Popup x:Name="ProviderMenu" PlacementTarget="{Binding ElementName=Provider}" Placement="Bottom"
+               StaysOpen="False" AllowsTransparency="True" VerticalOffset="6">
+            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}"
+                    TextElement.Foreground="{DynamicResource Ink}" BorderThickness="1" CornerRadius="12"
+                    Padding="8" Width="260" WindowChrome.IsHitTestVisibleInChrome="True">
+                <StackPanel>
+                    <Button x:Name="ChatChoice" HorizontalContentAlignment="Left" Command="{Binding SelectProvider}" CommandParameter="ChatChoice"/>
+                    <Button x:Name="ApiChoice" HorizontalContentAlignment="Left" Command="{Binding SelectProvider}" CommandParameter="ApiChoice"/>
+                    <Border Height="1" Background="{DynamicResource Line}" Margin="6,7"/>
+                    <TextBlock x:Name="AccountLabel" Margin="12,5" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="PlanLabel" Margin="12,0,12,6" FontSize="13" TextWrapping="Wrap"
+                               Foreground="{DynamicResource Muted}"/>
+                    <Button x:Name="Login" Command="{Binding ManageAccount}" Background="{DynamicResource Hover}"/>
+                </StackPanel>
+            </Border>
+        </Popup>
+    </StackPanel>
+</UserControl>

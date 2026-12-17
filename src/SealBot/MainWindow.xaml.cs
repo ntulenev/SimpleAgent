@@ -19,18 +19,20 @@ internal partial class MainWindow : Window
         conversation.LibraryRequested += model => new LibraryWindow(model) { Owner = this }.ShowDialog();
         conversation.TasksRequested += OpenTasks;
         StateChanged += (_, _) => UpdateWindowButtons();
-        BindSubscriptionMenus(conversation);
-        conversation.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName is null)
-            {
-                UpdateSubscriptionBar();
-            }
-        };
+        Subscription.ModeChanged += ArrangeHeader;
         SizeChanged += (_, _) => ArrangeHeader();
-        UpdateSubscriptionBar();
+        ArrangeHeader();
         Loaded += (_, _) => Composer.Focus();
     }
+
+    private void ArrangeHeader()
+    {
+        bool chat = !_conversation.ApiMode;
+        Brand.Visibility = Visible(!chat || ActualWidth >= BRAND_WIDTH);
+        DisplayModes.Visibility = Visible(ActualWidth >= (chat ? CHAT_HEADER_WIDTH : FULL_HEADER_WIDTH));
+    }
+
+    private static Visibility Visible(bool show) => show ? Visibility.Visible : Visibility.Collapsed;
 
     private async void OpenTasks()
     {
@@ -144,6 +146,9 @@ internal partial class MainWindow : Window
         }
     }
 
+    private const int FULL_HEADER_WIDTH = 900;
+    private const int CHAT_HEADER_WIDTH = 1160;
+    private const int BRAND_WIDTH = 875;
     private const string MAXIMIZE_GLYPH = "\uE922";
     private const string RESTORE_GLYPH = "\uE923";
     private readonly ConversationViewModel _conversation;
