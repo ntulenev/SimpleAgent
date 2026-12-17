@@ -179,6 +179,11 @@ public sealed class TasksTests : IDisposable
         Assert.Equal(["once", "daily", "weekly"], board.Frequencies);
         Assert.Equal("once", board.Frequency);
         board.Frequency = "weekly";
+        var selected = panel.Selected!;
+        panel.Selected = selected with { ReviewPlan = true };
+        Assert.False(board.CanSchedule);
+        panel.Selected = selected;
+        Assert.True(board.CanSchedule);
         await board.Schedule.ExecuteAsync();
         Assert.Empty(store.Schedules());
         panel.Confirm = _ => true;

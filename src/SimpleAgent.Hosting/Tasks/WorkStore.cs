@@ -162,8 +162,7 @@ internal sealed class WorkStore : IWorkStore, IWorkDispatchSource
         {
             throw new InvalidOperationException("Replan and review this legacy task before scheduling.");
         }
-        if (item.State != WorkState.Paused || item.Steps.IsEmpty || !item.Results.IsEmpty || !item.Buffered.IsEmpty
-            || item.PendingDraft is not null || item.ScheduledBy is not null || item.MissingUsage)
+        if (!item.CanSchedule)
         {
             throw new InvalidOperationException("Schedule a paused plan before executing its first step.");
         }

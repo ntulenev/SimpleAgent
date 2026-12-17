@@ -90,6 +90,12 @@ public sealed record WorkItem
 
     /// <summary>Gets a single pending operation for an active executor.</summary>
     public WorkApproval? Approval { get; init; }
+    /// <summary>Gets whether this reviewed template is eligible for a new schedule.</summary>
+    [JsonIgnore]
+    public bool CanSchedule => State == WorkState.Paused && !ReviewPlan && !Steps.IsEmpty && Results.IsEmpty
+        && Buffered.IsEmpty && PendingDraft is null && ScheduledBy is null && !MissingUsage && Approval is null
+        && Policy is not null && (Provider != ProviderIdentity.CODEX || AccountId is not null);
+
     /// <summary>Gets whether planning must stop for review before executing a worker.</summary>
     public bool ReviewPlan { get; init; }
     /// <summary>Gets whether pending steps use the exact fact ordinals chosen by a manual editor.</summary>

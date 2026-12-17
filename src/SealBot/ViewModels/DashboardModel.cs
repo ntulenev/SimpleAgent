@@ -146,11 +146,7 @@ internal sealed class DashboardModel : INotifyPropertyChanged
     public IReadOnlyList<string> Frequencies => WorkSchedule.Frequencies;
     public string Frequency { get; set; } = WorkSchedule.DEFAULT_FREQUENCY;
     public string Priority { get; set; } = "5";
-    public bool CanSchedule => _tasks.Idle && !_tasks.Editing && _tasks.Selected is
-    {
-        State: WorkState.Paused, Results.IsEmpty: true, Steps.IsEmpty: false, ScheduledBy: null,
-        PendingDraft: null, Buffered.IsEmpty: true
-    };
+    public bool CanSchedule => _tasks.Idle && !_tasks.Editing && _tasks.Selected?.CanSchedule == true;
     public string Template => CanSchedule ? $"Schedule {_tasks.Selected!.Name}" :
         "Select a paused plan in Tasks before running its first step.";
     public IReadOnlyList<WorkSchedule> Schedules { get; private set; } = [];
