@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.41** Move the SealBot provider, model and quota menus into a dedicated control with explicit event cleanup.
+
 **v3.1.40** Isolate skill filesystem access and framework discovery in a dedicated adapter while retaining standalone entry points.
 
 **v3.1.39** Keep raw task writes, leases and queue claims out of the public task store contract.
