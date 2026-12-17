@@ -19,6 +19,8 @@ coding agents follow the same rules. Everything needed to apply them is in this 
   Preserve namespaces and public contracts when moving files. Models have no project dependencies.
 - Keep direct filesystem, HTTP and database access out of SealBot view models and SubscriptionState.
   Inject an adapter for persistence and network calls. Pure path calculations can stay in the view model.
+- Pass cancellation directly to ReadLineAsync or ReadToEndAsync when supported. Cancelling only
+  the wait can leave a pending read that consumes the next message.
 - Access files, HTTP transports and database connections through adapters outside domain models.
 - Parse external input at the boundary. Use immutable value objects for constrained values and distinct
   ID types when mixing identifiers would be a bug. Carry those types through service and storage contracts.

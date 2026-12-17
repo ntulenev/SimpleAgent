@@ -1748,6 +1748,39 @@ internal sealed class FolderViewModel
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # Regression 23 - Cancel the read itself rather than only its wait
+    Set-Content -LiteralPath $source -Value @'
+namespace Probe;
+
+/// <summary>Consumes a protocol reply.</summary>
+internal static class Protocol
+{
+    internal static async Task ReadAsync(TextReader reader, CancellationToken token)
+    {
+        await reader.ReadLineAsync().WaitAsync(token);
+        await reader.ReadToEndAsync().WaitAsync(token);
+    }
+}
+'@
+    Invoke-Probe $false @('SAG021') -Counts @{ SAG021 = 2 }
+    Invoke-Probe $true @('SAG021') -Counts @{ SAG021 = 2 }
+    Set-Content -LiteralPath $source -Value @'
+namespace Probe;
+
+/// <summary>Consumes a protocol reply.</summary>
+internal static class Protocol
+{
+    internal static async Task ReadAsync(TextReader reader, CancellationToken token)
+    {
+        await Task.CompletedTask.WaitAsync(token);
+        await reader.ReadLineAsync(token);
+        await reader.ReadToEndAsync(token);
+    }
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

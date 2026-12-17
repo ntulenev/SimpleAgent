@@ -6,6 +6,19 @@ namespace SimpleAgent.Tests;
 public sealed class CodexChatTests
 {
     [Fact]
+    public async Task CancellingInitializationEndsTheUnderlyingReadAsync()
+    {
+        using var reader = new PendingLineReader();
+        using var protocol = new CodexProtocol(reader, TextWriter.Null);
+        using var source = new CancellationTokenSource();
+        var pending = protocol.InitializeAsync(source.Token);
+        source.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+        Assert.Equal(source.Token, reader.Token);
+        Assert.True(reader.Finished);
+    }
+
+    [Fact]
     public async Task LoginMatchesTheAcknowledgedAttemptEvenWhenEventsArriveEarlyAsync()
     {
         const string input = """
