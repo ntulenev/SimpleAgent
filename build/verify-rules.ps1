@@ -1295,6 +1295,46 @@ internal sealed class Lookup
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # Audit 16 - A guard on a reassigned parameter does not protect an alias of its original value.
+    Set-Content -LiteralPath $source -Value @'
+namespace Sample;
+
+/// <summary>Tests the original argument after a reassignment.</summary>
+internal sealed class Guard
+{
+    /// <summary>Reads the input length.</summary>
+    /// <param name="value">Input text.</param>
+    public int Read(string value)
+    {
+        var original = value;
+        value = string.Empty;
+        ArgumentNullException.ThrowIfNull(value);
+        return original.Length;
+    }
+}
+'@
+    Invoke-Probe $false @('SAG012')
+    Invoke-Probe $true @()
+    Set-Content -LiteralPath $source -Value @'
+namespace Sample;
+
+/// <summary>Tests the original argument after a reassignment.</summary>
+internal sealed class Guard
+{
+    /// <summary>Reads the input length.</summary>
+    /// <param name="value">Input text.</param>
+    public int Read(string value)
+    {
+        var original = value;
+        value = string.Empty;
+        ArgumentNullException.ThrowIfNull(original);
+        return original.Length;
+    }
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>
