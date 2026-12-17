@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.30** Separate restart, commit and draft transitions from orchestration. Validation carries its original finding through routing without repeating the check.
+
 **v3.1.29** Separate snapshot reads, exclusive leases, schedule management and atomic quota claims behind the existing task API.
 
 **v3.1.28** Task ownership, planning sessions and journals resolve account capabilities through interfaces. Desktop provider construction now belongs to host composition.

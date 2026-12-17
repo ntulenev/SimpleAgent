@@ -43,30 +43,7 @@ internal sealed class WorkExecution : IRunObserver
     private WorkItem Commit(WorkItem next, bool boundary, int? settlement)
     {
         _item = _store.Change(Item.Name, saved =>
-        {
-            if (saved.State == WorkState.Cancelled)
-            {
-                // In-flight requests can still report usage. Never accept a step or another reservation here.
-                if (settlement is not { } slot || slot >= saved.Timeline.Length
-                    || saved.Timeline[slot].Duration.HasValue
-                    || saved.Timeline[slot].Number != next.Timeline[slot].Number)
-                {
-                    return saved;
-                }
-                var receipt = next.Timeline[slot];
-                return saved with
-                {
-                    Timeline = saved.Timeline.SetItem(slot, receipt),
-                    Tokens = receipt.Total is >= 0 ? checked(saved.Tokens + receipt.Total.Value) : saved.Tokens,
-                    MissingUsage = saved.MissingUsage || receipt.Total is null or < 0,
-                    Tools = checked(saved.Tools + receipt.Tools),
-                    Elapsed = _elapsed + _watch.Elapsed
-                };
-            }
-            var state = saved.State == WorkState.Pausing && next.Active
-                ? boundary ? WorkState.Paused : WorkState.Pausing : next.State;
-            return next with { State = state, Elapsed = _elapsed + _watch.Elapsed };
-        });
+            WorkTransitions.Commit(saved, next, boundary, settlement, _elapsed + _watch.Elapsed));
         _progress?.Invoke(Item);
         if (Item.State == WorkState.Cancelled)
         {
