@@ -113,7 +113,12 @@ internal sealed record WorkCommand(string Action, string Name, string[] Values)
             {
                 store.Unschedule(Name);
             }
-            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(store.Schedules()));
+            var schedules = store.InspectSchedules();
+            foreach (var name in schedules.Unreadable)
+            {
+                Console.Error.WriteLine(RunTrace.Clean($"Unreadable schedule: {name}"));
+            }
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(schedules.Items));
             return null;
         }
         if (Action == "list")

@@ -1233,6 +1233,41 @@ public sealed class WorkTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => parent.BeginRequest());
     }
 
+    [Theory]
+    [InlineData("body = '{'")]
+    [InlineData("body = json_set(body, '$.Name', 'other')")]
+    [InlineData("frequency = 'invalid'")]
+    [InlineData("due = -1")]
+    public async Task CorruptTriggerCannotStarveAHealthyPlanAsync(string damage)
+    {
+        using var host = Build(new ScriptedHandler(PLAN, PLAN, Complete("a", Message("One")),
+            Complete("b", Message("Two"))));
+        await host.StartAsync();
+        var store = host.Services.GetRequiredService<IWorkStore>();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        var due = DateTimeOffset.UtcNow.AddMinutes(-1);
+        foreach (var name in new[] { "broken", "healthy" })
+        {
+            await engine.StartAsync(name, "Check", [], false, true, null, default);
+            store.Schedule(new WorkSchedule(name, due, "once", name == "broken" ? 9 : 1));
+        }
+        using var db = new SqliteConnection($"Data Source={_root.FullName}/tasks-v1.sqlite;Pooling=False");
+        db.Open();
+        using var sql = db.CreateCommand();
+        sql.CommandText = $"UPDATE schedules SET {damage} WHERE name = 'broken'";
+        Assert.Equal(1, sql.ExecuteNonQuery());
+        using var worker = ActivatorUtilities.CreateInstance<ScheduleWorker>(host.Services, TimeProvider.System);
+        Assert.True(await worker.DispatchAsync(default));
+        Assert.False(await worker.DispatchAsync(default));
+        Assert.Equal(WorkState.Completed, Assert.Single(store.List(), t => t.ScheduledBy == "healthy").State);
+        Assert.Equal("broken", Assert.Single(store.InspectSchedules().Unreadable));
+        sql.CommandText = "SELECT COUNT(*) FROM reservations";
+        Assert.Equal(1L, sql.ExecuteScalar());
+        store.Unschedule("broken");
+        Assert.Empty(store.InspectSchedules().Unreadable);
+        await host.StopAsync();
+    }
+
     [Fact]
     public void ReservesPriorityJobsAtomicallyAndSkipsMissedIntervals()
     {

@@ -46,6 +46,9 @@ public interface IWorkStore
     /// <summary>Returns upcoming schedule entries in due order.</summary>
     IReadOnlyList<WorkSchedule> Schedules();
 
+    /// <summary>Lists usable triggers and reports names of unreadable schedule entries.</summary>
+    ScheduleListing InspectSchedules() => new([.. Schedules()], []);
+
     /// <summary>Removes future runs without interrupting an active instance.</summary>
     /// <param name="name">Name of the scheduled template.</param>
     void Unschedule(string name);
