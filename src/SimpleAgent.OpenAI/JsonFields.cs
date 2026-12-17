@@ -23,6 +23,7 @@ internal static class JsonFields
     internal const string INPUT_TOKENS_DETAILS = "input_tokens_details";
     internal const string INSTRUCTIONS = "instructions";
     internal const string ITEM = "item";
+    internal const string ITEM_ID = "item_id";
     internal const string MAX_OUTPUT_TOKENS = "max_output_tokens";
     internal const string MAX_TOOL_CALLS = "max_tool_calls";
     internal const string MODEL = "model";

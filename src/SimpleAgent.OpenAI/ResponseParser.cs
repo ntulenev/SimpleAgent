@@ -9,11 +9,12 @@ internal sealed class ResponseParser : IResponseDeserializer
     internal ResponseParser(bool structuredAnswer) => _structuredAnswer = structuredAnswer;
 
     /// <inheritdoc/>
-    public ModelTurn Parse(JsonElement response)
+    public ModelTurn Parse(JsonElement response, IReadOnlyList<string> searches)
     {
+        ArgumentNullException.ThrowIfNull(searches);
         try
         {
-            return ReadTurn(response);
+            return ReadTurn(response, searches);
         }
         catch (ArgumentException ex)
         {
@@ -21,11 +22,10 @@ internal sealed class ResponseParser : IResponseDeserializer
         }
     }
 
-    private ModelTurn ReadTurn(JsonElement response)
+    private ModelTurn ReadTurn(JsonElement response, IReadOnlyList<string> searches)
     {
         List<FunctionCall> calls = [];
         List<string> parts = [];
-        List<string> searches = [];
         List<SourceCitation> sources = [];
         foreach (JsonElement item in response.GetProperty(JsonFields.OUTPUT).EnumerateArray())
         {
@@ -34,11 +34,6 @@ internal sealed class ResponseParser : IResponseDeserializer
                 case "function_call":
                     calls.Add(new(new ToolCallId(item.Required(JsonFields.CALL_ID)), item.Required(JsonFields.NAME),
                         item.Required(JsonFields.ARGUMENTS)));
-                    break;
-                case "web_search_call":
-                    bool reported = item.TryGetProperty(JsonFields.STATUS, out var status)
-                        && status.ValueKind == JsonValueKind.String;
-                    searches.Add(reported ? status.GetString()! : "unreported");
                     break;
                 case "message":
                     ReadMessage(item, parts, sources);

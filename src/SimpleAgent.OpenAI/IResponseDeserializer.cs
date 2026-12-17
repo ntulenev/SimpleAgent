@@ -16,5 +16,6 @@ internal interface IResponseDeserializer
 {
     /// <summary>Validates a response and its pending calls.</summary>
     /// <param name="response">The completed response object.</param>
-    ModelTurn Parse(JsonElement response);
+    /// <param name="searches">Reconciled hosted search statuses for this turn.</param>
+    ModelTurn Parse(JsonElement response, IReadOnlyList<string> searches);
 }

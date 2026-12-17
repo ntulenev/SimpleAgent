@@ -18,6 +18,68 @@ namespace SimpleAgent.Tests;
 [Trait("Category", "Integration")]
 public sealed class WorkTestsRecovery : WorkTestBase
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ConfirmedSearchSpendsTheLastCallEvenWithoutTerminalOutputAsync(bool disconnected)
+    {
+        const string done = """
+            data: {"type":"response.output_item.done","item":{"id":"ws","type":"web_search_call","status":"completed"}}
+            """;
+        var terminal = new
+        {
+            type = "response.incomplete",
+            response = new
+            {
+                id = "turn",
+                output = Array.Empty<object>(),
+                incomplete_details = new { reason = "max_output_tokens" },
+                usage = new { total_tokens = 5 }
+            }
+        };
+        string stream = done + "\n\n" + (disconnected ? "" : $"data: {JsonSerializer.Serialize(terminal)}\n\n");
+        var options = new RunOptions { AgentPolicies = new AgentPolicies { MaxToolCalls = 1 } };
+        using (var host = WorkFixture.Create(_root.FullName, new ScriptedHandler(PLAN, stream), run: options))
+        {
+            await host.StartAsync();
+            var engine = host.Services.GetRequiredService<IWorkEngine>();
+            var run = engine.StartAsync("search", "Research", [], true, false, null, default);
+            if (disconnected)
+            {
+                await Assert.ThrowsAsync<EndOfStreamException>(() => run);
+            }
+            else
+            {
+                await Assert.ThrowsAsync<InvalidDataException>(() => run);
+            }
+            await host.StopAsync();
+        }
+
+        var retry = new ScriptedHandler(Complete("first", Message("One")), Complete("last", Message("Two")));
+        using var reopened = Build(retry);
+        await reopened.StartAsync();
+        var saved = reopened.Services.GetRequiredService<IWorkStore>().Get("search");
+        Assert.Equal(1, saved.Tools);
+        Assert.Equal(1, saved.Timeline[^1].Tools);
+        Assert.Equal(0, saved.Budget.Tools);
+        Assert.Equal(disconnected, saved.MissingUsage);
+        Assert.Equal(disconnected ? 7 : 12, saved.Tokens);
+        Assert.Empty(saved.Results);
+        var resumed = reopened.Services.GetRequiredService<IWorkEngine>().ContinueAsync("search", true, null, default);
+        if (disconnected)
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => resumed);
+            Assert.Empty(retry.Requests);
+        }
+        else
+        {
+            Assert.Equal(WorkState.Completed, (await resumed).State);
+            Assert.Equal(2, retry.Requests.Count);
+            Assert.All(retry.Requests, request => Assert.Empty(request.GetProperty("tools").EnumerateArray()));
+        }
+        await reopened.StopAsync();
+    }
+
     [Fact]
     public void PersistedPlanCodesRetainTheirWireSpelling()
     {
