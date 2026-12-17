@@ -36,8 +36,10 @@ internal sealed class CodexProtocol : IDisposable
         }
     }
 
-    internal void BeginTurn(bool resumed)
+    internal void BeginTurn(bool resumed, string? thread = null)
     {
+        _thread = thread;
+        _turn = null;
         _resumed = resumed;
         _priorTokens = null;
         _events.Clear();
@@ -48,7 +50,13 @@ internal sealed class CodexProtocol : IDisposable
     {
         int id = ++_id;
         await WriteAsync(new { id, method, @params = parameters }, token);
-        return await ReceiveAsync(id, null, token);
+        var result = await ReceiveAsync(id, null, token);
+        if (method == START_TURN && result.TryGetProperty(TURN, out var turn))
+        {
+            _turn = turn.GetProperty(ID_KEY).GetString();
+            ArgumentException.ThrowIfNullOrWhiteSpace(_turn);
+        }
+        return result;
     }
 
     private Task WriteAsync(object message, CancellationToken token) =>
@@ -57,23 +65,19 @@ internal sealed class CodexProtocol : IDisposable
     internal async Task<JsonElement> ReceiveAsync(int? id, string? notification, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (id is null && notification is null && _events.TryDequeue(out var pending))
+        while (true)
         {
-            return pending;
-        }
-        while (await _input!.ReadLineAsync().WaitAsync(token) is { } line)
-        {
-            var message = JsonSerializer.Deserialize<JsonElement>(line);
-            if (message.TryGetProperty(METHOD, out var method) && method.GetString() == "thread/tokenUsage/updated"
-                && message.GetProperty(PARAMETERS).TryGetProperty(TOKEN_USAGE_KEY, out var usage)
-                && usage.ValueKind == JsonValueKind.Object)
+            token.ThrowIfCancellationRequested();
+            JsonElement message;
+            if (id is null && notification is null && _events.TryDequeue(out var pending))
             {
-                long total = usage.GetProperty(TOTAL_KEY).GetProperty(TOTAL_TOKENS).GetInt64();
-                if (_resumed && usage.TryGetProperty(LAST_KEY, out var last))
-                {
-                    _priorTokens ??= total - last.GetProperty(TOTAL_TOKENS).GetInt64();
-                }
-                Tokens = total - (_priorTokens ?? 0);
+                message = pending;
+            }
+            else
+            {
+                var line = await _input!.ReadLineAsync().WaitAsync(token)
+                    ?? throw new IOException("Codex App Server exited. Check your Codex CLI installation.");
+                message = JsonSerializer.Deserialize<JsonElement>(line);
             }
             if (message.TryGetProperty(ID_KEY, out var key))
             {
@@ -93,30 +97,77 @@ internal sealed class CodexProtocol : IDisposable
                     return message.GetProperty(RESULT_KEY);
                 }
             }
-            else if (id.HasValue && method.ValueKind == JsonValueKind.String
-                && method.GetString() is ITEM_COMPLETED or TURN_COMPLETED)
+            else if (message.TryGetProperty(METHOD, out var method))
             {
-                if (_events.Count >= MAX_PENDING_EVENTS)
+                string? name = method.GetString();
+                if (name is ITEM_COMPLETED or TURN_COMPLETED or USAGE_UPDATED)
                 {
-                    throw new InvalidDataException("Too many Codex events before the server acknowledgement.");
-                }
-                _events.Enqueue(message);
-            }
-            else if (id is null && message.TryGetProperty(METHOD, out var name))
-            {
-                if (notification is null && name.GetString() is ITEM_COMPLETED or TURN_COMPLETED)
-                {
+                    if (id.HasValue)
+                    {
+                        Enqueue(message);
+                        continue;
+                    }
+                    var data = message.GetProperty(PARAMETERS);
+                    if (notification is not null || !MatchesTurn(data))
+                    {
+                        continue;
+                    }
+                    if (name == USAGE_UPDATED)
+                    {
+                        RecordUsage(data);
+                        continue;
+                    }
                     return message;
                 }
-
-                if (name.GetString() == notification)
+                if (notification is not null && name == notification)
                 {
                     return message.GetProperty(PARAMETERS);
                 }
             }
         }
+    }
 
-        throw new IOException("Codex App Server exited. Check your Codex CLI installation.");
+    private void Enqueue(JsonElement message)
+    {
+        if (_events.Count >= MAX_PENDING_EVENTS)
+        {
+            throw new InvalidDataException("Too many Codex events before the server acknowledgement.");
+        }
+        _events.Enqueue(message);
+    }
+
+    private bool MatchesTurn(JsonElement data)
+    {
+        if (_thread is not null && data.TryGetProperty(THREAD_ID, out var thread) && thread.GetString() != _thread)
+        {
+            return false;
+        }
+        // Older servers acknowledge a turn with an empty result and omit the turn identifiers.
+        if (_turn is null)
+        {
+            return true;
+        }
+        bool tagged = data.TryGetProperty(TURN_ID, out var id);
+        if (tagged && id.GetString() != _turn)
+        {
+            return false;
+        }
+        return data.TryGetProperty(TURN, out var turn)
+            ? turn.TryGetProperty(ID_KEY, out var nested) && nested.GetString() == _turn : tagged;
+    }
+
+    private void RecordUsage(JsonElement data)
+    {
+        if (!data.TryGetProperty(TOKEN_USAGE_KEY, out var usage) || usage.ValueKind != JsonValueKind.Object)
+        {
+            return;
+        }
+        long total = usage.GetProperty(TOTAL_KEY).GetProperty(TOTAL_TOKENS).GetInt64();
+        if (_resumed && usage.TryGetProperty(LAST_KEY, out var last))
+        {
+            _priorTokens ??= total - last.GetProperty(TOTAL_TOKENS).GetInt64();
+        }
+        Tokens = total - (_priorTokens ?? 0);
     }
 
     private static Process StartServer()
@@ -161,6 +212,13 @@ internal sealed class CodexProtocol : IDisposable
     }
 
     internal long? Tokens { get; private set; }
+    internal const string START_TURN = "turn/start";
+    private const string USAGE_UPDATED = "thread/tokenUsage/updated";
+    private const string THREAD_ID = "threadId";
+    private const string TURN_ID = "turnId";
+    private const string TURN = "turn";
+    private string? _thread;
+    private string? _turn;
     private const int MAX_PENDING_EVENTS = 256;
     private readonly Queue<JsonElement> _events = new();
     private TextReader? _input;
