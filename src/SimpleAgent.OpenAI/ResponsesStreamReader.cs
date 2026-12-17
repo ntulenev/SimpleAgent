@@ -1,5 +1,6 @@
 using System.Net.ServerSentEvents;
 using System.Text.Json;
+using SimpleAgent.Models.Runs;
 using SimpleAgent.Models.Turns;
 
 namespace SimpleAgent.OpenAI;
@@ -16,6 +17,21 @@ internal sealed class ResponsesStreamReader
     }
 
     internal async Task<ModelTurn> ReadStreamAsync(Stream stream, CancellationToken token)
+    {
+        var searches = new ResponseSearches();
+        try
+        {
+            return await ReadEventsAsync(stream, searches, token);
+        }
+        catch (Exception error) when (searches.HasConfirmations && error.Data[typeof(FailedUsage)] is null)
+        {
+            // A dropped or cancelled stream can still contain completed searches, but no final token counts.
+            ResponseUsage.Attach(error, default, searches.Resolve(default));
+            throw;
+        }
+    }
+
+    private async Task<ModelTurn> ReadEventsAsync(Stream stream, ResponseSearches searches, CancellationToken token)
     {
         var diagnostics = _trace as IResponseDiagnostics;
         var frames = diagnostics is null ? null : new Dictionary<string, int>();
@@ -35,7 +51,7 @@ internal sealed class ResponsesStreamReader
                     && data.EnumerateObject().Count(field => field.NameEquals(JsonFields.RESPONSE)) == 1
                     && data.GetProperty(JsonFields.RESPONSE) is { ValueKind: JsonValueKind.Object } responseBody)
                 {
-                    ResponseUsage.Attach(error, responseBody);
+                    ResponseUsage.Attach(error, responseBody, searches.Resolve(responseBody));
                 }
                 throw error;
             }
@@ -64,21 +80,25 @@ internal sealed class ResponsesStreamReader
                     _trace.Detail("Web search", "Searching the web");
                     break;
                 case "response.web_search_call.completed":
+                    searches.Completed(data);
                     _trace.Detail("Web search", "Search completed");
                     break;
                 case "response.output_item.done":
-                    DescribeSearch(data.GetProperty(JsonFields.ITEM));
+                    var item = data.GetProperty(JsonFields.ITEM);
+                    searches.ItemDone(item);
+                    DescribeSearch(item);
                     break;
                 case "response.completed":
                 case "response.incomplete":
                 case "response.failed":
                 case "error":
                     data.TryGetProperty(JsonFields.RESPONSE, out var response);
+                    var statuses = searches.Resolve(response);
                     try
                     {
                         if (kind == "response.completed")
                         {
-                            return _parser.Parse(response);
+                            return _parser.Parse(response, statuses);
                         }
                         if (kind == "response.incomplete")
                         {
@@ -90,7 +110,7 @@ internal sealed class ResponsesStreamReader
                     }
                     catch (Exception error) when (response.ValueKind == JsonValueKind.Object)
                     {
-                        ResponseUsage.Attach(error, response);
+                        ResponseUsage.Attach(error, response, statuses);
                         throw;
                     }
             }
@@ -115,7 +135,7 @@ internal sealed class ResponsesStreamReader
 
     private void DescribeSearch(JsonElement item)
     {
-        if (item.Required(JsonFields.TYPE) == "web_search_call"
+        if (item.Required(JsonFields.TYPE) == ResponseSearches.SEARCH
             && item.TryGetProperty(JsonFields.ACTION, out var action)
             && action.ValueKind == JsonValueKind.Object)
         {

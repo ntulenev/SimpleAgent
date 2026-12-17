@@ -31,6 +31,77 @@ public sealed class ResponseDiagnosticsTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CountsEachSearchOnceAcrossCompletionEventsAsync(bool repeated)
+    {
+        var search = new { type = "web_search_call", id = "ws", status = "completed" };
+        var done = new { type = "response.output_item.done", item = search };
+        string progress = "data: {\"type\":\"response.web_search_call.completed\",\"item_id\":\"ws\"}\n\n"
+            + $"data: {JsonSerializer.Serialize(done)}\n\n";
+        var other = new { type = "web_search_call", id = "other", status = "failed" };
+        string tail = repeated ? Complete("r", search, other, Message("ok")) : Complete("r", other, Message("ok"));
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(progress + progress + tail));
+        var reader = new ResponsesStreamReader(new DiagnosticEvents(), new ResponseParser(false));
+        var turn = await reader.ReadStreamAsync(stream, default);
+        Assert.Equal(2, turn.SearchStatuses.Length);
+        Assert.Contains("completed", turn.SearchStatuses);
+        Assert.Contains("failed", turn.SearchStatuses);
+        Assert.Equal(7, turn.Tokens);
+    }
+
+    [Theory]
+    [InlineData("in_progress", "ws", 0)]
+    [InlineData("searching", "ws", 0)]
+    [InlineData("completed", "ws", 1)]
+    [InlineData("completed", null, 1)]
+    public async Task ChargesOnlyConfirmedSearchesBeforeEndOfStreamAsync(string phase, string? id, int count)
+    {
+        var frame = new { type = "response.web_search_call." + phase, item_id = id };
+        string data = $"data: {JsonSerializer.Serialize(frame)}\n\n";
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(data + data + "data: [DONE]\n\n"));
+        var reader = new ResponsesStreamReader(new DiagnosticEvents(), new ResponseParser(false));
+        var error = await Assert.ThrowsAsync<EndOfStreamException>(() => reader.ReadStreamAsync(stream, default));
+        var usage = error.Data[typeof(FailedUsage)] as FailedUsage;
+        Assert.Equal(count, usage?.Searches ?? 0);
+        Assert.Null(usage?.Total);
+    }
+
+    [Fact]
+    public async Task RejectedResponseReconcilesPartialOutputAndSearchErrorsAsync()
+    {
+        var item = new { type = "web_search_call", id = "ws", status = "incomplete" };
+        var done = new { type = "response.output_item.done", item };
+        var receipt = new { type = "web_search_call", id = "other", status = "completed" };
+        var terminal = new
+        {
+            type = "response.failed",
+            response = new { output = new[] { receipt, receipt }, usage = new { total_tokens = 13 } }
+        };
+        string data = $"data: {JsonSerializer.Serialize(done)}\n\ndata: {JsonSerializer.Serialize(terminal)}\n\n";
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(data));
+        var reader = new ResponsesStreamReader(new DiagnosticEvents(), new ResponseParser(false));
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => reader.ReadStreamAsync(stream, default));
+        var usage = Assert.IsType<FailedUsage>(error.Data[typeof(FailedUsage)]);
+        Assert.Equal(2, usage.Searches);
+        Assert.Equal(1, usage.SearchErrors);
+        Assert.Equal(13, usage.Total);
+    }
+
+    [Fact]
+    public async Task AnonymousItemsAreNotChargedAgainInTerminalOutputAsync()
+    {
+        var item = new { type = "web_search_call", status = "completed" };
+        var done = new { type = "response.output_item.done", item };
+        string frame = $"data: {JsonSerializer.Serialize(done)}\n\n";
+        string data = frame + frame + Complete("r", item, item, Message("ok"));
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(data));
+        var reader = new ResponsesStreamReader(new DiagnosticEvents(), new ResponseParser(false));
+        var turn = await reader.ReadStreamAsync(stream, default);
+        Assert.Equal(2, turn.SearchStatuses.Length);
+    }
+
+    [Theory]
     [InlineData(-5, 1, 1)]
     [InlineData(2, 3, 1)]
     [InlineData(4, 3, 0)]
@@ -42,9 +113,9 @@ public sealed class ResponseDiagnosticsTests
             output = new[] { new { type = "message", content = new[] { new { type = "output_text", text = "ok" } } } },
             usage = new { total_tokens = total, input_tokens = input, output_tokens = output }
         });
-        Assert.Throws<InvalidDataException>(() => new ResponseParser(false).Parse(response));
+        Assert.Throws<InvalidDataException>(() => new ResponseParser(false).Parse(response, []));
         var error = new InvalidDataException();
-        ResponseUsage.Attach(error, response);
+        ResponseUsage.Attach(error, response, []);
         Assert.Null(Assert.IsType<FailedUsage>(error.Data[typeof(FailedUsage)]).Total);
     }
 

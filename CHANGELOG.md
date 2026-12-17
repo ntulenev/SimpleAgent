@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.15.20** Retain confirmed hosted searches across stream interruptions and partial final output without double counting.
+
 **v4.15.19** Recognize meaningful CDATA in XML summaries and parameter descriptions.
 
 **v4.15.18** Reject calculated diagnostic codes built with string concatenation or formatting.

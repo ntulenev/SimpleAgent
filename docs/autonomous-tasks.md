@@ -81,7 +81,12 @@ Recovery never sends a model request. Resume only when you are ready to repeat t
 
 Open **Timeline** on a saved task to inspect each model request, including the planner.
 The task duration covers active execution. Each row measures only a model request. The tool
-counts include local dispatches and hosted searches observed on that turn.
+counts include local dispatches and hosted searches observed on that turn. For the Responses API,
+a confirmed search consumes a tool call even if the stream disconnects or the final output omits it.
+Repeated confirmations with the same search ID count once. Without IDs, the reader uses the
+minimum number of distinct searches confirmed by the stream. Progress notices alone do not count.
+If the stream ends after a confirmed search without reporting token usage, the task keeps the
+search charge and blocks further requests because the token cost is unknown.
 
 The timeline retains token counts from incomplete or malformed terminal responses when the provider
 supplies them. An absent total remains unknown and prevents the task from spending more against an
