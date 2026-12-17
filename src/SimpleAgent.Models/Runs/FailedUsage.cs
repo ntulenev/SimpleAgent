@@ -13,6 +13,7 @@ public sealed record FailedUsage(int? Total, long? Input, long? Output)
     /// <param name="output">Provider output count, if available.</param>
     public static void Attach(Exception error, long? total, long? input, long? output)
     {
+        ArgumentNullException.ThrowIfNull(error);
         error.Data[typeof(FailedUsage)] = new FailedUsage(total is >= 0 and <= int.MaxValue ? (int)total : null,
             input is >= 0 ? input : null, output is >= 0 ? output : null);
     }

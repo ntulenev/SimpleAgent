@@ -22,6 +22,7 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
     /// <inheritdoc/>
     public async Task<bool> ApproveAsync(FunctionCall call, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(call);
         string args = System.Text.Json.JsonSerializer.Serialize(call.Arguments);
         var prompt = $"Allow tool {call.Name} with arguments {args}? Type yes to allow once.";
         string reply = await _feedback.AskAsync(prompt, token);
@@ -165,6 +166,7 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
     /// <inheritdoc/>
     public async Task<ToolExecution> AskAsync(FunctionCall call, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(call);
         string? question = InteractionText.ReadQuestion(call.Arguments);
         if (question is null)
         {
@@ -209,6 +211,7 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
     /// <inheritdoc/>
     public void ToolStarted(FunctionCall call)
     {
+        ArgumentNullException.ThrowIfNull(call);
         _toolTimer.Restart();
         bool external = _connections.Current?.Definitions.Any(tool => tool.Name == call.Name) == true;
         _feedback.Report(call.Name, Preview(call.Arguments), $"{(external ? "MCP" : "Local")} call {call.Id.Value}\n" +

@@ -36,6 +36,7 @@ internal sealed class ConsoleSession : ITaskSession
     public async Task<RunResult> RunAsync(Command command, CancellationToken token,
         IExternalTools? externalTools = null)
     {
+        ArgumentNullException.ThrowIfNull(command);
         var attachment = command.File is null ? null : await AgentHost.LoadAttachmentAsync(command.File, token);
         var task = new AgentTask(command.Question, command.Web, attachment, command.Evaluation is not null,
             command.Report is not null, allowWebDocuments: !command.Demo && command.Checkpoint is null);

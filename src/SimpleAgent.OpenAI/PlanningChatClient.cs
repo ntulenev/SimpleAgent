@@ -67,6 +67,7 @@ public sealed class PlanningChatClient : DelegatingChatClient
     /// <param name="response">The completed non-streaming response.</param>
     public static (string? Text, int Messages, int Blocks) ReadPlan(ChatResponse response)
     {
+        ArgumentNullException.ThrowIfNull(response);
 #pragma warning disable OPENAI001
         if (response.RawRepresentation is ResponseResult result)
         {

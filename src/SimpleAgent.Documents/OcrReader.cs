@@ -18,6 +18,7 @@ public sealed class OcrReader : IOcrReader
     /// <param name="services">The host services supplying the configured engine logger.</param>
     public static IOcrReader Create(IServiceProvider services)
     {
+        ArgumentNullException.ThrowIfNull(services);
         var logger = services.GetRequiredService<ILogger<OcrReader>>();
         ArgumentNullException.ThrowIfNull(logger);
         return new OcrReader(() => new Engine(Path.Combine(AppContext.BaseDirectory, "tessdata"),

@@ -13,6 +13,9 @@ public static class RecordSelection
     public static bool Eligible(CodedRecord selected, IEnumerable<CodedRecord> rows,
         IEnumerable<string> terms, bool unique)
     {
+        ArgumentNullException.ThrowIfNull(selected);
+        ArgumentNullException.ThrowIfNull(terms);
+        ArgumentNullException.ThrowIfNull(rows);
         var words = terms.ToArray();
         bool Mentions(string field) => Words(field).All(word => words.Any(term => Equivalent(word, term)));
         bool category = Mentions(selected.Category);
@@ -32,6 +35,7 @@ public static class RecordSelection
     /// <param name="question">The original user question.</param>
     public static ArithmeticOperation? Dividend(string question)
     {
+        ArgumentNullException.ThrowIfNull(question);
         string goal = question.Split(LINE_END)[0];
         return _sum.IsMatch(goal) ? ArithmeticOperation.Add
             : _remainder.IsMatch(goal) && _subtract.IsMatch(goal) ? ArithmeticOperation.Subtract : null;
@@ -75,11 +79,15 @@ public static class RecordSelection
     /// <summary>Compares a term with a possible plural form.</summary>
     /// <param name="left">First term.</param>
     /// <param name="right">Second term.</param>
-    public static bool Equivalent(string left, string right) =>
-        left.Equals(right, StringComparison.OrdinalIgnoreCase)
-        || Math.Min(left.Length, right.Length) >= MIN_STEM
-            && (left.Equals(right + PLURAL, StringComparison.OrdinalIgnoreCase)
-                || right.Equals(left + PLURAL, StringComparison.OrdinalIgnoreCase));
+    public static bool Equivalent(string left, string right)
+    {
+        ArgumentNullException.ThrowIfNull(left);
+        ArgumentNullException.ThrowIfNull(right);
+        return left.Equals(right, StringComparison.OrdinalIgnoreCase)
+            || Math.Min(left.Length, right.Length) >= MIN_STEM
+                && (left.Equals(right + PLURAL, StringComparison.OrdinalIgnoreCase)
+                    || right.Equals(left + PLURAL, StringComparison.OrdinalIgnoreCase));
+    }
 
     /// <summary>Splits a field or question into terms.</summary>
     /// <param name="text">Source text.</param>

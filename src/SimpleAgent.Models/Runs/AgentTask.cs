@@ -125,6 +125,8 @@ public sealed class AgentTask
     /// <param name="previous">The last completed response in this chat session.</param>
     public static AgentTask ForChat(string question, IEnumerable<Attachment> files, ResponseId? previous)
     {
+        ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(question);
         var snapshots = files.ToImmutableArray();
         return ChatTask(question, snapshots, snapshots.FirstOrDefault(), previous);
     }

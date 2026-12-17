@@ -219,6 +219,7 @@ public static class AgentHost
     /// <param name="builder">The host supplying task limits.</param>
     public static void RegisterTasks(HostApplicationBuilder builder)
     {
+        ArgumentNullException.ThrowIfNull(builder);
         builder.Services.AddOptions<WorkOptions>().Bind(builder.Configuration.GetSection(TASK_SECTION))
             .Validate(options => options.IsValid, "Use positive task limits, up to 24 active hours and either " +
                 "both token prices between zero and one million USD per million tokens or neither.")
@@ -240,6 +241,7 @@ public static class AgentHost
     /// <param name="builder">The host that supplies the optional profile.</param>
     public static void RegisterMemory(HostApplicationBuilder builder)
     {
+        ArgumentNullException.ThrowIfNull(builder);
         builder.Services.AddOptions<MemoryOptions>().Bind(builder.Configuration.GetSection(SECTION))
             .Validate(options => options.IsValid, "Use a valid memory profile. For semantic recall, supply a " +
                 "loopback MemoryEmbeddingEndpoint ending in /, a MemoryEmbeddingModel and a MemoryMinSimilarity " +
@@ -327,8 +329,11 @@ public static class AgentHost
     /// <summary>Opens the configured servers for this invocation.</summary>
     /// <param name="services">The configured host services.</param>
     /// <param name="token">Cancels discovery.</param>
-    public static async Task<IMcpSession> ConnectAsync(IServiceProvider services, CancellationToken token) =>
-        await McpToolSession.OpenAsync(services.GetRequiredService<IOptions<McpOptions>>(), token);
+    public static async Task<IMcpSession> ConnectAsync(IServiceProvider services, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        return await McpToolSession.OpenAsync(services.GetRequiredService<IOptions<McpOptions>>(), token);
+    }
 
     /// <summary>Loads one bounded local attachment.</summary>
     /// <param name="path">Path selected by the user.</param>

@@ -13,7 +13,7 @@ internal static class DependencyRules
     {
         if (!tests)
         {
-            start.RegisterOperationAction(CheckOptions, OperationKind.Invocation);
+            start.RegisterOperationAction(CheckOptionsAccess, OperationKind.Invocation);
             start.RegisterSyntaxNodeAction(CheckOptionsParameter, SyntaxKind.Parameter);
         }
         start.RegisterSyntaxNodeAction(CheckAccess, SyntaxKind.IdentifierName, SyntaxKind.GenericName);
@@ -36,24 +36,11 @@ internal static class DependencyRules
         }
     }
 
-    private static void CheckOptions(OperationAnalysisContext context)
+    private static void CheckOptionsAccess(OperationAnalysisContext context)
     {
         var call = (IInvocationOperation)context.Operation;
         var method = call.TargetMethod;
-        if (method.Name == "AddOptions" && method.Arity == 1
-            && method.ContainingNamespace.ToDisplayString() == DI_NAMESPACE)
-        {
-            // Require startup validation on the registration chain itself.
-            for (var node = call.Parent; node is IArgumentOperation or IInvocationOperation; node = node.Parent)
-            {
-                if (node is IInvocationOperation { TargetMethod.Name: "ValidateOnStart" } validation
-                    && validation.TargetMethod.ContainingNamespace.ToDisplayString() == DI_NAMESPACE)
-                {
-                    return;
-                }
-            }
-        }
-        else if (!method.Name.StartsWith("Get", StringComparison.Ordinal) || !IsServiceOperation(method)
+        if (!method.Name.StartsWith("Get", StringComparison.Ordinal) || !IsServiceOperation(method)
             || RequestedType(method.TypeArguments.FirstOrDefault(), call.Arguments) is not { } service
             || !IsOptions(service)
             || IsComposition(context.Options, context.ContainingSymbol, call.Syntax.SyntaxTree))
@@ -95,7 +82,7 @@ internal static class DependencyRules
         CheckServiceType(context, generic, call.Arguments);
     }
 
-    private static bool IsServiceOperation(IMethodSymbol method)
+    internal static bool IsServiceOperation(IMethodSymbol method)
     {
         if (method.Name is not ("AddScoped" or "AddTransient" or "AddSingleton" or "AddKeyedScoped"
             or "AddKeyedTransient" or "AddKeyedSingleton" or "TryAddScoped" or "TryAddSingleton" or "TryAddTransient"

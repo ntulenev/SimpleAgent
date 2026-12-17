@@ -8,9 +8,12 @@ public static class InteractionText
 {
     /// <summary>Removes control characters other than line breaks.</summary>
     /// <param name="value">The event text.</param>
-    public static string Clean(string value) =>
-        string.Concat(value.Where(c => c == LINE_FEED || (!char.IsControl(c)
+    public static string Clean(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return string.Concat(value.Where(c => c == LINE_FEED || (!char.IsControl(c)
             && char.GetUnicodeCategory(c) != UnicodeCategory.Format)));
+    }
 
     /// <summary>Returns the single question when the supplied payload is valid.</summary>
     /// <param name="arguments">The clarification arguments.</param>

@@ -20,6 +20,7 @@ internal sealed class WorkConsent : IUserClarification, IToolApproval
     /// <inheritdoc/>
     public async Task<bool> ApproveAsync(FunctionCall call, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(call);
         var definition = _tools.SingleOrDefault(tool => tool.Name == call.Name);
         if (definition is null || definition.Destructive || call.Arguments.Length > MAX_ARGUMENTS)
         {

@@ -157,7 +157,11 @@ internal sealed class FileRunJournal : IRunJournal, IDisposable
     }
 
     /// <inheritdoc/>
-    public bool WasDenied(FunctionCall call) => _current.Results[call.Id.Value].Denied;
+    public bool WasDenied(FunctionCall call)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        return _current.Results[call.Id.Value].Denied;
+    }
 
     /// <inheritdoc/>
     public void BeginEffect(FunctionCall call)

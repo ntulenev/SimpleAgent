@@ -27,6 +27,8 @@ public static class DocumentRecords
     /// <param name="output">Observed passage. Spreadsheet records are supplied by the table reader.</param>
     public static IEnumerable<string> Read(string tool, string output)
     {
+        ArgumentNullException.ThrowIfNull(output);
+        ArgumentNullException.ThrowIfNull(tool);
         if (tool == ToolNames.PDF_READ_PAGE)
         {
             string[] lines = output.Split('\n');
@@ -44,6 +46,8 @@ public static class DocumentRecords
     /// <param name="truncated">Whether the host clipped the output.</param>
     public static IEnumerable<string> Complete(string tool, string text, IEnumerable<string> cells, bool truncated)
     {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(tool);
         if (tool == ToolNames.TABLE_READ)
         {
             return cells;

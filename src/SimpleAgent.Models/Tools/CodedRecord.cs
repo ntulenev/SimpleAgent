@@ -13,6 +13,7 @@ public sealed record CodedRecord(string Category, string Condition, string Value
     /// <param name="quote">A line or cell from a verified document read.</param>
     public static CodedRecord? Parse(string quote)
     {
+        ArgumentNullException.ThrowIfNull(quote);
         if (quote.IndexOfAny(['\r', '\n']) >= 0)
         {
             return null;
@@ -27,12 +28,16 @@ public sealed record CodedRecord(string Category, string Condition, string Value
     /// <summary>Compares decimal observations or literal names, preserving zero-padded identifiers.</summary>
     /// <param name="left">First observed value.</param>
     /// <param name="right">Second observed value.</param>
-    public static bool EqualValues(string left, string right) =>
-        left.Equals(right, StringComparison.OrdinalIgnoreCase)
-        || left.Length <= EXACT_LENGTH && right.Length <= EXACT_LENGTH
-            && _number.IsMatch(left) && _number.IsMatch(right)
-            && decimal.TryParse(left, NUMBER, CultureInfo.InvariantCulture, out var a)
-            && decimal.TryParse(right, NUMBER, CultureInfo.InvariantCulture, out var b) && a == b;
+    public static bool EqualValues(string left, string right)
+    {
+        ArgumentNullException.ThrowIfNull(left);
+        ArgumentNullException.ThrowIfNull(right);
+        return left.Equals(right, StringComparison.OrdinalIgnoreCase)
+            || left.Length <= EXACT_LENGTH && right.Length <= EXACT_LENGTH
+                && _number.IsMatch(left) && _number.IsMatch(right)
+                && decimal.TryParse(left, NUMBER, CultureInfo.InvariantCulture, out var a)
+                && decimal.TryParse(right, NUMBER, CultureInfo.InvariantCulture, out var b) && a == b;
+    }
 
     internal static bool Supported(string question, string value, IReadOnlyList<string> records)
     {
@@ -95,8 +100,12 @@ public sealed record CodedRecord(string Category, string Condition, string Value
 
     /// <summary>Checks whether two values describe the same subject and measure.</summary>
     /// <param name="other">Record to compare.</param>
-    public bool SameField(CodedRecord other) => Category.Equals(other.Category, StringComparison.OrdinalIgnoreCase)
-        && Condition.Equals(other.Condition, StringComparison.OrdinalIgnoreCase);
+    public bool SameField(CodedRecord other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return Category.Equals(other.Category, StringComparison.OrdinalIgnoreCase)
+            && Condition.Equals(other.Condition, StringComparison.OrdinalIgnoreCase);
+    }
 
     private const int EXACT_LENGTH = 28;
     private const char DASH = '-';

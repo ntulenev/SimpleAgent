@@ -31,6 +31,7 @@ internal sealed class PlanningSessionStore : IAgentSessionStore
     /// <inheritdoc/>
     public async ValueTask<AgentSession> OpenAsync(AIAgent agent, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(agent);
         if (_settings.SessionName is not { } name)
         {
             return await agent.CreateSessionAsync(token);
@@ -58,6 +59,8 @@ internal sealed class PlanningSessionStore : IAgentSessionStore
     /// <inheritdoc/>
     public async ValueTask SaveAsync(AIAgent agent, AgentSession session, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(agent);
+        ArgumentNullException.ThrowIfNull(session);
         if (_path is null)
         {
             return;

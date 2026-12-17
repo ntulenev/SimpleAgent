@@ -12,6 +12,7 @@ internal sealed class ConsoleClarification : IUserClarification, IToolApproval
     /// <inheritdoc/>
     public async Task<bool> ApproveAsync(FunctionCall call, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(call);
         string args = System.Text.Json.JsonSerializer.Serialize(call.Arguments);
         string pause = _canPause ? " Type pause to decide on resume." : string.Empty;
         await _output.WriteLineAsync($"Allow tool {call.Name} with arguments {args}? Type yes to allow once.{pause}");
@@ -40,6 +41,7 @@ internal sealed class ConsoleClarification : IUserClarification, IToolApproval
     /// <inheritdoc/>
     public async Task<ToolExecution> AskAsync(FunctionCall call, CancellationToken token)
     {
+        ArgumentNullException.ThrowIfNull(call);
         token.ThrowIfCancellationRequested();
         string? question = InteractionText.ReadQuestion(call.Arguments);
         if (question is null)
