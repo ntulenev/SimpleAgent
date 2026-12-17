@@ -18,7 +18,7 @@ internal static class DependencyRules
         }
         start.RegisterSyntaxNodeAction(CheckAccess, SyntaxKind.IdentifierName, SyntaxKind.GenericName);
         start.RegisterSyntaxNodeAction(CheckLogger, SyntaxKind.Parameter);
-        start.RegisterOperationAction(ctx => CheckLoggerArgument(ctx, tests), OperationKind.Argument);
+        start.RegisterOperationAction(ctx => CheckDependencyArgument(ctx, tests), OperationKind.Argument);
         start.RegisterOperationAction(CheckDescriptor, OperationKind.ObjectCreation);
         start.RegisterOperationAction(CheckService, OperationKind.Invocation);
     }
@@ -85,7 +85,14 @@ internal static class DependencyRules
             return;
         }
 
-        CheckServiceType(context, method.TypeArguments.FirstOrDefault(), call.Arguments);
+        var generic = method.TypeArguments.FirstOrDefault();
+        if (method.Name is "GetService" or "GetKeyedService"
+            && RequestedType(generic, call.Arguments) is { } service && IsLogger(service))
+        {
+            context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.Logger, call.Syntax.GetLocation()));
+        }
+
+        CheckServiceType(context, generic, call.Arguments);
     }
 
     private static bool IsServiceOperation(IMethodSymbol method)
@@ -118,10 +125,16 @@ internal static class DependencyRules
         }
     }
 
-    private static void CheckLoggerArgument(OperationAnalysisContext context, bool tests)
+    private static void CheckDependencyArgument(OperationAnalysisContext context, bool tests)
     {
         var argument = (IArgumentOperation)context.Operation;
-        if (argument.Parameter is null || !IsLogger(argument.Parameter.Type))
+        if (argument.Parameter is not { } parameter)
+        {
+            return;
+        }
+
+        bool logger = IsLogger(parameter.Type);
+        if (!logger && (tests || argument.ArgumentKind == ArgumentKind.DefaultValue || !IsOptions(parameter.Type)))
         {
             return;
         }
@@ -133,9 +146,10 @@ internal static class DependencyRules
         }
 
         if (value.ConstantValue is { HasValue: true, Value: null }
-            || !tests && argument.Parent is IObjectCreationOperation && !IsResolvedLogger(value))
+            || logger && !tests && argument.Parent is IObjectCreationOperation && !IsResolvedLogger(value))
         {
-            context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.Logger, argument.Syntax.GetLocation()));
+            var rule = logger ? AgentRulesAnalyzer.Logger : AgentRulesAnalyzer.Configuration;
+            context.ReportDiagnostic(Diagnostic.Create(rule, argument.Syntax.GetLocation()));
         }
     }
 
@@ -166,8 +180,7 @@ internal static class DependencyRules
         }
 
         string ns = type.ContainingNamespace.ToDisplayString();
-        if (ns == "Microsoft.Extensions.Logging.Abstractions" && type.Name is "NullLogger" or "NullLoggerFactory"
-            || symbol is IMethodSymbol { Name: "GetService", Arity: 1 } method && IsLogger(method.TypeArguments[0]))
+        if (ns == "Microsoft.Extensions.Logging.Abstractions" && type.Name is "NullLogger" or "NullLoggerFactory")
         {
             context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.Logger, name.GetLocation()));
         }

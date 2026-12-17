@@ -57,4 +57,4 @@ In this example, **Adaptive** chooses to check a rental log and an Excel price l
 | Explore tools | [SealBot Library](docs/library.md) · [Agent Skills](docs/skills.md) · [Examples](docs/agent-tools.md) · [Tool reference](docs/tool-reference.md) · [MCP servers](docs/mcp.md) · [Permissions](docs/policies.md) |
 | Configure the agent | [Providers](docs/providers.md) · [Settings and limits](docs/cli-reference.md#configuration-and-limits) · [Context budgets](docs/context.md) |
 | Inspect and evaluate | [Aspire and replay](docs/developer-experience.md) · [GAIA setup](docs/gaia.md) · [Benchmarks](docs/evaluation.md) · [Experimental team review](docs/team-review.md) · [Conflicting evidence](docs/conflicting-evidence.md) |
-| Develop | [Build and test](docs/build.md) · [Architecture](docs/architecture.md) · [Hand-written loop vs. Microsoft Agent Framework](docs/agent-framework.md) |
+| Develop | [Contributing](CONTRIBUTING.md) · [Repository rules](AGENTS.md) · [Build and test](docs/build.md) · [Architecture](docs/architecture.md) · [Hand-written loop vs. Microsoft Agent Framework](docs/agent-framework.md) |
