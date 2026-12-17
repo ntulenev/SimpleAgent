@@ -42,7 +42,8 @@ internal static class InfrastructureRules
     {
         for (; type is not null; type = type.ContainingType)
         {
-            if (type.Name != "SubscriptionState" && !type.Name.EndsWith("ViewModel", StringComparison.Ordinal))
+            if (type.Name is not ("SubscriptionState" or "ConversationState" or "DashboardModel")
+                && !type.Name.EndsWith("ViewModel", StringComparison.Ordinal))
             {
                 continue;
             }
@@ -73,6 +74,8 @@ internal static class InfrastructureRules
     {
         "System.IO" => type.Name is "File" or "Directory" or "FileStream" or "FileSystemInfo"
             or "DriveInfo" or "FileSystemWatcher" or "RandomAccess",
+        "System.Net.Sockets" => type.Name is "Socket" or "TcpClient" or "TcpListener" or "UdpClient"
+            or "NetworkStream" or "SocketTaskExtensions",
         "System.Net.Http" => type.Name is "HttpClient" or "HttpMessageInvoker" or "IHttpClientFactory",
         "System.Net.Http.Json" => type.Name == "HttpClientJsonExtensions",
         "System.Net" => type.Name is "WebRequest" or "WebClient",

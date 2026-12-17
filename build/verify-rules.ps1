@@ -1944,6 +1944,90 @@ internal sealed class Provider
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # Audit410 20 - Model socket constructors
+    Set-Content -LiteralPath $source -Value @'
+using System.Net.Sockets;
+
+namespace SimpleAgent.Models.Tasks;
+
+/// <summary>Attempts to open a network connection.</summary>
+internal sealed class Adapter
+{
+    internal TcpClient Open() => new TcpClient();
+}
+'@
+    Invoke-Probe $false @('SAG018')
+    Invoke-Probe $true @('SAG018')
+    Set-Content -LiteralPath $source -Value @'
+using System.Net.Sockets;
+
+namespace SimpleAgent.Models.Tasks;
+
+/// <summary>Attempts to open a network connection.</summary>
+internal sealed class Adapter
+{
+    internal MemoryStream Open() => new MemoryStream();
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
+    # Audit410 20b - Desktop state must delegate socket access
+    Set-Content -LiteralPath $source -Value @'
+using System.Net.Sockets;
+
+namespace SealBot;
+
+/// <summary>Attempts to open a network connection.</summary>
+internal sealed class ConversationState
+{
+    internal TcpClient Open() => new TcpClient();
+}
+'@
+    Invoke-Probe $false @('SAG020')
+    Invoke-Probe $true @()
+    Set-Content -LiteralPath $source -Value @'
+using System.Net.Sockets;
+
+namespace SealBot;
+
+/// <summary>Attempts to open a network connection.</summary>
+internal sealed class SocketAdapter
+{
+    internal TcpClient Open() => new TcpClient();
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
+    # Audit410 20c - Dashboard file access
+    Set-Content -LiteralPath $source -Value @'
+using System.Net.Sockets;
+
+namespace SealBot;
+
+/// <summary>Attempts to open a network connection.</summary>
+internal sealed class DashboardModel
+{
+    internal string Read(string path) => File.ReadAllText(path);
+}
+'@
+    Invoke-Probe $false @('SAG020')
+    Invoke-Probe $true @()
+    Set-Content -LiteralPath $source -Value @'
+using System.Net.Sockets;
+
+namespace SealBot;
+
+/// <summary>Attempts to open a network connection.</summary>
+internal sealed class ConversationState
+{
+    internal string Read(string path) => Path.GetFullPath(path);
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

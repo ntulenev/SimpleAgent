@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.12.9** Cover direct socket access and desktop state in SAG018 and SAG020.
+
 **v4.12.8** Follow type-based DI factory registrations in SAG017.
 
 **v4.12.7** Detect mutable method results and coalescing storage leaks in SAG014.
