@@ -24,6 +24,11 @@ dotnet_diagnostic.SAG007.severity = error
 dotnet_diagnostic.SAG008.severity = error
 dotnet_diagnostic.SAG009.severity = error
 dotnet_diagnostic.SAG010.severity = error
+dotnet_diagnostic.SAG011.severity = error
+dotnet_diagnostic.SAG012.severity = error
+dotnet_diagnostic.SAG013.severity = error
+dotnet_diagnostic.SAG014.severity = error
+dotnet_diagnostic.SAG015.severity = error
 dotnet_diagnostic.IDE1006.severity = error
 
 dotnet_naming_rule.private_fields.symbols = private_fields

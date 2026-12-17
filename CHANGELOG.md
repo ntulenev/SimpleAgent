@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v3.1.20** Roslyn checks asynchronous method names, injected service contracts, required dependency guards, collection boundaries and repeated JSON field names. Compiler probes exercise both production and test projects.
+
 **v3.1.19** Async test names, named JSON fields and individual pilot suite descriptions follow the contributor rules.
 
 **v3.1.18** Task evidence distinguishes fact and source identifiers during extraction, validation and calculation. Existing checkpoint strings and public record signatures are preserved.

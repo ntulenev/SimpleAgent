@@ -10,8 +10,9 @@ namespace SimpleAgent.OpenAI;
 /// <summary>Uses the OpenAI SDK protocol overload when research requires lossless hosted search events.</summary>
 internal sealed class ResearchChatClient : DelegatingChatClient
 {
-    internal ResearchChatClient(Provider sdk, string model, IResponseProgress trace) : base(sdk.AsIChatClient(model))
+    internal ResearchChatClient(Provider sdk, string model, IResponseProgress trace) : base(CreateClient(sdk, model))
     {
+        ArgumentNullException.ThrowIfNull(trace);
         _sdk = sdk;
         _trace = trace;
     }
@@ -35,6 +36,13 @@ internal sealed class ResearchChatClient : DelegatingChatClient
         var reader = new ResponsesStreamReader(_trace, parser);
         var turn = await reader.ReadStreamAsync(stream, cancellationToken);
         return ResearchTurn.ToResponse(turn);
+    }
+
+    private static IChatClient CreateClient(Provider sdk, string model)
+    {
+        ArgumentNullException.ThrowIfNull(sdk);
+        ArgumentNullException.ThrowIfNull(model);
+        return sdk.AsIChatClient(model);
     }
 
     private static Dictionary<string, object> Payload(IEnumerable<ChatMessage> messages,

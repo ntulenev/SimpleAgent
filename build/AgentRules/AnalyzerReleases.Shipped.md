@@ -1,3 +1,15 @@
+## Release 3.1.20
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
+SAG011 | Repository | Error | Suffix asynchronous operations
+SAG012 | Repository | Error | Guard constructor dependencies
+SAG013 | Repository | Error | Inject the service contract
+SAG014 | Repository | Error | Narrow mutable collection contracts
+SAG015 | Repository | Error | Name repeated JSON fields
+
 ## Release 3.1.12
 
 ### New Rules

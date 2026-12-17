@@ -15,7 +15,7 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
     /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
         [Summary, Parameters, Layout, Configuration, Logger, MemberOrder, NamedLiteral, SingleType, InterfaceService,
-            LineLength];
+            LineLength, AsyncName, RequiredService, ConcreteService, Collection, JsonKey];
 
     /// <inheritdoc />
     public override void Initialize(AnalysisContext context)
@@ -46,6 +46,7 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
             start.RegisterSyntaxNodeAction(CheckOrder, SyntaxKind.ClassDeclaration, SyntaxKind.StructDeclaration,
                 SyntaxKind.RecordDeclaration, SyntaxKind.RecordStructDeclaration, SyntaxKind.InterfaceDeclaration);
             DependencyRules.Register(start, tests);
+            ContractRules.Register(start, tests);
         });
     }
 
@@ -250,6 +251,16 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
 
     private const int DEFAULT_WIDTH = 120;
     private const string CANCELLATION_SOURCE = "System.Threading.CancellationTokenSource";
+    internal static readonly DiagnosticDescriptor AsyncName = Rule("SAG011", "Suffix asynchronous operations",
+        "Append Async to the asynchronous method '{0}'");
+    internal static readonly DiagnosticDescriptor RequiredService = Rule("SAG012", "Guard constructor dependencies",
+        "Call ArgumentNullException.ThrowIfNull on '{0}' before using dependencies");
+    internal static readonly DiagnosticDescriptor ConcreteService = Rule("SAG013", "Inject the service contract",
+        "Accept the implemented service contract '{0}' in the constructor");
+    internal static readonly DiagnosticDescriptor Collection = Rule("SAG014", "Narrow mutable collection contracts",
+        "Use a read-only collection contract or store an immutable snapshot");
+    internal static readonly DiagnosticDescriptor JsonKey = Rule("SAG015", "Name repeated JSON fields",
+        "Give the repeated JSON field '{0}' a name in this protocol");
     internal static readonly DiagnosticDescriptor LineLength = Rule("SAG010", "Wrap long C# lines",
         "Wrap this line to fit the configured limit of {0} characters");
     internal static readonly DiagnosticDescriptor InterfaceService = Rule("SAG009", "Use an interface for services",
