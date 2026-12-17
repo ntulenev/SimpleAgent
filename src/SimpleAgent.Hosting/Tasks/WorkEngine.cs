@@ -155,11 +155,21 @@ internal sealed class WorkEngine : IWorkEngine
             {
                 throw new InvalidOperationException("Restore the original task account.");
             }
+            var policy = WorkExecutionPolicy.Capture(_run, saved.Policy);
+            if (_run.UseWorkflow && saved.Route is not null)
+            {
+                throw new InvalidOperationException("Adaptive plans cannot run on a host requiring workflow mode.");
+            }
+            saved = saved with
+            {
+                Limits = saved.Limits.Restrict(_limits),
+                Policy = policy,
+                UseWorkflow = saved.UseWorkflow || _run.UseWorkflow
+            };
             if (saved.Validate && !WorkValidation.HasBudget(saved))
             {
                 throw new InvalidOperationException("The saved task has no remaining budget.");
             }
-            var policy = WorkExecutionPolicy.Capture(_run, saved.Policy);
             RequireFileAccess(saved.Files.Length, policy.Permissions);
             if (saved.ConnectorId is not null && policy.Permissions.ExternalMcp == ToolPermission.Deny)
             {
@@ -169,7 +179,6 @@ internal sealed class WorkEngine : IWorkEngine
                 ? WorkState.Planning : WorkState.Running;
             return saved with
             {
-                Policy = policy,
                 State = state,
                 ReviewPlan = replan || saved.ReviewPlan,
                 Error = null,

@@ -117,9 +117,13 @@ cost. The CLI reports `null` in that case. No model request is needed to view us
 | `SimpleAgent__Tasks__MaxTools` | 48 | Hosted searches and local tool calls |
 | `SimpleAgent__Tasks__MaxMinutes` | 20 | Active time across attempts |
 
-The task saves these limits at creation. The normal research turn and tool policies also apply per
-step. Set `SimpleAgent__UseWorkflow=true` before creation to require the existing evidence workflow
-per step. The plan holds up to eight steps. Reported token limits are checked between requests.
+The task saves these limits at creation. Resume, retry, replan and scheduled runs use the lower
+saved and current limits for requests, tokens, tools, active time and parallelism. Prior usage counts
+against the tightened limits. The per-step `SimpleAgent__MaxTurns` ceiling follows the same rule.
+Plans saved before 3.1.14 adopt the current turn limit when first resumed. Each scheduled copy uses
+its template and dispatch host independently. Prices stay fixed and queue quotas belong to the worker.
+A workflow requirement from either host applies to manual plans. Adaptive plans require a host
+without forced workflow mode. The plan holds up to eight steps. Reported token limits are checked between requests.
 A response can cross the limit. Missing usage stops the run. Unreported charges and time since
 the last checkpoint after a crash cannot be reconstructed. These limits cannot guarantee a price.
 

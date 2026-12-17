@@ -229,7 +229,8 @@ internal sealed class WorkStore : IWorkStore
         {
             throw new InvalidOperationException("Schedule a paused plan before executing its first step.");
         }
-        if (item.Limits.MaxRequests > Math.Min(_limits.DailyRequests, _limits.MonthlyRequests))
+        if (Math.Min(item.Limits.MaxRequests, _limits.MaxRequests)
+            > Math.Min(_limits.DailyRequests, _limits.MonthlyRequests))
         {
             throw new InvalidOperationException("The task reservation exceeds the configured worker budget.");
         }
@@ -291,7 +292,8 @@ internal sealed class WorkStore : IWorkStore
         long available = (long)command.ExecuteScalar()!;
         command.Parameters.Clear();
         command.CommandText = """
-            SELECT * FROM schedules WHERE due <= $now AND json_extract(body,'$.Limits.MaxRequests') <= $available
+            SELECT * FROM schedules WHERE due <= $now
+            AND MIN(json_extract(body,'$.Limits.MaxRequests'), $cap) <= $available
             AND ($provider IS NULL OR (json_extract(body,'$.Provider') = $provider
                 AND json_extract(body,'$.Model') = $model))
             AND json_type(body,'$.Policy') = 'object'
@@ -300,6 +302,7 @@ internal sealed class WorkStore : IWorkStore
             ORDER BY priority DESC,due,name LIMIT 1
             """;
         command.Parameters.AddWithValue("$now", now.UtcTicks);
+        command.Parameters.AddWithValue("$cap", _limits.MaxRequests);
         command.Parameters.AddWithValue("$available", available);
         command.Parameters.AddWithValue("$provider", (object?)target?.Provider ?? DBNull.Value);
         command.Parameters.AddWithValue("$model", (object?)target?.Model ?? DBNull.Value);
@@ -320,6 +323,7 @@ internal sealed class WorkStore : IWorkStore
         {
             Name = $"run-{Guid.NewGuid():N}",
             ScheduledBy = trigger.Name,
+            Limits = template.Limits.Restrict(_limits),
             Updated = now,
             Requests = 0,
             Tokens = 0,

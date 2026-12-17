@@ -1227,6 +1227,95 @@ public sealed class WorkTests : IDisposable
         await resumed.StopAsync();
     }
 
+    [Theory]
+    [InlineData(3, 1, false)]
+    [InlineData(1, 3, false)]
+    [InlineData(3, 1, true)]
+    [InlineData(1, 3, true)]
+    public async Task RestartNeverWidensRequestBudgetAsync(int saved, int current, bool replan)
+    {
+        using var first = Build(new ScriptedHandler(PLAN), saved);
+        await first.StartAsync();
+        await first.Services.GetRequiredService<IWorkEngine>()
+            .StartAsync("bounded", "Goal", [], false, true, null, default);
+        await first.StopAsync();
+
+        var replies = new ScriptedHandler(PLAN);
+        using var next = Build(replies, current);
+        await next.StartAsync();
+        var engine = next.Services.GetRequiredService<IWorkEngine>();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => replan
+            ? engine.ReplanAsync("bounded", null, default)
+            : engine.ContinueAsync("bounded", false, null, default));
+        Assert.Empty(replies.Requests);
+        var item = next.Services.GetRequiredService<IWorkStore>().Get("bounded");
+        Assert.Equal(1, item.Limits.MaxRequests);
+        Assert.Equal(1, item.Requests);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => engine.ContinueAsync("bounded", true, null, default));
+        Assert.Empty(replies.Requests);
+        await next.StopAsync();
+    }
+
+    [Theory]
+    [InlineData(1, 4)]
+    [InlineData(4, 1)]
+    public async Task RestartNeverWidensStepTurnsAsync(int saved, int current)
+    {
+        using var first = WorkFixture.Create(_root.FullName, new ScriptedHandler(PLAN),
+            run: new RunOptions { MaxTurns = saved });
+        await first.StartAsync();
+        await first.Services.GetRequiredService<IWorkEngine>()
+            .StartAsync("turns", "Goal", [], false, true, null, default);
+        await first.StopAsync();
+        var replies = new ScriptedHandler(Calculate(), Complete("next", Message("Done")));
+        using var next = WorkFixture.Create(_root.FullName, replies, run: new RunOptions { MaxTurns = current });
+        await next.StartAsync();
+        await Assert.ThrowsAsync<TurnLimitExceededException>(() => next.Services.GetRequiredService<IWorkEngine>()
+            .ContinueAsync("turns", false, null, default));
+        Assert.Single(replies.Requests);
+        Assert.Equal(1, next.Services.GetRequiredService<IWorkStore>().Get("turns").Policy!.MaxTurns);
+        await next.StopAsync();
+    }
+
+    [Fact]
+    public void DispatchReservesOnlyTheTighterLimitsAndPreservesSavedRates()
+    {
+        var original = new WorkOptions { Root = _root.FullName, InputUsdPerMillion = 2, OutputUsdPerMillion = 3 };
+        IWorkStore store = new WorkStore(Options.Create(original));
+        var now = DateTimeOffset.UtcNow;
+        store.Create(new WorkItem
+        {
+            Name = "cap",
+            Goal = "Run",
+            Provider = "local",
+            Model = "m",
+            State = WorkState.Paused,
+            Steps = ["Read"],
+            Policy = WorkExecutionPolicy.Capture(new()),
+            Limits = original
+        });
+        store.Schedule(new WorkSchedule("cap", now, "once", 1));
+        var current = new WorkOptions
+        {
+            Root = _root.FullName,
+            DailyRequests = 2,
+            MaxRequests = 2,
+            MaxMinutes = 3,
+            MaxParallelism = 1,
+            MaxTokens = 55,
+            MaxTools = 4
+        };
+        IWorkStore worker = new WorkStore(Options.Create(current));
+        var run = worker.Take(now)!;
+        Assert.Equal(2, run.Budget.Requests);
+        Assert.Equal(3, run.Limits.MaxMinutes);
+        Assert.Equal(1, run.Limits.MaxParallelism);
+        Assert.Equal(55, run.Budget.Tokens);
+        Assert.Equal(4, run.Budget.Tools);
+        Assert.Equal(2, run.Limits.InputUsdPerMillion);
+        Assert.Equal(original.MaxRequests, store.Get("cap").Limits.MaxRequests);
+    }
+
     [Fact]
     public async Task EnforcesSavedBudgetAndExclusiveExecutionAsync()
     {
