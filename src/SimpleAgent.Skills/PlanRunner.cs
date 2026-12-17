@@ -18,7 +18,7 @@ public sealed class PlanRunner : PlanningRunner
     /// <param name="options">The host's request limits.</param>
     /// <param name="store">The local checkpoint store when persistence is enabled.</param>
     public PlanRunner(IChatClient client, IOptions<RunOptions> options, IAgentSessionStore? store)
-        : this(client, options, store, SelectedSkill.Default) { }
+        : this(client, options, store, LocalSkillLoaderFactory.Create()) { }
 
     /// <summary>Connects the planner to the configured skill loader.</summary>
     /// <param name="client">The stateless planning provider.</param>

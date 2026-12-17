@@ -2,12 +2,12 @@ using SimpleAgent.Skills;
 
 namespace SimpleAgent.Logic;
 
-/// <summary>Loads one explicitly selected instruction file through the framework's skill source.</summary>
+/// <summary>Loads a selected skill outside a configured host.</summary>
 public static class SelectedSkill
 {
     /// <summary>Reads the exact bounded manifest for local inspection without resolving a model.</summary>
     /// <param name="directory">The explicitly chosen skill directory.</param>
-    public static string Preview(string directory) => Default.Preview(directory);
+    public static string Preview(string directory) => LocalSkillLoaderFactory.Create().Preview(directory);
 
     /// <summary>Validates an inspected desktop manifest through Agent Framework without running the model.</summary>
     /// <param name="directory">The directory selected in the library.</param>
@@ -16,8 +16,5 @@ public static class SelectedSkill
     /// <param name="token">Cancels discovery and content loading.</param>
     public static Task<string> ResolveAsync(string directory, string preview,
         Microsoft.Extensions.AI.IChatClient client, CancellationToken token) =>
-        Default.ResolveAsync(directory, preview, client, token);
-
-    // Standalone constructors retain local discovery outside the orchestration assembly.
-    internal static ISkillLoader Default { get; } = new LocalSkillLoader();
+        LocalSkillLoaderFactory.Create().ResolveAsync(directory, preview, client, token);
 }

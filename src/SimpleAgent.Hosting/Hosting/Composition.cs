@@ -53,7 +53,7 @@ public static class AgentHost
         RegisterMemory(builder);
         RegisterTasks(builder);
         builder.Services.AddSingleton<ILocalRecall, MemoryStore>();
-        builder.Services.AddSingleton<SimpleAgent.Skills.ISkillLoader, SimpleAgent.Skills.LocalSkillLoader>();
+        builder.Services.TryAddSingleton<SimpleAgent.Skills.ISkillLoader, SimpleAgent.Skills.LocalSkillLoader>();
         builder.Services.AddTransient<IWorkResources, WorkResources>();
         builder.Services.AddTransient<IPlanningClientFactory, PlanningClientFactory>();
         builder.Services.AddTransient<IWorkPipeline, WorkPipeline>();
@@ -245,7 +245,7 @@ public static class AgentHost
         services.AddSingleton<IWorkLease, WorkLease>();
         services.AddSingleton<IWorkScheduler, WorkScheduler>();
         services.AddSingleton<IWorkDispatcher, WorkDispatcher>();
-        services.AddSingleton<IWorkResultExporter>(WorkResultExporter.Default);
+        services.TryAddSingleton<IWorkResultExporter, WorkResultExporter>();
         return services.AddSingleton<IWorkStore, WorkStore>();
     }
 

@@ -16,7 +16,7 @@ public sealed class AgentRunner : ResearchRunner
     /// <param name="logger">The run diagnostics logger.</param>
     public AgentRunner(IModelClient client, ILocalTools tools, IRunObserver observer, IOptions<RunOptions> options,
         ILogger<AgentRunner> logger)
-        : this(client, tools, observer, options, logger, SelectedSkill.Default) { }
+        : this(client, tools, observer, options, logger, LocalSkillLoaderFactory.Create()) { }
 
     /// <summary>Reserves one request for an isolated specialist after the research harness finishes.</summary>
     /// <param name="client">The research model provider.</param>
@@ -27,7 +27,7 @@ public sealed class AgentRunner : ResearchRunner
     /// <param name="reviewer">The stateless reviewer with no tools.</param>
     public AgentRunner(IModelClient client, ILocalTools tools, IRunObserver observer, IOptions<RunOptions> options,
         ILogger<AgentRunner> logger, IReviewAgent reviewer)
-        : this(client, tools, observer, options, logger, SelectedSkill.Default, reviewer)
+        : this(client, tools, observer, options, logger, LocalSkillLoaderFactory.Create(), reviewer)
     {
         ArgumentNullException.ThrowIfNull(reviewer);
     }
@@ -41,7 +41,7 @@ public sealed class AgentRunner : ResearchRunner
     /// <param name="journal">The journal scoped to the current invocation.</param>
     public AgentRunner(IModelClient client, ILocalTools tools, IRunObserver observer, IOptions<RunOptions> options,
         ILogger<AgentRunner> logger, IRunJournal journal)
-        : this(client, tools, observer, options, logger, SelectedSkill.Default, journal: journal)
+        : this(client, tools, observer, options, logger, LocalSkillLoaderFactory.Create(), journal: journal)
     {
         ArgumentNullException.ThrowIfNull(journal);
     }

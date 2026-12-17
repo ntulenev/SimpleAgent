@@ -6,9 +6,9 @@ namespace SimpleAgent.Hosting;
 /// <summary>Immutable task snapshot. Results form a completed prefix of the plan.</summary>
 public sealed record WorkItem
 {
-    /// <summary>Publishes the final result to a new Markdown file at the user's explicit request.</summary>
+    /// <summary>Exports to a new Markdown file with the standalone exporter.</summary>
     /// <param name="destination">The new file path chosen by the user.</param>
-    public void Export(string destination) => WorkResultExporter.Default.Export(this, destination);
+    public void Export(string destination) => WorkResultExporterFactory.Create().Export(this, destination);
 
     internal string FinalResult => State == WorkState.Completed && !Results.IsEmpty ? Results[^1]
         : throw new InvalidOperationException("Complete the task before exporting.");

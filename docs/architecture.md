@@ -280,3 +280,9 @@ SimpleAgent.Logic namespace and assembly forwarders for existing consumers.
 The local function dispatcher, web reader and conversation store interfaces live in
 SimpleAgent.Abstractions. Their original namespaces and assembly forwarders preserve existing callers.
 Implementations and their dependencies remain in Tools, Web and Hosting.
+
+### Standalone entry points
+
+SelectedSkill, legacy runner constructors and WorkItem.Export use standalone factories.
+Applications with a host resolve ISkillLoader and IWorkResultExporter from the service provider.
+Register overrides before AgentHost.Register to replace the host defaults.
