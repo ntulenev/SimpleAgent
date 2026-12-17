@@ -26,7 +26,7 @@ internal sealed class WorkDispatcher : IWorkDispatcher
         ScheduleTarget? target, long? available)
     {
         command.CommandText = """
-            SELECT name,due,frequency,priority,body FROM schedules WHERE due <= $now
+            SELECT name,due,frequency,priority,body,generation FROM schedules WHERE due <= $now
             ORDER BY priority DESC,due,name
             """;
         command.Parameters.AddWithValue("$now", now.UtcTicks);
@@ -107,7 +107,7 @@ internal sealed class WorkDispatcher : IWorkDispatcher
         command.ExecuteNonQuery();
         command.Parameters.Clear();
         command.CommandText = """
-            INSERT INTO jobs(name,body,updated) VALUES($name,$body,$updated);
+            INSERT INTO jobs(name,body,updated,generation) VALUES($name,$body,$updated,$generation);
             INSERT INTO reservations(name,started,calls) VALUES($name,$updated,$calls);
             """;
         command.Parameters.AddWithValue("$name", item.Name);

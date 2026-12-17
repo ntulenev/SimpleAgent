@@ -36,6 +36,7 @@ internal sealed class WorkDatabase : IWorkDatabase
                     started INTEGER NOT NULL,calls INTEGER NOT NULL);
                 """;
             command.ExecuteNonQuery();
+            Upgrade(command);
             return operation(command);
         }
         catch (SqliteException error)
@@ -44,5 +45,37 @@ internal sealed class WorkDatabase : IWorkDatabase
         }
     }
 
+    private static void Upgrade(SqliteCommand command)
+    {
+        if (Version(command) >= SNAPSHOT_SCHEMA)
+        {
+            return;
+        }
+        using var transaction = command.Connection!.BeginTransaction();
+        command.Transaction = transaction;
+        if (Version(command) < SNAPSHOT_SCHEMA)
+        {
+            command.CommandText = $"""
+                ALTER TABLE jobs ADD COLUMN generation INTEGER NOT NULL DEFAULT 0;
+                ALTER TABLE schedules ADD COLUMN generation INTEGER NOT NULL DEFAULT 0;
+                UPDATE jobs SET generation = CASE WHEN json_valid(body)
+                    THEN coalesce(json_extract(body, '$.SchemaVersion'), 0) ELSE 0 END;
+                UPDATE schedules SET generation = CASE WHEN json_valid(body)
+                    THEN coalesce(json_extract(body, '$.SchemaVersion'), 0) ELSE 0 END;
+                PRAGMA user_version = {SNAPSHOT_SCHEMA};
+                """;
+            command.ExecuteNonQuery();
+        }
+        transaction.Commit();
+        command.Transaction = null;
+    }
+
+    private static long Version(SqliteCommand command)
+    {
+        command.CommandText = "PRAGMA user_version";
+        return (long)command.ExecuteScalar()!;
+    }
+
+    private const int SNAPSHOT_SCHEMA = 1;
     private readonly string _root;
 }

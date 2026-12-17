@@ -19,6 +19,38 @@ namespace SimpleAgent.Tests;
 public sealed class WorkTests : WorkTestBase
 {
     [Fact]
+    public void StoredTaskAndScheduleCannotDropTheirVersion()
+    {
+        var database = new WorkDatabase(Options.Create(new WorkOptions { Root = _root.FullName }));
+        var repository = new WorkRepository(database);
+        var schedules = new WorkScheduler(database);
+        var item = repository.Create(new WorkItem
+        {
+            Name = "budget",
+            Goal = "Read",
+            Model = "m",
+            Provider = "local",
+            Limits = new(),
+            State = WorkState.Paused,
+            Steps = ["Read"],
+            Policy = WorkExecutionPolicy.Capture(new RunOptions { MaxTokens = 7 })
+        });
+        schedules.Schedule(new WorkSchedule(item.Name, DateTimeOffset.UtcNow, "once", 1), item);
+        Assert.Single(schedules.InspectSchedules().Items);
+        database.Execute(command =>
+        {
+            command.CommandText = """
+                UPDATE jobs SET body=json_remove(body,'$.SchemaVersion','$.Policy.MaxTokens');
+                UPDATE schedules SET body=json_remove(body,'$.SchemaVersion');
+                """;
+            return command.ExecuteNonQuery();
+        });
+        Assert.Throws<InvalidDataException>(() => repository.Read(item.Name));
+        Assert.Equal(item.Name, Assert.Single(repository.ReadAll().Unreadable));
+        Assert.Equal(item.Name, Assert.Single(schedules.InspectSchedules().Unreadable));
+    }
+
+    [Fact]
     public void RestoreChecksTheRemainingGraphAndPreviouslyAnsweredQuestions()
     {
         var item = new WorkItem

@@ -8,7 +8,7 @@ namespace SimpleAgent.Hosting;
 /// <summary>Maps stored task snapshots and schedule columns to their typed representations.</summary>
 internal static class WorkSnapshotCodec
 {
-    internal static WorkItem Decode(string json, string name)
+    internal static WorkItem Decode(string json, string name, long? generation = null)
     {
         try
         {
@@ -17,8 +17,13 @@ internal static class WorkSnapshotCodec
             bool versioned = root.ValueKind == JsonValueKind.Object
                 && root.TryGetProperty(nameof(WorkItem.SchemaVersion), out var version)
                 && version.ValueKind == JsonValueKind.Number && version.TryGetInt32(out int number) && number != 0;
-            var item = root.Deserialize<WorkItem>(versioned ? _versioned : _options);
+            // Stored policies must prove their original ceilings even on pre-versioned rows.
+            bool legacyPolicy = generation == 0 && !versioned && root.ValueKind == JsonValueKind.Object
+                && root.TryGetProperty(nameof(WorkItem.Policy), out var policy)
+                && policy.ValueKind != JsonValueKind.Null;
+            var item = root.Deserialize<WorkItem>(versioned ? _versioned : legacyPolicy ? _legacyPolicy : _options);
             if (item is null || item.Name != name || item.SchemaVersion is not (0 or CURRENT)
+                || generation.HasValue && item.SchemaVersion != generation
                 || item.SchemaVersion == CURRENT && item.Policy is null)
             {
                 throw new InvalidDataException("Invalid saved task.");
@@ -41,8 +46,18 @@ internal static class WorkSnapshotCodec
 
     internal static void Bind(SqliteCommand command, WorkItem item)
     {
+        command.Parameters.AddWithValue("$generation", item.Policy is null ? 0 : CURRENT);
         command.Parameters.AddWithValue("$body", Encode(item));
         command.Parameters.AddWithValue("$updated", item.Updated.UtcTicks);
+    }
+
+    internal static WorkItem ReadStored(SqliteDataReader row, string name)
+    {
+        if (row["generation"] is not long generation || row["body"] is not string json)
+        {
+            throw new InvalidDataException("Invalid stored task columns.");
+        }
+        return Decode(json, name, generation);
     }
 
     internal static (WorkSchedule Trigger, WorkItem Template)? ReadSchedule(SqliteDataReader row)
@@ -51,7 +66,7 @@ internal static class WorkSnapshotCodec
         {
             var trigger = Trigger(row);
             trigger.Validate();
-            var item = Decode(row.GetString(row.GetOrdinal("body")), trigger.Name);
+            var item = ReadStored(row, trigger.Name);
             if (!item.CanSchedule)
             {
                 return null;
@@ -133,6 +148,10 @@ internal static class WorkSnapshotCodec
     {
         AllowDuplicateProperties = false,
         TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { RequirePermissions, OrderSourceFields } }
+    };
+    private static readonly JsonSerializerOptions _legacyPolicy = new(_options)
+    {
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { RequireLimits, OrderSourceFields } }
     };
     private static readonly JsonSerializerOptions _versioned = new(_options)
     {
