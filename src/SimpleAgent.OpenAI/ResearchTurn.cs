@@ -13,7 +13,11 @@ internal static class ResearchTurn
         foreach (var call in turn.Calls)
         {
             var content = FunctionCallContent.CreateFromParsedArguments(call.Arguments, call.Id.Value, call.Name,
-                static json => JsonSerializer.Deserialize<Dictionary<string, object?>>(json));
+                static json =>
+                {
+                    using var document = JsonDocument.Parse(json, _strictJson);
+                    return document.RootElement.Deserialize<Dictionary<string, object?>>();
+                });
             content.RawRepresentation = call;
             message.Contents.Add(content);
         }
@@ -78,4 +82,6 @@ internal static class ResearchTurn
         }
         return new FunctionCall(new ToolCallId(content.CallId), content.Name, arguments.GetRawText());
     }
+
+    private static readonly JsonDocumentOptions _strictJson = new() { AllowDuplicateProperties = false };
 }

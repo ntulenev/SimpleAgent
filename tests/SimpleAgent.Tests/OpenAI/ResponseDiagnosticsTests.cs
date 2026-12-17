@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using SimpleAgent.Models.Runs;
+using SimpleAgent.Models.Turns;
 using SimpleAgent.OpenAI;
 using Xunit;
 using static SimpleAgent.Tests.ResponseFrames;
@@ -54,6 +55,17 @@ public sealed class ResponseDiagnosticsTests
     {
         using var document = JsonDocument.Parse(text);
         Assert.False(ResponseUsage.Read(document.RootElement).CanCharge);
+    }
+
+    [Theory]
+    [InlineData("""{"document":"one","document":"two"}""")]
+    [InlineData("""{"args":{"x":1,"x":2}}""")]
+    public void AmbiguousArgumentsReachToolValidationUnmodified(string json)
+    {
+        var call = new FunctionCall(new ToolCallId("x"), "read", json);
+        var turn = new ModelTurn(new ResponseId("r"), [call], "", [], 7);
+        var response = ResearchTurn.ToResponse(turn);
+        Assert.Equal(call, Assert.Single(ResearchTurn.FromResponse(response, false).Calls));
     }
 
     [Fact]

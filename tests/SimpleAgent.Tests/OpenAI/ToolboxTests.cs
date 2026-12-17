@@ -41,6 +41,7 @@ public sealed class ToolboxTests
 
     [Theory]
     [InlineData("[]")]
+    [InlineData("""{"operation":"add","left":1,"left":2,"right":3}""")]
     [InlineData("""{"operation":"power","left":2,"right":3}""")]
     [InlineData("""{"operation":null,"left":1,"right":2}""")]
     [InlineData("""{"operation":"add","left":"one","right":2}""")]

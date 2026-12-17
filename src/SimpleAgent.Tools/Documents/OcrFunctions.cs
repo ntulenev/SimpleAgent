@@ -20,7 +20,7 @@ internal static class OcrFunctions
 
         try
         {
-            using var document = JsonDocument.Parse(call.Arguments);
+            using var document = ToolArguments.Parse(call.Arguments);
             var args = document.RootElement;
             int page = args.GetProperty(PAGE_KEY).GetInt32();
             var crop = args.GetProperty(REGION_KEY);

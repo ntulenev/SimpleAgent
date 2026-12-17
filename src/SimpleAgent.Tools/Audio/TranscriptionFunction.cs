@@ -21,7 +21,7 @@ internal static class TranscriptionFunction
 
         try
         {
-            using var args = JsonDocument.Parse(call.Arguments);
+            using var args = ToolArguments.Parse(call.Arguments);
             if (args.RootElement.ValueKind != JsonValueKind.Object || args.RootElement.EnumerateObject().Any())
             {
                 return ToolExecution.Failed(call, "Audio transcription takes an empty arguments object.");

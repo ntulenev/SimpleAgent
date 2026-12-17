@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.14.12** Keep ambiguous tool arguments intact for rejection by strict local and MCP validators.
+
 **v4.14.11** Reject ambiguous Responses events before dispatch while retaining unambiguous usage.
 
 **v4.14.10** Preserve incomplete control messages for review and scope template recovery to eligible steps.
