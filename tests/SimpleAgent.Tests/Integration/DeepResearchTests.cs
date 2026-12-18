@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using SimpleAgent.Hosting;
 using Xunit;
+using static SimpleAgent.Tests.ResponseFrames;
 
 namespace SimpleAgent.Tests;
 
@@ -200,6 +201,64 @@ public sealed class DeepResearchTests : WorkTestBase
         PLAN.Replace("""{\"steps\":[\"Compute\",\"Explain\"]}""", ready
             ? """{\"ready\":true,\"assessment\":\"Sufficient\"}"""
             : """{\"ready\":false,\"assessment\":\"Check totals\"}""", StringComparison.Ordinal);
+
+    [Fact]
+    public async Task ExportsReviewedReportWithObservedSourceAndQuoteAsync()
+    {
+        using var host = Build(new ScriptedHandler(PLAN, Calculate(), Finding("found", "calculator", "6"),
+            ReviewResponse(true), Finding("report", "S1.1", "6")));
+        await host.StartAsync();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        var plan = await engine.CreateAsync("report", "Check totals", new WorkSetup { Research = Brief },
+            null, default);
+        Assert.Throws<InvalidOperationException>(() => plan.FinalResult);
+        var done = await engine.ResumeReviewedAsync(plan, false, null, default);
+        Assert.Equal(WorkState.Completed, done.State);
+        Assert.Equal(5, done.Requests);
+        Assert.Equal(35, done.Tokens);
+        Assert.True(done.Review?.Ready);
+        Assert.Contains("Sufficient", done.FinalResult);
+        Assert.Contains("### S1.1", done.FinalResult);
+        Assert.Contains("    6", done.FinalResult);
+        Assert.Contains("1/1", done.FinalResult);
+        Assert.DoesNotContain("## Evidence by claim", done.Results[^1]);
+        string path = Path.Combine(_root.FullName, "report.md");
+        done.Export(path);
+        Assert.Equal(done.FinalResult, await File.ReadAllTextAsync(path));
+        Assert.Throws<IOException>(() => done.Export(path));
+        await host.StopAsync();
+    }
+
+    [Fact]
+    public async Task ReviewsDocumentFactsBeforePublishingAndReusesNoToolsForReviewAsync()
+    {
+        const string row = "Cove | current fee per carton | 17";
+        string path = Path.Combine(_root.FullName, "east.txt");
+        await File.WriteAllTextAsync(path, row);
+        var handler = new ScriptedHandler(PLAN.Replace("Compute", "[file:east.txt] Extract current fee"),
+            Complete("read", Call("a", "read_file", "{}")),
+            Complete("facts", Message(System.Text.Json.JsonSerializer.Serialize(new
+            {
+                facts = new[] { row },
+                question = "",
+                conflict = "",
+                needsLookup = false
+            }))),
+            ReviewResponse(true), Finding("last", "S1.1", row, row));
+        using var host = Build(handler);
+        await host.StartAsync();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        var plan = await engine.CreateAsync("fees", "Check fees", new WorkSetup { Files = [path], Research = Brief },
+            null, default);
+        var done = await engine.ResumeReviewedAsync(plan, false, null, default);
+        Assert.Equal(WorkState.Completed, done.State);
+        var review = handler.Requests[^2];
+        Assert.Contains("research_review", review.ToString());
+        Assert.False(review.TryGetProperty("tools", out var tools) && tools.GetArrayLength() > 0);
+        Assert.Contains("east.txt", done.FinalResult);
+        Assert.Contains(row, done.FinalResult);
+        await host.StopAsync();
+    }
 
     private static ResearchBrief Brief => new("Current year", "Verify prices", "English report");
 }

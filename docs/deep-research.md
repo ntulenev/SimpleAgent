@@ -64,6 +64,15 @@ the saved task. A negative or malformed assessment blocks synthesis. Inspect the
 edit or replan before resuming. An accepted assessment survives a pause. Changing the plan or
 answering a question invalidates it. The review cannot grant permissions or bypass local checks.
 
+## Report
+
+The final model call receives the review and the verified history. It writes the requested
+summary, comparison, recommendations and limitations. Local validation still checks quotations,
+numeric support and required documents. SealBot and Markdown export append the same claim index
+from observed source IDs, tool names, origins and literal excerpts. Search leads, assumptions,
+coverage and review notes are labeled separately. The underlying accepted answer stays unchanged.
+The export contains excerpts and may be sensitive. Choose a new local `.md` file.
+
 ## Limits
 
 The original request, tool, token and active-time limits apply across retries and restarts.

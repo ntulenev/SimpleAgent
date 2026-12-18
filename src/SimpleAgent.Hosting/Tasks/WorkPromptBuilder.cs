@@ -26,6 +26,10 @@ internal static class WorkPromptBuilder
             evidence = item.History()
         }, PromptJson.Options);
         string stage = index + 1 == item.Steps.Length ? SYNTHESIZE : LOOKUP;
+        if (item.Research is not null && index + 1 == item.Steps.Length)
+        {
+            stage += ResearchReport.SYNTHESIS;
+        }
         bool template = WorkTemplate.Available(item, index + 1);
         if (item.Research is not null)
         {

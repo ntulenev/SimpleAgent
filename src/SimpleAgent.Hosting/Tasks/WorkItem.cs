@@ -10,7 +10,8 @@ public sealed record WorkItem : WorkSnapshot
     /// <param name="destination">The new file path chosen by the user.</param>
     public void Export(string destination) => WorkResultExporterFactory.Create().Export(this, destination);
 
-    internal string FinalResult => State == WorkState.Completed && !Results.IsEmpty ? Results[^1]
+    internal string FinalResult => State == WorkState.Completed && !Results.IsEmpty
+        ? ResearchReport.Render(this)
         : throw new InvalidOperationException("Complete the task before exporting.");
 
     internal void RequireCurrent(WorkItem? expected)
