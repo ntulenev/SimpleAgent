@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.45** Extend SAG012 to primary initializers and captured arguments.
+
 **v4.20.44** Compose integration fixtures through registered interfaces.
 
 **v4.20.43** Accept only the collection operations each consumer needs.

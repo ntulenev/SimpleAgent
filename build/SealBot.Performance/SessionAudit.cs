@@ -8,27 +8,34 @@ using SealBot.Answers;
 namespace SealBot.Performance;
 
 /// <summary>Tracks reachability after repeated chat resets without pinning prior messages.</summary>
-/// <param name="transcript">The window's transcript.</param>
-/// <param name="audit">Shared answer fixtures and reset command.</param>
-/// <param name="process">The current desktop process.</param>
-internal sealed class SessionAudit(TranscriptViewModel transcript, TranscriptAudit audit, Process process)
+internal sealed class SessionAudit
 {
+    internal SessionAudit(TranscriptViewModel transcript, TranscriptAudit audit, Process process)
+    {
+        ArgumentNullException.ThrowIfNull(transcript);
+        ArgumentNullException.ThrowIfNull(audit);
+        ArgumentNullException.ThrowIfNull(process);
+        _transcript = transcript;
+        _audit = audit;
+        _process = process;
+    }
+
     internal async Task<List<SessionSample>> RunAsync()
     {
         EventManager.RegisterClassHandler(typeof(FlowDocumentScrollViewer), FrameworkElement.LoadedEvent,
             new RoutedEventHandler(ObserveDocument));
         List<SessionSample> samples = [];
-        transcript.TraceMode = true;
+        _transcript.TraceMode = true;
         for (int cycle = 1; cycle <= CYCLES; cycle++)
         {
             int priorDocuments = _documents.Count;
             int priorCards = _cards.Count;
-            audit.Append("markdown", cycle);
+            _audit.Append("markdown", cycle);
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-            audit.Append("checklist", cycle);
+            _audit.Append("checklist", cycle);
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             ObserveEntries();
-            await audit.ResetAsync();
+            await _audit.ResetAsync();
             if (cycle % INTERVAL == 0)
             {
                 await TranscriptAudit.SettleAsync();
@@ -44,7 +51,7 @@ internal sealed class SessionAudit(TranscriptViewModel transcript, TranscriptAud
 
     private void ObserveEntries()
     {
-        foreach (var item in transcript.Entries)
+        foreach (var item in _transcript.Entries)
         {
             _entries.Add(new WeakReference(item));
         }
@@ -67,8 +74,8 @@ internal sealed class SessionAudit(TranscriptViewModel transcript, TranscriptAud
         GC.Collect();
         GC.WaitForPendingFinalizers();
         double managed = GC.GetTotalMemory(forceFullCollection: true) / MIB;
-        process.Refresh();
-        return new SessionSample(cycle, managed, process.PrivateMemorySize64 / MIB,
+        _process.Refresh();
+        return new SessionSample(cycle, managed, _process.PrivateMemorySize64 / MIB,
             _entries.Count(item => item.IsAlive), _documents.Count(item => item.IsAlive),
             _cards.Count(item => item.IsAlive), _documents.Take(priorDocuments).Count(item => item.IsAlive),
             _cards.Take(priorCards).Count(item => item.IsAlive));
@@ -81,4 +88,7 @@ internal sealed class SessionAudit(TranscriptViewModel transcript, TranscriptAud
     private readonly List<WeakReference> _entries = [];
     private readonly List<WeakReference> _documents = [];
     private readonly List<WeakReference> _cards = [];
+    private readonly TranscriptViewModel _transcript;
+    private readonly TranscriptAudit _audit;
+    private readonly Process _process;
 }

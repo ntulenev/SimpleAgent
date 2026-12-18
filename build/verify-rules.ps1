@@ -383,7 +383,7 @@ internal sealed class SessionKey(string value) : IDisposable, IProgress<string>
     /// <inheritdoc/>
     public void Report(string message) => Console.WriteLine(message);
 
-    internal string Value { get; } = value;
+    internal string Value { get; } = value ?? throw new ArgumentNullException(nameof(value));
 }
 '@
     $key = Get-Content -LiteralPath $source -Raw
@@ -2959,6 +2959,44 @@ internal sealed class $($case.Type)
         Invoke-Probe $false @()
         Invoke-Probe $true @()
     }
+
+    # SAG012 coverage for retained inputs and adapters
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Reads an unguarded address and retains a path.</summary>
+/// <param name="address">Address to inspect.</param>
+internal sealed class Target(Uri address)
+{
+    internal Target(Uri address, string path) : this(address)
+    {
+        Path = path;
+    }
+
+    internal string? Path { get; }
+    internal string Name { get; } = address.Host;
+}
+'@
+    Invoke-Probe $false @('SAG012') -Counts @{ SAG012 = 2 }
+    Invoke-Probe $true @()
+
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Guards required inputs and accepts an optional one.</summary>
+/// <param name="address">Address to inspect.</param>
+internal sealed class Target(Uri address)
+{
+    internal Target(Uri address, string path, Uri? alternate = null) : this(address)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        Path = path;
+        Alternate = alternate;
+    }
+
+    internal Uri Address { get; } = address ?? throw new ArgumentNullException(nameof(address));
+    internal Uri? Alternate { get; }
+    internal string? Path { get; }
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
 
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'

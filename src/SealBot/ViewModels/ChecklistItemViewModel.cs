@@ -5,7 +5,11 @@ namespace SealBot;
 /// <summary>Represents one independently selectable task in a checklist answer.</summary>
 internal sealed class ChecklistItemViewModel : INotifyPropertyChanged
 {
-    internal ChecklistItemViewModel(string label) => Label = label;
+    internal ChecklistItemViewModel(string label)
+    {
+        ArgumentNullException.ThrowIfNull(label);
+        Label = label;
+    }
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public string Label { get; }

@@ -96,10 +96,12 @@ internal static class ContractRules
             return;
         }
 
-        if (!tests && owner is ConstructorDeclarationSyntax constructor
-            && arg.Type.TypeKind == TypeKind.Class && !arg.IsOptional && arg.RefKind == RefKind.None
+        if (!tests && arg.Type.TypeKind == TypeKind.Class && !arg.IsOptional && arg.RefKind == RefKind.None
             && arg.NullableAnnotation == NullableAnnotation.NotAnnotated
-            && ParameterFlow.UnsafeAccess(context, constructor, arg))
+            && (owner is ConstructorDeclarationSyntax constructor
+                ? ParameterFlow.UnsafeAccess(context, constructor, arg)
+                : owner is TypeDeclarationSyntax declaration
+                    && !GuardedInitializer(declaration, arg, context.SemanticModel, allowForwarding: true)))
         {
             context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.RequiredService, node.GetLocation(),
                 arg.Name));
@@ -130,7 +132,8 @@ internal static class ContractRules
         }
     }
 
-    private static bool GuardedInitializer(TypeDeclarationSyntax owner, IParameterSymbol arg, SemanticModel model)
+    private static bool GuardedInitializer(TypeDeclarationSyntax owner, IParameterSymbol arg, SemanticModel model,
+        bool allowForwarding = false)
     {
         foreach (var use in owner.DescendantNodes().OfType<IdentifierNameSyntax>())
         {
@@ -144,12 +147,16 @@ internal static class ContractRules
             {
                 continue;
             }
+            if (allowForwarding && use.Parent is ArgumentSyntax { Parent.Parent: PrimaryConstructorBaseTypeSyntax })
+            {
+                continue;
+            }
             return use.Parent is BinaryExpressionSyntax { Right: ThrowExpressionSyntax } guard
                 && guard.IsKind(SyntaxKind.CoalesceExpression) && guard.Left == use
                 && guard.FirstAncestorOrSelf<EqualsValueClauseSyntax>()?.Parent
                     is PropertyDeclarationSyntax or VariableDeclaratorSyntax { Parent.Parent: FieldDeclarationSyntax };
         }
-        return false;
+        return allowForwarding;
     }
 
     internal static bool Forwarded(SyntaxNode owner, IParameterSymbol arg, ITypeSymbol contract,
