@@ -190,6 +190,7 @@ internal static class Program
           memory PROFILE list|search "query"      Inspect local notes
           memory PROFILE edit ID "text"           Replace the text of one saved note
           memory PROFILE forget ID                Delete one local note
+          Append --keep-both to add or edit to accept possible conflicts.
           chatgpt [question] [ask options]        Run the agent via ChatGPT sign-in with Codex
           chatgpt plan [options] "goal"            Plan via ChatGPT
           chatgpt eval gaia [options]             Evaluate via ChatGPT

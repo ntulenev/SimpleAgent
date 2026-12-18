@@ -60,6 +60,29 @@ public sealed class MemoryViewModelTests
         Assert.False(model.HasSuggestion);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ConflictsRequireSeparateApprovalAsync(bool keep)
+    {
+        var store = new MemoryFixture();
+        store.SelectProfile("work");
+        store.Add("preference", "I prefer trains");
+        var editor = new MemoryViewModel(store, () => true);
+        editor.Propose(new("work", "preference", "I prefer flights", null, 2));
+        var prompts = new List<string>();
+        editor.Confirm = prompt =>
+        {
+            prompts.Add(prompt);
+            return keep;
+        };
+        await editor.Save.ExecuteAsync();
+        Assert.Contains("I prefer trains", prompts[0]);
+        Assert.Equal(keep ? 2 : 1, prompts.Count);
+        Assert.Equal(keep ? 2 : 1, store.Notes().Count);
+        Assert.Equal("I prefer trains", store.Notes().Last().Text);
+    }
+
     [Fact]
     public async Task EditFilterAndDeleteOnlyAfterConfirmationAsync()
     {

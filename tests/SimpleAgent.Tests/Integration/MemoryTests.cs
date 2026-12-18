@@ -249,6 +249,37 @@ public sealed class MemoryTests : IDisposable
     }
 
     [Fact]
+    public void CommandRequiresExplicitConflictResolution()
+    {
+        var store = Store("work");
+        store.Add("fact", "City: Paris");
+        var add = Command.Parse(["memory", "work", "add", "fact", "city: Madrid"]).Memory!;
+        Assert.Throws<InvalidOperationException>(() => add.Run(store));
+        Assert.Single(store.Notes());
+        var keep = Command.Parse(["memory", "work", "add", "fact", "city: Madrid", "--keep-both"]).Memory!;
+        Assert.Single(keep.Run(store));
+        Assert.Equal(2, store.Notes().Count);
+        Assert.Throws<InvalidOperationException>(() => keep.Run(store));
+        Assert.Single(add.Run(Store("home")));
+    }
+
+    [Fact]
+    public void RejectChangesAfterReviewAndAllowExplicitCorrection()
+    {
+        var store = Store("work");
+        long id = store.Add("fact", "I live in Berlin");
+        var review = new MemoryReview(store, "fact", "Я живу в Москве");
+        Assert.Equal(id, review.Conflict?.Id);
+        Assert.Throws<InvalidOperationException>(() => store.Save(review, false));
+        Assert.True(Store("work").Edit(id, "I live in Paris"));
+        Assert.Throws<InvalidOperationException>(() => store.Save(review, true));
+        var edit = new MemoryReview(store, "fact", "I live in London", Assert.Single(store.Notes()));
+        Assert.Null(edit.Conflict);
+        Assert.Equal(id, store.Save(edit, false));
+        Assert.Equal("I live in London", Assert.Single(Store("work").Notes()).Text);
+    }
+
+    [Fact]
     public void DisabledRecallNeverCreatesADatabase()
     {
         Assert.Empty(Store(null).Recall("hello"));

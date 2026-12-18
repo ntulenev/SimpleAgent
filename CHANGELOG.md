@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.22.0-preview.3** Review possible contradictions before updating profile memory.
+
 **v4.22.0-preview.2** Suggest durable notes for explicit review after chat replies.
 
 **v4.22.0-preview.1** Classify long-term notes and show their local origin.

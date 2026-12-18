@@ -36,6 +36,16 @@ saved as a note until you approve it. Chat history has its own retention setting
 Approved notes include the chat ID and exchange number when available, or an unsaved-chat label.
 Deleting a chat leaves independently approved notes and their references intact. Forget them separately.
 
+### Possible contradictions
+
+The editors reject duplicate text and flag competing values for the same key (`City: Paris`
+and `City: Madrid`) or common statements such as “I live in …”. These heuristics can miss
+paraphrases or flag compatible preferences. SealBot shows the most recent match. Choose **No**
+to cancel and edit the existing note, or **Yes** to keep both. Suggestions still require approval.
+The CLI stops with a note ID. Inspect it with `show ID`, then use `edit ID TEXT` to replace it
+or repeat the add or edit with `--keep-both`. Neither editor silently overwrites conflicting notes.
+A change to the profile during review invalidates the write. Reopen the editor and try again.
+
 ## CLI
 
 ```powershell

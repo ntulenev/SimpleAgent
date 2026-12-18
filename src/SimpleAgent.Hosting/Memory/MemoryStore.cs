@@ -46,17 +46,19 @@ internal sealed class MemoryStore : IMemoryWorkspace, ILocalRecall
         {
             throw new ArgumentException($"Supply at most {MemoryOptions.MAX_TEXT_LENGTH} characters.", nameof(text));
         }
-        return Execute(command =>
-        {
-            command.CommandText = "UPDATE notes SET body=$text WHERE profile=$profile AND id=$id";
-            command.Parameters.AddWithValue("$text", text);
-            command.Parameters.AddWithValue("$id", id);
-            return command.ExecuteNonQuery() != 0;
-        });
+        return Execute(command => Update(command, id, text));
+    }
+
+    private static bool Update(SqliteCommand command, long id, string text)
+    {
+        command.CommandText = "UPDATE notes SET body=$text WHERE profile=$profile AND id=$id";
+        command.Parameters.AddWithValue("$text", text);
+        command.Parameters.AddWithValue("$id", id);
+        return command.ExecuteNonQuery() != 0;
     }
 
     /// <inheritdoc/>
-    public long Add(string kind, string text) => Insert(kind, text, null);
+    public long Add(string kind, string text) => Write(kind, text, null);
 
     /// <inheritdoc/>
     public long Accept(MemorySuggestion suggestion)
@@ -66,10 +68,21 @@ internal sealed class MemoryStore : IMemoryWorkspace, ILocalRecall
         {
             throw new InvalidOperationException("The suggestion is no longer available.");
         }
-        return Insert(suggestion.Kind, suggestion.Text, suggestion);
+        return Write(suggestion.Kind, suggestion.Text, suggestion);
     }
 
-    private long Insert(string kind, string text, MemorySuggestion? suggestion)
+    /// <inheritdoc/>
+    public long Save(MemoryReview review, bool keepBoth)
+    {
+        ArgumentNullException.ThrowIfNull(review);
+        if (review.Conflict is not null && !keepBoth || ActiveProfile != review.Profile)
+        {
+            throw new InvalidOperationException("Review the current profile before saving.");
+        }
+        return Write(review.Kind, review.Text, review.Proposal, review);
+    }
+
+    private long Write(string kind, string text, MemorySuggestion? suggestion, MemoryReview? review = null)
     {
         ArgumentNullException.ThrowIfNull(kind);
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
@@ -78,10 +91,29 @@ internal sealed class MemoryStore : IMemoryWorkspace, ILocalRecall
             throw new ArgumentException(
                 $"Choose a valid category and supply at most {MemoryOptions.MAX_TEXT_LENGTH} characters.");
         }
-        return Execute(command =>
+        var profile = review?.Profile ?? suggestion?.Profile ?? ActiveProfile
+            ?? throw new InvalidOperationException("Select a profile.");
+        return MemoryDatabase.Execute(_options, profile, command =>
         {
             using var transaction = command.Connection!.BeginTransaction();
             command.Transaction = transaction;
+            if (review is not null)
+            {
+                if (!review.Snapshot.SequenceEqual(ReadNotes(command)))
+                {
+                    throw new InvalidOperationException("Notes changed. Review again before saving.");
+                }
+                command.Parameters.RemoveAt("$capacity");
+                if (review.Original is { } original)
+                {
+                    if (!Update(command, original.Id, text))
+                    {
+                        throw new InvalidOperationException("Note removed.");
+                    }
+                    transaction.Commit();
+                    return original.Id;
+                }
+            }
             command.CommandText = """
                 INSERT INTO notes(profile, kind, body)
                 SELECT $profile, $kind, $body
