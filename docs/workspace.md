@@ -2,12 +2,35 @@
 
 [SealBot](sealbot.md) · [Agentic retrieval](library.md#agentic-retrieval)
 
+## Start an investigation
+
+1. Activate an indexed library in SealBot. Open **Local history** and enable **Keep library
+   evidence for this chat** if you want to retain the selected passages on this device.
+2. Ask for the rail reimbursement limit and request an exact quote with a reference.
+3. Select the saved conversation in **Local history** and open **Research workspace**.
+   Create a project called Travel, then choose **Add chat**.
+4. Load the evidence links. Check the source text before adding a finding to the notebook.
+   Record any unresolved exceptions as questions. Export the report when ready.
+
+## Offline verification
+
+Run the [workspace tests](../tests/SealBot.Tests/WorkspaceTests.cs) and
+[scripted chat scenarios](../tests/SealBot.Tests/SubscriptionTests.cs) on Windows.
+
+```powershell
+dotnet test tests/SealBot.Tests -c Release --filter "FullyQualifiedName~WorkspaceTests|FullyQualifiedName~SubscriptionTests"
+```
+
+The fixtures exercise recovery from older history, consent, isolation, source changes, evidence
+integrity, project conflicts and reading generated reports. No live provider account is required.
+
 ## Source versions
 
 On reopening a conversation, approve reloading the library to recheck original files. Each
 snapshot records SHA-256 fingerprints of the path and file contents. SealBot reads only selected
 files for the comparison, never a path taken from a saved citation. Labels distinguish unchanged,
-changed, unavailable and unchecked sources. Older snapshots have no version and stay unchecked.
+changed, unavailable and unchecked sources. Snapshots written before v4.25.0 (including previews 1–8) lack stored version fingerprints.
+They stay unchecked. Ask again with retention enabled to capture the version and parent links.
 The historical excerpt is never replaced with current text. Ask again for an updated answer.
 
 ## Projects
