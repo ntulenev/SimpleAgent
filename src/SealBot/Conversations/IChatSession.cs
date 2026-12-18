@@ -22,6 +22,7 @@ internal interface IChatSession : IAsyncDisposable
 
     ImmutableArray<ChatFile> LocalFiles { get; set; }
     bool RetainFiles { get; set; }
+    string? ProjectMemory { get; set; }
     int? ContextWindow { get; }
     int AutoCompactPercent { get; }
 

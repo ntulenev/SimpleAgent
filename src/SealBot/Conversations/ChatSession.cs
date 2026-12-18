@@ -69,6 +69,8 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         AgentHost.Desktop(this, this, Answers.AnswerView.ValidateReview, provider, _configure);
 
     public ProviderIdentity ApiIdentity => AgentHost.DesktopApiIdentity(ApiHost);
+    public string? ProjectMemory { get; set; }
+
     public LibraryReport? Retrieval { get; private set; }
 
     public ImmutableArray<KnowledgePassage> LibraryPassages { get; private set; } = [];
@@ -212,6 +214,10 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
                 task = task.WithSkill(await skills.ResolveAsync(directory, active.Preview!, client, token));
                 Detail("Skill", Path.GetFileName(directory));
             }
+        }
+        if (ProjectMemory is { } memory)
+        {
+            task = task.WithProjectMemory(memory);
         }
         if (_restored is not null)
         {

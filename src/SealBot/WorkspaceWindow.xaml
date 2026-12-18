@@ -48,6 +48,19 @@
                              TextWrapping="Wrap" AutomationProperties.Name="Saved transcript"/>
                 </DockPanel>
             </TabItem>
+            <TabItem Header="Project memory">
+                <DockPanel Margin="16">
+                    <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,12"
+                               Text="Project facts and preferences · stored locally without encryption. Up to 2,000 characters."/>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" Orientation="Horizontal">
+                        <Button Content="Save memory" Command="{Binding SaveMemory}"/>
+                        <Button Content="Use on next question" Command="{Binding UseMemory}" Margin="8,0"/>
+                    </StackPanel>
+                    <TextBox Text="{Binding Memory, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True"
+                             TextWrapping="Wrap" MaxLength="2000" VerticalScrollBarVisibility="Auto"
+                             VerticalContentAlignment="Top" AutomationProperties.Name="Project memory"/>
+                </DockPanel>
+            </TabItem>
         </TabControl>
     </DockPanel>
 </Window>

@@ -470,7 +470,7 @@ internal sealed class ChatArchive : IChatArchive, IWorkspaceStore
 
     private const int TITLE_LENGTH = 72;
     private const int LOCK_SECONDS = 3;
-    private const int SCHEMA_VERSION = 5;
+    private const int SCHEMA_VERSION = 6;
     private const string SCHEMA = """
         CREATE TABLE IF NOT EXISTS preferences(id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY,owner TEXT NOT NULL,title TEXT NOT NULL,

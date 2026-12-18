@@ -19,6 +19,18 @@ and retained attachments by reference. Unlinking or deleting a project preserves
 Deleting a chat removes its links. Projects are private to the history owner. Schema 5 adds project
 and membership tables. Concurrent edits require reopening the workspace.
 
+## Project memory
+
+In **Project memory**, save up to 2,000 characters of project-specific reference text. Save an
+empty field to clear it. This memory stays separate from profile notes and notebook entries.
+Schema 6 stores these details alongside the project. Deleting the project removes them.
+
+To share it, open a linked chat, choose **Use on next question** and close the workspace.
+Review the exact text at send time. Only the approved text is added as reference data for that
+question. A changed project requires a fresh review. Temporary chats and unrelated chats cannot
+use it. The provider may retain the shared text in conversation context. Clearing local memory
+does not retract previously sent text.
+
 ## Local storage
 
 Open **Local history** and enable **Keep library evidence for this chat** before asking a question

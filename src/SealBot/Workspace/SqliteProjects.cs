@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using System.IO;
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
 namespace SealBot;
@@ -10,9 +12,10 @@ internal static class SqliteProjects
     {
         command.Parameters.AddWithValue("$owner", owner);
         command.CommandText = """
-            SELECT p.id,p.name,p.revision,c.id,c.title,c.model,c.updated,c.pinned,c.archived,c.revision
+            SELECT p.id,p.name,p.revision,c.id,c.title,c.model,c.updated,c.pinned,c.archived,c.revision,d.content
             FROM projects p LEFT JOIN members m ON m.project=p.id
             LEFT JOIN chats c ON c.id=m.chat AND c.owner=p.owner
+            LEFT JOIN project_details d ON d.project=p.id
             WHERE p.owner=$owner ORDER BY p.name COLLATE NOCASE,p.id,c.updated DESC,c.id
             """;
         using var rows = command.ExecuteReader();
@@ -22,7 +25,11 @@ internal static class SqliteProjects
             var id = new ProjectId(rows.GetGuid(0));
             if (result.Count == 0 || result[^1].Id != id)
             {
-                result.Add(new ResearchProject(id, rows.GetString(1), rows.GetInt64(REVISION)));
+                var details = rows.IsDBNull(DETAILS) ? new ProjectDetails()
+                    : JsonSerializer.Deserialize<ProjectDetails>(rows.GetString(DETAILS))
+                        ?? throw new InvalidDataException("Invalid project details.");
+                details.Validate();
+                result.Add(new ResearchProject(id, rows.GetString(1), rows.GetInt64(REVISION)) { Details = details });
             }
             if (!rows.IsDBNull(CHAT))
             {
@@ -63,6 +70,9 @@ internal static class SqliteProjects
         }
         if (!delete)
         {
+            command.CommandText = "INSERT OR REPLACE INTO project_details(project,content) VALUES($project,$data)";
+            command.Parameters.AddWithValue("$data", JsonSerializer.Serialize(project.Details));
+            command.ExecuteNonQuery();
             command.CommandText = "DELETE FROM members WHERE project=$project";
             command.ExecuteNonQuery();
             var chat = command.Parameters.Add("$chat", SqliteType.Text);
@@ -90,7 +100,9 @@ internal static class SqliteProjects
             revision INTEGER NOT NULL,UNIQUE(owner,name));
         CREATE TABLE IF NOT EXISTS members(project TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
             chat TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,PRIMARY KEY(project,chat));
-        PRAGMA user_version=5;
+        CREATE TABLE IF NOT EXISTS project_details(project TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+            content TEXT NOT NULL);
+        PRAGMA user_version=6;
         """;
     private const int REVISION = 2;
     private const int CHAT = 3;
@@ -100,4 +112,5 @@ internal static class SqliteProjects
     private const int PINNED = 7;
     private const int ARCHIVED = 8;
     private const int CHAT_REVISION = 9;
+    private const int DETAILS = 10;
 }

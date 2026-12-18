@@ -83,6 +83,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
     internal void Detach()
     {
         Active = null;
+        _queued = null;
         _origin = null;
         Count = 0;
         FilesUnavailable = false;
@@ -231,6 +232,28 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
     private ProviderIdentity Current => _owner(false)
         ?? throw new InvalidOperationException("The selected account is unavailable.");
 
+    internal async Task<string?> TakeMemoryAsync(CancellationToken token)
+    {
+        var queued = _queued;
+        _queued = null;
+        if (queued is null || Temporary || !Saving || Active is not { } active
+            || _archive is not IWorkspaceStore store)
+        {
+            return null;
+        }
+        var owner = Current;
+        var projects = await Task.Run(() => store.Projects(owner), token);
+        token.ThrowIfCancellationRequested();
+        var project = projects.SingleOrDefault(item => item.Id == queued.Id && item.Revision == queued.Revision);
+        if (project is null || !project.Chats.Any(chat => chat.Id == active.Id) || owner != Current)
+        {
+            throw new InvalidOperationException("The selected project changed. Review it before sharing memory.");
+        }
+        string memory = project.Details.Memory;
+        return Approve($"Share this memory from “{project.Name}” with the chat provider? " +
+            $"It may remain in provider context. Choose No to send without it.\n\n{memory}") ? memory : null;
+    }
+
     private async Task ShowWorkspaceAsync()
     {
         if (_archive is not IWorkspaceStore store)
@@ -241,6 +264,17 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         await model.LoadAsync();
         Token.ThrowIfCancellationRequested();
         WorkspaceRequested?.Invoke(model);
+        _queued = model.Queued;
+        if (_queued is { } queued)
+        {
+            if (Temporary || !Saving || !queued.Chats.Any(chat => chat.Id == Active?.Id))
+            {
+                _queued = null;
+                Notice = "Open a saved conversation linked to this project before using its memory.";
+                return;
+            }
+            Notice = $"Review memory from {queued.Name} on the next send.";
+        }
     }
 
     private async Task LoadAsync()
@@ -446,6 +480,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
     private bool _stopped;
     private ChatOrigin? _origin;
     private ChatHeader? _selected;
+    private ResearchProject? _queued;
     private bool _archived;
     private readonly Func<bool, ProviderIdentity?> _owner;
     private readonly Func<SavedChat?, CancellationToken, Task> _open;

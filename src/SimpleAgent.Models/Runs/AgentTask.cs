@@ -131,6 +131,23 @@ public sealed class AgentTask
         return ChatTask(question, snapshots, snapshots.FirstOrDefault(), previous);
     }
 
+    /// <summary>Attaches explicitly reviewed project context to this question.</summary>
+    /// <param name="text">User-approved reference text without tool permissions.</param>
+    public AgentTask WithProjectMemory(string text)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        if (!IsChat)
+        {
+            throw new InvalidOperationException("Project memory requires a chat.");
+        }
+        var copy = (AgentTask)MemberwiseClone();
+        copy.ProjectMemory = text;
+        return copy;
+    }
+
+    /// <summary>Gets the project reference approved for this question.</summary>
+    public string? ProjectMemory { get; private set; }
+
     /// <summary>Adds recent visible messages as reference text to a new provider conversation.</summary>
     /// <param name="text">Local conversation excerpts without tool state or credentials.</param>
     public AgentTask WithRestoredChat(string text)
@@ -234,6 +251,7 @@ public sealed class AgentTask
         selected.IsBackgroundStep = IsBackgroundStep;
         selected.PreviousReviewedAnswer = PreviousReviewedAnswer;
         selected.RestoredChat = RestoredChat;
+        selected.ProjectMemory = ProjectMemory;
         selected.SkillInstructions = SkillInstructions;
         selected.Passages = Passages;
         if (OffersBuiltInTool(ToolNames.LIBRARY_SEARCH))
@@ -269,6 +287,7 @@ public sealed class AgentTask
         task.PreviousResponse = previous;
         task.PreviousReviewedAnswer = null;
         task.RestoredChat = null;
+        task.ProjectMemory = null;
         return task;
     }
     /// <summary>Gets whether this task is a conversational desktop message.</summary>

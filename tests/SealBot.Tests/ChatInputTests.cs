@@ -110,7 +110,7 @@ public sealed class ChatInputTests : IDisposable
         var old = store.Append(owner, null, turn);
         Scalar("DROP TABLE links; DROP TABLE blobs; DROP TABLE inputs; PRAGMA user_version=1; SELECT 1");
         Assert.Equal("Upgrade", Assert.Single(store.Read(owner, old).Turns).Answer);
-        Assert.Equal(5L, Scalar("PRAGMA user_version"));
+        Assert.Equal(6L, Scalar("PRAGMA user_version"));
         var file = new ChatFile("sample.txt", [1]);
         var updated = store.Append(owner, old, turn with
         {

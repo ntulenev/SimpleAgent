@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.25.0-preview.4** Scope explicit research memory to the selected project.
+
 **v4.25.0-preview.3** Organize local conversations and sources into research projects.
 
 **v4.25.0-preview.2** Compare saved source fingerprints with approved library versions.
