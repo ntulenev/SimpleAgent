@@ -9,6 +9,7 @@ internal partial class NumericCard : UserControl
 {
     internal NumericCard(Calculation result)
     {
+        ArgumentNullException.ThrowIfNull(result);
         InitializeComponent();
         Heading.Text = result.Label;
         Value.Text = result.Value;
@@ -20,6 +21,7 @@ internal partial class NumericCard : UserControl
 
     internal NumericCard(Comparison chart)
     {
+        ArgumentNullException.ThrowIfNull(chart);
         InitializeComponent();
         Heading.Text = chart.Title;
         AutomationProperties.SetName(this, chart.Title + Environment.NewLine +

@@ -9,6 +9,7 @@ internal partial class UnsolvedCard : UserControl
 {
     internal UnsolvedCard(Unsolved issue)
     {
+        ArgumentNullException.ThrowIfNull(issue);
         InitializeComponent();
         DataContext = issue;
         NextStep.Visibility = issue.Next is null ? Visibility.Collapsed : Visibility.Visible;

@@ -10,6 +10,7 @@ internal partial class SportsCard : UserControl
     /// <param name="brief">Validated sports answer in the user's language.</param>
     internal SportsCard(SportsBrief brief)
     {
+        ArgumentNullException.ThrowIfNull(brief);
         InitializeComponent();
         DataContext = brief;
         List<string> lines = [brief.Sport, brief.Title];

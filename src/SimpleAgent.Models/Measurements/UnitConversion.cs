@@ -8,6 +8,8 @@ public sealed class UnitConversion
 {
     private UnitConversion(decimal quantity, Unit source, decimal value, Unit target)
     {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(target);
         _source = source;
         _target = target;
         Value = value;

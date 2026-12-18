@@ -9,17 +9,24 @@ namespace SimpleAgent.Build;
 /// <summary>Follows paths on which a required argument can still reach a member access without a guard.</summary>
 internal static class ParameterFlow
 {
-    internal static bool UnsafeAccess(SyntaxNodeAnalysisContext context, MethodDeclarationSyntax method,
+    internal static bool UnsafeAccess(SyntaxNodeAnalysisContext context, BaseMethodDeclarationSyntax method,
         IParameterSymbol parameter)
     {
-        if (method.Body is null && method.ExpressionBody is null
-            || context.SemanticModel.GetOperation(method, context.CancellationToken) is not IMethodBodyOperation body
-            || body.Parent is not null)
+        if (method.Body is null && method.ExpressionBody is null)
         {
             return false;
         }
-
-        var graph = ControlFlowGraph.Create(body, context.CancellationToken);
+        var graph = context.SemanticModel.GetOperation(method, context.CancellationToken) switch
+        {
+            IMethodBodyOperation { Parent: null } body => ControlFlowGraph.Create(body, context.CancellationToken),
+            IConstructorBodyOperation { Parent: null } ctor =>
+                ControlFlowGraph.Create(ctor, context.CancellationToken),
+            _ => null
+        };
+        if (graph is null)
+        {
+            return false;
+        }
         var pending = new Stack<(BasicBlock Block, HashSet<ISymbol> Aliases, HashSet<ISymbol> Wrapped)>();
         var seen = new Dictionary<int, List<(HashSet<ISymbol> Aliases, HashSet<ISymbol> Wrapped)>>();
         pending.Push((graph.Blocks[0], new HashSet<ISymbol>(SymbolEqualityComparer.Default) { parameter },

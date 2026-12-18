@@ -11,6 +11,7 @@ internal sealed class TraceTransport : HttpMessageHandler
 {
     internal TraceTransport(string store, HttpMessageHandler? sender, bool parallel = false)
     {
+        ArgumentNullException.ThrowIfNull(store);
         _store = store;
         _parallel = parallel;
         if (sender is null)

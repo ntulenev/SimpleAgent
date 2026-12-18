@@ -22,8 +22,14 @@ public sealed class ToolExecution
         Error = error;
     }
 
-    internal ToolExecution(FunctionCall call, DocumentReceipt receipt) : this(call, receipt.Output) =>
+    internal ToolExecution(FunctionCall call, DocumentReceipt receipt) : this(call, OutputOf(receipt)) =>
         _document = receipt;
+
+    private static string OutputOf(DocumentReceipt receipt)
+    {
+        ArgumentNullException.ThrowIfNull(receipt);
+        return receipt.Output;
+    }
 
     /// <summary>Records the handle and origin of a locally parsed download.</summary>
     /// <param name="call">The originating open_document call.</param>

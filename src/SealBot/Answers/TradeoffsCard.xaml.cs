@@ -8,6 +8,7 @@ internal partial class TradeoffsCard : UserControl
 {
     internal TradeoffsCard(Tradeoffs choice)
     {
+        ArgumentNullException.ThrowIfNull(choice);
         InitializeComponent();
         DataContext = choice;
         AutomationProperties.SetName(this, string.Join(Environment.NewLine, choice.Title,

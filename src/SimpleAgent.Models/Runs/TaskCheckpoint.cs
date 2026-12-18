@@ -8,6 +8,9 @@ public sealed class TaskCheckpoint
 {
     private TaskCheckpoint(string requirement, string source, bool verified, string evidence)
     {
+        ArgumentNullException.ThrowIfNull(requirement);
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(evidence);
         Requirement = requirement;
         Source = source;
         Verified = verified;

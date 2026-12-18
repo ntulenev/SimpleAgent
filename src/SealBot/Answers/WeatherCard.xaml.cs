@@ -8,6 +8,7 @@ internal partial class WeatherCard : UserControl
 {
     internal WeatherCard(Weather weather)
     {
+        ArgumentNullException.ThrowIfNull(weather);
         InitializeComponent();
         DataContext = weather;
         var periods = new Forecast[] { weather }.Concat(weather.Days ?? []);

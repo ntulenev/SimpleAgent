@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.28** Check concrete constructor argument access in SAG012.
+
 **v4.20.27** Move desktop file capture and library loading behind adapters.
 
 **v4.20.26** Narrow collection parameters to the operations used.

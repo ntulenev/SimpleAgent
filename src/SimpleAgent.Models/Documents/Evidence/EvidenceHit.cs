@@ -5,6 +5,9 @@ public sealed class EvidenceHit
 {
     internal EvidenceHit(DocumentHandle handle, Attachment file, int number, string quote)
     {
+        ArgumentNullException.ThrowIfNull(handle);
+        ArgumentNullException.ThrowIfNull(file);
+        ArgumentNullException.ThrowIfNull(quote);
         IsPage = file.Pdf is not null;
         Citation = $"{handle.Value}/{file.Name} · {(IsPage ? "page" : "line")} {number}";
         Quote = quote;

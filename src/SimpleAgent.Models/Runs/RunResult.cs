@@ -60,6 +60,7 @@ public sealed class RunResult
 
     private RunResult(RunResult draft, ModelTurn? review, RunResult? original = null, ModelTurn? first = null)
     {
+        ArgumentNullException.ThrowIfNull(draft);
         ResearchAnswer = draft.Answer;
         DraftAnswer = original?.Answer ?? draft.Answer;
         bool accepted = first is null || review?.Review?.Verdict is ReviewVerdict.Approve or ReviewVerdict.Correct;
