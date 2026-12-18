@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.20** Handle invalid SQLite storage types as unavailable attachments.
+
 **v4.20.19** Repair damaged saved attachments from verified originals.
 
 **v4.20.18** Keep open transcripts bound to their original revision.

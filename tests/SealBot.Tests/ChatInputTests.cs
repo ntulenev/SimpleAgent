@@ -98,8 +98,11 @@ public sealed class ChatInputTests : IDisposable
         Assert.Equal(2L, Scalar("SELECT count(*) FROM blobs"));
     }
 
-    [Fact]
-    public async Task UpgradesPreviousHistoryAndIsolatesDamagedFilesAsync()
+    [Theory]
+    [InlineData("UPDATE blobs SET data=X'03'; SELECT 1")]
+    [InlineData("UPDATE blobs SET data='bad'; SELECT 1")]
+    [InlineData("UPDATE blobs SET data=123; SELECT 1")]
+    public async Task UpgradesPreviousHistoryAndIsolatesDamagedFilesAsync(string damage)
     {
         var store = ChatArchive.Open(_root.FullName);
         var owner = new ProviderIdentity("responses", "model");
@@ -114,7 +117,7 @@ public sealed class ChatInputTests : IDisposable
             Files = [file],
             Settings = ChatSettings.Capture(ResearchMode.Single, null, [file])
         });
-        Scalar("UPDATE blobs SET data=X'03'; SELECT 1");
+        Scalar(damage);
         var text = store.Read(owner, updated);
         Assert.True(text.FilesUnavailable);
         Assert.Empty(text.Turns[^1].Files);
