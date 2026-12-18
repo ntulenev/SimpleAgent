@@ -13,6 +13,7 @@ internal partial class WorkspaceWindow : Window
             MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
         Closing += (_, args) => args.Cancel = model.Busy;
         model.ExportPath = ExportPath;
+        model.CloseRequested += Close;
         DataContext = model;
     }
 

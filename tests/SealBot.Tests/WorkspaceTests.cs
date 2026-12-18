@@ -238,6 +238,36 @@ public sealed class WorkspaceTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task WorkspaceFiltersSourcesAndNavigatesToTheLinkedConversationAsync()
+    {
+        var store = Assert.IsAssignableFrom<IWorkspaceStore>(Archive);
+        var chat = Archive.Append(Owner, null, Sample() with { Sources = ["Web · example.org"] });
+        store.SaveProject(Owner, ResearchProject.Create("Review") with { Chats = [chat] });
+        var model = new WorkspaceViewModel(store, Archive, Owner, null);
+        await model.LoadAsync();
+        await model.Explore.ExecuteAsync();
+        Assert.Equal(2, model.Sources.Length);
+        model.Filter = "GUIDE.MD";
+        var source = Assert.Single(model.Sources);
+        Assert.Equal(chat.Id, source.Chat.Id);
+        await model.ContinueChat.ExecuteAsync(chat with { Id = Guid.NewGuid() });
+        Assert.Null(model.RequestedChat);
+        await model.ContinueChat.ExecuteAsync(source.Chat);
+        Assert.Equal(chat.Id, model.RequestedChat?.Id);
+    }
+
+    [Fact]
+    public Task DesktopLoadsTheWorkspaceWindowAsync() => AnswerViewTests.OnDesktopAsync(() =>
+    {
+        var store = Assert.IsAssignableFrom<IWorkspaceStore>(Archive);
+        var model = new WorkspaceViewModel(store, Archive, Owner, null);
+        var window = new WorkspaceWindow(model);
+        Assert.Same(model, window.DataContext);
+        Assert.Contains("Research workspace", window.Title);
+        window.Close();
+    });
+
     public void Dispose() => _root.Delete(true);
 
     private IChatArchive Archive => ChatArchive.Open(_root.FullName);

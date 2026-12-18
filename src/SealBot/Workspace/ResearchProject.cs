@@ -28,6 +28,7 @@ internal sealed record ResearchProject(ProjectId Id, string Name, long Revision)
 
     internal ImmutableArray<ChatHeader> Chats { get; init; } = [];
 
+    public string Label => Name;
     public string Caption => $"{Name}  ·  {Chats.Length} chats";
 
     internal const int MAX_NAME = 80;

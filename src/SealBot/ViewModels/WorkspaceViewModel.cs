@@ -24,6 +24,7 @@ internal sealed class WorkspaceViewModel : INotifyPropertyChanged
         Delete = Action(DeleteAsync);
         Inspect = Action(InspectAsync);
         Explore = Action(ExploreAsync);
+        ContinueChat = new ChatCommand(Navigate, () => !Busy);
         Export = Action(ExportAsync);
         AddEntry = Action(() => WriteEntryAsync(false));
         UpdateEntry = Action(() => WriteEntryAsync(true));
@@ -143,17 +144,40 @@ internal sealed class WorkspaceViewModel : INotifyPropertyChanged
         Notice = "Research report exported.";
     }
 
+    private void Navigate(object? target)
+    {
+        if (target is not ChatHeader chat || !Chats.Contains(chat))
+        {
+            Notice = "Select a linked conversation or source.";
+            Notify();
+            return;
+        }
+        RequestedChat = chat;
+        CloseRequested?.Invoke();
+    }
+
+    private void FilterSources()
+    {
+        string filter = Filter.Trim();
+        Sources = [.. _sources.Where(item => item.Label.Contains(filter, StringComparison.OrdinalIgnoreCase))];
+        SelectedSource = Sources.FirstOrDefault();
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Sources)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedSource)));
+    }
+
     private async Task ExploreAsync()
     {
         var project = Current;
         var result = await Task.Run(() =>
         {
             var snapshot = _store.Capture(_owner, project);
-            return (snapshot.Links, snapshot.Unavailable);
+            return (snapshot.Links, snapshot.Unavailable, snapshot.Sources);
         });
+        _sources = result.Sources;
+        FilterSources();
         Links = result.Links;
         Link = Links.FirstOrDefault();
-        Notice = $"{Links.Length} links · {result.Unavailable} damaged snapshots skipped";
+        Notice = $"{_sources.Length} sources · {Links.Length} evidence links · {result.Unavailable} unavailable";
     }
 
     private async Task InspectAsync()
@@ -188,11 +212,34 @@ internal sealed class WorkspaceViewModel : INotifyPropertyChanged
             Kind = NotebookKind.Note;
             Chat = value?.Chats.FirstOrDefault();
             Preview = string.Empty;
+            _sources = [];
+            _filter = string.Empty;
+            Sources = [];
+            SelectedSource = null;
             Links = [];
             Link = null;
             Notify();
         }
     }
+
+    internal event Action? CloseRequested;
+    internal ChatHeader? RequestedChat { get; private set; }
+    public ChatCommand ContinueChat { get; }
+    public ImmutableArray<ProjectSource> Sources { get; private set; } = [];
+    public ProjectSource? SelectedSource { get; set; }
+    public string Filter
+    {
+        get => _filter;
+        set
+        {
+            _filter = value;
+            FilterSources();
+        }
+    }
+
+    public string Overview => Project is null ? "Enter a name and choose Create to start your first project."
+        : $"{Chats.Length} chats · {Entries.Count(item => item.Kind == NotebookKind.Finding)} findings · " +
+            $"{Entries.Count(item => item.Kind == NotebookKind.Question && !item.Resolved)} open questions";
 
     public string Source => _source is null ? "Select a chat in Local history to link it." : $"Link · {_source.Title}";
     public string Name { get; set; } = string.Empty;
@@ -265,6 +312,8 @@ internal sealed class WorkspaceViewModel : INotifyPropertyChanged
     private readonly ProviderIdentity _owner;
     private readonly ChatHeader? _source;
     private NotebookEntry? _entry;
+    private ImmutableArray<ProjectSource> _sources = [];
+    private string _filter = string.Empty;
     private EvidenceLink? _link;
     private ResearchProject? _project;
 }
