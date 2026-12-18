@@ -9,6 +9,8 @@ namespace SealBot;
 /// <param name="Model">Provider model selected for this answer.</param>
 internal sealed record ChatExchange(string Question, string Answer, ImmutableArray<string> Sources, string Model)
 {
+    internal ChatEvidence? Evidence { get; init; }
+    internal bool EvidenceUnavailable { get; init; }
     internal ChatSelection? Selection { get; init; }
     internal ChatSettings? Settings { get; init; }
     internal ImmutableArray<ChatFile> Files { get; init; } = [];

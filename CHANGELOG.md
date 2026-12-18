@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.25.0-preview.1** Retain verified library excerpts and citation checks with consent.
+
 **v4.24.0** Evaluate multi-step retrieval and document Agentic Retrieval.
 
 **v4.24.0-preview.8** Show retrieval steps and citation checks beside SealBot answers.
