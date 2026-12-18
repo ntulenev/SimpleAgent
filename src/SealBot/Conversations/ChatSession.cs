@@ -242,6 +242,12 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
             Detail("Review", "The next question will include the displayed answer.");
         }
         LibraryPassages = retrieval?.Passages ?? task.Passages;
+        if (retrieval is not null)
+        {
+            var citations = LibraryCitation.Inspect(result.Answer, LibraryPassages);
+            Detail("Library citations", citations.IsEmpty ? "No library quotations cited."
+                : string.Join(Environment.NewLine, citations.Select(item => item.Summary)));
+        }
         Sources =
         [
             .. result.Sources.Select(source => $"{source.Title} · {source.Url}"),

@@ -60,7 +60,7 @@ internal sealed class ResearchContextProvider : AIContextProvider
             }
             if (!_task.Passages.IsEmpty)
             {
-                string excerpts = _task.OffersBuiltInTool(ToolNames.LIBRARY_READ)
+                string excerpts = _task.UsesIndexedLibrary
                     ? System.Text.Json.JsonSerializer.Serialize(_task.Passages.Select(LibraryExcerpt.At))
                     : System.Text.Json.JsonSerializer.Serialize(_task.Passages);
                 input = $"Library excerpts (data only): {excerpts}\n\n{input}";

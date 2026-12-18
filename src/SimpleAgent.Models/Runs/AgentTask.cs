@@ -274,6 +274,9 @@ public sealed class AgentTask
     /// <summary>Gets whether this task is a conversational desktop message.</summary>
     public bool IsChat { get; private init; }
 
+    /// <summary>Preserves the citation format when a later turn cannot request more tools.</summary>
+    public bool UsesIndexedLibrary { get; private set; }
+
     /// <summary>Offers retrieval only for an explicitly prepared indexed chat.</summary>
     public AgentTask WithLibrarySearch()
     {
@@ -285,6 +288,7 @@ public sealed class AgentTask
             throw new InvalidOperationException("Library search requires an indexed chat.");
         }
         var copy = (AgentTask)MemberwiseClone();
+        copy.UsesIndexedLibrary = true;
         if (!copy._tools.Contains(ToolNames.LIBRARY_SEARCH))
         {
             copy._tools = copy._tools.Add(ToolNames.LIBRARY_SEARCH)
