@@ -2,6 +2,11 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.23.0** Add [indexed libraries](docs/library.md#indexed-libraries) to SealBot. Search up to
+2,048 local documents with SQLite full-text search and optional local embeddings. Preview matches,
+refresh changed files and inspect source passages below answers. Indexing is opt-in and stores
+extracted text unencrypted on this device.
+
 **v4.22.1** Update the [README](Readme.md) and setup guides with SealBot screenshots, context controls,
 long-term memory examples and CLI commands.
 
