@@ -156,13 +156,17 @@
                                    Foreground="{DynamicResource Muted}" AutomationProperties.HelpText="{Binding Meter.Detail}"/>
                     </DockPanel>
                 </StackPanel>
-                <Button Grid.Column="2" x:Name="NewChat" Command="{Binding NewChat}" VerticalAlignment="Center"
-                        ToolTip="Start a new conversation" AutomationProperties.Name="New chat">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center"/>
-                        <TextBlock Text="New chat" Margin="7,0,0,0"/>
-                    </StackPanel>
-                </Button>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Context" Command="{Binding ManageContext}" Margin="0,0,6,0"
+                            ToolTip="Pin exchanges and compact the conversation"/>
+                    <Button x:Name="NewChat" Command="{Binding NewChat}" VerticalAlignment="Center"
+                            ToolTip="Start a new conversation" AutomationProperties.Name="New chat">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center"/>
+                            <TextBlock Text="New chat" Margin="7,0,0,0"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
             </Grid>
             <Grid>
                 <Border CornerRadius="20" Background="{DynamicResource Surface}">

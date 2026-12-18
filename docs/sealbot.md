@@ -94,6 +94,18 @@ Hover for the input estimate and evictions. A bar and percentage appear only for
 **Visible only** excludes history held by the provider. Images can also add cost. Check Trace for
 reported usage. See [context budgets](context.md).
 
+## Compact and pin
+
+Choose **Context** beside **New chat** and select **Compact now** or send `/compact` on its own.
+The command runs locally and leaves selected attachments in place. During a clarification, the same
+text is a reply. Compaction replaces the continuation with visible data and keeps the full transcript.
+
+Select an exchange and choose **Pin / unpin** to keep its question and answer verbatim. Context pins
+are independent of pinning a chat in History. Pinned pairs share a 4,000-character allowance after JSON
+encoding. An oversized selection leaves the previous context intact. Changing pins rebuilds the reference.
+While a pin is active, each follow-up starts from a fresh reference containing those pairs, even with
+threshold-based compaction disabled. Tool state held only by the previous provider session is lost.
+
 ## Automatic compaction
 
 SealBot can start a fresh provider continuation before a follow-up at 80% of the estimated local

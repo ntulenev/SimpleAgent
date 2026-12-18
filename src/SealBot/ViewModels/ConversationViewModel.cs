@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.ComponentModel;
 using System.IO;
 using SimpleAgent.Hosting;
@@ -39,6 +40,10 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
                 Reset();
             }
         }, () => Idle);
+        ManageContext = new ChatCommand(_ => ContextRequested?.Invoke(), () => Idle && _conversation.Count > 0);
+        Compact = new ChatCommand(_ => ChangeContextAsync(null), () => Idle && _conversation.Count > 0);
+        TogglePin = new ChatCommand(value => value is ContextItem
+            ? ChangeContextAsync(value) : Task.CompletedTask, () => Idle && _conversation.Count > 0);
         ManageTasks = new ChatCommand(_ => TasksRequested?.Invoke(), () => !_closing);
         ManageLibrary = new ChatCommand(_ => OpenLibrary(), () => Idle);
         ManageMemory = new ChatCommand(_ => OpenMemory(), () => Idle);
@@ -407,6 +412,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
 
     private void ClearView()
     {
+        ContextNotice = DEFAULT_CONTEXT_NOTICE;
         _conversation = new ConversationContext();
         ShowBudget(null);
         History.Detach();
@@ -472,6 +478,42 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         });
     }
 
+    private async Task ChangeContextAsync(object? item)
+    {
+        if (!Idle || _conversation.Count == 0)
+        {
+            return;
+        }
+        if (item is ContextItem entry && !_conversation.Matches(entry))
+        {
+            return;
+        }
+        var selection = item is ContextItem pin
+            ? _conversation.Selection.Toggle(pin.Position, _conversation.Count)
+            : _conversation.Selection with { Through = _conversation.Count };
+        var budget = Meter.Budget;
+        await _operation.RunAsync(async token =>
+        {
+            try
+            {
+                var replay = await Task.Run(() => _conversation.Compact(
+                    budget?.Window ?? ConversationContext.DEFAULT_WINDOW,
+                    budget?.Reserve ?? ConversationContext.DEFAULT_RESERVE, selection.Pins), token);
+                token.ThrowIfCancellationRequested();
+                _session.ReplaceContext(replay);
+                _conversation.Install(replay, selection);
+                ContextNotice = $"Context rebuilt locally · {_conversation.Count} exchanges · " +
+                    $"{selection.Pins.Count} pinned. Your transcript is unchanged.";
+                Transcript.Message("SealBot", ContextNotice);
+            }
+            catch (InvalidOperationException error)
+            {
+                ContextNotice = error.Message;
+                Transcript.Message("SealBot", ContextNotice, MessageKind.Error);
+            }
+        });
+    }
+
     private async Task SubmitAsync()
     {
         var text = Draft.Trim();
@@ -479,6 +521,18 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         {
             Transcript.Message("You", text, MessageKind.User);
             Draft = string.Empty;
+            return;
+        }
+
+        if (text.Equals(COMPACT_COMMAND, StringComparison.OrdinalIgnoreCase))
+        {
+            Draft = string.Empty;
+            if (_conversation.Count == 0)
+            {
+                Transcript.Message("SealBot", "Send a question before compacting this chat.");
+                return;
+            }
+            await ChangeContextAsync(null);
             return;
         }
 
@@ -583,7 +637,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     {
         Notify(null);
         foreach (var command in new[] { Send, Stop, NewChat, Branch, EditQuestion, Regenerate, ShowHistory,
-            ManageMemory, ManageLibrary, ManageTasks, Attach, RemoveFile,
+            ManageMemory, ManageLibrary, ManageTasks, Attach, RemoveFile, ManageContext, Compact, TogglePin,
                      UseExample, Connect, ToggleConnections, SwitchTheme, OpenProviders, OpenModels,
                      OpenEfforts, ReloadLimits, SelectProvider, ManageAccount })
         {
@@ -640,6 +694,13 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     }
 
     public bool BackgroundTask { get; private set; }
+    internal event Action? ContextRequested;
+    public ChatCommand ManageContext { get; }
+    public ChatCommand Compact { get; }
+    public ChatCommand TogglePin { get; }
+    public ImmutableArray<ContextItem> ContextItems => _conversation.Items();
+    public string ContextNotice { get; private set; } = DEFAULT_CONTEXT_NOTICE;
+
     internal event Action? TasksRequested;
     public ChatCommand ManageTasks { get; }
     public ChatCommand ManageLibrary { get; }
@@ -734,6 +795,9 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         }
     }
 
+    private const string COMPACT_COMMAND = "/compact";
+    private const string DEFAULT_CONTEXT_NOTICE =
+        "Select an exchange to pin or unpin it. Compaction starts a fresh continuation without calling the model.";
     private readonly ConversationState _state = new();
     private string? _memoryProfile;
     private readonly SubscriptionState _subscription;

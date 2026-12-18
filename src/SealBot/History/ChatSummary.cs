@@ -7,19 +7,23 @@ namespace SealBot;
 internal static class ChatSummary
 {
     internal static string Extract(ImmutableArray<ChatExchange> turns, int count, int limit,
-        JsonSerializerOptions options)
+        JsonSerializerOptions options, ImmutableSortedSet<int> pins)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, MINIMUM_SPACE);
         var sections = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         for (int index = count - 1; index >= 0; index--)
         {
+            if (pins.Contains(index + 1))
+            {
+                continue;
+            }
             Collect(turns[index].Question, index + 1, USER, sections);
             Collect(turns[index].Answer, index + 1, ASSISTANT, sections);
         }
 
         // Retain the newest note in each category before making room for older material.
         var notes = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        string goal = Clip(turns[0].Question, GOAL_LENGTH);
+        string goal = pins.Contains(1) ? string.Empty : Clip(turns[0].Question, GOAL_LENGTH);
         string Serialize() => JsonSerializer.Serialize(new { through = count, goal, notes }, options);
         while (Serialize().Length > limit)
         {

@@ -227,6 +227,44 @@ public sealed class SubscriptionTests
     }
 
     [Fact]
+    public async Task ManualCompactionStartsANewThreadWithVisibleDataAsync()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var output = new StringWriter();
+            await using var model = DesktopFixture.Create(
+                feedback => new ChatSession(feedback, DesktopFixture.Inputs, AgentHost.ConnectAsync, services =>
+                    services.AddSingleton(Options.Create(new SessionOptions
+                    {
+                        SessionName = "compact",
+                        DirectoryPath = folder.FullName
+                    }))), new DesktopFixture(), new SynchronizationContext(), folder.FullName,
+                () => ChatServer("a@example.org", Guid.NewGuid().ToString("D"), output));
+            await model.RestoreProviderAsync();
+            model.Draft = "AuditCollection";
+            await model.Send.ExecuteAsync();
+            Assert.Contains("turn/start", output.ToString());
+            output.GetStringBuilder().Clear();
+            model.Draft = "/compact";
+            await model.Send.ExecuteAsync();
+            Assert.DoesNotContain("turn/start", output.ToString());
+            model.Draft = "NextQuestion";
+            await model.Send.ExecuteAsync();
+            string request = output.ToString();
+            Assert.Contains("thread/start", request);
+            Assert.DoesNotContain("thread/resume", request);
+            Assert.Contains("AuditCollection", request);
+            Assert.Contains("NextQuestion", request);
+            Assert.DoesNotContain("/compact", request);
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task NamedSessionsCheckTheirOwnAccountAndNewChatClearsTheThreadAsync()
     {
         var folder = Directory.CreateTempSubdirectory();
