@@ -21,6 +21,28 @@ namespace SimpleAgent.Tests;
 public sealed class WorkTests : WorkTestBase
 {
     [Fact]
+    public void TaskReadsAreSnapshotsOfSuccessfulSingleStepObservations()
+    {
+        using var host = Build(new ScriptedHandler());
+        var task = new WorkItem
+        {
+            Name = "x",
+            Goal = "Run",
+            Model = "m",
+            Provider = "local",
+            Limits = new(),
+            Route = new WorkRoute(WorkStrategy.Single, "Read the file")
+        };
+        var work = new WorkExecution(host.Services.GetRequiredService<IWorkRepository>(), task, null);
+        var first = new ToolExecution(new(new("a"), ToolNames.READ_FILE, "{}"), "first");
+        work.ToolFinished(first);
+        var snapshot = work.Reads;
+        work.ToolFinished(new ToolExecution(new(new("b"), ToolNames.READ_FILE, "{}"), "second"));
+        Assert.Same(first, Assert.Single(snapshot));
+        Assert.Equal(2, work.Reads.Length);
+    }
+
+    [Fact]
     public async Task RequiredInputsAreCheckedBeforeDispatchAndSkillReadsAsync()
     {
         using var host = Build(new ScriptedHandler());
