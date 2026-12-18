@@ -152,7 +152,8 @@ name and fingerprint, and any approved attachment names and bytes. It excludes c
 logs, approval decisions and provider session IDs. Messages and files can contain sensitive data.
 The first open upgrades the database in place to schema 2. Earlier chats have no saved files or mode.
 Provider copies and Markdown exports omit attachment data and library settings.
-If an attachment fails verification, the transcript still opens and can be exported or copied.
+If an attachment or its saved settings fail verification, the transcript still opens and can be exported or copied.
+Regenerate leaves the question in the composer for review when the selected turn has damaged inputs.
 The entire affected file selection is skipped. Saving an intact copy of the same file repairs
 its stored bytes for all chats in the same account. Regenerate leaves a draft so you can reattach trusted copies.
 

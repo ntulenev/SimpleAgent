@@ -94,7 +94,7 @@ internal sealed class ChatArchive : IChatArchive
             command.Transaction = transaction;
             Match(command, owner, chat);
             command.CommandText = """
-                SELECT turns.id,question,answer,sources,turns.model,settings
+                SELECT turns.id,question,answer,sources,turns.model,inputs.turn AS inputId,settings
                 FROM turns JOIN chats ON chats.id=turns.chat
                 LEFT JOIN inputs ON inputs.turn=turns.id
                 WHERE chats.id=$id AND owner=$owner AND revision=$revision ORDER BY turns.rowid LIMIT $limit
@@ -102,15 +102,13 @@ internal sealed class ChatArchive : IChatArchive
             using var reader = command.ExecuteReader();
             var turns = ImmutableArray.CreateBuilder<ChatExchange>();
             long last = 0;
+            bool unavailable = false;
             while (reader.Read())
             {
                 last = (long)reader["id"];
-                var settings = !textOnly && reader["settings"] is string json
-                    ? JsonSerializer.Deserialize<ChatSettings>(json) : null;
-                if (settings is not null && (settings.Names.IsDefault || !Enum.IsDefined(settings.Mode)))
-                {
-                    throw new InvalidDataException("Unreadable chat settings.");
-                }
+                bool hasInputs = !textOnly && reader["inputId"] is not DBNull;
+                var settings = hasInputs ? ChatInputs.ReadSettings(reader["settings"]) : null;
+                unavailable = hasInputs && settings is null;
                 var sources = JsonSerializer.Deserialize<string[]>((string)reader["sources"])
                     ?? throw new InvalidDataException("Unreadable citations.");
                 turns.Add(new ChatExchange((string)reader["question"], (string)reader["answer"],
@@ -123,7 +121,6 @@ internal sealed class ChatArchive : IChatArchive
             {
                 throw new InvalidOperationException("The selected exchange is unavailable.");
             }
-            bool unavailable = false;
             if (turns[^1].Settings is { } active)
             {
                 try

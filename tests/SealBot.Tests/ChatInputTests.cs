@@ -149,6 +149,38 @@ public sealed class ChatInputTests : IDisposable
         Assert.Equal(2, recovered.Turns.Length);
     }
 
+    [Theory]
+    [InlineData("UPDATE inputs SET settings='null'; SELECT 1")]
+    [InlineData("UPDATE inputs SET settings=X'01'; SELECT 1")]
+    [InlineData("UPDATE inputs SET settings='{'; SELECT 1")]
+    [InlineData("UPDATE inputs SET settings='{}'; SELECT 1")]
+    [InlineData("UPDATE inputs SET settings=json_set(settings,'$.Names[0]',''); SELECT 1")]
+    public async Task BrokenInputMetadataBlocksAutomaticResendAsync(string damage)
+    {
+        var store = ChatArchive.Open(_root.FullName);
+        var session = new ChatFixture();
+        var owner = session.ApiIdentity;
+        var file = new ChatFile("sample.txt", [1]);
+        var first = store.Append(owner, null, new ChatExchange("Inspect file", "Saved", [], owner.Model)
+        {
+            Files = [file],
+            Settings = ChatSettings.Capture(ResearchMode.Single, null, [file])
+        });
+        Scalar(damage);
+        var saved = store.Read(owner, first);
+        Assert.True(saved.FilesUnavailable);
+        Assert.Empty(saved.Turns[0].Files);
+        await using var model = session.CreateModel(new DesktopFixture(), store, _root.FullName);
+        await model.History.InitializeAsync();
+        model.History.Selected = first;
+        model.History.Confirm += _ => true;
+        await model.History.Open.ExecuteAsync();
+        var answer = model.Transcript.Entries.OfType<ChatMessage>().Last(entry => entry.Kind == MessageKind.Answer);
+        await model.Regenerate.ExecuteAsync(answer);
+        Assert.Empty(session.Requests);
+        Assert.Equal("Inspect file", model.Draft);
+    }
+
     [Fact]
     public async Task LibraryRequiresMatchingCatalogAndReviewedSkillAsync()
     {
