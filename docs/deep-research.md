@@ -40,6 +40,13 @@ Tool and document quotes must match recorded output. Provider web citations are 
 Reported conflicts and different values for a common `field: value` label are flagged for comparison.
 Different dates or scopes can explain a discrepancy. The flag is a heuristic, not a verdict.
 
+## Coverage
+
+Coverage counts accepted questions with a locally matched quotation and no unresolved lookup,
+decision or declared conflict. Unstarted steps stay pending. Rejected answers show up as gaps.
+The planner and subsequent steps receive this assessment alongside assumptions and open decisions.
+Coverage measures evidence availability. It cannot certify the truth of a claim.
+
 ## Limits
 
 The original request, tool, token and active-time limits apply across retries and restarts.

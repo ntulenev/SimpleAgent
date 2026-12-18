@@ -12,7 +12,7 @@ internal static class WorkPromptBuilder
             constraints = WorkConstraints.Read(item),
             goal = item.Goal,
             brief = item.Research,
-            discrepancies = item.Research is null ? null : item.Discrepancies.ToArray(),
+            coverage = item.Coverage,
             current = step,
             activeDocument = active,
             boundDocument = bound,
@@ -26,6 +26,11 @@ internal static class WorkPromptBuilder
         }, PromptJson.Options);
         string stage = index + 1 == item.Steps.Length ? SYNTHESIZE : LOOKUP;
         bool template = WorkTemplate.Available(item, index + 1);
+        if (item.Research is not null)
+        {
+            stage += "Address evidence gaps and explain differing values. Keep assumptions explicit. " +
+                "A provider title or URL alone does not substantiate a claim.\n";
+        }
         string format = stage + WorkEvidence.FORMAT;
         if (item.Research is not null && item.Web)
         {

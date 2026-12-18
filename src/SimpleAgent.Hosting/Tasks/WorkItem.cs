@@ -114,6 +114,10 @@ public sealed record WorkItem : WorkSnapshot
     [JsonIgnore]
     public ImmutableArray<string> Discrepancies => Research is null ? [] : ResearchFinding.Conflicts(this);
 
+    /// <summary>Gets research question coverage and outstanding decisions.</summary>
+    [JsonIgnore]
+    public ResearchCoverage? Coverage => ResearchCoverage.Analyze(this);
+
     /// <summary>Gets the dependency stages of the current plan in order.</summary>
     [JsonIgnore]
     public string Graph => string.Concat(Steps.Select((step, index) =>
