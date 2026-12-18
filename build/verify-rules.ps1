@@ -2841,6 +2841,43 @@ internal sealed class Target
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # SAG014 constructor and storage audit cases
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Exposes mutable collections through read-only declarations.</summary>
+/// <param name="names">Source labels.</param>
+internal sealed class Snapshot(string[] names)
+{
+    internal Snapshot(string[] names, List<string> rows) : this(names)
+    {
+        var same = rows;
+        Rows = same;
+    }
+
+    internal IReadOnlyList<string> Rows { get; } = [];
+    internal IReadOnlyList<string> Names { get; } = names;
+}
+'@
+    Invoke-Probe $false @('SAG014') -Counts @{ SAG014 = 2 }
+    Invoke-Probe $true @()
+
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Copies input collections before exposing them.</summary>
+/// <param name="names">Source labels.</param>
+internal sealed class Snapshot(string[] names)
+{
+    internal Snapshot(string[] names, List<string> rows) : this(names)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        Rows = rows.ToArray();
+    }
+
+    internal IReadOnlyList<string> Rows { get; } = [];
+    internal IReadOnlyList<string> Names { get; } = [.. names];
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

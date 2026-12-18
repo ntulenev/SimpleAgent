@@ -17,6 +17,8 @@ internal static class ContractRules
         if (!tests)
         {
             start.RegisterOperationAction(CheckRpc, OperationKind.Argument);
+            start.RegisterOperationAction(CheckSnapshotAssignment, OperationKind.SimpleAssignment,
+                OperationKind.PropertyInitializer);
             start.RegisterSyntaxNodeAction(CheckKeys, SyntaxKind.CompilationUnit);
             start.RegisterSyntaxNodeAction(PayloadRules.Check, SyntaxKind.CompilationUnit);
             start.RegisterSyntaxNodeAction(CheckMethod, SyntaxKind.MethodDeclaration);
@@ -178,6 +180,35 @@ internal static class ContractRules
             && SnapshotRules.ExposesStorage(context, node.ExpressionBody, node.Body))
         {
             context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.Collection, node.Identifier.GetLocation()));
+        }
+    }
+
+    private static void CheckSnapshotAssignment(OperationAnalysisContext context)
+    {
+        var (property, value) = context.Operation switch
+        {
+            ISimpleAssignmentOperation { Target: IPropertyReferenceOperation target } assignment =>
+                (target.Property, assignment.Value),
+            IPropertyInitializerOperation initializer =>
+                (initializer.InitializedProperties.FirstOrDefault(), initializer.Value),
+            _ => (null, null)
+        };
+        if (property?.GetMethod?.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Internal)
+            || property.ContainingType.Name.EndsWith("Options", StringComparison.Ordinal)
+            || property.Type is not INamedTypeSymbol
+            {
+                Name: "IReadOnlyList" or "IReadOnlyCollection"
+                or "IReadOnlyDictionary" or "IReadOnlySet" or "IEnumerable"
+            } type
+            || type.ContainingNamespace.ToDisplayString() != COLLECTIONS || value is null)
+        {
+            return;
+        }
+
+        if (ReachingValues.Alternatives(context, value).OfType<IParameterReferenceOperation>()
+            .Any(input => Mutable(input.Parameter.Type)))
+        {
+            context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.Collection, value.Syntax.GetLocation()));
         }
     }
 
