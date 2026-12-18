@@ -17,7 +17,7 @@ internal sealed class ConversationContext
         }
         if (context.Count > 0)
         {
-            context.Install(chat.Context());
+            context.Install(chat.Context(), chat.Selection.Prefix(context.Count));
         }
         return context;
     }
@@ -26,6 +26,16 @@ internal sealed class ConversationContext
     {
         _turns.Add(Visible(question, answer));
         _tokens += AgentHost.EstimateTextTokens(question) + (long)AgentHost.EstimateTextTokens(answer);
+    }
+
+    internal string Inspect(string draft, ContextBudget? last, int percent)
+    {
+        var replay = Prepare(draft, last, percent) ?? (Count == Through ? Reference : null);
+        string continuation = replay is null
+            ? "Continue the active thread. No local transcript will be injected."
+            : $"Fresh continuation · about {AgentHost.EstimateTextTokens(replay):N0} reference tokens";
+        string text = string.IsNullOrEmpty(draft) ? "(empty)" : draft;
+        return $"{continuation}\nDraft\n{text}\n\nLocal reference\n{replay ?? "(none)"}";
     }
 
     internal string? Prepare(string question, ContextBudget? last, int percent)
@@ -69,6 +79,7 @@ internal sealed class ConversationContext
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(replay);
         Reference = replay;
+        Through = Count;
         Selection = selection ?? Selection with { Through = Count };
         _tokens = AgentHost.EstimateTextTokens(replay);
     }
@@ -77,7 +88,7 @@ internal sealed class ConversationContext
 
     internal int Count => _turns.Count;
     internal string? Reference { get; private set; }
-    internal int Through => Selection.Through;
+    internal int Through { get; private set; }
     internal ChatSelection Selection { get; private set; } = ChatSelection.Empty;
 
     internal ImmutableArray<ContextItem> Items() =>

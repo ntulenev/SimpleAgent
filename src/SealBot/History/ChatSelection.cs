@@ -9,6 +9,9 @@ internal sealed record ChatSelection(int Through, ImmutableSortedSet<int> Pins)
 {
     internal static ChatSelection Empty { get; } = new(0, []);
 
+    internal ChatSelection Prefix(int count) =>
+        new(Math.Min(Through, count), [.. Pins.Where(position => position <= count)]);
+
     internal ChatSelection Toggle(int position, int count)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(position, 1);

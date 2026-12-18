@@ -125,6 +125,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         {
             prefix = prefix with
             {
+                Selection = prefix.Selection.Prefix(prefix.Turns.Length - 1),
                 DraftTurn = prefix.Turns[^1],
                 Turns = prefix.Turns.RemoveAt(prefix.Turns.Length - 1)
             };
@@ -134,6 +135,27 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         _origin = new ChatOrigin(source, prefix.Turns.Length);
         Notify();
     });
+
+    internal async Task SaveContextAsync(ChatSelection selection, int count)
+    {
+        if (_archive is null || !Saving || Temporary || Active is not { } chat)
+        {
+            return;
+        }
+        if (count != Count || SaveFailed)
+        {
+            throw new InvalidOperationException("Reopen the saved conversation before changing its context.");
+        }
+        var owner = Current;
+        var updated = await Task.Run(() => _archive.SelectContext(owner, chat, selection));
+        Active = updated;
+        Items = [.. Items.Select(item => item.Id == chat.Id ? updated : item)];
+        if (Selected?.Id == chat.Id)
+        {
+            Selected = Active;
+        }
+        Notify();
+    }
 
     internal async Task SaveAsync(ChatExchange turn, ProviderIdentity owner)
     {

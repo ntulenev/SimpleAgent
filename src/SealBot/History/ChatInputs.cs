@@ -121,6 +121,5 @@ internal static class ChatInputs
             DELETE FROM blobs WHERE owner=old.owner AND digest=old.digest AND NOT EXISTS
                 (SELECT 1 FROM links WHERE owner=old.owner AND digest=old.digest);
         END;
-        PRAGMA user_version=2;
         """;
 }
