@@ -19,7 +19,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         Libraries = libraries;
         Board = new DashboardModel(store, this);
         _schedule = schedule;
-        New = new ChatCommand(_ => Select(null), () => Idle);
+        New = new ChatCommand(_ => RequestSelection(null), () => Idle);
         Refresh = new ChatCommand(_ => Board.RefreshAsync(), () => Idle);
         Attach = new ChatCommand(_ => Pick(), () => Idle && Creating);
         ChooseLibrary = new ChatCommand(_ =>
@@ -127,6 +127,29 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
             Message = $"Saved {Path.GetFileName(path)}";
         }
     }
+
+    private void RequestSelection(WorkItem? item)
+    {
+        if (Editing && _item is { } current
+            && Pending != string.Join(Environment.NewLine, current.Steps.Skip(current.Results.Length))
+            && Confirm?.Invoke("Discard unsaved changes to the task plan?") != true)
+        {
+            // WPF can ignore a selection notification during its own source update.
+            if (SynchronizationContext.Current is { } ui)
+            {
+                ui.Post(_ => NotifySelection(), null);
+            }
+            else
+            {
+                NotifySelection();
+            }
+            return;
+        }
+        Select(item);
+    }
+
+    private void NotifySelection() =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Selected)));
 
     private void Select(WorkItem? item)
     {
@@ -466,7 +489,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         {
             if (Idle && value is not null && value != _item)
             {
-                Select(value);
+                RequestSelection(value);
             }
         }
     }

@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.35** Confirm before discarding edits to a pending task plan.
+
 **v4.20.34** Block automatic regeneration with unreadable input metadata.
 
 **v4.20.33** Recognize grouped numbers, exponents and narrow spaces in task evidence.
