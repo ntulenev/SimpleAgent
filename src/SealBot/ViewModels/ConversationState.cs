@@ -75,7 +75,7 @@ internal sealed class ConversationState : INotifyPropertyChanged
     internal bool Stopping => _operation?.IsCancellationRequested == true;
     internal bool Waiting => _reply is not null && !Stopping;
     internal bool Connecting { get; private set; }
-    internal IReadOnlyList<string> Paths => _paths.AsReadOnly();
+    internal IReadOnlyList<string> Paths => [.. _paths];
 
     private readonly List<string> _paths = [];
     private TaskCompletionSource<string>? _reply;

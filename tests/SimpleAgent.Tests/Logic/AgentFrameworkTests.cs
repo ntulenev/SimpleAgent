@@ -131,7 +131,7 @@ public sealed class AgentFrameworkTests
         Assert.Equal(5, response.Usage!.TotalTokenCount);
         Assert.Equal(2, scenario.Turns.Count);
         Assert.True(scenario.Turns[1]!.IsSearchRetry);
-        Assert.Empty(chat.Functions);
+        Assert.Empty(agent.GetService<FunctionInvokingChatClient>()!.AdditionalTools!);
     }
 
     [Fact]

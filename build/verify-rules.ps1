@@ -2710,6 +2710,33 @@ internal sealed class Command
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # SAG014 audit regression cases
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Exposes mutable storage to unrelated internal code.</summary>
+internal sealed class State
+{
+    internal List<string> Reads { get; } = [];
+    internal IReadOnlyList<string> Items => _items;
+    internal IEnumerable<string> Enumerate() => _items.Where(item => item.Length > 0);
+    private readonly List<string> _items = [];
+}
+'@
+    Invoke-Probe $false @('SAG014') -Counts @{ SAG014 = 3 }
+    Invoke-Probe $true @()
+
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Copies saved state and keeps UI bindings live.</summary>
+internal sealed class State
+{
+    internal string[] Reads => _items.ToArray();
+    internal IReadOnlyList<string> Snapshot() => [.. _items];
+    internal System.Collections.ObjectModel.ObservableCollection<string> Rows { get; } = [];
+    private readonly List<string> _items = [];
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

@@ -230,7 +230,7 @@ internal sealed class CodexChat : ISubscriptionAccount
             request[OUTPUT_SCHEMA_KEY] = schema;
         }
         Searches = 0;
-        Sources.Clear();
+        _sources.Clear();
         _protocol.BeginTurn(continuing, _thread);
         await _protocol.CallAsync(CodexProtocol.START_TURN, request, token);
         return await ReadAnswerAsync(token);
@@ -254,7 +254,7 @@ internal sealed class CodexChat : ISubscriptionAccount
                         && Uri.TryCreate(source.GetString(), UriKind.Absolute, out var url)
                         && url.Scheme is "http" or "https")
                     {
-                        Sources.Add(url.AbsoluteUri);
+                        _sources.Add(url.AbsoluteUri);
                     }
                 }
                 if (item.GetProperty(TYPE_KEY).GetString() == "agentMessage")
@@ -322,7 +322,7 @@ internal sealed class CodexChat : ISubscriptionAccount
             : null;
     }
     internal int Searches { get; private set; }
-    internal HashSet<string> Sources { get; } = [];
+    internal System.Collections.Immutable.ImmutableArray<string> Sources => [.. _sources];
     internal long? Tokens => _protocol.Tokens;
     private readonly CodexProtocol _protocol;
     private const int MAX_CATALOG_PAGES = 100;
@@ -342,6 +342,7 @@ internal sealed class CodexChat : ISubscriptionAccount
     private const string ACCOUNT = "account";
     private const string CHATGPT = "chatgpt";
     private const int FULL_PERCENT = 100;
+    private readonly HashSet<string> _sources = [];
     private readonly Action<Uri> _openBrowser = OpenBrowser;
     private string? _thread;
 

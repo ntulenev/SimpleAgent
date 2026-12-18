@@ -14,7 +14,7 @@ namespace SealBot.Performance;
 /// <param name="process">The isolated process whose memory is sampled.</param>
 internal sealed class TranscriptAudit(MainWindow window, ConversationViewModel model, Process process)
 {
-    internal async Task<List<Measurement>> MeasureAsync(string scenario, double startupMs)
+    internal async Task<IReadOnlyList<Measurement>> MeasureAsync(string scenario, double startupMs)
     {
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         Record("startup", 0, [startupMs]);
@@ -45,7 +45,7 @@ internal sealed class TranscriptAudit(MainWindow window, ConversationViewModel m
         Record("reset", 0, [Stopwatch.GetElapsedTime(started).TotalMilliseconds]);
         await SettleAsync();
         Record("settled", 0, []);
-        return _rows;
+        return [.. _rows];
     }
 
     private void CheckAnswer(string scenario)
