@@ -7,7 +7,7 @@ namespace SimpleAgent.Logic;
 /// <summary>Checks an explicit calculator request against the numeric answer and cited operands.</summary>
 internal static class RequestedCalculation
 {
-    internal static bool Supported(string question, RunResult draft, List<string> records)
+    internal static bool Supported(string question, RunResult draft, IReadOnlyList<string> records)
     {
         if (CalculationRequest.RequiredValue(question, draft.Answer) is not { } expected)
         {
