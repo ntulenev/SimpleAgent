@@ -138,15 +138,35 @@ public sealed class ChatInputTests : IDisposable
         Assert.Null(await settings.RestoreAsync(catalog, session, default));
     }
 
-    [Fact]
-    public void LongChatKeepsOriginalGoalAndRecentExchangesWithinBudget()
+    [Theory]
+    [InlineData(10)]
+    [InlineData(12)]
+    [InlineData(13)]
+    [InlineData(50)]
+    public void LongChatKeepsOriginalGoalAndRecentExchangesWithinBudget(int count)
     {
         var header = new ChatHeader(Guid.NewGuid(), "Report", "m", DateTimeOffset.UtcNow, false, false, 1);
-        var chat = new SavedChat(header, [.. Enumerable.Range(1, 50)
-            .Select(i => new ChatExchange($"Goal {i}.", new string('a', 2500), [], "m"))]);
-        Assert.Contains("Goal 1.", chat.Context());
-        Assert.Contains("Goal 50.", chat.Context());
-        Assert.InRange(chat.Context().Length, 1, 12000);
+        var chat = new SavedChat(header, [.. Enumerable.Range(1, count)
+            .Select(i => new ChatExchange($"Goal {i}.", new string(i % 2 == 0 ? '"' : 'a', 5000), [], "m"))]);
+        string context = chat.Context();
+        Assert.Contains("Goal 1.", context);
+        Assert.Contains($"Goal {count}.", context);
+        Assert.InRange(context.Length, 1, 12000);
+        var lines = context.Split(Environment.NewLine);
+        Assert.Contains("Goal 1.", lines.First());
+        Assert.Contains($"Goal {count}.", lines.Last());
+        Assert.Single(lines, line => line.Contains("Goal 1.", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void FitsShortExchangesWithoutDuplicatingTheGoal()
+    {
+        var header = new ChatHeader(Guid.NewGuid(), "Report", "m", DateTimeOffset.UtcNow, false, false, 1);
+        var chat = new SavedChat(header, [new ChatExchange("Start", "First", [], "m"),
+            new ChatExchange("Next", "Second", [], "m")]);
+        var context = chat.Context();
+        Assert.DoesNotContain("earlierQuestion", context);
+        Assert.Equal(2, context.Split(Environment.NewLine).Length);
     }
 
     private long Scalar(string query)

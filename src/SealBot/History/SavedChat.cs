@@ -15,10 +15,22 @@ internal sealed record SavedChat(ChatHeader Header, ImmutableArray<ChatExchange>
     internal string Context()
     {
         // Include only visible text. Keep tools, approvals and source metadata out of the replay.
-        var context = new List<string>();
-        int remaining = CONTEXT_LIMIT - (Turns.Length > MAX_TURNS ? SUMMARY_LIMIT : 0);
-        foreach (var turn in Turns.Reverse().Take(MAX_TURNS))
+        var context = Recent(CONTEXT_LIMIT);
+        if (context.Count < Turns.Length)
         {
+            context = Recent(CONTEXT_LIMIT - SUMMARY_LIMIT);
+            AddEarlierNotes(context);
+        }
+        context.Reverse();
+        return string.Join(Environment.NewLine, context);
+    }
+
+    private List<string> Recent(int remaining)
+    {
+        var context = new List<string>();
+        for (int index = Turns.Length - 1; index >= 0 && context.Count < MAX_TURNS; index--)
+        {
+            var turn = Turns[index];
             int limit = remaining / 2;
             string pair;
             do
@@ -38,32 +50,32 @@ internal sealed record SavedChat(ChatHeader Header, ImmutableArray<ChatExchange>
                 break;
             }
         }
-        if (Turns.Length > MAX_TURNS)
-        {
-            // Reserve room for extractive notes from older exchanges, including the original goal.
-            var older = Turns.Take(Turns.Length - context.Count).ToArray();
-            int available = SUMMARY_LIMIT;
-            var notes = new List<string>();
-            foreach (var turn in older.Take(1).Concat(older.Skip(1).Reverse()))
-            {
-                string note = JsonSerializer.Serialize(new
-                {
-                    earlierQuestion = Clip(turn.Question, NOTE_LENGTH),
-                    earlierAnswer = Clip(turn.Answer, NOTE_LENGTH)
-                }, _json);
-                available -= note.Length + Environment.NewLine.Length;
-                if (available < 0)
-                {
-                    break;
-                }
-                notes.Add(note);
-            }
-            context.AddRange(notes.Skip(1));
-            context.AddRange(notes.Take(1));
-        }
-        context.Reverse();
-        return string.Join(Environment.NewLine, context);
+        return context;
     }
+
+    private void AddEarlierNotes(List<string> context)
+    {
+        // Keep the original question even when a few large answers displace it.
+        string goal = Note(Turns[0]);
+        int available = SUMMARY_LIMIT - goal.Length - Environment.NewLine.Length;
+        for (int index = Turns.Length - context.Count - 1; index > 0; index--)
+        {
+            string note = Note(Turns[index]);
+            available -= note.Length + Environment.NewLine.Length;
+            if (available < 0)
+            {
+                break;
+            }
+            context.Add(note);
+        }
+        context.Add(goal);
+    }
+
+    private static string Note(ChatExchange turn) => JsonSerializer.Serialize(new
+    {
+        earlierQuestion = Clip(turn.Question, NOTE_LENGTH),
+        earlierAnswer = Clip(turn.Answer, NOTE_LENGTH)
+    }, _json);
 
     private static string Clip(string text, int limit) => text.Length <= limit ? text : text[..limit] + "…";
 
