@@ -45,6 +45,9 @@ and still validates the answer format. Other unresolved conflicts follow the rev
 ## What gets retried
 
 The Microsoft Agent Framework validation workflow checks a read before committing it.
+Each reported quantity must fit within one supported claim. The check compares signs, units,
+currency symbols, common currency codes including GBP and CHF, and scale words such as million
+and billion. It does not convert currencies or infer arbitrary units from natural language.
 If the formula expects F2.1 and the first row describes keyboards, the retry identifies
 F2.1 and can supply the matching monitor and confirmed filters. It keeps successful reads
 and buffered parallel results. A wrong conclusion over valid records can retry synthesis alone.
