@@ -72,6 +72,33 @@ public sealed class ChatInputTests : IDisposable
     }
 
     [Fact]
+    public void ReattachingAnOriginalRepairsAllReferencesForOnlyThatOwner()
+    {
+        var store = ChatArchive.Open(_root.FullName);
+        var owner = new ProviderIdentity("responses", "model");
+        var other = new ProviderIdentity("other", "model");
+        var file = new ChatFile("sample.txt", "original"u8.ToArray());
+        var turn = new ChatExchange("Before", "Saved", [], owner.Model)
+        {
+            Files = [file],
+            Settings = ChatSettings.Capture(ResearchMode.Single, null, [file])
+        };
+        var first = store.Append(owner, null, turn);
+        var foreign = store.Append(other, null, turn);
+        Scalar("UPDATE blobs SET data=X'03'; SELECT 1");
+        Assert.True(store.Read(owner, first).FilesUnavailable);
+        var second = store.Append(owner, null, turn);
+        foreach (var header in new[] { first, second })
+        {
+            var saved = store.Read(owner, header);
+            Assert.False(saved.FilesUnavailable);
+            Assert.Equal(file.CopyBytes(), Assert.Single(saved.Turns[0].Files).CopyBytes());
+        }
+        Assert.True(store.Read(other, foreign).FilesUnavailable);
+        Assert.Equal(2L, Scalar("SELECT count(*) FROM blobs"));
+    }
+
+    [Fact]
     public async Task UpgradesPreviousHistoryAndIsolatesDamagedFilesAsync()
     {
         var store = ChatArchive.Open(_root.FullName);

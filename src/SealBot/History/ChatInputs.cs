@@ -28,16 +28,23 @@ internal static class ChatInputs
             command.Parameters.Clear();
             command.Parameters.AddWithValue("$owner", owner);
             command.Parameters.AddWithValue("$digest", file.Digest);
-            command.CommandText = "SELECT 1 FROM blobs WHERE owner=$owner AND digest=$digest";
+            command.Parameters.AddWithValue("$data", file.CopyBytes());
+            command.CommandText = """
+                SELECT 1 FROM blobs WHERE owner=$owner AND digest=$digest AND data=$data
+                """;
             if (command.ExecuteScalar() is null)
             {
-                command.CommandText = "SELECT coalesce(sum(length(data)),0) FROM blobs WHERE owner=$owner";
+                command.CommandText = """
+                    SELECT coalesce(sum(length(data)),0) FROM blobs WHERE owner=$owner AND digest<>$digest
+                    """;
                 if ((long)command.ExecuteScalar()! + file.Length > STORAGE_LIMIT)
                 {
                     throw new IOException("Attachment storage is full.");
                 }
-                command.CommandText = "INSERT INTO blobs(owner,digest,data) VALUES($owner,$digest,$data)";
-                command.Parameters.AddWithValue("$data", file.CopyBytes());
+                command.CommandText = """
+                    INSERT INTO blobs(owner,digest,data) VALUES($owner,$digest,$data)
+                    ON CONFLICT(owner,digest) DO UPDATE SET data=excluded.data
+                    """;
                 command.ExecuteNonQuery();
             }
             command.CommandText = "INSERT INTO links(turn,owner,digest) VALUES($turn,$owner,$digest)";

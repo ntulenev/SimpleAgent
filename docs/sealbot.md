@@ -152,7 +152,8 @@ logs, approval decisions and provider session IDs. Messages and files can contai
 The first open upgrades the database in place to schema 2. Earlier chats have no saved files or mode.
 Provider copies and Markdown exports omit attachment data and library settings.
 If an attachment fails verification, the transcript still opens and can be exported or copied.
-The entire affected file selection is skipped. Regenerate leaves a draft so you can reattach trusted copies.
+The entire affected file selection is skipped. Saving an intact copy of the same file repairs
+its stored bytes for all chats in the same account. Regenerate leaves a draft so you can reattach trusted copies.
 
 Files are limited to 32 MiB per selection for retention and 512 MiB of unique files per provider scope.
 Overlarge selections are used for the session only. If storage fills up, the answer remains visible
