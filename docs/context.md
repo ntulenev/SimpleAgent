@@ -55,6 +55,10 @@ and active attachments. Only displayed exchanges can be reconstructed. Remote to
 history do not transfer. Normal request checks still apply and can reject an oversized question.
 No additional model request is made. This setting does not change CLI or saved task execution.
 
+A large restored reference can also shrink before the first follow-up in a smaller configured window.
+[Inspect the next local reference](sealbot.md#context-inspector-and-restart), use `/compact` or pin
+critical exchanges before continuing. See [retention and token measurements](context-benchmarks.md).
+
 ## Review
 
 Research excerpts and [review handoffs](team-review.md) look for the largest number of distinct

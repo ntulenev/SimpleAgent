@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.21.0** Measure long-chat retention and token savings with offline benchmarks.
+
 **v4.21.0-preview.6** Inspect context and restore compacted chats with their pinned exchanges.
 
 **v4.21.0-preview.5** Add manual compaction and pin important exchanges in SealBot.

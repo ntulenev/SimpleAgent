@@ -18,6 +18,7 @@ internal interface IChatSession : IAsyncDisposable
 
     ImmutableArray<ChatFile> LocalFiles { get; set; }
     bool RetainFiles { get; set; }
+    int? ContextWindow { get; }
     int AutoCompactPercent { get; }
 
     /// <summary>Replaces the next continuation without losing active files, skills or research settings.</summary>

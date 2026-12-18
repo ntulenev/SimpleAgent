@@ -485,15 +485,20 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         });
     }
 
+    private ContextBudget? LatestBudget() =>
+        Meter.Budget ?? (_session.ContextWindow is { } window
+            ? new ContextBudget(0, ConversationContext.DEFAULT_RESERVE, window, 0, false)
+            : null);
+
     private async Task InspectAsync()
     {
         string draft = Draft.Trim();
-        var budget = Meter.Budget;
         var active = _session.Library?.Entry.Name ?? "none";
         var files = Files.Count > 0 ? Files.Count : _session.LocalFiles.Length;
         await _operation.RunAsync(async token =>
         {
             Inspection = string.Empty;
+            var budget = LatestBudget();
             var preview = await Task.Run(
                 () => _conversation.Inspect(draft, budget, _session.AutoCompactPercent), token);
             token.ThrowIfCancellationRequested();
@@ -514,11 +519,11 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         var selection = item is ContextItem pin
             ? _conversation.Selection.Toggle(pin.Position, _conversation.Count)
             : _conversation.Selection with { Through = _conversation.Count };
-        var budget = Meter.Budget;
         await _operation.RunAsync(async token =>
         {
             try
             {
+                var budget = LatestBudget();
                 var replay = await Task.Run(() => _conversation.Compact(
                     budget?.Window ?? ConversationContext.DEFAULT_WINDOW,
                     budget?.Reserve ?? ConversationContext.DEFAULT_RESERVE, selection.Pins), token);
@@ -582,7 +587,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
                 await _subscription.PrepareSubscriptionAsync(token);
             }
             Inspection = string.Empty;
-            var budget = Meter.Budget;
+            var budget = LatestBudget();
             var answer = await Task.Run(async () =>
             {
                 var replay = _conversation.Prepare(text, budget, _session.AutoCompactPercent);

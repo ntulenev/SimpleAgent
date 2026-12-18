@@ -35,6 +35,9 @@ public sealed class RunOptions
     /// <summary>Gets the planning harness context window, including its response reserve.</summary>
     public int PlanContextTokens { get; init; } = DEFAULT_PLAN_CONTEXT;
 
+    /// <summary>Gets the explicit research window for local previews before a provider is started.</summary>
+    public int? ResearchContextTokens { get; init; }
+
     /// <summary>Gets the SealBot compaction threshold as a percentage, or zero to disable it.</summary>
     public int AutoCompactPercent { get; init; } = DEFAULT_COMPACT_PERCENT;
 

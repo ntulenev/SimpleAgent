@@ -9,6 +9,10 @@
 Press **Ctrl+H** to [search and reopen local conversations](docs/sealbot.md#local-chat-history).
 SealBot saves completed exchanges on this device by default. Choose **Temporary chat** to skip saving.
 You can keep local copies of attachments to continue working with them after restarting SealBot.
+Open **[Context](docs/sealbot.md#context-inspector-and-restart)** to pin exchanges, preview the next
+local reference or compact a long chat. You can also send `/compact` without calling the model.
+See the [offline context benchmarks](docs/context-benchmarks.md).
+
 Use [**Edit question**, **Regenerate** or **Branch**](docs/sealbot.md#branch-from-a-saved-answer)
 to try another approach while keeping the original conversation.
 
