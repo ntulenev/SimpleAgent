@@ -69,6 +69,8 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         AgentHost.Desktop(this, this, Answers.AnswerView.ValidateReview, provider, _configure);
 
     public ProviderIdentity ApiIdentity => AgentHost.DesktopApiIdentity(ApiHost);
+    public ImmutableArray<KnowledgePassage> LibraryPassages { get; private set; } = [];
+
     public ImmutableArray<string> Sources { get; private set; } = [];
 
     /// <inheritdoc/>
@@ -122,6 +124,7 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         _fresh = true;
         _restored = null;
         Sources = [];
+        LibraryPassages = [];
         _previousReview = null;
         _files = [];
         LocalFiles = [];
@@ -233,7 +236,12 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         {
             Detail("Review", "The next question will include the displayed answer.");
         }
-        Sources = [.. result.Sources.Select(source => $"{source.Title} · {source.Url}")];
+        LibraryPassages = task.Passages;
+        Sources =
+        [
+            .. result.Sources.Select(source => $"{source.Title} · {source.Url}"),
+            .. LibraryPassages.Select(passage => $"Library · {passage.Document} · {passage.Location}")
+        ];
         _restored = null;
         _fresh = false;
         _previous = result.ResearchResponse;

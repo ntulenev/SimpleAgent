@@ -60,6 +60,27 @@ internal sealed class MessageBubble : ContentControl
             header.Children.Add(Label(author, "Accent", true));
             block.Children.Add(header);
             block.Children.Add(view);
+            if (!item.References.IsEmpty)
+            {
+                block.Children.Add(Label("Retrieved library passages", "Muted", true));
+                foreach (var passage in item.References)
+                {
+                    var text = new TextBox
+                    {
+                        Text = passage.Text,
+                        IsReadOnly = true,
+                        TextWrapping = TextWrapping.Wrap,
+                        BorderThickness = default,
+                        Background = Brushes.Transparent
+                    };
+                    text.SetResourceReference(ForegroundProperty, "Ink");
+                    block.Children.Add(new Expander
+                    {
+                        Header = Label($"{passage.Document} · {passage.Location}", "Accent"),
+                        Content = text
+                    });
+                }
+            }
         }
         else
         {

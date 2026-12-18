@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using SimpleAgent.Abstractions;
 using SimpleAgent.Hosting;
+using SimpleAgent.Models.Documents;
 using SimpleAgent.Models.Runs;
 using SimpleAgent.Skills;
 
@@ -9,6 +10,7 @@ namespace SealBot;
 /// <summary>Provides the conversation and connection operations used by the desktop window.</summary>
 internal interface IChatSession : IAsyncDisposable
 {
+    ImmutableArray<KnowledgePassage> LibraryPassages => [];
     ILibraryEmbeddings? Embeddings => null;
     ProviderIdentity ApiIdentity { get; }
     ImmutableArray<string> Sources { get; }

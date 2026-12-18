@@ -676,7 +676,8 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
                     savedPosition = History.Count;
                 }
             }
-            Transcript.Message("SealBot", answer, MessageKind.Answer, text, position: savedPosition);
+            Transcript.Message("SealBot", answer, MessageKind.Answer, text, position: savedPosition,
+                references: _session.LibraryPassages);
             await SuggestAsync(text, savedPosition);
             if (History.SaveFailed && History.Saving && !History.Temporary)
             {

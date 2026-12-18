@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using SimpleAgent.Abstractions;
+using SimpleAgent.Models.Documents;
 using SimpleAgent.Models.Runs;
 using SimpleAgent.Skills;
 
@@ -24,6 +25,7 @@ internal sealed class ChatFixture : IChatSession
     }, desktop, new SynchronizationContext(), folder, archive: archive);
 
     public SimpleAgent.Hosting.ProviderIdentity ApiIdentity => new("responses", "fixture");
+    public ImmutableArray<KnowledgePassage> LibraryPassages { get; set; } = [];
     public ImmutableArray<string> Sources { get; set; } = [];
     public string? Restored { get; private set; }
     public ImmutableArray<ChatFile> LocalFiles { get; set; } = [];

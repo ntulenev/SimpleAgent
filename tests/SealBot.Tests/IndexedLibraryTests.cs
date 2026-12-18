@@ -122,6 +122,23 @@ public sealed class IndexedLibraryTests : IDisposable
         Assert.False(File.Exists(cache.Database));
     }
 
+    [Fact]
+    public async Task AnswerKeepsItsOwnLocatedReferencesAsync()
+    {
+        var passage = new KnowledgePassage("guide.pdf", "Page 3 · offset 12", "Original quote");
+        var chat = new ChatFixture { LibraryPassages = [passage] };
+        await using var model = chat.CreateModel(new DesktopFixture());
+        model.Draft = "Find the guide";
+        await model.Send.ExecuteAsync();
+        chat.LibraryPassages = [];
+        model.Draft = "Other";
+        await model.Send.ExecuteAsync();
+        var answers = model.Transcript.Entries.OfType<ChatMessage>()
+            .Where(item => item.Kind == MessageKind.Answer).ToArray();
+        Assert.Equal(passage, Assert.Single(answers[0].References));
+        Assert.Empty(answers[1].References);
+    }
+
     private string Write(string name, string text)
     {
         string path = Path.Combine(_root.FullName, name);
