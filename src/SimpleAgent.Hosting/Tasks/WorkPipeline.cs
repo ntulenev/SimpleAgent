@@ -26,6 +26,11 @@ internal sealed class WorkPipeline : IWorkPipeline
         while (work.Item.Active)
         {
             token.ThrowIfCancellationRequested();
+            if (ResearchFollowUp.Next(work.Item) is { } expanded)
+            {
+                work.Save(expanded, boundary: true);
+                continue;
+            }
             var local = WorkFinalizer.Render(work.Item);
             if (work.Item.Validate && !WorkValidation.HasBudget(work.Item)
                 && (local is null || work.Item.MissingUsage || work.Item.Budget.Tokens < 0)
@@ -146,6 +151,10 @@ internal sealed class WorkPipeline : IWorkPipeline
         {
             return true;
         }
+        if (item.Research is not null && decision.Action == WorkAction.Replan && !ResearchFollowUp.CanExpand(item))
+        {
+            decision = decision with { Action = WorkAction.Review };
+        }
         work.Save(WorkTransitions.Reject(item, draft, decision), boundary: true);
         if (decision.Action == WorkAction.Replan && work.Item.Active)
         {
@@ -155,6 +164,9 @@ internal sealed class WorkPipeline : IWorkPipeline
             work.Save(work.Item with
             {
                 Steps = revised,
+                Error = item.Research is not null && revised.SequenceEqual(item.Steps, StringComparer.OrdinalIgnoreCase)
+                    ? "The proposed plan repeated the same steps. Review the unresolved conflict."
+                    : work.Item.Error,
                 State = WorkState.NeedsReview,
                 Replans = item.Replans + 1
             });
