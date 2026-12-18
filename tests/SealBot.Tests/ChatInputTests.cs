@@ -181,6 +181,40 @@ public sealed class ChatInputTests : IDisposable
         Assert.Equal("Inspect file", model.Draft);
     }
 
+    [Theory]
+    [InlineData("'{'")]
+    [InlineData("'null'")]
+    [InlineData("X'01'")]
+    [InlineData("json_set(settings,'$.Names[0]','../bad')")]
+    public void DamagedPastInputsDoNotBlockTheLatestTurnOrCleanup(string invalid)
+    {
+        var store = ChatArchive.Open(_root.FullName);
+        var owner = new ChatFixture().ApiIdentity;
+        var file = new ChatFile("sample.txt", [1]);
+        var turn = new ChatExchange("Inspect file", "First answer", [], owner.Model)
+        {
+            Files = [file],
+            Settings = ChatSettings.Capture(ResearchMode.Single, null, [file])
+        };
+        var first = store.Append(owner, null, turn);
+        var current = store.Append(owner, first, turn with { Answer = "Latest answer" });
+        var other = store.Append(owner, null, turn);
+        Scalar($"UPDATE inputs SET settings={invalid} WHERE turn=(SELECT min(turn) FROM inputs); SELECT 1");
+        var saved = store.Read(owner, current);
+        Assert.Equal("First answer", saved.Turns[0].Answer);
+        Assert.False(saved.FilesUnavailable);
+        Assert.Single(saved.Turns[^1].Files);
+        Assert.True(store.Read(owner, current, 1).FilesUnavailable);
+        store.ForgetFiles(owner, current);
+        var updated = store.List(owner, false, "").Single(item => item.Id == current.Id);
+        var clean = store.Read(owner, updated);
+        Assert.Equal(2, clean.Turns.Length);
+        Assert.Empty(clean.Turns[^1].Files);
+        Assert.Equal(ResearchMode.Single, clean.Turns[^1].Settings!.Mode);
+        Assert.Single(store.Read(owner, other).Turns[^1].Files);
+        Assert.Equal(1L, Scalar("SELECT count(*) FROM links"));
+    }
+
     [Fact]
     public async Task LibraryRequiresMatchingCatalogAndReviewedSkillAsync()
     {

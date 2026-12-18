@@ -259,6 +259,9 @@ internal sealed class ChatArchive : IChatArchive
             EnsureCurrent(command.ExecuteNonQuery());
             command.CommandText = """
                 DELETE FROM links WHERE owner=$owner AND turn IN (SELECT id FROM turns WHERE chat=$id);
+                DELETE FROM inputs WHERE turn IN (SELECT id FROM turns WHERE chat=$id)
+                    AND CASE WHEN typeof(settings)<>'text' OR NOT json_valid(settings) THEN 1
+                             ELSE json_type(settings)<>'object' END;
                 UPDATE inputs SET settings=json_set(settings,'$.Names',json_array())
                 WHERE turn IN (SELECT id FROM turns WHERE chat=$id);
                 """;
