@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.34** Block automatic regeneration with unreadable input metadata.
+
 **v4.20.33** Recognize grouped numbers, exponents and narrow spaces in task evidence.
 
 **v4.20.32** Match quoted quantities at one exact source occurrence.

@@ -53,6 +53,24 @@ internal static class ChatInputs
         }
     }
 
+    internal static ChatSettings? ReadSettings(object value)
+    {
+        if (value is not string json)
+        {
+            return null;
+        }
+        try
+        {
+            var settings = JsonSerializer.Deserialize<ChatSettings>(json);
+            return settings is not null && !settings.Names.IsDefault && Enum.IsDefined(settings.Mode)
+                && settings.Names.All(name => !string.IsNullOrWhiteSpace(name)) ? settings : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     internal static ImmutableArray<ChatFile> Read(SqliteCommand command, string owner, long turn, ChatSettings settings)
     {
         command.Parameters.Clear();
