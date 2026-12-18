@@ -57,7 +57,7 @@ internal static class ChatInputs
     {
         command.Parameters.Clear();
         command.CommandText = """
-            SELECT digest,length(data),data FROM links JOIN blobs USING(owner,digest)
+            SELECT digest,length(data),typeof(data) AS storage,data FROM links JOIN blobs USING(owner,digest)
             WHERE turn=$turn AND owner=$owner ORDER BY links.id
             """;
         command.Parameters.AddWithValue("$turn", turn);
@@ -67,12 +67,13 @@ internal static class ChatInputs
         int available = ChatFile.MAX_BYTES;
         while (reader.Read())
         {
-            if (result.Count >= settings.Names.Length || reader.GetInt64(1) > available)
+            if (result.Count >= settings.Names.Length || reader["storage"] is not BLOB_TYPE
+                || reader.GetInt64(1) > available)
             {
                 throw new InvalidDataException("Invalid attachment set.");
             }
             var file = new ChatFile(settings.Names[result.Count], (byte[])reader["data"]);
-            if (file.Digest != (string)reader["digest"])
+            if (reader["digest"] is not string digest || file.Digest != digest)
             {
                 throw new InvalidDataException("Damaged attachment.");
             }
@@ -86,6 +87,7 @@ internal static class ChatInputs
         return result.ToImmutable();
     }
 
+    private const string BLOB_TYPE = "blob";
     private const long STORAGE_LIMIT = 512L * 1024 * 1024;
     internal const string SCHEMA = """
         CREATE TABLE IF NOT EXISTS inputs(turn INTEGER PRIMARY KEY REFERENCES turns(id) ON DELETE CASCADE,
