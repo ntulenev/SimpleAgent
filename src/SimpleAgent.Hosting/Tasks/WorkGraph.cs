@@ -10,6 +10,7 @@ internal static class WorkGraph
 
     internal static void Validate(WorkItem item, ImmutableArray<string> steps)
     {
+        ResearchQuestion.Validate(item, steps);
         for (int index = 0; index < steps.Length; index++)
         {
             try

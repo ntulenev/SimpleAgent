@@ -102,6 +102,10 @@ public sealed record WorkItem : WorkSnapshot
     /// <summary>Gets independently finished steps awaiting ordered publication.</summary>
     public ImmutableArray<WorkDraft> Buffered { get; init; } = [];
 
+    /// <summary>Gets the reviewed research questions, excluding the final report.</summary>
+    [JsonIgnore]
+    public ImmutableArray<ResearchQuestion> Questions => ResearchQuestion.From(this);
+
     /// <summary>Gets the dependency stages of the current plan in order.</summary>
     [JsonIgnore]
     public string Graph => string.Concat(Steps.Select((step, index) =>
