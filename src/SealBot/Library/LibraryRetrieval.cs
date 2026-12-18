@@ -177,6 +177,9 @@ internal sealed class LibraryRetrieval : ILibraryTools
         return value.Length is > 0 and <= MAX_QUERY && !value.Any(char.IsControl);
     }
 
+    internal ImmutableArray<SourceVersion> Versions =>
+        [.. _matches.Select(item => new SourceVersion(SourceVersion.Identify(item.Path), item.Digest))];
+
     internal ImmutableArray<KnowledgePassage> Passages => [.. _matches.Select(item => item.Passage)];
 
     internal string? Parent(string reference) => _parents.GetValueOrDefault(reference);
