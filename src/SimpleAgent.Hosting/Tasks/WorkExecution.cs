@@ -151,7 +151,7 @@ internal sealed class WorkExecution : IRunObserver
     {
         ArgumentNullException.ThrowIfNull(response);
         Record(response.Tokens, response.InputTokens, response.OutputTokens, response.SearchStatuses.Length,
-            response.SearchStatuses.Count(status => status is "failed" or "incomplete"));
+            response.SearchStatuses.Count(ToolCallStatus.IsFailure));
     }
 
     /// <inheritdoc/>

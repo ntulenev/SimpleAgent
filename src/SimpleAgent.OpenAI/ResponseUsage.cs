@@ -17,7 +17,7 @@ internal static class ResponseUsage
     internal static void Attach(Exception error, JsonElement response, IReadOnlyList<string> searches)
     {
         var counts = Read(response);
-        int errors = searches.Count(status => status is "failed" or "incomplete");
+        int errors = searches.Count(ToolCallStatus.IsFailure);
         FailedUsage.Attach(error, counts.Total, counts.Input, counts.Output, searches.Count, errors);
     }
 

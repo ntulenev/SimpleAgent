@@ -144,7 +144,7 @@ public sealed class ModelTurn
     public ImmutableArray<string> SearchStatuses { get; }
     /// <summary>Gets whether every reported hosted search failed or was incomplete.</summary>
     public bool AllSearchesFailed => !SearchStatuses.IsEmpty
-        && SearchStatuses.All(status => status is "failed" or "incomplete");
+        && SearchStatuses.All(ToolCallStatus.IsFailure);
     /// <summary>Gets the reported token count.</summary>
     public int? Tokens { get; }
 }
