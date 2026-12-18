@@ -10,6 +10,15 @@ files for the comparison, never a path taken from a saved citation. Labels disti
 changed, unavailable and unchecked sources. Older snapshots have no version and stay unchecked.
 The historical excerpt is never replaced with current text. Ask again for an updated answer.
 
+## Projects
+
+Select a conversation in **Local history**, then open **Research workspace**. Enter a name,
+choose **Create**, then **Add chat**. Repeat for related conversations. **Preview** shows the
+transcript and its source list. A project groups conversations with their saved document evidence
+and retained attachments by reference. Unlinking or deleting a project preserves the originals.
+Deleting a chat removes its links. Projects are private to the history owner. Schema 5 adds project
+and membership tables. Concurrent edits require reopening the workspace.
+
 ## Local storage
 
 Open **Local history** and enable **Keep library evidence for this chat** before asking a question

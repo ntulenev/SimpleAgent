@@ -1,0 +1,53 @@
+<Window x:Class="SealBot.WorkspaceWindow" x:ClassModifier="internal"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="SealBot · Research workspace" Icon="Assets/SealBot.ico" WindowStartupLocation="CenterOwner"
+    Width="930" Height="680" MinWidth="800" MinHeight="540" ShowInTaskbar="False"
+    Background="{DynamicResource Paper}" Foreground="{DynamicResource Ink}"
+    FontFamily="Segoe UI Variable, Segoe UI" FontSize="14">
+    <Window.Resources>
+        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+            <Setter Property="Padding" Value="10,8"/>
+        </Style>
+    </Window.Resources>
+    <DockPanel Margin="24" IsEnabled="{Binding Ready}">
+        <TextBlock DockPanel.Dock="Top" Text="Research workspace" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,18"/>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <Button Content="Close" IsCancel="True" DockPanel.Dock="Right"/>
+            <TextBlock Text="{Binding Notice}" Foreground="{DynamicResource Accent}" TextWrapping="Wrap"/>
+        </DockPanel>
+        <DockPanel DockPanel.Dock="Left" Width="248" Margin="0,0,20,0">
+            <TextBlock DockPanel.Dock="Top" Text="Projects" FontSize="16" FontWeight="SemiBold"/>
+            <TextBox DockPanel.Dock="Top" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Margin="0,10,0,6"
+                     AutomationProperties.Name="Project name" MaxLength="80"/>
+            <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="0,0,0,12">
+                <Button Content="Create" Command="{Binding Create}"/>
+                <Button Content="Rename" Command="{Binding Rename}"/>
+                <Button Content="Delete" Command="{Binding Delete}"/>
+            </UniformGrid>
+            <ListBox ItemsSource="{Binding Projects}" SelectedItem="{Binding Project}" DisplayMemberPath="Caption"
+                     AutomationProperties.Name="Projects"/>
+        </DockPanel>
+        <TabControl>
+            <TabItem Header="Conversations">
+                <DockPanel Margin="12">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <Button Content="Add chat" Command="{Binding AddChat}" DockPanel.Dock="Right"/>
+                        <TextBlock Text="{Binding Source}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <ListBox DockPanel.Dock="Top" ItemsSource="{Binding Chats}" SelectedItem="{Binding Chat}"
+                             DisplayMemberPath="Title" Height="128" AutomationProperties.Name="Linked conversations"/>
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,10">
+                        <Button Content="Preview" Command="{Binding Inspect}"/>
+                        <Button Content="Unlink" Command="{Binding RemoveChat}" Margin="8,0"/>
+                    </StackPanel>
+                    <TextBox Text="{Binding Preview, Mode=OneWay}" IsReadOnly="True" VerticalScrollBarVisibility="Auto"
+                             TextWrapping="Wrap" AutomationProperties.Name="Saved transcript"/>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

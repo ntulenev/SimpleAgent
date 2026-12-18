@@ -79,6 +79,29 @@ public sealed class WorkspaceTests : IDisposable
             index.CompareAsync([version], new CancellationToken(true)));
     }
 
+    [Fact]
+    public async Task ProjectsCheckOwnershipAndRevisionBeforeChangingMembershipAsync()
+    {
+        var store = Assert.IsAssignableFrom<IWorkspaceStore>(Archive);
+        var header = Archive.Append(Owner, null, Sample());
+        var model = new WorkspaceViewModel(store, Archive, Owner, header) { Name = "Travel" };
+        await model.Create.ExecuteAsync();
+        var original = Assert.Single(model.Projects);
+        await model.AddChat.ExecuteAsync();
+        await model.Inspect.ExecuteAsync();
+        Assert.Contains("Answer", model.Preview);
+        Assert.Empty(store.Projects(Other));
+        Assert.Throws<InvalidOperationException>(() => store.SaveProject(Owner, original));
+        var current = Assert.Single(store.Projects(Owner));
+        Assert.Throws<InvalidOperationException>(() => store.DeleteProject(Other, current));
+        var foreign = Archive.Append(Other, null, Sample());
+        Assert.Throws<InvalidOperationException>(() => store.SaveProject(Owner, current with { Chats = [foreign] }));
+        Assert.Equal(header.Id, Assert.Single(Assert.Single(store.Projects(Owner)).Chats).Id);
+        store.DeleteProject(Owner, current);
+        Assert.Empty(store.Projects(Owner));
+        Assert.Single(Archive.Read(Owner, header).Turns);
+    }
+
     public void Dispose() => _root.Delete(true);
 
     private IChatArchive Archive => ChatArchive.Open(_root.FullName);

@@ -8,7 +8,7 @@ using SimpleAgent.Hosting;
 namespace SealBot;
 
 /// <summary>Stores local SealBot conversations independently of named CLI checkpoints.</summary>
-internal sealed class ChatArchive : IChatArchive
+internal sealed class ChatArchive : IChatArchive, IWorkspaceStore
 {
     internal static IChatArchive Open(string directory) => new ChatArchive(directory);
 
@@ -23,6 +23,29 @@ internal sealed class ChatArchive : IChatArchive
             Pooling = false,
             DefaultTimeout = LOCK_SECONDS
         }.ConnectionString;
+    }
+
+    /// <inheritdoc/>
+    public ImmutableArray<ResearchProject> Projects(ProviderIdentity owner)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        return Execute(command => SqliteProjects.List(command, Scope(owner)));
+    }
+
+    /// <inheritdoc/>
+    public void SaveProject(ProviderIdentity owner, ResearchProject project)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(project);
+        Execute(command => SqliteProjects.Write(command, Scope(owner), project, false));
+    }
+
+    /// <inheritdoc/>
+    public void DeleteProject(ProviderIdentity owner, ResearchProject project)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(project);
+        Execute(command => SqliteProjects.Write(command, Scope(owner), project, true));
     }
 
     /// <inheritdoc/>
@@ -433,7 +456,7 @@ internal sealed class ChatArchive : IChatArchive
             using var transaction = database.BeginTransaction();
             command.Transaction = transaction;
             command.CommandText = string.Join(Environment.NewLine, SCHEMA, ChatInputs.SCHEMA,
-                SqliteChatContext.SCHEMA, ChatEvidence.SCHEMA);
+                SqliteChatContext.SCHEMA, ChatEvidence.SCHEMA, SqliteProjects.SCHEMA);
             command.ExecuteNonQuery();
             transaction.Commit();
             command.Transaction = null;
@@ -447,7 +470,7 @@ internal sealed class ChatArchive : IChatArchive
 
     private const int TITLE_LENGTH = 72;
     private const int LOCK_SECONDS = 3;
-    private const int SCHEMA_VERSION = 4;
+    private const int SCHEMA_VERSION = 5;
     private const string SCHEMA = """
         CREATE TABLE IF NOT EXISTS preferences(id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY,owner TEXT NOT NULL,title TEXT NOT NULL,

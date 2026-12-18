@@ -20,6 +20,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         _owner = owner;
         _open = open;
         _refresh = refresh;
+        Workspace = Command(ShowWorkspaceAsync);
         Search = Command(LoadAsync);
         SwitchList = Command(async () =>
         {
@@ -230,6 +231,18 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
     private ProviderIdentity Current => _owner(false)
         ?? throw new InvalidOperationException("The selected account is unavailable.");
 
+    private async Task ShowWorkspaceAsync()
+    {
+        if (_archive is not IWorkspaceStore store)
+        {
+            return;
+        }
+        var model = new WorkspaceViewModel(store, _archive, Current, Selected ?? Active);
+        await model.LoadAsync();
+        Token.ThrowIfCancellationRequested();
+        WorkspaceRequested?.Invoke(model);
+    }
+
     private async Task LoadAsync()
     {
         Items = [];
@@ -374,6 +387,9 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
     }
 
     private void Notify() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
+
+    internal event Action<WorkspaceViewModel>? WorkspaceRequested;
+    public ChatCommand Workspace { get; }
 
     public event PropertyChangedEventHandler? PropertyChanged;
     internal event Func<string, bool>? Confirm;
