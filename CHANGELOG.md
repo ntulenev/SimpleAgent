@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.14** Require guards for constructor delegates in SAG012.
+
 **v4.20.13** Normalize C# imports and verify their order in CI.
 
 **v4.20.12** Decode the verified task file snapshot without reopening its path.

@@ -108,9 +108,9 @@ internal static class ContractRules
                     node.GetLocation(), service.Name));
             }
         }
-        if (!tests && arg.Type.TypeKind == TypeKind.Interface && !arg.IsOptional
+        if (!tests && arg.Type.TypeKind is TypeKind.Interface or TypeKind.Delegate && !arg.IsOptional
             && arg.NullableAnnotation != NullableAnnotation.Annotated && !DependencyRules.IsLogger(arg.Type)
-            && !Forwarded(owner, arg, arg.Type, context.SemanticModel)
+            && (arg.Type.TypeKind == TypeKind.Delegate || !Forwarded(owner, arg, arg.Type, context.SemanticModel))
             && !(owner is TypeDeclarationSyntax primary
                 ? GuardedInitializer(primary, arg, context.SemanticModel)
                 : DependencyRules.Guarded(node, arg, context.SemanticModel)))

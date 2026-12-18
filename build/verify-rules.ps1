@@ -2673,6 +2673,43 @@ internal sealed class Probe
     Invoke-Probe $false @('SAG002') @{ SAG002 = 1 }
     Invoke-Probe $true @()
 
+    # SAG012 audit regression cases
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Exercises eager checks before wrapping callbacks.</summary>
+internal sealed class Command
+{
+    internal Command(Action run) : this(() => { run(); return true; }) { }
+    internal Command(Func<bool> enabled) => _enabled = enabled;
+    private readonly Func<bool> _enabled;
+}
+'@
+    Invoke-Probe $false @('SAG012') -Counts @{ SAG012 = 2 }
+    Invoke-Probe $true @()
+
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Adapts callbacks only after checking them.</summary>
+internal sealed class Command
+{
+    internal Command(Action run) : this(Adapt(run)) { }
+    internal Command(Func<bool> enabled) : this(enabled, null) { }
+    internal Command(Func<bool> enabled, Action? optional)
+    {
+        ArgumentNullException.ThrowIfNull(enabled);
+        _enabled = enabled;
+    }
+
+    private static Func<bool> Adapt(Action run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        return () => { run(); return true; };
+    }
+
+    private readonly Func<bool> _enabled;
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

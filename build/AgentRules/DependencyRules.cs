@@ -231,6 +231,11 @@ internal static class DependencyRules
                 {
                     return false;
                 }
+                if (arg.Type.TypeKind == TypeKind.Delegate && ForwardsDelegate(argument, arg, model))
+                {
+                    forwarded = true;
+                    continue;
+                }
                 if (argument.Parameter is { } target && IsLogger(target.Type)
                     && SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(syntax.Expression).Symbol, arg))
                 {
@@ -287,6 +292,30 @@ internal static class DependencyRules
         }
 
         return false;
+    }
+
+    private static bool ForwardsDelegate(IArgumentOperation argument, IParameterSymbol arg, SemanticModel model)
+    {
+        if (argument is { Value: IParameterReferenceOperation reference, Parameter: { } target }
+            && !target.IsOptional && target.NullableAnnotation != NullableAnnotation.Annotated
+            && SymbolEqualityComparer.Default.Equals(reference.Parameter, arg)
+            && SymbolEqualityComparer.Default.Equals(target.Type, arg.Type))
+        {
+            return true;
+        }
+
+        // Adapting a callback in a constructor initializer must check it before returning a closure.
+        if (argument.Value is not IInvocationOperation { TargetMethod.IsStatic: true, Arguments.Length: 1 } call
+            || call.Arguments[0] is not { Value: IParameterReferenceOperation input, Parameter: { } parameter }
+            || !SymbolEqualityComparer.Default.Equals(input.Parameter, arg)
+            || parameter.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is not ParameterSyntax syntax
+            || syntax.Parent?.Parent is not MethodDeclarationSyntax
+            || !model.Compilation.ContainsSyntaxTree(syntax.SyntaxTree))
+        {
+            return false;
+        }
+        var adapter = model.Compilation.GetSemanticModel(syntax.SyntaxTree);
+        return adapter.GetDeclaredSymbol(syntax) is IParameterSymbol declared && Guarded(syntax, declared, adapter);
     }
 
     private static bool SafeArguments(InvocationExpressionSyntax invocation, IParameterSymbol arg,
