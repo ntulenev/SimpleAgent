@@ -9,12 +9,14 @@ namespace SealBot;
 internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedback, IAsyncDisposable
 {
     internal ConversationViewModel(Func<IChatFeedback, IChatSession> createSession, IDesktopActions desktop,
-        SynchronizationContext context, string? settingsFolder = null, Func<CodexChat>? createChat = null,
+        SynchronizationContext context, ISubscriptionPreferences preferences, ISubscriptionAccess access,
         IChatArchive? archive = null)
     {
         ArgumentNullException.ThrowIfNull(createSession);
         ArgumentNullException.ThrowIfNull(desktop);
         ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(preferences);
+        ArgumentNullException.ThrowIfNull(access);
         _desktop = desktop;
         _context = context;
         _session = createSession(this);
@@ -23,8 +25,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         EditQuestion = AnswerCommand(SavedAnswerAction.Edit);
         Regenerate = AnswerCommand(SavedAnswerAction.Regenerate);
         ShowHistory = new ChatCommand(_ => History.ToggleAsync(), () => Idle);
-        _subscription = new SubscriptionState(_session, SubscriptionPreferences.Local(settingsFolder),
-            new SubscriptionAccess(createChat), () => _closing, Refresh,
+        _subscription = new SubscriptionState(_session, preferences, access, () => _closing, Refresh,
             () => Transcript.Message("SealBot",
                 "Could not save your preferences. Changes apply to this session only."));
         _operation = new ConversationOperation(_state, Transcript, _subscription, Reset, LoadServers, FinishOperation);

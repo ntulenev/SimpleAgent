@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.8** Inject subscription access and preferences at desktop composition.
+
 **v4.20.7** Move branch SQL and library restoration out of chat records.
 
 **v4.20.6** Keep the original goal when restored turns exceed the size budget.
