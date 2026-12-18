@@ -1,9 +1,9 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.AI;
 using SimpleAgent.Models.Runs;
 using SimpleAgent.Models.Tools;
 using SimpleAgent.Models.Turns;
-using Microsoft.Extensions.AI;
 
 namespace SimpleAgent.OpenAI;
 

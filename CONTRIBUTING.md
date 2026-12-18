@@ -12,6 +12,7 @@ and PowerShell 7. The offline tests use local fixtures and require no provider c
 ```powershell
 dotnet build SimpleAgent.slnx -c Release
 dotnet format whitespace SimpleAgent.slnx --no-restore --verify-no-changes
+dotnet format style SimpleAgent.slnx --no-restore --diagnostics IDE0005 --severity info --verify-no-changes
 # Install the browser once per Playwright version for the local web fixtures.
 pwsh -NoProfile -File ./src/SimpleAgent/bin/Release/net10.0/playwright.ps1 install chromium --only-shell
 dotnet test SimpleAgent.slnx -c Release --no-build

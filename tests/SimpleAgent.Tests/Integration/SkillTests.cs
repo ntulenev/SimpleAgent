@@ -5,8 +5,8 @@ using Microsoft.Extensions.Options;
 using SimpleAgent.Abstractions;
 using SimpleAgent.Hosting;
 using SimpleAgent.Logic;
-using SimpleAgent.Models.Runs;
 using SimpleAgent.Models.Documents;
+using SimpleAgent.Models.Runs;
 using Xunit;
 
 namespace SimpleAgent.Tests;

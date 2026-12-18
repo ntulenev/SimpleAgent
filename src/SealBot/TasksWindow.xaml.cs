@@ -1,6 +1,6 @@
-using SimpleAgent.Abstractions;
 using System.Windows;
 using Microsoft.Win32;
+using SimpleAgent.Abstractions;
 using SimpleAgent.Skills;
 
 namespace SealBot;

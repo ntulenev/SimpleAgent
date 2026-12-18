@@ -1,6 +1,6 @@
 using Microsoft.Extensions.AI;
-using SimpleAgent.Models.Runs;
 using SimpleAgent.Models.Documents;
+using SimpleAgent.Models.Runs;
 using SimpleAgent.Models.Tools;
 
 namespace SimpleAgent.OpenAI;

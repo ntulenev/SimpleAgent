@@ -1,10 +1,10 @@
-using Microsoft.Extensions.AI;
 using System.Text.Json;
+using Microsoft.Extensions.AI;
 using SimpleAgent.Models.Documents;
-using SimpleAgent.Tools;
 using SimpleAgent.Models.Runs;
 using SimpleAgent.Models.Tools;
 using SimpleAgent.Models.Turns;
+using SimpleAgent.Tools;
 
 namespace SimpleAgent.OpenAI;
 

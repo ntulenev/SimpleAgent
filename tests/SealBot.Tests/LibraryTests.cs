@@ -1,7 +1,7 @@
 using System.IO;
 using SimpleAgent.Models.Documents;
-using Xunit;
 using SimpleAgent.Skills;
+using Xunit;
 
 namespace SealBot.Tests;
 
