@@ -128,6 +128,8 @@ public sealed class ResearchWindowTests
     }
 
     [Theory]
+    [InlineData("AutoCompactPercent", "-1")]
+    [InlineData("AutoCompactPercent", "101")]
     [InlineData("PlanContextTokens", "8191")]
     [InlineData("MaxExternalTools", "0")]
     [InlineData("ResearchContextTokens", "2047")]

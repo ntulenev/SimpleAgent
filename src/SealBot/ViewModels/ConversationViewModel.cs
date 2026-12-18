@@ -155,9 +155,12 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
             var restorer = _desktop.LibraryRestorer;
             restored = await Task.Run(() => restorer.RestoreAsync(settings, _session, token), token);
         }
+        var conversation = chat is null ? new ConversationContext()
+            : await Task.Run(() => ConversationContext.Restore(chat), token);
         token.ThrowIfCancellationRequested();
         ClearView();
-        _session.BeginLocalChat(chat is { Turns.IsEmpty: false } ? chat.Context() : null);
+        _conversation = conversation;
+        _session.BeginLocalChat(_conversation.Reference);
         if (chat is null)
         {
             return;
@@ -404,6 +407,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
 
     private void ClearView()
     {
+        _conversation = new ConversationContext();
         ShowBudget(null);
         History.Detach();
         if (History.LocalOnly)
@@ -498,7 +502,22 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
             {
                 await _subscription.PrepareSubscriptionAsync(token);
             }
-            var answer = await Task.Run(() => _session.SendAsync(text, paths, token), token);
+            var budget = Meter.Budget;
+            var answer = await Task.Run(async () =>
+            {
+                var replay = _conversation.Prepare(text, budget, _session.AutoCompactPercent);
+                token.ThrowIfCancellationRequested();
+                if (replay is not null)
+                {
+                    _session.ReplaceContext(replay);
+                    _conversation.Install(replay);
+                    Report("Context", "Compacted earlier messages locally",
+                        $"Started a fresh continuation through exchange {_conversation.Count}. No model call.");
+                }
+                var response = await _session.SendAsync(text, paths, token);
+                _conversation.Complete(text, response);
+                return response;
+            }, token);
             if (ApiMode)
             {
                 ApiVerified = true;
@@ -724,6 +743,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     private readonly ConversationOperation _operation;
     private Task? _shutdown;
     private string _draft = string.Empty;
+    private ConversationContext _conversation = new();
     private bool _connectionsOpen;
     private bool _closing;
 }

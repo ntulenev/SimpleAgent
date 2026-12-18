@@ -7,8 +7,16 @@ using SimpleAgent.Models.Tools;
 namespace SimpleAgent.OpenAI;
 
 /// <summary>Budgets request text and evicts complete exchanges from local history.</summary>
-internal static class ResearchWindow
+public static class ResearchWindow
 {
+    /// <summary>Estimates visible conversation text with the same encoding used to fit research requests.</summary>
+    /// <param name="text">The visible text to measure.</param>
+    public static int EstimateTokens(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return Count(text);
+    }
+
     internal static void Fit(IList<ChatMessage> messages, ChatOptions options, int? window, IResponseProgress trace)
     {
         long required = Count(options.Instructions) + (options.MaxOutputTokens ?? 0);

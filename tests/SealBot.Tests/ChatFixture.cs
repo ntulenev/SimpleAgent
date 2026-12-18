@@ -28,6 +28,8 @@ internal sealed class ChatFixture : IChatSession
     public string? Restored { get; private set; }
     public ImmutableArray<ChatFile> LocalFiles { get; set; } = [];
     public bool RetainFiles { get; set; }
+    public int AutoCompactPercent { get; init; } = 80;
+    public void ReplaceContext(string reference) => Restored = reference;
     public void BeginLocalChat(string? context)
     {
         Restored = context;

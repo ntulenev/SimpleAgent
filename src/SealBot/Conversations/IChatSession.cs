@@ -18,6 +18,11 @@ internal interface IChatSession : IAsyncDisposable
 
     ImmutableArray<ChatFile> LocalFiles { get; set; }
     bool RetainFiles { get; set; }
+    int AutoCompactPercent { get; }
+
+    /// <summary>Replaces the next continuation without losing active files, skills or research settings.</summary>
+    /// <param name="reference">Visible messages and excerpts encoded as data.</param>
+    void ReplaceContext(string reference);
 
     ISubscriptionProvider? Subscription { get; set; }
     ChatLibrary? Library { get; set; }
