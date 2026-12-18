@@ -1,4 +1,5 @@
 using SimpleAgent.Mcp;
+using SimpleAgent.Models.Runs;
 using Xunit;
 
 namespace SealBot.Tests;
@@ -113,6 +114,8 @@ public sealed class ChatSessionCleanupTests : IChatFeedback
         }
         Assert.Equal(1, second.Disposals);
     }
+
+    void IChatFeedback.ContextMeasured(ContextBudget budget) { }
 
     void IChatFeedback.Report(string label, string? summary, string trace)
     {

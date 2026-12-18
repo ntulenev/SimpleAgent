@@ -18,8 +18,11 @@ namespace SealBot;
 
 /// <summary>Connects one desktop conversation to the shared agent and MCP sessions.</summary>
 internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgress, IResponseDiagnostics,
-    IUserClarification, IToolApproval
+    IUserClarification, IToolApproval, IContextObserver
 {
+    /// <inheritdoc/>
+    public void ContextMeasured(ContextBudget budget) => _feedback.ContextMeasured(budget);
+
     /// <inheritdoc/>
     public async Task<bool> ApproveAsync(FunctionCall call, CancellationToken token)
     {
