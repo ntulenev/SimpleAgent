@@ -16,6 +16,8 @@ internal partial class MainWindow : Window
         DataContext = conversation;
         conversation.FocusRequested += selectAll => Dispatcher.InvokeAsync(() => FocusComposer(selectAll));
         conversation.DraftReset += ResetEditor;
+        conversation.ContextRequested += () =>
+            new ContextWindow { DataContext = conversation, Owner = this }.ShowDialog();
         conversation.MemoryRequested += model => new MemoryWindow(model) { Owner = this }.ShowDialog();
         conversation.LibraryRequested += model => new LibraryWindow(model) { Owner = this }.ShowDialog();
         conversation.TasksRequested += OpenTasks;

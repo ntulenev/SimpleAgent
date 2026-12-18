@@ -36,7 +36,13 @@ public sealed class BindingTests
         Assert.Single(window.Descendants(), node => node.Name.LocalName == nameof(SubscriptionControl));
         var subscription = XDocument.Load(Path.Combine(desktop, "Views", "SubscriptionControl.xaml"));
         var transcript = XDocument.Load(Path.Combine(desktop, "Views", "TranscriptView.xaml"));
+        var context = XDocument.Load(Path.Combine(desktop, "ContextWindow.xaml"));
+        var close = Assert.Single(context.Descendants(), node => node.Name.LocalName == "Button"
+            && (string?)node.Attribute("IsCancel") == "True");
+        Assert.Equal("Close", (string?)close.Attribute("Content"));
+        Assert.Null(close.Attribute("Click"));
         var buttons = window.Descendants().Concat(subscription.Descendants()).Concat(transcript.Descendants())
+            .Concat(context.Descendants().Where(node => node != close))
             .Where(node => node.Name.LocalName == "Button").ToArray();
         var commands = typeof(ConversationViewModel).GetProperties()
             .Where(property => typeof(ICommand).IsAssignableFrom(property.PropertyType))

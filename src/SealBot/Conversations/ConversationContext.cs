@@ -30,6 +30,10 @@ internal sealed class ConversationContext
 
     internal string? Prepare(string question, ContextBudget? last, int percent)
     {
+        if (Count > Through && !Selection.Pins.IsEmpty)
+        {
+            return Compact(last?.Window ?? DEFAULT_WINDOW, last?.Reserve ?? DEFAULT_RESERVE);
+        }
         if (percent == 0 || Count < MIN_EXCHANGES || Count == Through)
         {
             return null;
@@ -45,14 +49,14 @@ internal sealed class ConversationContext
         return AgentHost.EstimateTextTokens(replay) < Math.Max(_tokens, last?.Input ?? 0) ? replay : null;
     }
 
-    internal string Compact(int window, int reserve)
+    internal string Compact(int window, int reserve, ImmutableSortedSet<int>? pins = null)
     {
         var turns = _turns.ToImmutableArray();
         int limit = ChatReplay.CONTEXT_LIMIT;
         int target = Math.Max(0, window - reserve) / HEADROOM_FACTOR;
         while (true)
         {
-            var replay = ChatReplay.Build(turns, true, limit);
+            var replay = ChatReplay.Build(turns, true, limit, pins ?? Selection.Pins);
             if (limit == ChatReplay.MIN_LIMIT || AgentHost.EstimateTextTokens(replay) <= target)
             {
                 return replay;
@@ -61,11 +65,11 @@ internal sealed class ConversationContext
         }
     }
 
-    internal void Install(string replay)
+    internal void Install(string replay, ChatSelection? selection = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(replay);
         Reference = replay;
-        Through = Count;
+        Selection = selection ?? Selection with { Through = Count };
         _tokens = AgentHost.EstimateTextTokens(replay);
     }
 
@@ -73,7 +77,14 @@ internal sealed class ConversationContext
 
     internal int Count => _turns.Count;
     internal string? Reference { get; private set; }
-    internal int Through { get; private set; }
+    internal int Through => Selection.Through;
+    internal ChatSelection Selection { get; private set; } = ChatSelection.Empty;
+
+    internal ImmutableArray<ContextItem> Items() =>
+        [.. _turns.Select((turn, index) => new ContextItem(index + 1, turn, Selection.Pins.Contains(index + 1)))];
+
+    internal bool Matches(ContextItem item) => item.Position > 0 && item.Position <= Count
+        && ReferenceEquals(item.Turn, _turns[item.Position - 1]);
 
     internal const int DEFAULT_WINDOW = 32_768;
     internal const int DEFAULT_RESERVE = 1_024;
