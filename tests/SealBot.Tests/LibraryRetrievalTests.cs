@@ -61,7 +61,8 @@ public sealed class LibraryRetrievalTests : IDisposable
         Assert.Contains("exclusions", neighbors.Output);
         Assert.Contains("L2", neighbors.Output);
         Add("notes.md", "Changed");
-        Assert.NotNull((await tools.RetrieveAsync(read, default)).Error);
+        var changed = new FunctionCall(new("next"), ToolNames.LIBRARY_READ, """{"reference":"L2"}""");
+        Assert.Contains("unavailable", (await tools.RetrieveAsync(changed, default)).Error);
         Assert.Equal(2, tools.Passages.Length);
     }
 
@@ -122,9 +123,46 @@ public sealed class LibraryRetrievalTests : IDisposable
         new(new("call"), ToolNames.LIBRARY_VERIFY,
             System.Text.Json.JsonSerializer.Serialize(new { reference, quote }));
 
-    private LibraryRetrieval Open() => new(new LibraryIndex(
+    [Fact]
+    public async Task BudgetChargesAttemptsAndSuppressesNormalizedDuplicatesAsync()
+    {
+        Add("notes.md", "Refund amount");
+        var tools = Open();
+        Assert.Null((await tools.RetrieveAsync(Search("Refund amount"), default)).Error);
+        int cost = tools.Budget.Tokens;
+        Assert.True(cost > 0);
+        Assert.Contains("Already", (await tools.RetrieveAsync(Search("REFUND   amount"), default)).Error);
+        Assert.Equal(cost, tools.Budget.Tokens);
+        for (int i = 2; i < RetrievalBudget.MAX_ATTEMPTS; i++)
+        {
+            Assert.NotNull((await tools.RetrieveAsync(Search(" "), default)).Error);
+        }
+        Assert.Contains("exhausted", (await tools.RetrieveAsync(Search("other"), default)).Error);
+        Assert.Null((await Open().RetrieveAsync(Search("Refund amount"), default)).Error);
+    }
+
+    [Fact]
+    public async Task OversizedNavigationCannotIntroduceUnseenReferencesAsync()
+    {
+        Add("guide.md", "Needle " + new string('a', 920) + "\n\nHidden next passage.");
+        var index = new LibraryIndex(new LibraryEntry("Guides", [], null)
+        {
+            Folder = _root.FullName,
+            Indexed = true
+        }, Path.Combine(_root.FullName, "cache"));
+        var result = await index.SearchAsync("Needle", AgentHost.StandaloneAttachments, null, null, null, default);
+        var tools = Open(60);
+        tools.Seed(result.Matches);
+        var call = new FunctionCall(new("read"), ToolNames.LIBRARY_READ, """{"reference":"L1"}""");
+        Assert.Contains("remaining", (await tools.RetrieveAsync(call, default)).Error);
+        Assert.Single(tools.Passages);
+        Assert.Null(tools.Parent("L2"));
+        Assert.Equal(0, tools.Budget.Tokens);
+    }
+
+    private LibraryRetrieval Open(int? window = null) => new(new LibraryIndex(
         new LibraryEntry("Guides", [], null) { Folder = _root.FullName, Indexed = true },
-        Path.Combine(_root.FullName, "cache")), AgentHost.StandaloneAttachments, null, null, null);
+        Path.Combine(_root.FullName, "cache")), AgentHost.StandaloneAttachments, null, window, null);
 
     private static FunctionCall Search(string query) => new(new("call"), ToolNames.LIBRARY_SEARCH,
         System.Text.Json.JsonSerializer.Serialize(new { query }));

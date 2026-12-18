@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.24.0-preview.6** Bound library calls and token use and suppress duplicate lookups.
+
 **v4.24.0-preview.5** Check library evidence for missing support and conflicting values.
 
 **v4.24.0-preview.4** Follow document references across multiple library searches.

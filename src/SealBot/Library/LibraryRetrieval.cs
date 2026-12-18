@@ -20,6 +20,7 @@ internal sealed class LibraryRetrieval : ILibraryTools
         _loader = loader;
         _embeddings = embeddings;
         _window = window;
+        Budget = new RetrievalBudget(window);
         _external = external;
     }
 
@@ -39,42 +40,35 @@ internal sealed class LibraryRetrieval : ILibraryTools
     {
         ArgumentNullException.ThrowIfNull(call);
         token.ThrowIfCancellationRequested();
+        if (Interlocked.Exchange(ref _active, 1) != 0)
+        {
+            return ToolExecution.Failed(call, "Wait for the current library request to finish.");
+        }
         try
         {
+            if (!Budget.Begin())
+            {
+                return ToolExecution.Failed(call, "Library budget exhausted. Use existing evidence and state gaps.");
+            }
             using var json = JsonDocument.Parse(call.Arguments);
             var input = json.RootElement;
-            if (call.Name == ToolNames.LIBRARY_READ)
+            int before = _matches.Count;
+            string key = RetrievalBudget.Key(call.Name, input, before);
+            if (Budget.Repeated(key))
             {
-                if (!Read(input, REFERENCE, out var reference) || Resolve(reference) is not { } match)
-                {
-                    return ToolExecution.Failed(call, "Choose an existing library reference from this question.");
-                }
-                var file = await LibraryResult.LoadAsync(match, _loader, token);
-                var neighbors = KnowledgeBase.Neighbors(file, match.Passage, token);
-                return Publish(call, neighbors.Select(passage => match with { Passage = passage }), reference);
+                return ToolExecution.Failed(call, "Already retrieved. Use the earlier evidence or refine the query.");
             }
-            if (call.Name == ToolNames.LIBRARY_VERIFY)
+            var result = await DispatchAsync(call, input, token);
+            if (result.Error is not null || Budget.Spend(key, result.Output))
             {
-                if (!Read(input, REFERENCE, out var source, PAIR) || !Read(input, QUOTE, out var quote, PAIR))
-                {
-                    return ToolExecution.Failed(call, "Supply one reference and a literal quotation.");
-                }
-                var verdict = LibraryEvidence.Check(Passages, source, quote);
-                return ToolExecution.FromExternalTool(call, JsonSerializer.Serialize(verdict));
+                return result;
             }
-            if (call.Name == ToolNames.LIBRARY_FOLLOW)
+            for (int i = _matches.Count - 1; i >= before; i--)
             {
-                return await FollowAsync(call, input, token);
+                _parents.Remove(LibraryExcerpt.At(_matches[i].Passage, i).Reference);
+                _matches.RemoveAt(i);
             }
-            if (call.Name != ToolNames.LIBRARY_SEARCH || !Read(input, QUERY, out var query)
-                || LibraryDatabase.Terms(query).Length == 0)
-            {
-                return ToolExecution.Failed(call, "Supply one short library query.");
-            }
-            var result = await _index.SearchAsync(query, _loader, _embeddings, _window, null, token, expand: true);
-            await result.CreateTaskAsync(query, [], null, _loader, token);
-            token.ThrowIfCancellationRequested();
-            return Publish(call, result.Matches);
+            return ToolExecution.Failed(call, "Result exceeds the remaining library tokens. Narrow the request.");
         }
         catch (JsonException)
         {
@@ -86,6 +80,46 @@ internal sealed class LibraryRetrieval : ILibraryTools
             token.ThrowIfCancellationRequested();
             return ToolExecution.Failed(call, "Library evidence unavailable. Check the selection and source files.");
         }
+        finally
+        {
+            Volatile.Write(ref _active, 0);
+        }
+    }
+
+    private async Task<ToolExecution> DispatchAsync(FunctionCall call, JsonElement input, CancellationToken token)
+    {
+        if (call.Name == ToolNames.LIBRARY_READ)
+        {
+            if (!Read(input, REFERENCE, out var reference) || Resolve(reference) is not { } match)
+            {
+                return ToolExecution.Failed(call, "Choose an existing library reference from this question.");
+            }
+            var file = await LibraryResult.LoadAsync(match, _loader, token);
+            var neighbors = KnowledgeBase.Neighbors(file, match.Passage, token);
+            return Publish(call, neighbors.Select(passage => match with { Passage = passage }), reference);
+        }
+        if (call.Name == ToolNames.LIBRARY_VERIFY)
+        {
+            if (!Read(input, REFERENCE, out var source, PAIR) || !Read(input, QUOTE, out var quote, PAIR))
+            {
+                return ToolExecution.Failed(call, "Supply one reference and a literal quotation.");
+            }
+            var verdict = LibraryEvidence.Check(Passages, source, quote);
+            return ToolExecution.FromExternalTool(call, JsonSerializer.Serialize(verdict));
+        }
+        if (call.Name == ToolNames.LIBRARY_FOLLOW)
+        {
+            return await FollowAsync(call, input, token);
+        }
+        if (call.Name != ToolNames.LIBRARY_SEARCH || !Read(input, QUERY, out var query)
+            || LibraryDatabase.Terms(query).Length == 0)
+        {
+            return ToolExecution.Failed(call, "Supply one short library query.");
+        }
+        var result = await _index.SearchAsync(query, _loader, _embeddings, _window, null, token, expand: true);
+        await result.CreateTaskAsync(query, [], null, _loader, token);
+        token.ThrowIfCancellationRequested();
+        return Publish(call, result.Matches);
     }
 
     private async Task<ToolExecution> FollowAsync(FunctionCall call, JsonElement input, CancellationToken token)
@@ -147,6 +181,9 @@ internal sealed class LibraryRetrieval : ILibraryTools
 
     internal string? Parent(string reference) => _parents.GetValueOrDefault(reference);
 
+    internal RetrievalBudget Budget { get; }
+
+    private int _active;
     private const int MIN_PHRASE = 3;
     private const string QUOTE = "quote";
     private const int PAIR = 2;

@@ -120,6 +120,12 @@ such as `Daily limit: 50 EUR` and `Daily limit = 60 EUR` produce `conflict` with
 `matched` means the wording occurs in the excerpt. It cannot establish truth, completeness,
 applicability or which document supersedes another. The model must qualify unresolved answers.
 
+Each question allows up to eight library tool attempts, including malformed and repeated calls.
+Successful tool payloads share 6,144 estimated tokens or one third of the configured context
+window, whichever is smaller. Initial excerpts have their own allowance. Repeated searches
+ignore case and redundant spaces. A quote may be checked again after new evidence arrives.
+Oversized results are withheld and their references are discarded. Ordinary run limits still apply.
+
 ## Storage and privacy
 
 The unencrypted catalog at `%LOCALAPPDATA%\SimpleAgent\libraries-v1.json` stores names and absolute
