@@ -28,6 +28,7 @@ internal partial class LibraryWindow : Window
         model.Confirm = message => MessageBox.Show(this, message, Title, MessageBoxButton.YesNo,
             MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
         model.CloseRequested += Close;
+        Loaded += async (_, _) => await model.InitializeAsync();
         Closed += (_, _) => model.Cancel();
         DataContext = model;
     }

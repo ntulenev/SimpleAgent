@@ -15,28 +15,30 @@ internal sealed class DashboardModel : INotifyPropertyChanged
         _store = store;
         _tasks = tasks;
         Refresh = new ChatCommand(_ => RefreshAsync(), () => true);
-        Schedule = new ChatCommand(_ => TryAsync(SaveAsync), () => CanSchedule);
-        Remove = new ChatCommand(name => TryAsync(async () =>
+        Schedule = new ChatCommand(_ => WriteAsync(SaveAsync), () => CanSchedule);
+        Remove = new ChatCommand(name => WriteAsync(async () =>
         {
             if (name is WorkSchedule template
                 && _tasks.Confirm?.Invoke($"Remove future runs for {template.Name}?") == true)
             {
-                _store.Unschedule(template);
+                await Task.Run(() => _store.Unschedule(template));
                 await RefreshAsync();
             }
-        }), () => true);
+        }), () => _tasks.CanWrite);
         Open = new ChatCommand(value => value is WorkItem task && _tasks.Idle
             ? ShowTasksAsync(task.Name) : Task.CompletedTask, () => _tasks.Idle);
-        Allow = new ChatCommand(item => TryAsync(() => DecideAsync(item, true)), () => true);
-        Deny = new ChatCommand(item => TryAsync(() => DecideAsync(item, false)), () => true);
+        Allow = new ChatCommand(item => WriteAsync(() => DecideAsync(item, true)), () => _tasks.CanWrite);
+        Deny = new ChatCommand(item => WriteAsync(() => DecideAsync(item, false)), () => _tasks.CanWrite);
     }
+
+    private Task WriteAsync(Func<Task> action) => _tasks.WriteAsync(() => TryAsync(action));
 
     private async Task DecideAsync(object? value, bool allow)
     {
         if (value is WorkItem { Approval: { Granted: null } approval } item
             && (!allow || _tasks.Confirm?.Invoke($"Allow one call to {approval.Tool} for {item.Name}?") == true))
         {
-            _store.Decide(item.Name, approval.Id, allow);
+            await Task.Run(() => _store.Decide(item.Name, approval.Id, allow));
             await RefreshAsync();
         }
     }
@@ -54,7 +56,7 @@ internal sealed class DashboardModel : INotifyPropertyChanged
         if (_tasks.Confirm?.Invoke($"Schedule {task.Name} ({Frequency}) for {Due} UTC? " +
             "This replaces its trigger and authorizes paid runs when the worker is running.") == true)
         {
-            _store.Schedule(schedule, task);
+            await Task.Run(() => _store.Schedule(schedule, task));
             await RefreshAsync();
             if (Notice.Length == 0 && Automations)
             {
@@ -93,11 +95,14 @@ internal sealed class DashboardModel : INotifyPropertyChanged
         }
     }
 
-    private void Notify()
+    internal void Notify()
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
         Schedule.Refresh();
         Open.Refresh();
+        Allow.Refresh();
+        Deny.Refresh();
+        Remove.Refresh();
     }
 
     internal Task ShowTasksAsync(string? name = null)

@@ -57,6 +57,26 @@ public sealed class TasksTests : IDisposable
     }
 
     [Fact]
+    public async Task TaskWritesAreSerializedAndDrainedOnShutdownAsync()
+    {
+        using var services = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
+        var panel = new TasksViewModel(services.GetRequiredService<IWorkStore>(), Catalog,
+            services.GetRequiredService<IWorkResultExporter>(), (_, _) => throw new InvalidOperationException());
+        var pending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var write = panel.WriteAsync(() => pending.Task);
+        Assert.False(panel.Idle);
+        Assert.False(panel.Board.Remove.CanExecute(null));
+        await panel.WriteAsync(() => throw new InvalidOperationException("Duplicate"));
+        Assert.Empty(panel.Message);
+        var stop = panel.StopAsync();
+        Assert.False(stop.IsCompleted);
+        pending.SetResult();
+        await Task.WhenAll(write, stop).WaitAsync(DelayedCatalog.TimeoutLimit);
+        Assert.True(panel.Idle);
+    }
+
+    [Fact]
     public async Task EditAndCancelOperateOnlyOnTheSelectedTaskAsync()
     {
         using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()

@@ -26,52 +26,76 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
         _catalog = catalog;
         _apply = apply;
         _active = active;
-        New = new ChatCommand(_ => Select(null), () => Idle);
+        New = new ChatCommand(_ => ResetSelection(), () => Idle);
         AddFiles = new ChatCommand(_ => Try(AddDocuments), () => Idle);
         RemoveFile = new ChatCommand(path => Remove(path as string), () => Idle);
-        ChooseSkill = new ChatCommand(_ => Try(PickSkill), () => Idle);
-        ClearSkill = new ChatCommand(_ => SetSkill(null), () => Idle && _skill is not null);
+        ChooseSkill = new ChatCommand(_ => PickSkillAsync(), () => Idle);
+        ClearSkill = new ChatCommand(_ => ClearPreview(), () => Idle && _skill is not null);
         Activate = new ChatCommand(_ => ActivateAsync(), () => Idle && !string.IsNullOrWhiteSpace(Name)
             && (_skill is not null || Files.Length != 0) && (_skill is null || Preview is not null));
         Disable = new ChatCommand(_ => Switch(null), () => Idle && _active is not null);
         Delete = new ChatCommand(_ => DeleteEntryAsync(), () => Idle && _selected is not null);
-        Try(() =>
-        {
-            Entries = _catalog.Read();
-            Select(Entries.FirstOrDefault(entry => entry.Name == active));
-        });
     }
 
-    private void Select(LibraryEntry? entry)
+    internal Task InitializeAsync() => RunAsync("Reading library…", async token =>
+    {
+        var entries = await Task.Run(_catalog.Read, token);
+        token.ThrowIfCancellationRequested();
+        Entries = entries;
+        await SelectAsync(entries.FirstOrDefault(entry => entry.Name == _active), token);
+    });
+
+    private async Task SelectAsync(LibraryEntry? entry, CancellationToken token)
     {
         _selected = entry;
         _name = entry?.Name ?? string.Empty;
         Files = entry?.Documents ?? [];
-        Try(() => SetSkill(entry?.Skill));
+        await PreviewAsync(entry?.Skill, token);
     }
 
-    private void SetSkill(string? path)
+    private void ResetSelection()
+    {
+        _selected = null;
+        _name = string.Empty;
+        Files = [];
+        ClearPreview();
+    }
+
+    private void ClearPreview()
+    {
+        _skill = null;
+        Preview = null;
+        Message = string.Empty;
+        Refresh();
+    }
+
+    private async Task PreviewAsync(string? path, CancellationToken token)
     {
         _skill = path;
         Preview = null;
         if (path is not null)
         {
-            Preview = _skills.Preview(Path.GetDirectoryName(path)!);
+            var preview = await Task.Run(() => _skills.Preview(Path.GetDirectoryName(path)!), token);
+            token.ThrowIfCancellationRequested();
+            Preview = preview;
         }
         Message = string.Empty;
-        Refresh();
     }
 
-    private void PickSkill()
+    private Task PickSkillAsync() => RunAsync("Reading skill…", async token =>
     {
         if (SelectSkill?.Invoke() is { } path)
         {
             string name = Name.Trim().Length == 0 ? Path.GetFileName(Path.GetDirectoryName(path))! : Name;
             new LibraryEntry(name, [], path).Validate();
             _name = name;
-            SetSkill(path);
+            await PreviewAsync(path, token);
         }
-    }
+        else
+        {
+            Message = string.Empty;
+        }
+    });
 
     private void AddDocuments()
     {
@@ -103,9 +127,10 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
         {
             var library = await Task.Run(() => _inputs.OpenAsync(entry, preview, _skills,
                 _attachments, token), token);
-            Entries = await _catalog.SaveAsync(entry, previous, token);
-            _selected = entry;
+            var saved = await Task.Run(() => _catalog.SaveAsync(entry, previous, token), token);
             token.ThrowIfCancellationRequested();
+            Entries = saved;
+            _selected = entry;
             Switch(library);
         });
     }
@@ -177,8 +202,10 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
         {
             await RunAsync("Removing library…", async token =>
             {
-                Entries = await _catalog.DeleteAsync(entry, token);
-                Select(null);
+                var saved = await Task.Run(() => _catalog.DeleteAsync(entry, token), token);
+                token.ThrowIfCancellationRequested();
+                Entries = saved;
+                ResetSelection();
             });
         }
     }
@@ -243,7 +270,7 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
         {
             if (value is not null && value != _selected && Idle)
             {
-                Select(value);
+                _ = RunAsync("Reading selection…", token => SelectAsync(value, token));
             }
         }
     }
