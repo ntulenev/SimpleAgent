@@ -278,7 +278,8 @@ public sealed class AgentTask
     public AgentTask WithLibrarySearch()
     {
         if (!IsChat || ExternalTools.ContainsKey(ToolNames.LIBRARY_SEARCH)
-            || ExternalTools.ContainsKey(ToolNames.LIBRARY_READ))
+            || ExternalTools.ContainsKey(ToolNames.LIBRARY_READ)
+            || ExternalTools.ContainsKey(ToolNames.LIBRARY_FOLLOW))
         {
             throw new InvalidOperationException("Library search requires an indexed chat.");
         }
@@ -286,7 +287,8 @@ public sealed class AgentTask
         if (!copy._tools.Contains(ToolNames.LIBRARY_SEARCH))
         {
             copy._tools = copy._tools.Add(ToolNames.LIBRARY_SEARCH)
-                .Add(ToolNames.LIBRARY_READ);
+                .Add(ToolNames.LIBRARY_READ)
+                .Add(ToolNames.LIBRARY_FOLLOW);
         }
         return copy;
     }

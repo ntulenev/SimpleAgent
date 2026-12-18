@@ -13,7 +13,7 @@ internal sealed record LibraryIndex(LibraryEntry Entry, string Root)
 
     internal async Task<LibraryResult> SearchAsync(string question, IAttachmentLoader loader,
         ILibraryEmbeddings? embeddings, int? window, IProgress<string>? progress, CancellationToken token,
-        bool expand = false)
+        bool expand = false, IndexedPassage? origin = null)
     {
         token.ThrowIfCancellationRequested();
         Entry.Validate();
@@ -30,13 +30,16 @@ internal sealed record LibraryIndex(LibraryEntry Entry, string Root)
             {
                 return new LibraryResult(summary, []);
             }
-            var lexical = LibraryDatabase.Search(db, question, token);
+            var lexical = origin is null
+                ? LibraryDatabase.Search(db, question, token)
+                : LibraryDatabase.Follow(db, question, origin.Path, token);
             if (expand && LibraryQuery.Alternatives(question) is { Length: > 0 } variants)
             {
                 var extra = LibraryDatabase.Search(db, variants, token);
                 lexical = [.. lexical.Concat(extra).DistinctBy(hit => hit.Id)];
             }
-            var semantic = embeddings is null ? [] : await LibraryVectors.SearchAsync(db, question, embeddings, token);
+            var semantic = embeddings is null || origin is not null
+                ? [] : await LibraryVectors.SearchAsync(db, question, embeddings, token);
             token.ThrowIfCancellationRequested();
             var hits = LibraryRanking.Select(question, lexical, semantic, window, token);
             if (hits.Any(item => !paths.Contains(item.Path)))

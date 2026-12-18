@@ -7,6 +7,8 @@ public static class ToolNames
     public const string LIBRARY_SEARCH = "library_search";
     /// <summary>Opens a verified passage and its immediate neighbors.</summary>
     public const string LIBRARY_READ = "library_read";
+    /// <summary>Searches other documents for a phrase seen in a retrieved excerpt.</summary>
+    public const string LIBRARY_FOLLOW = "library_follow";
     /// <summary>Selects the current file from a multi-attachment message.</summary>
     public const string SELECT_ATTACHMENT = "select_attachment";
     /// <summary>Asks the user to resolve ambiguity in the current task.</summary>
