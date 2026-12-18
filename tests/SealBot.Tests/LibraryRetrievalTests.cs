@@ -102,6 +102,26 @@ public sealed class LibraryRetrievalTests : IDisposable
         new(new("call"), ToolNames.LIBRARY_FOLLOW,
             System.Text.Json.JsonSerializer.Serialize(new { reference, query }));
 
+    [Fact]
+    public async Task VerifiesLiteralEvidenceAndReportsConflictingFieldsAsync()
+    {
+        Add("policy.txt", "Domestic\nDaily limit: 50 EUR");
+        Add("amendment.txt", "Update\nDaily limit = 60 EUR");
+        var tools = Open();
+        await tools.RetrieveAsync(Search("Domestic"), default);
+        Assert.Contains("matched", (await tools.RetrieveAsync(Verify("L1", "50 EUR"), default)).Output);
+        Assert.Contains("unsupported", (await tools.RetrieveAsync(Verify("L1", "51 EUR"), default)).Output);
+        Assert.Contains("unsupported", (await tools.RetrieveAsync(Verify("L9", "50 EUR"), default)).Output);
+        await tools.RetrieveAsync(Search("Update"), default);
+        var check = await tools.RetrieveAsync(Verify("L1", "Daily limit: 50 EUR"), default);
+        Assert.Contains("conflict", check.Output);
+        Assert.Contains("L2", check.Output);
+    }
+
+    private static FunctionCall Verify(string reference, string quote) =>
+        new(new("call"), ToolNames.LIBRARY_VERIFY,
+            System.Text.Json.JsonSerializer.Serialize(new { reference, quote }));
+
     private LibraryRetrieval Open() => new(new LibraryIndex(
         new LibraryEntry("Guides", [], null) { Folder = _root.FullName, Indexed = true },
         Path.Combine(_root.FullName, "cache")), AgentHost.StandaloneAttachments, null, null, null);

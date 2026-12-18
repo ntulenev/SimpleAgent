@@ -9,6 +9,8 @@ public static class ToolNames
     public const string LIBRARY_READ = "library_read";
     /// <summary>Searches other documents for a phrase seen in a retrieved excerpt.</summary>
     public const string LIBRARY_FOLLOW = "library_follow";
+    /// <summary>Checks a verbatim quote against retrieved evidence.</summary>
+    public const string LIBRARY_VERIFY = "library_verify";
     /// <summary>Selects the current file from a multi-attachment message.</summary>
     public const string SELECT_ATTACHMENT = "select_attachment";
     /// <summary>Asks the user to resolve ambiguity in the current task.</summary>

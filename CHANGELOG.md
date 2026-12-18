@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.24.0-preview.5** Check library evidence for missing support and conflicting values.
+
 **v4.24.0-preview.4** Follow document references across multiple library searches.
 
 **v4.24.0-preview.3** Reformulate library searches with bounded alternative terms.
