@@ -72,7 +72,8 @@ internal static class WorkQuantities
     }
 
     private static HashSet<string> Values(string text) => _quantity.Matches(text).Select(match =>
-        (match.Groups["sign"].Value + match.Groups["value"].Value).Replace(COMMA, POINT).Replace(MINUS, DASH)
+        (match.Groups["sign"].Value + match.Groups["value"].Value).ToLowerInvariant()
+            .Replace(COMMA, POINT).Replace(MINUS, DASH)
         + SEPARATOR + match.Groups["prefix"].Value.ToLowerInvariant()
         + match.Groups["unit"].Value.ToLowerInvariant()
         + match.Groups["scale"].Value.ToLowerInvariant()).ToHashSet(StringComparer.Ordinal);
@@ -85,13 +86,16 @@ internal static class WorkQuantities
     private const string CODES = "usd|eur|rub|gbp|chf|jpy|cny|cad|aud|inr|brl|sek|nok|dkk|pln|krw|" +
         "hkd|nzd|sgd|mxn|zar|aed|(?-i:TRY)|kzt|uah";
     private const string CURRENCY = @"(?:\p{Sc}|(?<!\w)(?:" + CODES + "))";
-    private const string SPACE = @"[ \t\u00a0]*";
+    private const string SPACE = @"[ \t\u00a0\u202f]*";
+    // Preserve group separators in the key. Never assemble one value from separate claims.
+    private const string INTEGER = @"(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d)|\d+)";
+    private const string NUMBER = @"[-+−]?" + INTEGER + @"(?:[.,]\d+)?(?:e[-+−]?\d+)?";
     private const string SCALE = @"(?:thousand|million|billion|trillion|тыс|млн|млрд|трлн)\b";
     private const string UNIT = @"%|‰|\p{Sc}|(?:" + CODES +
         @"|kg|g|mg|lb|km|cm|mm|m|ml|l|h|min|s|кг|г|мг|км|см|мм|м|мл|л|ч|мин|сек|руб)\b";
     private const string PATTERN = @"(?:(?<sign>[-+−]?)(?<prefix>" + CURRENCY + ")" + SPACE + @")?" +
-        @"(?<value>[-+−]?\d+(?:[.,]\d+)?)(?:" + SPACE + "(?<scale>" + SCALE + "))?" +
-        "(?:" + SPACE + "(?<unit>" + UNIT + "))?";
+        "(?<value>" + NUMBER + ")(?:" + SPACE + "(?<scale>" + SCALE + "))?" +
+        "(?:" + SPACE + "(?<unit>" + UNIT + ")(?(scale)|(?:" + SPACE + "(?<scale>" + SCALE + "))?))?";
     // NonBacktracking can skip interior matches in long, flattened PDF passages.
     private static readonly Regex _quantity = new(PATTERN, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));

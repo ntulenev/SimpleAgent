@@ -193,6 +193,12 @@ goals, paths, digests, plans and responses. Treat it as sensitive and trusted lo
 
 ## Step evidence
 
+Checked answers must support a whole quantity within one occurrence of the quote.
+For example, `Mass 175 kg; row 17` cannot support `Mass 17`. Scientific notation and
+three-digit groups separated by spaces (including nonbreaking and narrow nonbreaking spaces)
+count as one number. Preserve the separators when quoting. Use tabs or separate lines for
+independent numeric columns. Currency and scale words belong to the same quantity.
+
 Use `task evidence NAME` offline to read the JSON records for completed steps. The engine saves
 up to twelve successful observations or citations per step, with at most 1,024 characters per field.
 Each source has a task-local ID such as `S1.1`. The detail contains the executed equation or arguments.
