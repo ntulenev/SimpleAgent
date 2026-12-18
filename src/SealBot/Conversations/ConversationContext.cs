@@ -1,0 +1,85 @@
+using System.Collections.Immutable;
+using SimpleAgent.Hosting;
+using SimpleAgent.Models.Runs;
+
+namespace SealBot;
+
+/// <summary>Tracks visible exchanges independently of provider continuations and attachment lifetimes.</summary>
+internal sealed class ConversationContext
+{
+    internal static ConversationContext Restore(SavedChat chat)
+    {
+        ArgumentNullException.ThrowIfNull(chat);
+        var context = new ConversationContext();
+        foreach (var turn in chat.Turns)
+        {
+            context._turns.Add(Visible(turn.Question, turn.Answer));
+        }
+        if (context.Count > 0)
+        {
+            context.Install(chat.Context());
+        }
+        return context;
+    }
+
+    internal void Complete(string question, string answer)
+    {
+        _turns.Add(Visible(question, answer));
+        _tokens += AgentHost.EstimateTextTokens(question) + (long)AgentHost.EstimateTextTokens(answer);
+    }
+
+    internal string? Prepare(string question, ContextBudget? last, int percent)
+    {
+        if (percent == 0 || Count < MIN_EXCHANGES || Count == Through)
+        {
+            return null;
+        }
+        int window = last?.Window ?? DEFAULT_WINDOW;
+        int reserve = last?.Reserve ?? DEFAULT_RESERVE;
+        long estimate = Math.Max(_tokens + reserve, last?.Required ?? 0) + AgentHost.EstimateTextTokens(question);
+        if (estimate < window * (long)percent / FULL_PERCENT && last?.Removed is not > 0)
+        {
+            return null;
+        }
+        var replay = Compact(window, reserve);
+        return AgentHost.EstimateTextTokens(replay) < Math.Max(_tokens, last?.Input ?? 0) ? replay : null;
+    }
+
+    internal string Compact(int window, int reserve)
+    {
+        var turns = _turns.ToImmutableArray();
+        int limit = ChatReplay.CONTEXT_LIMIT;
+        int target = Math.Max(0, window - reserve) / HEADROOM_FACTOR;
+        while (true)
+        {
+            var replay = ChatReplay.Build(turns, true, limit);
+            if (limit == ChatReplay.MIN_LIMIT || AgentHost.EstimateTextTokens(replay) <= target)
+            {
+                return replay;
+            }
+            limit = Math.Max(ChatReplay.MIN_LIMIT, limit / HEADROOM_FACTOR);
+        }
+    }
+
+    internal void Install(string replay)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(replay);
+        Reference = replay;
+        Through = Count;
+        _tokens = AgentHost.EstimateTextTokens(replay);
+    }
+
+    private static ChatExchange Visible(string question, string answer) => new(question, answer, [], string.Empty);
+
+    internal int Count => _turns.Count;
+    internal string? Reference { get; private set; }
+    internal int Through { get; private set; }
+
+    internal const int DEFAULT_WINDOW = 32_768;
+    internal const int DEFAULT_RESERVE = 1_024;
+    private const int HEADROOM_FACTOR = 2;
+    private const int MIN_EXCHANGES = 2;
+    private const int FULL_PERCENT = 100;
+    private readonly List<ChatExchange> _turns = [];
+    private long _tokens;
+}

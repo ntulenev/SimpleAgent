@@ -41,6 +41,20 @@ window has no percentage. A provider continuation can have additional hidden his
 The trace reports estimates and the number of removed messages without logging the discarded text.
 Use the [evaluation suite](evaluation.md) to compare accuracy and provider-reported usage on the same tasks.
 
+## Automatic compaction in SealBot
+
+Before a follow-up with at least two completed exchanges, SealBot estimates the new question plus
+the larger of the last visible request and the accumulated conversation text with its output reserve.
+The trigger is `SimpleAgent__AutoCompactPercent` (80 by default, 1–100 to adjust, 0 to disable).
+When no window is configured it uses 32,768 tokens for this local decision. This fallback does not
+establish the provider's context size. A previous eviction can also trigger compaction.
+
+When a shorter reference is available, SealBot starts a fresh continuation using a structured summary
+and up to three recent pairs. It targets half the available text budget and keeps the original transcript
+and active attachments. Only displayed exchanges can be reconstructed. Remote tool state and hidden
+history do not transfer. Normal request checks still apply and can reject an oversized question.
+No additional model request is made. This setting does not change CLI or saved task execution.
+
 ## Review
 
 Research excerpts and [review handoffs](team-review.md) look for the largest number of distinct

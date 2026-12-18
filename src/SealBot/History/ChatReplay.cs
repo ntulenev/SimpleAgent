@@ -6,15 +6,18 @@ namespace SealBot;
 /// <summary>Builds a bounded reference from a complete, immutable prefix of the displayed conversation.</summary>
 internal static class ChatReplay
 {
-    internal static string Build(ImmutableArray<ChatExchange> turns, bool compact = false)
+    internal static string Build(ImmutableArray<ChatExchange> turns, bool compact = false,
+        int limit = CONTEXT_LIMIT)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, MIN_LIMIT);
+        int summaryLimit = Math.Min(SUMMARY_LIMIT, limit / SUMMARY_DIVISOR);
         int keep = compact ? COMPACT_TURNS : MAX_TURNS;
-        var recent = Recent(turns, CONTEXT_LIMIT, keep);
+        var recent = Recent(turns, limit, keep);
         if (recent.Count < turns.Length)
         {
-            recent = Recent(turns, CONTEXT_LIMIT - SUMMARY_LIMIT - Environment.NewLine.Length, keep);
+            recent = Recent(turns, limit - summaryLimit - Environment.NewLine.Length, keep);
             int earlier = turns.Length - recent.Count;
-            recent.Add(ChatSummary.Extract(turns, earlier, SUMMARY_LIMIT, _json));
+            recent.Add(ChatSummary.Extract(turns, earlier, summaryLimit, _json));
         }
         recent.Reverse();
         return string.Join(Environment.NewLine, recent);
@@ -48,7 +51,9 @@ internal static class ChatReplay
         return context;
     }
 
+    internal const int MIN_LIMIT = 512;
     internal const int CONTEXT_LIMIT = 12_000;
+    private const int SUMMARY_DIVISOR = 2;
     private const int SUMMARY_LIMIT = 2_400;
     private const int COMPACT_TURNS = 3;
     private const int MAX_TURNS = 12;

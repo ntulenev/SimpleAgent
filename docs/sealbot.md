@@ -94,6 +94,12 @@ Hover for the input estimate and evictions. A bar and percentage appear only for
 **Visible only** excludes history held by the provider. Images can also add cost. Check Trace for
 reported usage. See [context budgets](context.md).
 
+## Automatic compaction
+
+SealBot can start a fresh provider continuation before a follow-up at 80% of the estimated local
+budget. The transcript stays intact. See [settings and limits](context.md#automatic-compaction-in-sealbot)
+to adjust the threshold or disable automatic compaction.
+
 ## Structured summaries
 
 Long chats keep an excerpt of the goal. English and Russian keywords help select lines about
