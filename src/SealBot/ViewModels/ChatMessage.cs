@@ -12,5 +12,6 @@ namespace SealBot;
 internal sealed record ChatMessage(string Author, string Text, MessageKind Kind, string Question, bool Connecting)
 {
     internal ImmutableArray<KnowledgePassage> References { get; init; } = [];
+    internal LibraryReport? Retrieval { get; init; }
     internal int? Position { get; init; }
 }

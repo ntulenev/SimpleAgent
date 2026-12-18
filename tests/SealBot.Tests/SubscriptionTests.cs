@@ -267,6 +267,10 @@ public sealed class SubscriptionTests
             var answer = Assert.Single(model.Transcript.Entries.OfType<ChatMessage>(),
                 item => item.Kind == MessageKind.Answer);
             Assert.Equal("Text · offset 0", Assert.Single(answer.References).Location);
+            Assert.NotNull(answer.Retrieval);
+            Assert.Contains("L1 · retrieved · rules.md", Assert.Single(answer.Retrieval.Labels));
+            Assert.Empty(answer.Retrieval.Steps);
+            Assert.Empty(answer.Retrieval.Citations);
         }
         finally
         {

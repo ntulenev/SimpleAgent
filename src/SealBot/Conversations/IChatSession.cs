@@ -10,6 +10,7 @@ namespace SealBot;
 /// <summary>Provides the conversation and connection operations used by the desktop window.</summary>
 internal interface IChatSession : IAsyncDisposable
 {
+    LibraryReport? Retrieval => null;
     ImmutableArray<KnowledgePassage> LibraryPassages => [];
     ILibraryEmbeddings? Embeddings => null;
     ProviderIdentity ApiIdentity { get; }
