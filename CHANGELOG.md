@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.31** Detect XML path access in SAG018 and SAG020.
+
 **v4.20.30** Recognize desktop service contracts beyond naming pairs in SAG017.
 
 **v4.20.29** Detect mutable list aliases behind read-only properties in SAG014.
