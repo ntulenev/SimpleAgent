@@ -7,7 +7,7 @@ namespace SimpleAgent.Logic;
 /// <summary>Bridges a named framework invocation to the validated tool dispatcher for one model turn.</summary>
 internal static class RunFunction
 {
-    internal static void Bind(RunContext run, AgentTask turn, List<AITool> functions)
+    internal static void Bind(RunContext run, AgentTask turn, ICollection<AITool> functions)
     {
         // Never register model-supplied names. Unknown calls still need an ordered error with the original ID.
         foreach (var name in turn.Tools.Append(UNLISTED).Distinct(StringComparer.Ordinal))

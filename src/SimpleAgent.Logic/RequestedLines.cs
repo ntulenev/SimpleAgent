@@ -7,7 +7,7 @@ namespace SimpleAgent.Logic;
 /// <summary>Verifies standalone verbatim lines requested from named attachments.</summary>
 internal static class RequestedLines
 {
-    internal static bool Supported(AgentTask task, RunResult draft, List<string> records, bool unique = false,
+    internal static bool Supported(AgentTask task, RunResult draft, ICollection<string> records, bool unique = false,
         bool unordered = false)
     {
         var files = task.Files.IsEmpty && task.Attachment is { } one ? [one] : task.Files;
