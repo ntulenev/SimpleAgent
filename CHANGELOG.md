@@ -2,6 +2,9 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.22.1** Update the [README](Readme.md) and setup guides with SealBot screenshots, context controls,
+long-term memory examples and CLI commands.
+
 **v4.22.0** Expose hybrid semantic memory search in SealBot and the CLI.
 
 **v4.22.0-preview.3** Review possible contradictions before updating profile memory.
