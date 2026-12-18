@@ -111,5 +111,39 @@ public sealed class DeepResearchTests : WorkTestBase
         await host.StopAsync();
     }
 
+    [Fact]
+    public async Task OnlyCommittedMatchedAnswersCountAsCoverageAsync()
+    {
+        using var host = Build(new ScriptedHandler(PLAN));
+        await host.StartAsync();
+        var setup = new WorkSetup { Research = Brief };
+        var task = await host.Services.GetRequiredService<IWorkEngine>()
+            .CreateAsync("coverage", "Check fares", setup, null, default);
+        var evidence = new WorkEvidence
+        {
+            Step = 1,
+            Sources = [new WorkSource("S1.1", "reader", "a.txt", "Fare: 25", "", true)],
+            Claims = [new WorkClaim("Fare", "Fare: 25", "S1.1")],
+            Fulfilled = true,
+            Assumptions = ["Standard class"]
+        };
+        var next = new WorkEvidence { Step = 2, Questions = ["Which date?"] };
+        var partial = task with
+        {
+            Steps = ["Fare", "Date", "Time", "Report"],
+            Results = ["Fare"],
+            Evidence = [evidence],
+            PendingDraft = new WorkDraft("Ask", next, "Decision")
+        };
+        var coverage = Assert.IsType<ResearchCoverage>(partial.Coverage);
+        Assert.Equal(1, Assert.Single(coverage.Supported));
+        Assert.Equal(2, Assert.Single(coverage.Gaps));
+        Assert.Equal(3, Assert.Single(coverage.Pending));
+        Assert.Equal("Which date?", Assert.Single(coverage.OpenQuestions));
+        Assert.Equal("Standard class", Assert.Single(coverage.Assumptions));
+        Assert.Null((partial with { Research = null }).Coverage);
+        await host.StopAsync();
+    }
+
     private static ResearchBrief Brief => new("Current year", "Verify prices", "English report");
 }

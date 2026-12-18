@@ -21,6 +21,7 @@ internal static class WorkPlanner
             intent,
             goal = item.Goal,
             brief = item.Research,
+            coverage = item.Coverage,
             skill = item.Skill,
             preferences = item.Notes,
             passages = work.Library?.Search(item.Goal, token),
