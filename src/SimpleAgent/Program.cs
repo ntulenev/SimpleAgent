@@ -69,7 +69,8 @@ internal static class Program
                 }
                 else if (command.Memory is { } memory)
                 {
-                    foreach (string line in memory.Run(host.Services.GetRequiredService<IMemoryWorkspace>()))
+                    var store = host.Services.GetRequiredService<IMemoryWorkspace>();
+                    foreach (string line in await memory.RunAsync(store, lifetime.ApplicationStopping))
                     {
                         Console.WriteLine(RunTrace.Clean(line));
                     }
@@ -188,6 +189,7 @@ internal static class Program
           memory PROFILE add KIND "text"          Save a fact, preference, decision or episode
           memory PROFILE show ID                  Inspect a note and its source
           memory PROFILE list|search "query"      Inspect local notes
+          memory PROFILE find "query"             Rank related notes using words and optional local embeddings
           memory PROFILE edit ID "text"           Replace the text of one saved note
           memory PROFILE forget ID                Delete one local note
           Append --keep-both to add or edit to accept possible conflicts.

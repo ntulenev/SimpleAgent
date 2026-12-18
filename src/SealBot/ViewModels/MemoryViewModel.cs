@@ -17,6 +17,8 @@ internal sealed class MemoryViewModel : INotifyPropertyChanged
         Activate = new ChatCommand(_ => Switch(_profile.Trim()), () =>
             !string.IsNullOrWhiteSpace(_profile) && _profile.Trim() != _store.ActiveProfile);
         Disable = new ChatCommand(_ => Switch(null), () => Enabled);
+        Find = new ChatCommand(_ => FindAsync(), () => Enabled && _search is null
+            && !string.IsNullOrWhiteSpace(_query));
         NewNote = new ChatCommand(_ => ClearEditor(), () => Enabled);
         Save = new ChatCommand(_ => Try(SaveNote), () => Enabled && !string.IsNullOrWhiteSpace(_editor)
             && _editor.Length <= MemoryOptions.MAX_TEXT_LENGTH && _editor != Selected?.Text);
@@ -42,6 +44,7 @@ internal sealed class MemoryViewModel : INotifyPropertyChanged
             Show("Could not clear the previous chat. The profile stayed the same.");
             return;
         }
+        CancelSearch();
         _store.SelectProfile(profile);
         _profile = profile ?? string.Empty;
         _query = string.Empty;
@@ -52,8 +55,55 @@ internal sealed class MemoryViewModel : INotifyPropertyChanged
         Try(Reload);
     }
 
+    internal void CancelSearch()
+    {
+        _search?.Cancel();
+        _search = null;
+    }
+
+    private async Task FindAsync()
+    {
+        var query = _query.Trim();
+        var profile = _store.ActiveProfile;
+        using var search = new CancellationTokenSource();
+        _search = search;
+        Show("Searching…");
+        try
+        {
+            var matches = await Task.Run(() => _store.FindAsync(query, search.Token), search.Token);
+            if (!search.IsCancellationRequested && profile == _store.ActiveProfile)
+            {
+                Items = matches;
+                if (_selected is not null && !Items.Contains(_selected))
+                {
+                    ClearEditor();
+                }
+                Show($"Related notes: {matches.Count}");
+            }
+        }
+        catch (OperationCanceledException) when (search.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            if (!search.IsCancellationRequested)
+            {
+                Show("Cannot search local notes.");
+            }
+        }
+        finally
+        {
+            if (_search == search)
+            {
+                _search = null;
+                Refresh();
+            }
+        }
+    }
+
     private void Reload()
     {
+        CancelSearch();
         _all = Enabled ? _store.Notes() : [];
         Filter();
     }
@@ -156,6 +206,7 @@ internal sealed class MemoryViewModel : INotifyPropertyChanged
         Save.Refresh();
         Delete.Refresh();
         NewNote.Refresh();
+        Find.Refresh();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -164,6 +215,7 @@ internal sealed class MemoryViewModel : INotifyPropertyChanged
     public ChatCommand Disable { get; }
     public ChatCommand Save { get; }
     public ChatCommand Delete { get; }
+    public ChatCommand Find { get; }
     public ChatCommand NewNote { get; }
     public string Message { get; private set; } = string.Empty;
     public bool Enabled => _store.ActiveProfile is not null;
@@ -216,6 +268,8 @@ internal sealed class MemoryViewModel : INotifyPropertyChanged
         get => _query;
         set
         {
+            CancelSearch();
+            Message = string.Empty;
             _query = value;
             Filter();
         }
@@ -235,6 +289,7 @@ internal sealed class MemoryViewModel : INotifyPropertyChanged
     private readonly IMemoryWorkspace _store;
     private readonly Func<bool> _reset;
     private IReadOnlyList<MemoryNote> _all = [];
+    private CancellationTokenSource? _search;
     private MemorySuggestion? _proposal;
     private MemoryNote? _selected;
     private string _profile;

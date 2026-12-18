@@ -32,7 +32,7 @@
 | `--workflow` | [Check for evidence and allow one repair](workflows.md) in `ask` or `eval gaia`. |
 | `--team` | [Reserve one request for independent review](team-review.md) in `ask` or `eval gaia`. |
 | `--checkpoint NAME`, `--resume NAME`, `--pause-after N` | [Pause or resume research](durable-execution.md). |
-| `memory PROFILE` | [Manage notes offline](memory.md) with `add KIND TEXT`, `list`, `show ID`, `search QUERY`, `edit ID TEXT` or `forget ID`. |
+| `memory PROFILE` | [Manage notes offline](memory.md) with `add KIND TEXT`, `list`, `show ID`, `search QUERY`, `find QUERY`, `edit ID TEXT` or `forget ID`. |
 | `--memory PROFILE` | [Recall local notes](memory.md) during research. |
 | `--mcp-config PATH` | [Load tool servers](mcp.md) from a configuration file. |
 | `eval gaia --dataset PATH` | [Evaluate a dataset](gaia.md) with an optional report. |

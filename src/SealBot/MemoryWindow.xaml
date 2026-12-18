@@ -39,8 +39,11 @@
             </StackPanel>
             <DockPanel Grid.Row="3" Margin="0,18,0,8">
                 <TextBlock Text="Saved notes" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <Button DockPanel.Dock="Right" Content="Find related" Command="{Binding Find}" Margin="8,0,0,0"
+                        ToolTip="Rank up to four notes by shared words and optional local embeddings"
+                        Foreground="{DynamicResource Accent}" Background="{DynamicResource Tint}"/>
                 <TextBox DockPanel.Dock="Right" IsEnabled="{Binding Enabled}" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}"
-                         AutomationProperties.Name="Search notes" ToolTip="Search notes" Width="200" HorizontalAlignment="Right"
+                         AutomationProperties.Name="Search notes" ToolTip="Search notes" Width="164" HorizontalAlignment="Right"
                          Padding="8,4" TextWrapping="NoWrap"/>
                 <TextBlock Text="Search" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"
                            HorizontalAlignment="Right" Margin="0,0,8,0"/>

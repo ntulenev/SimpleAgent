@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Options;
 
@@ -162,22 +161,34 @@ internal sealed class MemoryStore : IMemoryWorkspace, ILocalRecall
         {
             return [];
         }
-        return Rank(question, Notes(), null);
+        return ForPrompt(MemoryRanking.Rank(question, Notes()));
     }
 
     /// <inheritdoc/>
     public async Task<IReadOnlyList<string>> RecallAsync(string question, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(question);
+        return ForPrompt(await FindAsync(question, token));
+    }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<MemoryNote>> FindAsync(string question, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(question);
         token.ThrowIfCancellationRequested();
-        if (ActiveProfile is not { } profile || _index is null)
-        {
-            return Recall(question);
-        }
-        var notes = Notes();
-        if (notes.Count == 0)
+        if (ActiveProfile is not { } profile)
         {
             return [];
+        }
+        var notes = MemoryDatabase.Execute(_options, profile, ReadNotes);
+        token.ThrowIfCancellationRequested();
+        if (profile != ActiveProfile || notes.Count == 0)
+        {
+            return [];
+        }
+        if (_index is null)
+        {
+            return MemoryRanking.Rank(question, notes);
         }
         var matches = await _index.SearchAsync(profile, notes, question, token);
         token.ThrowIfCancellationRequested();
@@ -185,25 +196,13 @@ internal sealed class MemoryStore : IMemoryWorkspace, ILocalRecall
         {
             return [];
         }
-        var current = Notes().ToHashSet();
-        return Rank(question, notes.Where(current.Contains), matches);
+        var current = MemoryDatabase.Execute(_options, profile, ReadNotes).ToHashSet();
+        token.ThrowIfCancellationRequested();
+        return profile == ActiveProfile ? MemoryRanking.Rank(question, notes.Where(current.Contains), matches) : [];
     }
 
-    private static IReadOnlyList<string> Rank(string question, IEnumerable<MemoryNote> notes,
-        IReadOnlyDictionary<long, float>? matches)
-    {
-        var words = Terms(question);
-        return notes.Select(note => (note, score: Terms(note.Text).Count(words.Contains)
-                + (matches?.GetValueOrDefault(note.Id) ?? 0)))
-            .Where(item => item.score > 0)
-            .OrderByDescending(item => item.score)
-            .ThenByDescending(item => item.note.Id)
-            .Take(RECALL_LIMIT)
-            .Select(item => $"[{item.note.Kind}] {item.note.Text}").ToArray();
-    }
-
-    private static HashSet<string> Terms(string text) => _terms.Matches(text).Select(m => m.Value)
-        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    private static IReadOnlyList<string> ForPrompt(IEnumerable<MemoryNote> notes) =>
+        notes.Select(note => $"[{note.Kind}] {note.Text}").ToArray();
 
     /// <inheritdoc/>
     public IReadOnlyList<MemoryNote> Notes() => Execute(ReadNotes);
@@ -216,7 +215,8 @@ internal sealed class MemoryStore : IMemoryWorkspace, ILocalRecall
         {
             throw new ArgumentException("Choose a valid profile name.", nameof(profile));
         }
-        return Rank(question, MemoryDatabase.Execute(_options, profile, ReadNotes), null);
+        var notes = MemoryDatabase.Execute(_options, profile, ReadNotes);
+        return ForPrompt(MemoryRanking.Rank(question, notes));
     }
 
     private static IReadOnlyList<MemoryNote> ReadNotes(SqliteCommand command)
@@ -244,8 +244,6 @@ internal sealed class MemoryStore : IMemoryWorkspace, ILocalRecall
     private const int SOURCE_COLUMN = 3;
     private const int BODY_COLUMN = 2;
     private const int CAPACITY = 1_000;
-    private const int RECALL_LIMIT = 4;
-    private static readonly Regex _terms = new(@"[\p{L}\p{N}]{3,}", RegexOptions.NonBacktracking);
     private readonly MemoryOptions _options;
     private readonly ISemanticIndex? _index;
 }
