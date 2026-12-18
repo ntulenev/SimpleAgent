@@ -100,8 +100,8 @@ SealBot asks before discarding them when you open another chat from history.
    in questions and final answers. Clear the query and press **Enter** to show the full list.
 3. Select a chat and choose **Open**, press **Enter** in the list or double-click the row.
    Opening the transcript is local. When you send your next message, SealBot starts a fresh
-   provider conversation with up to 12 recent exchanges. For longer chats, SealBot also extracts
-   short notes from earlier questions and answers, including the original goal. The combined context
+   provider conversation with up to 12 recent exchanges. When the number or size of messages would
+   leave out the opening question, SealBot also includes a short excerpt of the goal and earlier answers. The combined context
    fits within 12,000 characters. Long messages can be shortened. The transcript itself remains complete.
 4. Use **Rename**, **Pin** or **Archive** to organize chats. Find archived chats under **Archived chats**.
    **Restore** returns a chat to the recent list. Sending a new question in an archived chat also restores it.

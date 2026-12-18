@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.6** Keep the original goal when restored turns exceed the size budget.
+
 **v4.20.5** Read and export chat text independently of attachment integrity.
 
 **v4.20.4** Cancel and drain history operations before disposing the conversation.
