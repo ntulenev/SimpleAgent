@@ -8,10 +8,12 @@ namespace SealBot;
 /// <param name="Turns">Completed messages in send order.</param>
 internal sealed record SavedChat(ChatHeader Header, ImmutableArray<ChatExchange> Turns)
 {
+    internal ChatSelection Selection { get; init; } = ChatSelection.Empty;
+    internal bool ContextUnavailable { get; init; }
     internal bool FilesUnavailable { get; init; }
     internal ChatExchange? DraftTurn { get; init; }
 
-    internal string Context() => ChatReplay.Build(Turns);
+    internal string Context() => ChatReplay.Build(Turns, Selection.Through > 0, pins: Selection.Pins);
 
     internal string Markdown()
     {

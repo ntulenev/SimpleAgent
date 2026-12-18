@@ -94,6 +94,21 @@ Hover for the input estimate and evictions. A bar and percentage appear only for
 **Visible only** excludes history held by the provider. Images can also add cost. Check Trace for
 reported usage. See [context budgets](context.md).
 
+## Context inspector and restart
+
+Open **Context** and choose **Preview next request**. The inspector shows the draft and the local
+reference SealBot would inject, or indicates continuation of a provider thread. It runs offline.
+The preview excludes provider-held history, tool definitions, instructions, memory recall, library
+passages and attachment contents. The compacted reference is data and cannot grant permissions.
+
+![The context inspector shows a pinned exchange and a local preview using sample orders.](sealbot-context.png)
+
+History schema 3 adds a per-chat record of pinned positions and the compaction boundary. Older databases
+upgrade on first use. Opening a chat rebuilds the reference from the original visible text with the
+current local rules. No duplicate summary or provider thread identifier is stored. Branches retain only
+positions in their prefix. Copies to another provider omit pins. Temporary chats keep selections only
+in memory. A stale revision cannot overwrite a newer selection.
+
 ## Compact and pin
 
 Choose **Context** beside **New chat** and select **Compact now** or send `/compact` on its own.

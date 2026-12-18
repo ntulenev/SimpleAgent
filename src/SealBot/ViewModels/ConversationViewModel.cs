@@ -40,6 +40,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
                 Reset();
             }
         }, () => Idle);
+        Inspect = new ChatCommand(_ => InspectAsync(), () => Idle && _conversation.Count > 0);
         ManageContext = new ChatCommand(_ => ContextRequested?.Invoke(), () => Idle && _conversation.Count > 0);
         Compact = new ChatCommand(_ => ChangeContextAsync(null), () => Idle && _conversation.Count > 0);
         TogglePin = new ChatCommand(value => value is ContextItem
@@ -169,6 +170,11 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         if (chat is null)
         {
             return;
+        }
+        if (chat.ContextUnavailable)
+        {
+            Transcript.Message("SealBot", "Context settings were damaged. Check your pins before continuing.",
+                MessageKind.Error);
         }
         Draft = chat.DraftTurn?.Question ?? string.Empty;
         _session.LocalFiles = latest!.Files;
@@ -412,6 +418,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
 
     private void ClearView()
     {
+        Inspection = string.Empty;
         ContextNotice = DEFAULT_CONTEXT_NOTICE;
         _conversation = new ConversationContext();
         ShowBudget(null);
@@ -478,6 +485,22 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         });
     }
 
+    private async Task InspectAsync()
+    {
+        string draft = Draft.Trim();
+        var budget = Meter.Budget;
+        var active = _session.Library?.Entry.Name ?? "none";
+        var files = Files.Count > 0 ? Files.Count : _session.LocalFiles.Length;
+        await _operation.RunAsync(async token =>
+        {
+            Inspection = string.Empty;
+            var preview = await Task.Run(
+                () => _conversation.Inspect(draft, budget, _session.AutoCompactPercent), token);
+            token.ThrowIfCancellationRequested();
+            Inspection = $"Library · {active}   |   Selected or retained files · {files}\n\n" + preview;
+        });
+    }
+
     private async Task ChangeContextAsync(object? item)
     {
         if (!Idle || _conversation.Count == 0)
@@ -500,13 +523,15 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
                     budget?.Window ?? ConversationContext.DEFAULT_WINDOW,
                     budget?.Reserve ?? ConversationContext.DEFAULT_RESERVE, selection.Pins), token);
                 token.ThrowIfCancellationRequested();
+                await History.SaveContextAsync(selection, _conversation.Count);
                 _session.ReplaceContext(replay);
                 _conversation.Install(replay, selection);
+                Inspection = replay;
                 ContextNotice = $"Context rebuilt locally · {_conversation.Count} exchanges · " +
                     $"{selection.Pins.Count} pinned. Your transcript is unchanged.";
                 Transcript.Message("SealBot", ContextNotice);
             }
-            catch (InvalidOperationException error)
+            catch (Exception error) when (error is InvalidOperationException or IOException)
             {
                 ContextNotice = error.Message;
                 Transcript.Message("SealBot", ContextNotice, MessageKind.Error);
@@ -556,6 +581,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
             {
                 await _subscription.PrepareSubscriptionAsync(token);
             }
+            Inspection = string.Empty;
             var budget = Meter.Budget;
             var answer = await Task.Run(async () =>
             {
@@ -590,6 +616,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
                 }
                 var turn = new ChatExchange(text, answer, _session.Sources, owner.Model)
                 {
+                    Selection = _conversation.Selection,
                     Files = retained,
                     Settings = ChatSettings.Capture(mode, _session.Library, retained)
                 };
@@ -637,7 +664,8 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     {
         Notify(null);
         foreach (var command in new[] { Send, Stop, NewChat, Branch, EditQuestion, Regenerate, ShowHistory,
-            ManageMemory, ManageLibrary, ManageTasks, Attach, RemoveFile, ManageContext, Compact, TogglePin,
+            ManageMemory, ManageLibrary, ManageTasks, Attach, RemoveFile, ManageContext, Inspect,
+            Compact, TogglePin,
                      UseExample, Connect, ToggleConnections, SwitchTheme, OpenProviders, OpenModels,
                      OpenEfforts, ReloadLimits, SelectProvider, ManageAccount })
         {
@@ -695,6 +723,8 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
 
     public bool BackgroundTask { get; private set; }
     internal event Action? ContextRequested;
+    public string Inspection { get; private set; } = string.Empty;
+    public ChatCommand Inspect { get; }
     public ChatCommand ManageContext { get; }
     public ChatCommand Compact { get; }
     public ChatCommand TogglePin { get; }

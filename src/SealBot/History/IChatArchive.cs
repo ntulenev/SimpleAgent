@@ -29,6 +29,12 @@ internal interface IChatArchive
     /// <param name="to">Explicitly selected destination.</param>
     /// <param name="chat">Expected chat revision.</param>
     ChatHeader Copy(ProviderIdentity from, ProviderIdentity to, ChatHeader chat);
+    /// <summary>Persists compaction preferences against the expected chat revision.</summary>
+    /// <param name="owner">Current account or endpoint.</param>
+    /// <param name="chat">Expected chat revision.</param>
+    /// <param name="selection">The retained prefix and pinned positions.</param>
+    ChatHeader SelectContext(ProviderIdentity owner, ChatHeader chat, ChatSelection selection);
+
     /// <summary>Updates the display settings of the selected chat.</summary>
     /// <param name="owner">Selected provider and account.</param>
     /// <param name="chat">Expected chat revision.</param>

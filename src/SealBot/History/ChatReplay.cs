@@ -30,7 +30,7 @@ internal static class ChatReplay
         return string.Join(Environment.NewLine, recent);
     }
 
-    private static string Pinned(ImmutableArray<ChatExchange> turns, ImmutableSortedSet<int> pins)
+    internal static string Pinned(ImmutableArray<ChatExchange> turns, ImmutableSortedSet<int> pins)
     {
         var lines = new List<string>();
         int available = PIN_LIMIT;

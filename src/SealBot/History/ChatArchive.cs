@@ -133,8 +133,26 @@ internal sealed class ChatArchive : IChatArchive
                     unavailable = true;
                 }
             }
+            var saved = new SavedChat(chat, turns.ToImmutable()) { FilesUnavailable = unavailable };
+            if (!textOnly)
+            {
+                try
+                {
+                    var selection = SqliteChatContext.Read(command, chat.Id, turns.Count);
+                    if (!selection.Pins.IsEmpty)
+                    {
+                        ChatReplay.Pinned(saved.Turns, selection.Pins);
+                    }
+                    saved = saved with { Selection = selection };
+                }
+                catch (Exception error) when (error is JsonException or InvalidDataException
+                    or InvalidOperationException)
+                {
+                    saved = saved with { ContextUnavailable = true };
+                }
+            }
             transaction.Commit();
-            return new SavedChat(chat, turns.ToImmutable()) { FilesUnavailable = unavailable };
+            return saved;
         });
     }
 
@@ -212,9 +230,35 @@ internal sealed class ChatArchive : IChatArchive
             command.ExecuteNonQuery();
             ChatInputs.Save(command, Scope(owner), turn);
         }
+        if (turns[^1].Selection is { } selection)
+        {
+            SqliteChatContext.Save(command, header.Id, selection);
+        }
         transaction.Commit();
         return header with { Updated = now, Model = turns[^1].Model, Revision = header.Revision + 1, Archived = false };
     });
+
+    /// <inheritdoc/>
+    public ChatHeader SelectContext(ProviderIdentity owner, ChatHeader chat, ChatSelection selection)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(chat);
+        ArgumentNullException.ThrowIfNull(selection);
+        return Execute(command =>
+        {
+            using var transaction = command.Connection!.BeginTransaction();
+            command.Transaction = transaction;
+            Match(command, owner, chat);
+            command.CommandText = """
+                UPDATE chats SET revision=revision+1 WHERE id=$id AND owner=$owner AND revision=$revision
+                    AND (SELECT enabled FROM preferences WHERE id=1) IS NOT 0
+                """;
+            EnsureCurrent(command.ExecuteNonQuery());
+            SqliteChatContext.Save(command, chat.Id, selection);
+            transaction.Commit();
+            return chat with { Revision = chat.Revision + 1 };
+        });
+    }
 
     /// <inheritdoc/>
     public ChatHeader Edit(ProviderIdentity owner, ChatHeader chat, string title, bool pinned, bool archived)
@@ -373,11 +417,11 @@ internal sealed class ChatArchive : IChatArchive
         using var command = database.CreateCommand();
         command.CommandText = "PRAGMA user_version";
         long version = (long)command.ExecuteScalar()!;
-        if (version is 0 or 1)
+        if (version is >= 0 and < SCHEMA_VERSION)
         {
             using var transaction = database.BeginTransaction();
             command.Transaction = transaction;
-            command.CommandText = SCHEMA + Environment.NewLine + ChatInputs.SCHEMA;
+            command.CommandText = string.Join(Environment.NewLine, SCHEMA, ChatInputs.SCHEMA, SqliteChatContext.SCHEMA);
             command.ExecuteNonQuery();
             transaction.Commit();
             command.Transaction = null;
@@ -391,7 +435,7 @@ internal sealed class ChatArchive : IChatArchive
 
     private const int TITLE_LENGTH = 72;
     private const int LOCK_SECONDS = 3;
-    private const int SCHEMA_VERSION = 2;
+    private const int SCHEMA_VERSION = 3;
     private const string SCHEMA = """
         CREATE TABLE IF NOT EXISTS preferences(id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY,owner TEXT NOT NULL,title TEXT NOT NULL,
