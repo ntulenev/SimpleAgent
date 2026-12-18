@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.5** Read and export chat text independently of attachment integrity.
+
 **v4.20.4** Cancel and drain history operations before disposing the conversation.
 
 **v4.20.3** Preserve unsent text and attachments when switching saved chats.
