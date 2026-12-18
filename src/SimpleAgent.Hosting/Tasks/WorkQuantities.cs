@@ -38,15 +38,18 @@ internal static class WorkQuantities
     }
 
     private static HashSet<string> Values(string text) => _quantity.Matches(text).Select(match =>
-        match.Groups["value"].Value.Replace(COMMA, POINT).Replace(MINUS, DASH) + SEPARATOR +
-        match.Groups["unit"].Value.ToLowerInvariant()).ToHashSet(StringComparer.Ordinal);
+        (match.Groups["sign"].Value + match.Groups["value"].Value).Replace(COMMA, POINT).Replace(MINUS, DASH)
+        + SEPARATOR + match.Groups["prefix"].Value.ToLowerInvariant()
+        + match.Groups["unit"].Value.ToLowerInvariant()).ToHashSet(StringComparer.Ordinal);
 
     private const char COMMA = ',';
     private const char POINT = '.';
     private const char MINUS = '−';
     private const char DASH = '-';
     private const char SEPARATOR = '|';
-    private const string PATTERN = @"(?<value>[-+−]?\d+(?:[.,]\d+)?)(?:[ \t\u00a0]*(?<unit>%|€|\$|₽|" +
+    private const string CURRENCY = @"(?:\p{Sc}|(?<!\w)(?:usd|eur|rub))";
+    private const string PATTERN = @"(?:(?<sign>[-+−]?)(?<prefix>" + CURRENCY + @")[ \t\u00a0]*)?" +
+        @"(?<value>[-+−]?\d+(?:[.,]\d+)?)(?:[ \t\u00a0]*(?<unit>%|\p{Sc}|" +
         @"(?:kg|g|mg|lb|km|cm|mm|m|ml|l|h|min|s|usd|eur|rub|кг|г|мг|км|см|мм|м|мл|л|ч|мин|сек|руб)\b))?";
     // NonBacktracking can skip interior matches in long, flattened PDF passages.
     private static readonly Regex _quantity = new(PATTERN, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
