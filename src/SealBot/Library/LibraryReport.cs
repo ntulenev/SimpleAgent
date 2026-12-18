@@ -31,7 +31,11 @@ internal sealed record LibraryReport(string Usage, ImmutableArray<string> Steps,
             string attribution = cited ? "cited" : "retrieved";
             return $"{id}{origin} · {attribution} · {item.Passage.Document} · {item.Passage.Location}";
         }).ToImmutableArray();
-        return new LibraryReport(usage, steps, labels, citations) { Versions = retrieval.Versions };
+        return new LibraryReport(usage, steps, labels, citations)
+        {
+            Versions = retrieval.Versions,
+            Parents = [.. retrieval.Passages.Select(LibraryExcerpt.At).Select(item => retrieval.Parent(item.Reference))]
+        };
     }
 
     private static string Describe(ToolExecution item)
@@ -88,6 +92,8 @@ internal sealed record LibraryReport(string Usage, ImmutableArray<string> Steps,
 
         return this with { Labels = [.. Labels.Select((label, i) => $"{label} · snapshot · {Status(i)}")] };
     }
+
+    internal ImmutableArray<string?> Parents { get; init; } = [];
 
     internal ImmutableArray<SourceVersion> Versions { get; init; } = [];
 

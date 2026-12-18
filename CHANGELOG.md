@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.25.0-preview.5** Link claims and citations to their supporting snapshots.
+
 **v4.25.0-preview.4** Scope explicit research memory to the selected project.
 
 **v4.25.0-preview.3** Organize local conversations and sources into research projects.

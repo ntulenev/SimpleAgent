@@ -23,6 +23,7 @@ internal sealed class WorkspaceViewModel : INotifyPropertyChanged
         RemoveChat = Action(() => SaveAsync(Current with { Chats = Current.Chats.Remove(SelectedChat) }));
         Delete = Action(DeleteAsync);
         Inspect = Action(InspectAsync);
+        Explore = Action(ExploreAsync);
         SaveMemory = Action(() => SaveAsync(Current with
         {
             Details = Current.Details with { Memory = Memory.Trim() }
@@ -99,6 +100,19 @@ internal sealed class WorkspaceViewModel : INotifyPropertyChanged
         return Task.CompletedTask;
     }
 
+    private async Task ExploreAsync()
+    {
+        var project = Current;
+        var result = await Task.Run(() =>
+        {
+            var snapshot = _store.Capture(_owner, project);
+            return (snapshot.Links, snapshot.Unavailable);
+        });
+        Links = result.Links;
+        Link = Links.FirstOrDefault();
+        Notice = $"{Links.Length} links · {result.Unavailable} damaged snapshots skipped";
+    }
+
     private async Task InspectAsync()
     {
         var chat = SelectedChat;
@@ -126,6 +140,8 @@ internal sealed class WorkspaceViewModel : INotifyPropertyChanged
             Queued = null;
             Chat = value?.Chats.FirstOrDefault();
             Preview = string.Empty;
+            Links = [];
+            Link = null;
             Notify();
         }
     }
@@ -148,6 +164,21 @@ internal sealed class WorkspaceViewModel : INotifyPropertyChanged
     public string Memory { get; set; } = string.Empty;
     public ChatCommand SaveMemory { get; }
     public ChatCommand UseMemory { get; }
+    public ChatCommand Explore { get; }
+    public ImmutableArray<EvidenceLink> Links { get; private set; } = [];
+    public EvidenceLink? Link
+    {
+        get => _link;
+        set
+        {
+            if (!ReferenceEquals(value, _link))
+            {
+                _link = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Link)));
+            }
+        }
+    }
+
     public ChatCommand Inspect { get; }
     public event PropertyChangedEventHandler? PropertyChanged;
     internal Func<string, bool>? Confirm { get; set; }
@@ -156,5 +187,6 @@ internal sealed class WorkspaceViewModel : INotifyPropertyChanged
     private readonly IChatArchive _archive;
     private readonly ProviderIdentity _owner;
     private readonly ChatHeader? _source;
+    private EvidenceLink? _link;
     private ResearchProject? _project;
 }

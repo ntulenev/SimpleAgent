@@ -15,6 +15,11 @@ internal interface IWorkspaceStore
     /// <param name="project">New or edited project.</param>
     void SaveProject(ProviderIdentity owner, ResearchProject project);
 
+    /// <summary>Loads member transcripts and evidence for a reviewed project revision.</summary>
+    /// <param name="owner">Current account or endpoint.</param>
+    /// <param name="project">Expected project and member revisions.</param>
+    ResearchSnapshot Capture(ProviderIdentity owner, ResearchProject project);
+
     /// <summary>Deletes a project without deleting its conversations.</summary>
     /// <param name="owner">Current account or endpoint.</param>
     /// <param name="project">Expected project revision.</param>

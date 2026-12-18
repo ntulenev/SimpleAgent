@@ -31,6 +31,14 @@ question. A changed project requires a fresh review. Temporary chats and unrelat
 use it. The provider may retain the shared text in conversation context. Clearing local memory
 does not retract previously sent text.
 
+## Evidence graph
+
+Choose **Evidence → Load evidence links**. Select a link to inspect the line containing the claim,
+the quotation check, parent reference, conflicting IDs, source location, excerpt and available
+file digest. A reference such as L1 belongs to one answer in one conversation. Unknown markers
+have no source. Uncited excerpts appear as retrieved. A match verifies wording only.
+This view uses saved snapshots and does not reload documents or contact a provider.
+
 ## Local storage
 
 Open **Local history** and enable **Keep library evidence for this chat** before asking a question

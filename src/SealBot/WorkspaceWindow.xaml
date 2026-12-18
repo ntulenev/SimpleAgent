@@ -61,6 +61,17 @@
                              VerticalContentAlignment="Top" AutomationProperties.Name="Project memory"/>
                 </DockPanel>
             </TabItem>
+            <TabItem Header="Evidence">
+                <DockPanel Margin="16">
+                    <Button DockPanel.Dock="Top" Content="Load evidence links" Command="{Binding Explore}"
+                            HorizontalAlignment="Left" Margin="0,0,0,10"/>
+                    <ListBox DockPanel.Dock="Top" ItemsSource="{Binding Links}" SelectedItem="{Binding Link}"
+                             DisplayMemberPath="Label" Height="160" AutomationProperties.Name="Evidence links"/>
+                    <TextBox Text="{Binding Link.Details, Mode=OneWay}" TextWrapping="Wrap" IsReadOnly="True"
+                             Margin="0,12,0,0" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                             AutomationProperties.Name="Claim and source"/>
+                </DockPanel>
+            </TabItem>
         </TabControl>
     </DockPanel>
 </Window>

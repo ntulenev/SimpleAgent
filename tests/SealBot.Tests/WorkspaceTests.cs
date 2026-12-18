@@ -145,6 +145,27 @@ public sealed class WorkspaceTests : IDisposable
         Assert.Throws<ArgumentException>(() => new ProjectDetails { Memory = new string('x', 2001) }.Validate());
     }
 
+    [Fact]
+    public void GraphKeepsReferencesLocalToTheAnswerAndRejectsStaleMembership()
+    {
+        var store = Assert.IsAssignableFrom<IWorkspaceStore>(Archive);
+        var first = Sample() with { Answer = "Policy says \"private excerpt\" [L1]." };
+        var second = Sample() with { Answer = "\"invented\" [L1] [L9]" };
+        var chat = Archive.Append(Owner, Archive.Append(Owner, null, first), second);
+        store.SaveProject(Owner, ResearchProject.Create("Case") with { Chats = [chat] });
+        var project = Assert.Single(store.Projects(Owner));
+        var links = store.Capture(Owner, project).Links;
+        Assert.Equal(3, links.Length);
+        Assert.Equal("matched", links[0].Citation!.Verdict.Status);
+        Assert.Contains("Policy says", links[0].Details);
+        Assert.Equal("unsupported", links[1].Citation!.Verdict.Status);
+        Assert.Null(links[2].Source);
+        Assert.Equal(2, links[2].Position);
+        Assert.Throws<InvalidOperationException>(() => store.Capture(Other, project));
+        Archive.Delete(Owner, chat);
+        Assert.Throws<InvalidOperationException>(() => store.Capture(Owner, project));
+    }
+
     public void Dispose() => _root.Delete(true);
 
     private IChatArchive Archive => ChatArchive.Open(_root.FullName);
