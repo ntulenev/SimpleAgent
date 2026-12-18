@@ -16,14 +16,25 @@ internal sealed record MemoryCommand(string Action, string? Kind, string? Value)
         ["show", var id] when long.TryParse(id, out long number) && number > 0 =>
             new("show", null, null) { NoteId = number },
         ["list"] => new("list", null, null),
+        ["find", var phrase] when !string.IsNullOrWhiteSpace(phrase) => new("find", null, phrase),
         ["search", var query] when !string.IsNullOrWhiteSpace(query) => new("search", null, query),
         ["edit", var id, var text] when long.TryParse(id, out long number) && number > 0 =>
             new("edit", null, text) { NoteId = number },
         ["forget", var id] when long.TryParse(id, out long number) && number > 0 =>
             new("forget", null, null) { NoteId = number },
         _ => throw new ArgumentException("Use memory PROFILE add fact|preference|decision|episode TEXT, " +
-            "list, show ID, search QUERY, edit ID TEXT or forget ID.")
+            "list, show ID, search QUERY, find QUERY, edit ID TEXT or forget ID.")
     };
+
+    internal async Task<IEnumerable<string>> RunAsync(IMemoryWorkspace store, CancellationToken token)
+    {
+        if (Action != "find")
+        {
+            return Run(store);
+        }
+        var matches = await store.FindAsync(Value!, token);
+        return matches.Select(note => $"{note.Id} [{note.Kind}] {note.Text}");
+    }
 
     internal IEnumerable<string> Run(IMemoryWorkspace store) => Action switch
     {
@@ -31,7 +42,8 @@ internal sealed record MemoryCommand(string Action, string? Kind, string? Value)
         "show" => store.Notes().SingleOrDefault(item => item.Id == NoteId) is { } note
             ? [$"{note.Id} [{note.Kind}] {note.Text}", $"Source: {note.Source}"] : ["No matching note."],
         "forget" => [store.Forget(NoteId) ? "Note removed." : "No matching note."],
-        _ => store.List(Value)
+        "list" or "search" => store.List(Value),
+        _ => throw new InvalidOperationException("Run the search asynchronously.")
     };
 
     private string Save(IMemoryWorkspace store)

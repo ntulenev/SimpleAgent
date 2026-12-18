@@ -1,4 +1,4 @@
-# Local research memory
+# Long-term memory
 
 [README](../Readme.md) · [Storage](../src/SimpleAgent.Hosting/Memory/MemoryStore.cs) · [Tests](../tests/SimpleAgent.Tests/Integration/MemoryTests.cs)
 
@@ -14,9 +14,11 @@ or **episode** for prior experience. Enter the text and choose **Add note**.
 Select a note to see its source and UTC timestamps. Existing notes retain their IDs and show
 an unknown source. Editing records the latest change. Deletion also removes the source.
 Source metadata stays local and is excluded from recall.
-Search filters the list as you type. Select a note to edit its text or delete it.
+Search filters the list as you type. Select **Find related** for the same top four matches the
+agent would recall. Typing again restores the literal filter. Select a note to view its source,
+edit its text or delete it.
 
-![Editing a travel preference in SealBot alongside two other example notes](sealbot-memory.png)
+![Inspecting the source of a travel note alongside all four memory categories](sealbot-memory.png)
 
 **Turn off** stops recall and keeps your notes on disk. Switching profiles or turning memory off
 asks for confirmation, then clears the current chat, draft, attachments and named session pointer.
@@ -53,6 +55,7 @@ dotnet run --project src/SimpleAgent -- memory travel add fact "Berlin trips sho
 dotnet run --project src/SimpleAgent -- memory travel add episode "Berlin museum visits worked best before noon."
 dotnet run --project src/SimpleAgent -- memory travel list
 dotnet run --project src/SimpleAgent -- memory travel search museum
+dotnet run --project src/SimpleAgent -- memory travel find railway
 dotnet run --project src/SimpleAgent -- ask --memory travel --no-web "Suggest a Berlin itinerary."
 # Replace 1 with the ID returned by add or list.
 dotnet run --project src/SimpleAgent -- memory travel show 1
@@ -97,7 +100,10 @@ Profile names are case-sensitive and use 1–64 ASCII letters, digits, underscor
 holds up to 1,000 notes of at most 512 characters. Search matches literal substrings without regard to case.
 Recall ranks notes by distinct shared words of at least three letters or digits, with newer entries first
 on ties. Up to four matching notes accompany the first user question as untrusted JSON data.
-Search in the note editor and `memory PROFILE search` always uses literal text, even with embeddings.
+Typing in the note editor and `memory PROFILE search` always use literal text. **Find related**
+and `memory PROFILE find QUERY` combine word matches with optional local embeddings. Without
+a configured embedding service they only rank shared words. Use the resulting ID with `show ID`.
+Neither explicit search sends a prompt to the chat provider.
 
 The SQLite database is unencrypted under the current user's local application data directory at
 `SimpleAgent/memory/notes-v1.sqlite`. Profiles organize notes within one OS account. They are not access

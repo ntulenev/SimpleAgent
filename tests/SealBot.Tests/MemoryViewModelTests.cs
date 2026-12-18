@@ -84,6 +84,25 @@ public sealed class MemoryViewModelTests
     }
 
     [Fact]
+    public async Task RankedSearchIsExplicitAndClearsWhenQueryChangesAsync()
+    {
+        var store = new MemoryFixture();
+        store.SelectProfile("travel");
+        store.Add("decision", "Berlin by train");
+        store.Add("episode", "Berlin museum");
+        var editor = new MemoryViewModel(store, () => true);
+        Assert.False(editor.Find.CanExecute(null));
+        editor.Query = "train Berlin";
+        Assert.Empty(editor.Items);
+        await editor.Find.ExecuteAsync();
+        Assert.Equal("Berlin by train", editor.Items.First().Text);
+        editor.Selected = editor.Items.First();
+        editor.Query = "museum";
+        Assert.Null(editor.Selected);
+        Assert.Equal("Berlin museum", Assert.Single(editor.Items).Text);
+    }
+
+    [Fact]
     public async Task EditFilterAndDeleteOnlyAfterConfirmationAsync()
     {
         var store = new MemoryFixture();

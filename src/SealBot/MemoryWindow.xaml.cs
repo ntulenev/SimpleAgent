@@ -11,6 +11,7 @@ internal partial class MemoryWindow : Window
         InitializeComponent();
         model.Confirm = message => MessageBox.Show(this, message, Title, MessageBoxButton.YesNo,
             MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+        Closed += (_, _) => model.CancelSearch();
         DataContext = model;
     }
 }

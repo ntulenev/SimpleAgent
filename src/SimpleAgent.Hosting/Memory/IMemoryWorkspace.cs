@@ -16,6 +16,17 @@ public interface IMemoryWorkspace : IMemoryStore
     /// <summary>Lists the current profile's notes for local inspection.</summary>
     IReadOnlyList<MemoryNote> Notes();
 
+    /// <summary>Finds related notes in the selected profile, retaining local IDs and provenance.</summary>
+    /// <param name="question">User search text.</param>
+    /// <param name="token">Cancels the search.</param>
+    Task<IReadOnlyList<MemoryNote>> FindAsync(string question, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        token.ThrowIfCancellationRequested();
+        return Task.FromResult<IReadOnlyList<MemoryNote>>(ActiveProfile is null
+            ? [] : MemoryRanking.Rank(question, Notes()));
+    }
+
     /// <summary>Commits a reviewed change only if the expected notes are still current.</summary>
     /// <param name="review">Snapshot and the proposed change.</param>
     /// <param name="keepBoth">Whether the user explicitly accepted potential conflicts.</param>

@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -185,6 +186,9 @@ public sealed class MemoryTests : IDisposable
         Assert.DoesNotContain("Never share this", handler.Requests.SelectMany(values => values));
         Assert.Contains("train", Assert.Single(await Open().RecallAsync("railway", default)));
         Assert.Equal(3, handler.Requests.Count);
+        var find = Command.Parse(["memory", "work", "find", "railway"]).Memory!;
+        Assert.Empty(store.List("railway"));
+        Assert.Equal($"{id} [fact] Take the train", Assert.Single(await find.RunAsync(store, default)));
         Assert.True(store.Edit(id, "Bake bread"));
         Assert.Empty(await store.RecallAsync("railway", default));
         Assert.Equal(["Bake bread"], handler.Requests[^1]);
@@ -277,6 +281,53 @@ public sealed class MemoryTests : IDisposable
         Assert.Null(edit.Conflict);
         Assert.Equal(id, store.Save(edit, false));
         Assert.Equal("I live in London", Assert.Single(Store("work").Notes()).Text);
+    }
+
+    [Fact]
+    public async Task RankedSearchRetainsSourceAndHonorsCancellationAsync()
+    {
+        var store = Store("work");
+        store.Add("fact", "Berlin by train");
+        store.Add("episode", "Berlin museum");
+        var matches = await store.FindAsync("train Berlin", default);
+        Assert.Equal("Berlin by train", matches[0].Text);
+        Assert.StartsWith("Manual", matches[0].Source);
+        Assert.Equal(2, matches.Count);
+        Assert.Throws<ArgumentException>(() => Command.Parse(["memory", "work", "find", " "]));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            store.FindAsync("Berlin", new CancellationToken(true)));
+        store.SelectProfile(null);
+        Assert.Empty(await store.FindAsync("Berlin", default));
+    }
+
+    [Fact]
+    public async Task RankedSearchReadsLegacyProfilesWithoutInventingSourcesAsync()
+    {
+        var connection = new SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(_root.FullName, "notes-v1.sqlite"),
+            Pooling = false
+        };
+        using (var db = new SqliteConnection(connection.ConnectionString))
+        {
+            db.Open();
+            using var command = db.CreateCommand();
+            command.CommandText = """
+                CREATE TABLE notes(
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, profile TEXT NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL
+                );
+                INSERT INTO notes VALUES(42, 'work', 'fact', 'Berlin by rail');
+                """;
+            command.ExecuteNonQuery();
+        }
+        var store = Store("work");
+        var note = Assert.Single(await store.FindAsync("rail", default));
+        Assert.Equal(42, note.Id);
+        Assert.Contains("legacy", note.Source);
+        Assert.True(store.Edit(42, "Berlin by train"));
+        Assert.Contains("edited", Assert.Single(store.Notes()).Source);
+        Assert.True(store.Forget(42));
+        Assert.Empty(await store.FindAsync("Berlin", default));
     }
 
     [Fact]

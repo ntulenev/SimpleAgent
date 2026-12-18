@@ -16,7 +16,9 @@ review pending steps and export a completed report.
 Choose [**Library**](library.md) beside the research modes to save a set of documents,
 review a skill or use both together. The button shows the active library name.
 
-Open **Manage memory** beside MCP to [save or edit notes](memory.md) for future chats.
+Open **Manage memory** beside MCP to [review and manage long-term memory](memory.md).
+Use **Review memory** to approve a suggested note or **Dismiss** to discard it.
+Select **Find related** to rank notes using shared words and optional local embeddings.
 Memory starts off unless you configure a profile. Switching profiles or turning memory off
 asks for confirmation before starting a fresh chat.
 
