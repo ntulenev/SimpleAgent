@@ -22,9 +22,12 @@ internal sealed class WorkExecution : IRunObserver
     }
 
     internal WorkExecution(WorkExecution parent, int number, int allowance)
-        : this(parent._repository, parent.Item, null)
     {
+        ArgumentNullException.ThrowIfNull(parent);
         _owner = parent;
+        _repository = parent._repository;
+        _item = parent.Item;
+        _elapsed = _item.Elapsed;
         Number = number;
         ToolAllowance = allowance;
         Library = parent.Library;

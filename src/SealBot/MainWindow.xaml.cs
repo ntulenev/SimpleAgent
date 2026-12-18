@@ -10,6 +10,7 @@ internal partial class MainWindow : Window
 {
     internal MainWindow(ConversationViewModel conversation)
     {
+        ArgumentNullException.ThrowIfNull(conversation);
         InitializeComponent();
         _conversation = conversation;
         DataContext = conversation;

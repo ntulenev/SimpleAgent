@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.25** Check required window models and parent executions at entry.
+
 **v4.20.24** Load one shared task dashboard snapshot off the UI thread.
 
 **v4.20.23** Check currency codes and scale words in task evidence.
