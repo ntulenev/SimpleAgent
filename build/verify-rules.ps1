@@ -2998,6 +2998,49 @@ internal sealed class Target(Uri address)
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # SAG014 coverage for retained inputs and adapters
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Shares a live wrapper or a mutable helper result.</summary>
+internal sealed class Snapshot
+{
+    internal Snapshot(List<string> rows, string[] names)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        ArgumentNullException.ThrowIfNull(names);
+        Rows = rows.AsReadOnly();
+        Names = Array.AsReadOnly(names);
+        Index = Build();
+    }
+
+    private static Dictionary<string, int> Build() => new();
+
+    internal IReadOnlyList<string> Rows { get; }
+    internal IReadOnlyList<string> Names { get; }
+    internal IReadOnlyDictionary<string, int> Index { get; }
+}
+'@
+    Invoke-Probe $false @('SAG014') -Counts @{ SAG014 = 3 }
+    Invoke-Probe $true @()
+
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Wraps a private copy and owns the index.</summary>
+internal sealed class Snapshot
+{
+    internal Snapshot(List<string> rows, string[] names)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        ArgumentNullException.ThrowIfNull(names);
+        Rows = rows.ToList().AsReadOnly();
+        Names = Array.AsReadOnly(names.ToArray());
+    }
+
+    internal IReadOnlyList<string> Rows { get; }
+    internal IReadOnlyList<string> Names { get; }
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

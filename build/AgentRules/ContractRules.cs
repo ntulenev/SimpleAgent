@@ -201,6 +201,7 @@ internal static class ContractRules
             _ => (null, null)
         };
         if (property?.GetMethod?.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Internal)
+            || !property.Locations.Any(site => site.IsInSource)
             || property.ContainingType.Name.EndsWith("Options", StringComparison.Ordinal)
             || property.Type is not INamedTypeSymbol
             {
@@ -212,11 +213,38 @@ internal static class ContractRules
             return;
         }
 
-        if (ReachingValues.Alternatives(context, value).OfType<IParameterReferenceOperation>()
-            .Any(input => Mutable(input.Parameter.Type)))
+        if (ReachingValues.Alternatives(context, value).Any(source => SharesMutableStorage(context, source)))
         {
             context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.Collection, value.Syntax.GetLocation()));
         }
+    }
+
+    private static bool SharesMutableStorage(OperationAnalysisContext context, IOperation source)
+    {
+        if (source is IParameterReferenceOperation input)
+        {
+            return Mutable(input.Parameter.Type);
+        }
+        // An application helper that returns a mutable index also exposes that index to the getter.
+        if (source is IInvocationOperation helper && helper.TargetMethod.Locations.Any(site => site.IsInSource)
+            && Mutable(helper.TargetMethod.ReturnType))
+        {
+            return true;
+        }
+
+        var wrapped = source switch
+        {
+            IInvocationOperation { TargetMethod.Name: "AsReadOnly" } call
+                when call.TargetMethod.ContainingType.ToDisplayString() == "System.Array"
+                    || call.TargetMethod.ContainingType.ContainingNamespace.ToDisplayString() == COLLECTIONS =>
+                call.Instance ?? call.Arguments.FirstOrDefault()?.Value,
+            IObjectCreationOperation { Type.Name: "ReadOnlyCollection" or "ReadOnlyDictionary" } creation
+                when creation.Type?.ContainingNamespace.ToDisplayString() == "System.Collections.ObjectModel" =>
+                creation.Arguments.FirstOrDefault()?.Value,
+            _ => null
+        };
+        return wrapped is not null && ReachingValues.Alternatives(context, wrapped)
+            .OfType<IParameterReferenceOperation>().Any(parameter => Mutable(parameter.Parameter.Type));
     }
 
     private static void CheckProperty(SyntaxNodeAnalysisContext context)

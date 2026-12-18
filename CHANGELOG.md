@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.46** Detect live collection wrappers and mutable index returns in SAG014.
+
 **v4.20.45** Extend SAG012 to primary initializers and captured arguments.
 
 **v4.20.44** Compose integration fixtures through registered interfaces.
