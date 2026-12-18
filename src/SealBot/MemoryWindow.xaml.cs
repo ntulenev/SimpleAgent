@@ -7,6 +7,7 @@ internal partial class MemoryWindow : Window
 {
     internal MemoryWindow(MemoryViewModel model)
     {
+        ArgumentNullException.ThrowIfNull(model);
         InitializeComponent();
         model.Confirm = message => MessageBox.Show(this, message, Title, MessageBoxButton.YesNo,
             MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;

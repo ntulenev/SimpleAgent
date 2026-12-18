@@ -8,6 +8,7 @@ internal partial class LibraryWindow : Window
 {
     internal LibraryWindow(LibraryViewModel model)
     {
+        ArgumentNullException.ThrowIfNull(model);
         InitializeComponent();
         model.SelectFiles = () =>
         {

@@ -35,6 +35,7 @@ internal partial class TasksWindow : Window
     {
         ArgumentNullException.ThrowIfNull(attachments);
         ArgumentNullException.ThrowIfNull(skills);
+        ArgumentNullException.ThrowIfNull(model);
         InitializeComponent();
         Loaded += async (_, _) => await model.Board.ShowTasksAsync();
         model.PickLibrary = (active, apply) =>

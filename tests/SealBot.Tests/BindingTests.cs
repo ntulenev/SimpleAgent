@@ -11,6 +11,17 @@ namespace SealBot.Tests;
 public sealed class BindingTests
 {
     [Fact]
+    public Task WindowsRequireModelsBeforeInitializingControlsAsync() => AnswerViewTests.OnDesktopAsync(() =>
+    {
+        var session = new ChatFixture();
+        Assert.Throws<ArgumentNullException>("conversation", () => new MainWindow(null!));
+        Assert.Throws<ArgumentNullException>("model", () => new LibraryWindow(null!));
+        Assert.Throws<ArgumentNullException>("model", () => new MemoryWindow(null!));
+        Assert.Throws<ArgumentNullException>("model",
+            () => new TasksWindow(null!, session.Skills, session.Attachments));
+    });
+
+    [Fact]
     public void EveryChatCommandIsBoundAndOnlyCaptionButtonsUseWindowHandlers()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);

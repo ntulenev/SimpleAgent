@@ -69,6 +69,7 @@ public sealed class WorkTests : WorkTestBase
         Assert.Throws<ArgumentNullException>("result", () => queue.Settle(null!));
         var task = new WorkItem { Name = "x", Goal = "Run", Model = "m", Provider = "local", Limits = new() };
         var work = new WorkExecution(host.Services.GetRequiredService<IWorkRepository>(), task, null);
+        Assert.Throws<ArgumentNullException>("parent", () => new WorkExecution(null!, 1, 1));
         Assert.Throws<ArgumentNullException>("result", () => work.ToolFinished(null!));
         Assert.Throws<ArgumentNullException>("records", () => RequestedResult.CorrectComparison("q", "r", null!));
         var loader = host.Services.GetRequiredService<Skills.ISkillLoader>();
