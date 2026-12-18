@@ -91,6 +91,12 @@ public sealed class TasksTests : IDisposable
         Assert.False(panel.Resume.CanExecute(null));
         Assert.False(panel.Edit.CanExecute(null));
         Assert.Equal(WorkState.Cancelled, store.Get("sample").State);
+        var cancelled = Assert.Single(panel.Items);
+        Assert.Equal(WorkState.Cancelled, cancelled.State);
+        await panel.New.ExecuteAsync();
+        panel.Selected = cancelled;
+        Assert.False(panel.Resume.CanExecute(null));
+        Assert.False(panel.Edit.CanExecute(null));
     }
 
     [Fact]

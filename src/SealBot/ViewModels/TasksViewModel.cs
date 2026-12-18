@@ -53,7 +53,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
             () => Idle && Waiting && !string.IsNullOrWhiteSpace(_reply));
         Resume = new ChatCommand(_ => RunAsync(), () => CanContinue);
         Replan = new ChatCommand(_ => RunAsync(true), () => CanContinue);
-        Pause = new ChatCommand(_ => Try(() => Select(_store.Pause(_item!.Name))),
+        Pause = new ChatCommand(_ => Try(() => ApplyChange(_store.Pause(_item!.Name))),
             () => _item?.State is WorkState.Running or WorkState.Planning);
         Cancel = new ChatCommand(_ => Try(CancelTask), () => _item is { } item
             && item.State is not (WorkState.Completed or WorkState.Cancelled));
@@ -67,8 +67,16 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         if (_item?.Approval is { } action && (!approve || Confirm?.Invoke(
             $"Allow one call to {action.Tool} with the displayed arguments?") == true))
         {
-            Select(_store.Decide(_item.Name, action.Id, approve));
+            ApplyChange(_store.Decide(_item.Name, action.Id, approve));
         }
+    }
+
+    private void ApplyChange(WorkItem updated)
+    {
+        Board.CancelRefresh();
+        Items = [.. Items.Select(item => item.Name == updated.Name ? updated : item)];
+        Select(updated);
+        Board.ApplyChange(updated);
     }
 
     private void SaveReply()
@@ -96,7 +104,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
     {
         if (_item is { } item && Confirm?.Invoke("Cancel this task permanently? Completed steps stay on disk.") == true)
         {
-            Select(_store.Cancel(item));
+            ApplyChange(_store.Cancel(item));
             _stop?.Cancel();
         }
     }
