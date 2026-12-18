@@ -204,6 +204,27 @@ public sealed class WorkTestsValidation : WorkTestBase
     }
 
     [Theory]
+    [InlineData("1", "3", "1e3", false)]
+    [InlineData("1", "3", "1E+3", false)]
+    [InlineData("1", "250", "1\u202f250", false)]
+    [InlineData("1", "250", "1 250", false)]
+    [InlineData("1", "250", "1\u00a0250", false)]
+    [InlineData("1", "250", "1 and 250", true)]
+    [InlineData("1", "250", "1\t250", true)]
+    [InlineData("1", "250", "1\n250", true)]
+    public void SeparatesIndependentNumbersFromCompoundValues(string first, string second, string answer, bool valid)
+    {
+        Assert.Equal(valid, WorkQuantities.Covered(answer,
+            [new WorkClaim(first, first, "S1.1"), new WorkClaim(second, second, "S1.2")]));
+    }
+
+    [Theory]
+    [InlineData("Cost 7", "Cost 7\u202fmillion", false)]
+    [InlineData("Cost 7 USD", "Cost 7 USD million", false)]
+    [InlineData("Cost 7 USD million", "Cost 7 million USD", true)]
+    [InlineData("Mass 1\u202f250 kg", "Mass 1\u202f250 kg", true)]
+    [InlineData("Rate 1e-3", "Rate 1E-3", true)]
+    [InlineData("Rate 1e-3", "Rate 1E-2", false)]
     [InlineData("Price 17 GBP", "Price 17 CHF", false)]
     [InlineData("Price GBP 17", "Price 17 GBP", true)]
     [InlineData("Price 7", "Price 7 million", false)]
