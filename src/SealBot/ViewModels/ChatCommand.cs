@@ -7,17 +7,25 @@ internal sealed class ChatCommand : ICommand
 {
     internal ChatCommand(Func<object?, Task> execute, Func<bool> enabled)
     {
+        ArgumentNullException.ThrowIfNull(execute);
+        ArgumentNullException.ThrowIfNull(enabled);
         _execute = execute;
         _enabled = enabled;
     }
 
     internal ChatCommand(Action<object?> execute, Func<bool> enabled)
-        : this(value =>
+        : this(Adapt(execute), enabled)
+    {
+    }
+
+    private static Func<object?, Task> Adapt(Action<object?> execute)
+    {
+        ArgumentNullException.ThrowIfNull(execute);
+        return value =>
         {
             execute(value);
             return Task.CompletedTask;
-        }, enabled)
-    {
+        };
     }
 
     /// <inheritdoc/>
