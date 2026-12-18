@@ -24,6 +24,10 @@ internal sealed class WorkspaceViewModel : INotifyPropertyChanged
         Delete = Action(DeleteAsync);
         Inspect = Action(InspectAsync);
         Explore = Action(ExploreAsync);
+        AddEntry = Action(() => WriteEntryAsync(false));
+        UpdateEntry = Action(() => WriteEntryAsync(true));
+        Resolve = Action(ResolveAsync);
+        DeleteEntry = Action(DeleteEntryAsync);
         SaveMemory = Action(() => SaveAsync(Current with
         {
             Details = Current.Details with { Memory = Memory.Trim() }
@@ -89,6 +93,32 @@ internal sealed class WorkspaceViewModel : INotifyPropertyChanged
         }
     }
 
+    private Task StoreEntriesAsync(ImmutableArray<NotebookEntry> entries) =>
+        SaveAsync(Current with { Details = Current.Details with { Entries = entries } });
+
+    private Task WriteEntryAsync(bool edit)
+    {
+        var entries = Current.Details.Entries;
+        var edited = edit ? SelectedEntry : null;
+        var next = new NotebookEntry(edited?.Id ?? Guid.NewGuid(), Kind, Draft.Trim(),
+            Kind == NotebookKind.Question && edited?.Resolved == true);
+        next.Validate();
+        return StoreEntriesAsync(edited is null ? entries.Add(next) : entries.Replace(edited, next));
+    }
+
+    private Task ResolveAsync()
+    {
+        var item = SelectedEntry;
+        if (item.Kind != NotebookKind.Question)
+        {
+            throw new InvalidOperationException("Select a question to resolve or reopen.");
+        }
+        return StoreEntriesAsync(Current.Details.Entries.Replace(item, item with { Resolved = !item.Resolved }));
+    }
+
+    private Task DeleteEntryAsync() => Confirm?.Invoke("Remove this notebook entry?") == true
+        ? StoreEntriesAsync(Current.Details.Entries.Remove(SelectedEntry)) : Task.CompletedTask;
+
     private Task QueueAsync()
     {
         if (Memory != Current.Details.Memory || string.IsNullOrWhiteSpace(Memory))
@@ -138,6 +168,11 @@ internal sealed class WorkspaceViewModel : INotifyPropertyChanged
             Name = value?.Name ?? string.Empty;
             Memory = value?.Details.Memory ?? string.Empty;
             Queued = null;
+            Entries = [.. (value?.Details.Entries ?? [])
+                .OrderByDescending(item => item.Kind == NotebookKind.Finding)];
+            Entry = null;
+            Draft = string.Empty;
+            Kind = NotebookKind.Note;
             Chat = value?.Chats.FirstOrDefault();
             Preview = string.Empty;
             Links = [];
@@ -164,6 +199,33 @@ internal sealed class WorkspaceViewModel : INotifyPropertyChanged
     public string Memory { get; set; } = string.Empty;
     public ChatCommand SaveMemory { get; }
     public ChatCommand UseMemory { get; }
+    private NotebookEntry SelectedEntry => Entry ?? throw new InvalidOperationException("Select a notebook entry.");
+
+    public NotebookEntry? Entry
+    {
+        get => _entry;
+        set
+        {
+            if (ReferenceEquals(value, _entry))
+            {
+                return;
+            }
+            _entry = value;
+            Draft = value?.Text ?? string.Empty;
+            Kind = value?.Kind ?? NotebookKind.Note;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Draft)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Kind)));
+        }
+    }
+
+    public ImmutableArray<NotebookEntry> Entries { get; private set; } = [];
+    public ImmutableArray<NotebookKind> Kinds { get; } = [.. Enum.GetValues<NotebookKind>()];
+    public NotebookKind Kind { get; set; }
+    public string Draft { get; set; } = string.Empty;
+    public ChatCommand AddEntry { get; }
+    public ChatCommand UpdateEntry { get; }
+    public ChatCommand Resolve { get; }
+    public ChatCommand DeleteEntry { get; }
     public ChatCommand Explore { get; }
     public ImmutableArray<EvidenceLink> Links { get; private set; } = [];
     public EvidenceLink? Link
@@ -187,6 +249,7 @@ internal sealed class WorkspaceViewModel : INotifyPropertyChanged
     private readonly IChatArchive _archive;
     private readonly ProviderIdentity _owner;
     private readonly ChatHeader? _source;
+    private NotebookEntry? _entry;
     private EvidenceLink? _link;
     private ResearchProject? _project;
 }
