@@ -28,9 +28,14 @@ internal sealed class LibraryCatalog : ILibraryCatalog
         {
             throw new InvalidDataException("Invalid library catalog.");
         }
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in entries)
         {
             entry.Validate();
+            if (!names.Add(entry.Name))
+            {
+                throw new InvalidDataException("Duplicate library name. Repair the catalog before making changes.");
+            }
         }
         return entries;
     }

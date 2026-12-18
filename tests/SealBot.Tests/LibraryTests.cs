@@ -88,6 +88,21 @@ public sealed class LibraryTests : IDisposable
         Assert.True(File.Exists(path));
     }
 
+    [Theory]
+    [InlineData("Guides")]
+    [InlineData("guides")]
+    public async Task RejectsAmbiguousLibraryNamesBeforeWritingAsync(string duplicate)
+    {
+        var entry = new LibraryEntry("Guides", [Path.Combine(_root.FullName, "one.txt")], null);
+        var other = new LibraryEntry(duplicate, [Path.Combine(_root.FullName, "two.txt")], null);
+        var json = System.Text.Json.JsonSerializer.Serialize(new[] { entry, other });
+        await File.WriteAllTextAsync(CatalogPath, json);
+        Assert.Throws<InvalidDataException>(() => Catalog.Read());
+        await Assert.ThrowsAsync<InvalidDataException>(() => Catalog.DeleteAsync(entry, default));
+        await Assert.ThrowsAsync<InvalidDataException>(() => Catalog.SaveAsync(other, entry, default));
+        Assert.Equal(json, await File.ReadAllTextAsync(CatalogPath));
+    }
+
     [Fact]
     public async Task RequiresReviewAfterSkillChangesAndSupportsStandaloneSkillsAsync()
     {
