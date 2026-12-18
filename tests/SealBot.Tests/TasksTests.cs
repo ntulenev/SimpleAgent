@@ -10,6 +10,30 @@ namespace SealBot.Tests;
 public sealed class TasksTests : IDisposable
 {
     [Fact]
+    public async Task FreezesRankedResearchFilesAfterConsentAsync()
+    {
+        string file = Path.Combine(_root.FullName, "rail.md");
+        File.WriteAllText(file, "Rail allowance");
+        File.WriteAllText(Path.Combine(_root.FullName, "private.txt"), "Other");
+        var index = new LibraryIndex(new LibraryEntry("Travel", [], null)
+        {
+            Folder = _root.FullName,
+            Indexed = true
+        }, Path.Combine(_root.FullName, "cache"));
+        var setup = new WorkSetup { Research = new ResearchBrief("scope", "goal", "report") };
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            ResearchInputs.PrepareAsync(setup, "rail", index, _ => false, default));
+        var approved = await ResearchInputs.PrepareAsync(setup, "rail", index, message =>
+        {
+            Assert.Contains("rail.md", message);
+            Assert.DoesNotContain("private.txt", message);
+            return true;
+        }, default);
+        Assert.Equal(file, Assert.Single(approved.Knowledge));
+        Assert.Equal(file, Assert.Single(approved.IndexedSources).Path);
+    }
+
+    [Fact]
     public void TaskFileSelectionsAreIndependentOfCallerArrays()
     {
         string[] paths = ["first"];

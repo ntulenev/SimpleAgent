@@ -16,6 +16,11 @@ public sealed record ResearchBrief(string Constraints, string Completion, string
                 throw new ArgumentException($"Keep each research brief field within {FIELD_LIMIT} characters.");
             }
         }
+        if (Project is { } project && (string.IsNullOrWhiteSpace(project) || project.Length > FIELD_LIMIT)
+            || Context is { } context && (Project is null || context.Length > CONTEXT_LIMIT))
+        {
+            throw new ArgumentException("Invalid research project context.");
+        }
         if (MaxReplans is < 0 or > REPLAN_LIMIT || MaxUsd is <= 0)
         {
             throw new ArgumentException("Choose a positive cost ceiling and zero to three replans.");
@@ -58,11 +63,17 @@ public sealed record ResearchBrief(string Constraints, string Completion, string
         });
     }
 
+    /// <summary>Gets the approved project name for this investigation.</summary>
+    public string? Project { get; init; }
+    /// <summary>Gets a fixed reference snapshot approved for this task, never executable instructions.</summary>
+    public string? Context { get; init; }
+
     /// <summary>Gets the maximum number of automatic follow-up rounds.</summary>
     public int MaxReplans { get; init; } = DEFAULT_REPLANS;
     /// <summary>Gets the optional estimated model cost ceiling in US dollars.</summary>
     public decimal? MaxUsd { get; init; }
 
+    internal const int CONTEXT_LIMIT = 6000;
     private const int FIELD_LIMIT = 1000;
     private const int DEFAULT_REPLANS = 2;
     private const int REPLAN_LIMIT = 3;

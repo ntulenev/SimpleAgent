@@ -125,7 +125,26 @@
                                    Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"
                                    ToolTip="{Binding FileNames}"/>
                     </DockPanel>
+                    <CheckBox Content="Deep Research" IsChecked="{Binding Deep}" FontWeight="SemiBold"
+                              Margin="0,0,0,8" Foreground="{DynamicResource Accent}"/>
+                    <StackPanel Visibility="{Binding Deep, Converter={StaticResource Visible}}" Margin="0,0,0,12">
+                        <TextBlock Text="Scope and constraints"/>
+                        <TextBox Text="{Binding Scope, UpdateSourceTrigger=PropertyChanged}" MaxLength="1000"
+                                 AutomationProperties.Name="Research scope" TextWrapping="Wrap"/>
+                        <TextBlock Text="Completion criteria" Margin="0,8,0,0"/>
+                        <TextBox Text="{Binding Completion, UpdateSourceTrigger=PropertyChanged}" MaxLength="1000"
+                                 AutomationProperties.Name="Completion criteria" TextWrapping="Wrap"/>
+                        <TextBlock Text="Deliverable" Margin="0,8,0,0"/>
+                        <TextBox Text="{Binding Deliverable, UpdateSourceTrigger=PropertyChanged}" MaxLength="1000"
+                                 AutomationProperties.Name="Research deliverable" TextWrapping="Wrap"/>
+                        <TextBlock Text="Project evidence (optional)" Margin="0,8,0,0"/>
+                        <ComboBox ItemsSource="{Binding Projects}" SelectedItem="{Binding Project}"
+                                  DisplayMemberPath="Name" AutomationProperties.Name="Research project"/>
+                        <CheckBox Content="Include saved project memory for this task" Margin="0,8,0,0"
+                                  IsChecked="{Binding IncludeMemory}" Foreground="{DynamicResource Ink}"/>
+                    </StackPanel>
                     <CheckBox Content="Choose a strategy automatically for local files" IsChecked="{Binding Adaptive}"
+                              IsEnabled="{Binding Standard}"
                               Foreground="{DynamicResource Ink}" Margin="0,0,0,10"/>
                     <TextBlock Text="Adaptive uses only the goal and attachments. It chooses Single, Checked sequential or Checked parallel. Turn it off to use manual settings."
                                Visibility="{Binding Adaptive, Converter={StaticResource Visible}}"
