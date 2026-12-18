@@ -15,6 +15,38 @@ namespace SimpleAgent.Tests;
 public sealed class ResearchWindowTests
 {
     [Fact]
+    public void MeasuresVisibleInputWithoutInventingProviderCapacity()
+    {
+        var trace = new DiagnosticEvents();
+        var options = new ChatOptions { ConversationId = "provider", MaxOutputTokens = 100 };
+        ResearchWindow.Fit([new(ChatRole.User, "Hello")], options, null, trace);
+        var budget = Assert.IsType<ContextBudget>(trace.Budget);
+        Assert.True(budget.RemoteHistory);
+        Assert.True(budget.Input > 0);
+        Assert.Equal(budget.Input + 100, budget.Required);
+        Assert.Null(budget.Fraction);
+        Assert.Null(budget.Remaining);
+    }
+
+    [Fact]
+    public void ReportsEvictionsAndOverflowBeforeFailure()
+    {
+        var trace = new DiagnosticEvents();
+        var options = new ChatOptions { MaxOutputTokens = 100 };
+        List<ChatMessage> history =
+        [
+            new(ChatRole.User, "old"), new(ChatRole.Assistant, new string('a', 1000)), new(ChatRole.User, "goal")
+        ];
+        ResearchWindow.Fit(history, options, 120, trace);
+        var budget = Assert.IsType<ContextBudget>(trace.Budget);
+        Assert.Equal(2, budget.Removed);
+        Assert.Equal(120 - budget.Required, budget.Remaining);
+        Assert.Equal(budget.Required / 120d, budget.Fraction);
+        Assert.Throws<InvalidOperationException>(() => ResearchWindow.Fit(history, options, 90, trace));
+        Assert.True(trace.Budget?.Remaining < 0);
+    }
+
+    [Fact]
     public void FocusesInsideOneLongLine()
     {
         string padding = string.Concat(Enumerable.Repeat(" unrelated ", 1000));
