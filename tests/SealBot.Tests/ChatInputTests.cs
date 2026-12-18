@@ -36,7 +36,7 @@ public sealed class ChatInputTests : IDisposable
         Assert.Equal(ResearchMode.Workflow, session.Mode);
         var file = Assert.Single(session.LocalFiles);
         Assert.Equal("sample.txt", file.Name);
-        Assert.Equal("original", (await file.DecodeAsync(session.Attachments, CancellationToken.None)).Content);
+        Assert.Equal("original", (await session.Inputs.DecodeAsync(file, session.Attachments, default)).Content);
         Assert.DoesNotContain(path, session.Restored);
         Assert.Equal(1L, Scalar("SELECT count(*) FROM blobs"));
         Assert.Equal(2L, Scalar("SELECT count(*) FROM links"));
@@ -157,7 +157,7 @@ public sealed class ChatInputTests : IDisposable
         ILibraryCatalog catalog = new LibraryCatalog(Path.Combine(_root.FullName, "entries.json"));
         var entry = new LibraryEntry("Policy", [path], null);
         var session = new ChatFixture();
-        var library = await ChatLibrary.OpenAsync(entry, null, session.Skills, session.Attachments, default);
+        var library = await session.Inputs.OpenAsync(entry, null, session.Skills, session.Attachments, default);
         var settings = ChatSettings.Capture(ResearchMode.Auto, library, []);
         IChatLibraryRestorer restorer = new ChatLibraryRestorer(catalog);
         Assert.Null(await restorer.RestoreAsync(settings, session, default));

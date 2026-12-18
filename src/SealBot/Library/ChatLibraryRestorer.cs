@@ -34,8 +34,7 @@ internal sealed class ChatLibraryRestorer : IChatLibraryRestorer
             {
                 return null;
             }
-            return await ChatLibrary.OpenAsync(entry, preview, session.Skills, session.Attachments,
-                token);
+            return await session.Inputs.OpenAsync(entry, preview, session.Skills, session.Attachments, token);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException
             or ArgumentException or InvalidDataException or JsonException or FormatException or NotSupportedException)

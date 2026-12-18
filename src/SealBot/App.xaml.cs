@@ -38,7 +38,8 @@ internal partial class App : Application, IDesktopActions
     }
 
     internal ConversationViewModel CreateConversation(IChatArchive? archive) =>
-        new(feedback => new ChatSession(feedback), this, new DispatcherSynchronizationContext(Dispatcher),
+        new(feedback => new ChatSession(feedback, new DesktopInputLoader()), this,
+            new DispatcherSynchronizationContext(Dispatcher),
             SubscriptionPreferences.Local(null), new SubscriptionAccess(null), archive);
 
     public IChatLibraryRestorer LibraryRestorer => new ChatLibraryRestorer(Libraries);

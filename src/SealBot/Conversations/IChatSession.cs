@@ -22,6 +22,7 @@ internal interface IChatSession : IAsyncDisposable
     ISubscriptionProvider? Subscription { get; set; }
     ChatLibrary? Library { get; set; }
     ISkillLoader Skills { get; }
+    IDesktopInputLoader Inputs { get; }
 
     /// <summary>Gets the attachment handlers registered for this conversation.</summary>
     IAttachmentLoader Attachments { get; }

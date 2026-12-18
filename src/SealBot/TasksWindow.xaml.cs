@@ -31,8 +31,10 @@ internal partial class TasksWindow : Window
         }
     }
 
-    internal TasksWindow(TasksViewModel model, ISkillLoader skills, IAttachmentLoader attachments)
+    internal TasksWindow(TasksViewModel model, ISkillLoader skills, IAttachmentLoader attachments,
+        IDesktopInputLoader inputs)
     {
+        ArgumentNullException.ThrowIfNull(inputs);
         ArgumentNullException.ThrowIfNull(attachments);
         ArgumentNullException.ThrowIfNull(skills);
         ArgumentNullException.ThrowIfNull(model);
@@ -40,7 +42,7 @@ internal partial class TasksWindow : Window
         Loaded += async (_, _) => await model.Board.ShowTasksAsync();
         model.PickLibrary = (active, apply) =>
         {
-            var editor = new LibraryViewModel(model.Libraries, skills, attachments, active, apply);
+            var editor = new LibraryViewModel(model.Libraries, skills, attachments, inputs, active, apply);
             new LibraryWindow(editor) { Owner = this }.ShowDialog();
         };
         model.PickFiles = () =>

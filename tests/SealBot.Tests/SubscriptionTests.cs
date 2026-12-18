@@ -120,7 +120,7 @@ public sealed class SubscriptionTests
             File.WriteAllText(path, "Alpha confidential attachment");
             var desktop = new DesktopFixture { Files = [path] };
             await using var model = DesktopFixture.Create(
-                feedback => new ChatSession(feedback, AgentHost.ConnectAsync, services =>
+                feedback => new ChatSession(feedback, DesktopFixture.Inputs, AgentHost.ConnectAsync, services =>
                     services.AddSingleton(Options.Create(new SessionOptions { DirectoryPath = folder.FullName }))),
                 desktop, new SynchronizationContext(), folder.FullName,
                 () => ChatServer(account, Guid.NewGuid().ToString("D"), output));
@@ -241,7 +241,7 @@ public sealed class SubscriptionTests
             api.Save(new ResponseId("resp_api"));
             using var output = new StringWriter();
             ConversationViewModel Open(string name, string email, string thread) => DesktopFixture.Create(
-                feedback => new ChatSession(feedback, AgentHost.ConnectAsync, services =>
+                feedback => new ChatSession(feedback, DesktopFixture.Inputs, AgentHost.ConnectAsync, services =>
                     services.AddSingleton(Options.Create(new SessionOptions
                     {
                         SessionName = name,
@@ -322,7 +322,7 @@ public sealed class SubscriptionTests
             named.Save(new ResponseId(original));
             using var output = new StringWriter();
             await using var model = DesktopFixture.Create(
-                feedback => new ChatSession(feedback, AgentHost.ConnectAsync,
+                feedback => new ChatSession(feedback, DesktopFixture.Inputs, AgentHost.ConnectAsync,
                     services => services.AddSingleton(settings)),
                 new DesktopFixture(), new SynchronizationContext(), folder.FullName,
                 () => ChatServer(email, Guid.NewGuid().ToString("D"), output), archive);
