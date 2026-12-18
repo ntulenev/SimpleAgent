@@ -90,6 +90,9 @@ public sealed record WorkItem : WorkSnapshot
 
     /// <summary>Gets the saved adaptive decision, or null for a manually configured task.</summary>
     public WorkRoute? Route { get; init; }
+    /// <summary>Gets the independent pre-report evidence review, when performed.</summary>
+    public ResearchReview? Review { get; init; }
+
     /// <summary>Gets the rejected draft of the pending step, separate from approved history.</summary>
     public WorkDraft? PendingDraft { get; init; }
     /// <summary>Gets explicit user decisions in chronological order.</summary>

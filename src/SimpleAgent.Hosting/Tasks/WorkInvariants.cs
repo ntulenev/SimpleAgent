@@ -9,6 +9,12 @@ internal static class WorkInvariants
 {
     internal static void Validate(WorkItem item)
     {
+        if (item.Review is { } review && (item.Research is null || string.IsNullOrWhiteSpace(review.Assessment)
+            || review.Assessment.Length > ResearchReview.MAX_LENGTH
+            || item.State == WorkState.Completed && !review.Ready))
+        {
+            throw new InvalidDataException("Invalid research review.");
+        }
         if (item.Research is { } brief && (!item.Validate || item.Route is not null || item.ScheduledBy is not null
             || item.Limits is null || brief.Apply(item.Limits).MaxTokens != item.Limits.MaxTokens))
         {

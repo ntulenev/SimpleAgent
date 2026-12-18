@@ -28,7 +28,7 @@ internal static class ResearchFollowUp
         var steps = item.Steps.Insert(item.Results.Length, check);
         WorkGraph.Validate(item, steps);
         WorkConstraints.Validate(item, steps);
-        return item with { Steps = steps, Replans = item.Replans + 1 };
+        return item with { Steps = steps, Review = null, Replans = item.Replans + 1 };
     }
 
     internal static bool CanExpand(WorkItem item) => item.Research is { } brief
