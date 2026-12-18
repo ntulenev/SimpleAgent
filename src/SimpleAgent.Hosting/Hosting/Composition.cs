@@ -327,6 +327,9 @@ public static class AgentHost
 
     internal static int EstimateTextTokens(string text) => ResearchWindow.EstimateTokens(text);
 
+    internal static int? DesktopWindow(IHost host) =>
+        host.Services.GetRequiredService<IOptions<RunOptions>>().Value.ResearchContextTokens;
+
     internal static int DesktopCompaction(IHost host) =>
         host.Services.GetRequiredService<IOptions<RunOptions>>().Value.AutoCompactPercent;
 

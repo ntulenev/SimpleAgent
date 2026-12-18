@@ -79,6 +79,7 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
 
     public ImmutableArray<ChatFile> LocalFiles { get; set; } = [];
     public bool RetainFiles { get; set; }
+    public int? ContextWindow => AgentHost.DesktopWindow(CurrentHost);
     public int AutoCompactPercent => AgentHost.DesktopCompaction(CurrentHost);
 
     /// <inheritdoc/>

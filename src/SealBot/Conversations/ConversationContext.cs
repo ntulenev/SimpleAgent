@@ -44,7 +44,8 @@ internal sealed class ConversationContext
         {
             return Compact(last?.Window ?? DEFAULT_WINDOW, last?.Reserve ?? DEFAULT_RESERVE);
         }
-        if (percent == 0 || Count < MIN_EXCHANGES || Count == Through)
+        bool oversized = last?.Window is { } limit && _tokens + last.Value.Reserve >= limit;
+        if (percent == 0 || Count == 0 || !oversized && (Count < MIN_EXCHANGES || Count == Through))
         {
             return null;
         }

@@ -114,9 +114,18 @@ local operations. Neither calls a model to write a summary.
 It starts with the latest 12 question and answer pairs within a 12,000-character allowance, clipping
 long fields to fit. If older pairs would be left out, it reserves 2,400 of those characters for
 the original goal and a structured summary. Local rules select short excerpts about decisions,
-constraints, reported facts and open items with turn numbers and speaker labels. The result is chronological JSON text. Tool traces, source metadata and previous
-approvals stay out of the replay. A reopened chat may remember that you asked about a PDF yet lack the
+constraints, reported facts and open items with turn numbers and speaker labels. Explicit factual cues
+take priority over incidental numbers. Tool traces, source metadata and previous approvals stay out of
+the replay. A reopened chat may remember that you asked about a PDF yet lack the
 page needed to verify the answer. Reattach the file if its local copy is unavailable.
+
+**During a long chat**, SealBot can start a fresh provider continuation using that same local extractor.
+[Automatic compaction](context.md#automatic-compaction-in-sealbot) defaults to an 80% threshold.
+Choose **Context** to inspect the draft and reference, pin a pair verbatim or compact manually.
+Sending `/compact` also works. A compacted replay puts pinned pairs first, followed by any summary
+and up to three recent unpinned exchanges. The original conversation remains available in history
+when saving is enabled. The [benchmarks](context-benchmarks.md) include a case where an unmarked
+detail disappears without a pin.
 
 **Across unrelated runs**, an optional [memory profile](memory.md) supplies matching notes you saved.
 The model cannot edit those notes. A profile and a saved conversation have separate lifetimes.

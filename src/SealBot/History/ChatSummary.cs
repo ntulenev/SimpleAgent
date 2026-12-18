@@ -21,6 +21,12 @@ internal static class ChatSummary
             Collect(turns[index].Answer, index + 1, ASSISTANT, sections);
         }
 
+        // Incidental numbers such as batch IDs must not displace explicitly reported facts.
+        if (sections.Remove(NUMERIC_LINES, out var numeric))
+        {
+            sections.TryAdd(FACTS, numeric);
+        }
+
         // Retain the newest note in each category before making room for older material.
         var notes = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         string goal = pins.Contains(1) ? string.Empty : Clip(turns[0].Question, GOAL_LENGTH);
@@ -92,7 +98,7 @@ internal static class ChatSummary
                 return category;
             }
         }
-        return excerpt.Any(char.IsDigit) ? FACTS : null;
+        return excerpt.Any(char.IsDigit) ? NUMERIC_LINES : null;
     }
 
     internal static string Clip(string text, int limit)
@@ -113,6 +119,7 @@ internal static class ChatSummary
     private const string USER = "user";
     private const string ASSISTANT = "assistant";
     private const char LINE_BREAK = '\n';
+    private const string NUMERIC_LINES = "numericLines";
     private const string FACTS = "reportedFacts";
     private static readonly (string Category, string[] Cues)[] _categories =
     [
