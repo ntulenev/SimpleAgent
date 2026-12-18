@@ -20,7 +20,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         Board = new DashboardModel(store, this);
         _schedule = schedule;
         New = new ChatCommand(_ => Select(null), () => Idle);
-        Refresh = new ChatCommand(_ => Reload(), () => Idle);
+        Refresh = new ChatCommand(_ => Board.RefreshAsync(), () => Idle);
         Attach = new ChatCommand(_ => Pick(), () => Idle && Creating);
         ChooseLibrary = new ChatCommand(_ =>
         {
@@ -49,17 +49,17 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         }, () => Focused);
         Approve = new ChatCommand(_ => Try(() => Decide(true)), () => ApprovalPending);
         Deny = new ChatCommand(_ => Try(() => Decide(false)), () => ApprovalPending);
-        Answer = new ChatCommand(_ => Try(SaveReply), () => Idle && Waiting && !string.IsNullOrWhiteSpace(_reply));
+        Answer = new ChatCommand(_ => TryAndRefreshAsync(SaveReply),
+            () => Idle && Waiting && !string.IsNullOrWhiteSpace(_reply));
         Resume = new ChatCommand(_ => RunAsync(), () => CanContinue);
         Replan = new ChatCommand(_ => RunAsync(true), () => CanContinue);
         Pause = new ChatCommand(_ => Try(() => Select(_store.Pause(_item!.Name))),
             () => _item?.State is WorkState.Running or WorkState.Planning);
         Cancel = new ChatCommand(_ => Try(CancelTask), () => _item is { } item
             && item.State is not (WorkState.Completed or WorkState.Cancelled));
-        Edit = new ChatCommand(_ => Try(EditPending), () => Idle
+        Edit = new ChatCommand(_ => TryAndRefreshAsync(EditPending), () => Idle
             && _item?.State is WorkState.Paused or WorkState.Failed or WorkState.NeedsReview);
         Export = new ChatCommand(_ => Try(ExportAnswer), () => Idle && _item?.State == WorkState.Completed);
-        Reload();
     }
 
     private void Decide(bool approve)
@@ -74,7 +74,6 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
     private void SaveReply()
     {
         Select(_store.Answer(_item!, _reply));
-        Reload();
         Message = "Answer saved. Resume when ready.";
     }
 
@@ -118,7 +117,6 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         var steps = Pending.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries
             | StringSplitOptions.TrimEntries);
         Select(_store.Edit(item, steps));
-        Reload();
     }
 
     private void ExportAnswer()
@@ -160,21 +158,49 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         Update();
     }
 
-    private void Reload()
+    private async Task TryAndRefreshAsync(Action action)
     {
+        bool changed = false;
         Try(() =>
         {
-            var listing = _store.Inspect();
-            Items = listing.Items;
-            if (_item is not null)
-            {
-                Select(Items.FirstOrDefault(item => item.Name == _item.Name));
-            }
-            if (!listing.Unreadable.IsEmpty)
-            {
-                Message = "Unreadable saved tasks: " + string.Join(", ", listing.Unreadable);
-            }
+            action();
+            changed = !Editing;
         });
+        if (changed)
+        {
+            string message = Message;
+            await Board.RefreshAsync();
+            if (message.Length > 0 && Message.Length == 0)
+            {
+                Message = message;
+                Update();
+            }
+        }
+    }
+
+    internal void Apply(WorkListing listing, string? name)
+    {
+        ArgumentNullException.ThrowIfNull(listing);
+        if (!Idle || Editing)
+        {
+            return;
+        }
+        Items = listing.Items;
+        if ((name ?? _item?.Name) is { } selected)
+        {
+            Select(Items.FirstOrDefault(item => item.Name == selected));
+        }
+        if (!listing.Unreadable.IsEmpty)
+        {
+            Message = "Unreadable saved tasks: " + string.Join(", ", listing.Unreadable);
+        }
+        Update();
+    }
+
+    internal void ReportLoadError(string message)
+    {
+        Message = message;
+        Update();
     }
 
     internal WorkSetup CreateSetup()
@@ -200,6 +226,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
 
     private async Task RunAsync(bool replan = false)
     {
+        Board.CancelRefresh();
         var selected = _item;
         if (replan && Confirm?.Invoke("Use a model request to replace the pending plan for review?") != true)
         {
@@ -242,7 +269,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         {
             _stop = null;
             _running = null;
-            Reload();
+            await Board.RefreshAsync();
             if (failure is not null)
             {
                 Message = failure;
@@ -255,7 +282,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
     internal Task StopAsync()
     {
         _stop?.Cancel();
-        return _running ?? Task.CompletedTask;
+        return Task.WhenAll(_running ?? Task.CompletedTask, Board.StopAsync());
     }
 
     private void Try(Action action)

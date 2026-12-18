@@ -36,7 +36,7 @@ internal partial class TasksWindow : Window
         ArgumentNullException.ThrowIfNull(attachments);
         ArgumentNullException.ThrowIfNull(skills);
         InitializeComponent();
-        model.Board.Page = "Tasks";
+        Loaded += async (_, _) => await model.Board.ShowTasksAsync();
         model.PickLibrary = (active, apply) =>
         {
             var editor = new LibraryViewModel(model.Libraries, skills, attachments, active, apply);
@@ -62,6 +62,7 @@ internal partial class TasksWindow : Window
         DataContext = model;
         Closed += (_, _) =>
         {
+            model.Board.CancelRefresh();
             model.PickLibrary = null;
             model.PickFiles = null;
             model.PickOutput = null;

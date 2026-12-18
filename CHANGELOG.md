@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.24** Load one shared task dashboard snapshot off the UI thread.
+
 **v4.20.23** Check currency codes and scale words in task evidence.
 
 **v4.20.22** Isolate local provider messages across continuations.

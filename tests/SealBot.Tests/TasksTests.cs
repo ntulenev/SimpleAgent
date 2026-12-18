@@ -32,6 +32,7 @@ public sealed class TasksTests : IDisposable
         var panel = new TasksViewModel(store, Catalog,
             storeServices.GetRequiredService<IWorkResultExporter>(), (_, _) => throw new InvalidOperationException());
         Assert.True(panel.Creating);
+        await panel.Refresh.ExecuteAsync();
         panel.Selected = Assert.Single(panel.Items);
         Assert.Equal(0.5, panel.Progress);
         panel.ShowMetrics = true;
@@ -70,6 +71,7 @@ public sealed class TasksTests : IDisposable
             storeServices.GetRequiredService<IWorkResultExporter>(), (_, _) =>
             throw new InvalidOperationException())
         { PickOutput = () => path };
+        await panel.Refresh.ExecuteAsync();
         panel.Selected = Assert.Single(panel.Items);
         await panel.Export.ExecuteAsync();
         Assert.Equal("Final", File.ReadAllText(path));
@@ -127,6 +129,7 @@ public sealed class TasksTests : IDisposable
         });
         var panel = new TasksViewModel(store, Catalog,
             storeServices.GetRequiredService<IWorkResultExporter>(), (_, _) => throw new InvalidOperationException());
+        await panel.Refresh.ExecuteAsync();
         panel.Selected = Assert.Single(panel.Items);
         Assert.False(panel.Resume.CanExecute(null));
         Assert.False(panel.Answer.CanExecute(null));
@@ -161,6 +164,7 @@ public sealed class TasksTests : IDisposable
         });
         var panel = new TasksViewModel(store, Catalog,
             storeServices.GetRequiredService<IWorkResultExporter>(), (_, _) => throw new InvalidOperationException());
+        await panel.Refresh.ExecuteAsync();
         panel.Selected = Assert.Single(panel.Items);
         Assert.True(panel.ShowOverview);
         panel.Section = "Findings";
@@ -197,9 +201,11 @@ public sealed class TasksTests : IDisposable
         });
         var panel = new TasksViewModel(store, Catalog,
             storeServices.GetRequiredService<IWorkResultExporter>(), (_, _) => throw new InvalidOperationException());
+        await panel.Refresh.ExecuteAsync();
         panel.Selected = Assert.Single(panel.Items);
         var board = panel.Board;
         board.Page = "Automations";
+        await board.Loading;
         board.Due = "2027-01-04 08:15";
         Assert.Equal(["once", "daily", "weekly"], board.Frequencies);
         Assert.Equal("once", board.Frequency);
@@ -217,6 +223,7 @@ public sealed class TasksTests : IDisposable
         await board.Remove.ExecuteAsync(Assert.Single(board.Schedules));
         Assert.Empty(store.Schedules());
         board.Page = "Usage";
+        await board.Loading;
         Assert.Contains("23 tokens", board.Totals);
         Assert.Contains("1 request ", board.Totals);
         Assert.Contains("Cost unknown", board.Totals);
@@ -272,6 +279,7 @@ public sealed class TasksTests : IDisposable
         });
         var panel = new TasksViewModel(store, Catalog,
             storeServices.GetRequiredService<IWorkResultExporter>(), (_, _) => throw new InvalidOperationException());
+        await panel.Refresh.ExecuteAsync();
         panel.Selected = Assert.Single(panel.Items);
         Assert.True(panel.Adaptive);
         Assert.Contains("Checked sequential", panel.RouteDescription);
@@ -280,6 +288,35 @@ public sealed class TasksTests : IDisposable
         Assert.False(panel.Adaptive);
         Assert.Empty(panel.RouteDescription);
         Assert.False(panel.Validate);
+    }
+
+    [Fact]
+    public async Task SupersededPageReadsCannotOverwriteTheLatestSnapshotAsync()
+    {
+        using var services = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
+        var catalog = new DelayedCatalog();
+        var panel = new TasksViewModel(services.GetRequiredService<IWorkStore>(), catalog,
+            services.GetRequiredService<IWorkResultExporter>(), (_, _) => throw new InvalidOperationException());
+        panel.Board.Page = "Knowledge";
+        var first = panel.Board.Loading;
+        try
+        {
+            await catalog.Started.Task.WaitAsync(DelayedCatalog.TimeoutLimit);
+            services.GetRequiredService<IWorkRepository>().Create(Example());
+            panel.Board.Page = "Tasks";
+            await panel.Board.Loading.WaitAsync(DelayedCatalog.TimeoutLimit);
+            Assert.Single(panel.Items);
+            Assert.Single(panel.Board.Runs);
+            Assert.False(first.IsCompleted);
+        }
+        finally
+        {
+            catalog.Resume.TrySetResult();
+            await panel.StopAsync().WaitAsync(DelayedCatalog.TimeoutLimit);
+        }
+        Assert.True(first.IsCompleted);
+        Assert.Single(panel.Board.Runs);
     }
 
     private static WorkItem Example() => new()

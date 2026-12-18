@@ -14,40 +14,34 @@ internal sealed class DashboardModel : INotifyPropertyChanged
         ArgumentNullException.ThrowIfNull(tasks);
         _store = store;
         _tasks = tasks;
-        Refresh = new ChatCommand(_ => Load(), () => true);
-        Schedule = new ChatCommand(_ => Try(Save), () => CanSchedule);
-        Remove = new ChatCommand(name => Try(() =>
+        Refresh = new ChatCommand(_ => RefreshAsync(), () => true);
+        Schedule = new ChatCommand(_ => TryAsync(SaveAsync), () => CanSchedule);
+        Remove = new ChatCommand(name => TryAsync(async () =>
         {
             if (name is WorkSchedule template
                 && _tasks.Confirm?.Invoke($"Remove future runs for {template.Name}?") == true)
             {
                 _store.Unschedule(template);
-                Load();
+                await RefreshAsync();
             }
         }), () => true);
-        Open = new ChatCommand(value => Try(() =>
-        {
-            if (value is WorkItem task && _tasks.Idle)
-            {
-                Page = TASKS;
-                _tasks.Selected = _store.Get(task.Name);
-            }
-        }), () => _tasks.Idle);
-        Allow = new ChatCommand(item => Try(() => Decide(item, true)), () => true);
-        Deny = new ChatCommand(item => Try(() => Decide(item, false)), () => true);
+        Open = new ChatCommand(value => value is WorkItem task && _tasks.Idle
+            ? ShowTasksAsync(task.Name) : Task.CompletedTask, () => _tasks.Idle);
+        Allow = new ChatCommand(item => TryAsync(() => DecideAsync(item, true)), () => true);
+        Deny = new ChatCommand(item => TryAsync(() => DecideAsync(item, false)), () => true);
     }
 
-    private void Decide(object? value, bool allow)
+    private async Task DecideAsync(object? value, bool allow)
     {
         if (value is WorkItem { Approval: { Granted: null } approval } item
             && (!allow || _tasks.Confirm?.Invoke($"Allow one call to {approval.Tool} for {item.Name}?") == true))
         {
             _store.Decide(item.Name, approval.Id, allow);
-            Load();
+            await RefreshAsync();
         }
     }
 
-    private void Save()
+    private async Task SaveAsync()
     {
         if (!DateTimeOffset.TryParseExact(Due, UTC, CultureInfo.InvariantCulture,
             DateTimeStyles.AssumeUniversal, out var first) || !int.TryParse(Priority, out int priority))
@@ -61,52 +55,139 @@ internal sealed class DashboardModel : INotifyPropertyChanged
             "This replaces its trigger and authorizes paid runs when the worker is running.") == true)
         {
             _store.Schedule(schedule, task);
-            Load();
-            Notice = "Saved. The separate worker must be running to process this schedule.";
+            await RefreshAsync();
+            if (Notice.Length == 0 && Automations)
+            {
+                Notice = "Saved. The separate worker must be running to process this schedule.";
+            }
         }
     }
 
-    private void Try(Action action)
+    private async Task TryAsync(Func<Task> action, CancellationToken token = default)
     {
         Notice = string.Empty;
         try
         {
-            action();
+            await action();
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return;
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or ArgumentException
             or UnauthorizedAccessException or KeyNotFoundException or System.Text.Json.JsonException
             or InvalidDataException)
         {
-            Notice = ex.Message;
+            if (!token.IsCancellationRequested)
+            {
+                Notice = ex.Message;
+                if (Tasks)
+                {
+                    _tasks.ReportLoadError(Notice);
+                }
+            }
         }
+        if (!token.IsCancellationRequested)
+        {
+            Notify();
+        }
+    }
+
+    private void Notify()
+    {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
         Schedule.Refresh();
         Open.Refresh();
     }
 
-    private void Load() => Try(() =>
+    internal Task ShowTasksAsync(string? name = null)
+    {
+        _page = TASKS;
+        Notify();
+        return RefreshAsync(name);
+    }
+
+    internal Task RefreshAsync(string? name = null)
+    {
+        if (_stopped)
+        {
+            return Task.CompletedTask;
+        }
+        CancelRefresh();
+        var operation = new CancellationTokenSource();
+        _refresh = operation;
+        Loading = LoadAsync(operation, name);
+        _drain = _drain.IsCompleted ? Loading : Task.WhenAll(_drain, Loading);
+        return Loading;
+    }
+
+    internal void CancelRefresh() => _refresh?.Cancel();
+
+    internal Task StopAsync()
+    {
+        _stopped = true;
+        CancelRefresh();
+        return _drain;
+    }
+
+    private async Task LoadAsync(CancellationTokenSource operation, string? name)
+    {
+        using (operation)
+        {
+            var token = operation.Token;
+            string page = Page;
+            try
+            {
+                await TryAsync(async () =>
+                {
+                    var snapshot = await Task.Run(() => Read(page, token), token);
+                    token.ThrowIfCancellationRequested();
+                    _items = snapshot.Tasks.Items;
+                    Schedules = snapshot.Schedules.Items;
+                    ResourcesText = snapshot.Resources;
+                    if (!snapshot.Tasks.Unreadable.IsEmpty)
+                    {
+                        Notice = "Unreadable saved tasks: " + string.Join(", ", snapshot.Tasks.Unreadable);
+                    }
+                    if (!snapshot.Schedules.Unreadable.IsEmpty)
+                    {
+                        string warning = "Unreadable schedules: " + string.Join(", ", snapshot.Schedules.Unreadable);
+                        Notice = Notice.Length == 0 ? warning : Notice + Environment.NewLine + warning;
+                    }
+                    if (Tasks)
+                    {
+                        _tasks.Apply(snapshot.Tasks, name);
+                    }
+                }, token);
+            }
+            finally
+            {
+                if (_refresh == operation)
+                {
+                    _refresh = null;
+                }
+            }
+        }
+    }
+
+    private (WorkListing Tasks, ScheduleListing Schedules, string Resources) Read(string page, CancellationToken token)
     {
         var listing = _store.Inspect();
-        _items = listing.Items;
-        if (!listing.Unreadable.IsEmpty)
-        {
-            Notice = "Unreadable saved tasks: " + string.Join(", ", listing.Unreadable);
-        }
+        token.ThrowIfCancellationRequested();
         var schedules = _store.InspectSchedules();
-        Schedules = schedules.Items;
-        if (!schedules.Unreadable.IsEmpty)
-        {
-            var warning = "Unreadable schedules: " + string.Join(", ", schedules.Unreadable);
-            Notice = listing.Unreadable.IsEmpty ? warning : Notice + Environment.NewLine + warning;
-        }
-        if (Resources)
+        token.ThrowIfCancellationRequested();
+        string resources = string.Empty;
+        if (page is KNOWLEDGE or SKILLS)
         {
             var entries = _tasks.Libraries.Read();
-            ResourcesText = string.Join("\n\n", entries.Select(entry => Page == SKILLS
+            resources = string.Join("\n\n", entries.Select(entry => page == SKILLS
                 ? $"{entry.Name}\n{entry.Skill ?? "No skill selected"}"
                 : $"{entry.Name}\n{string.Join("\n", entry.Documents.Select(Path.GetFileName))}"));
         }
-    });
+        return (listing, schedules, resources);
+    }
+
+    internal Task Loading { get; private set; } = Task.CompletedTask;
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public ChatCommand Refresh { get; }
@@ -125,11 +206,8 @@ internal sealed class DashboardModel : INotifyPropertyChanged
             if (_page != value && Pages.Contains(value))
             {
                 _page = value;
-                Load();
-                if (Tasks && _tasks.Idle && !_tasks.Editing && !_tasks.Creating)
-                {
-                    _tasks.Refresh.Execute(null);
-                }
+                Notify();
+                _ = RefreshAsync();
             }
         }
     }
@@ -190,6 +268,9 @@ internal sealed class DashboardModel : INotifyPropertyChanged
     private const string SKILLS = "Skills";
     private const string CONNECTORS = "Connectors";
     private const string USAGE = "Usage";
+    private CancellationTokenSource? _refresh;
+    private bool _stopped;
+    private Task _drain = Task.CompletedTask;
     private string _page = TASKS;
     private IReadOnlyList<WorkItem> _items = [];
     private readonly IWorkStore _store;
