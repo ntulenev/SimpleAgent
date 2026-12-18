@@ -1,6 +1,9 @@
 using System.IO;
+using System.Text.Json;
 using SimpleAgent.Hosting;
 using SimpleAgent.Models.Documents;
+using SimpleAgent.Models.Tools;
+using SimpleAgent.Models.Turns;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -102,6 +105,42 @@ public sealed class LibraryEvaluationTests(ITestOutputHelper log) : IDisposable
         Assert.Equal("Tracking parcel719", Assert.Single(task.Passages).Text);
         var reopened = await Index.SearchAsync("parcel719", Loader, null, null, null, default);
         Assert.Equal(0, reopened.Summary.Updated);
+    }
+
+    [Theory]
+    [InlineData("refund", "Reimbursement", "Rail cap: 70 EUR")]
+    [InlineData("доступ", "Права", "Роль: оператор")]
+    [InlineData("expenses", "Costs", "Allowance: 20 USD")]
+    public async Task EvaluateAgenticRetrievalAsync(string question, string heading, string expected)
+    {
+        File.WriteAllText(Path.Combine(_root.FullName, "guide.md"), $"{heading} — consult details.md");
+        File.WriteAllText(Path.Combine(_root.FullName, "details.md"), "Special cases: see appendix.txt");
+        File.WriteAllText(Path.Combine(_root.FullName, "appendix.txt"), expected);
+        File.WriteAllText(Path.Combine(_root.FullName, "noise.txt"), "Irrelevant document");
+        var baseline = await Index.SearchAsync(question, Loader, null, null, null, default);
+        Assert.Empty(baseline.Matches);
+        var tools = new LibraryRetrieval(Index, Loader, null, null, null);
+        await RunAsync(ToolNames.LIBRARY_SEARCH, new { query = question });
+        await RunAsync(ToolNames.LIBRARY_FOLLOW, new { reference = "L1", query = "details.md" });
+        await RunAsync(ToolNames.LIBRARY_FOLLOW, new { reference = "L2", query = "appendix.txt" });
+        string check = await RunAsync(ToolNames.LIBRARY_VERIFY, new { reference = "L3", quote = expected });
+        Assert.Contains("matched", check);
+        Assert.Equal(["guide.md", "details.md", "appendix.txt"], tools.Passages.Select(item => item.Document));
+        Assert.Equal(expected, tools.Passages[2].Text);
+        var citations = LibraryCitation.Inspect($"«{expected}» [L3] «{expected}» [L1] [L9]", tools.Passages);
+        Assert.Equal(["matched", "unsupported", "unsupported"], citations.Select(item => item.Verdict.Status));
+        Assert.Equal(4, tools.Budget.Attempts);
+        Assert.InRange(tools.Budget.Tokens, 1, 512);
+        log.WriteLine($"{question} | target hit 0 -> 1 | source order 3/3 | citation checks 3/3 | " +
+            $"calls {tools.Budget.Attempts} | estimated tool tokens {tools.Budget.Tokens}");
+
+        async Task<string> RunAsync(string name, object input)
+        {
+            var call = new FunctionCall(new("call"), name, JsonSerializer.Serialize(input));
+            var result = await tools.RetrieveAsync(call, default);
+            Assert.Null(result.Error);
+            return result.Output;
+        }
     }
 
     public void Dispose() => _root.Delete(true);

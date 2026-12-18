@@ -176,6 +176,29 @@ rechecks selected file hashes and loads only those attachments. The domain valid
 excerpt against the decoded document before the first model request. The desktop displays
 retrieved excerpts separately from the model's answer. See [evaluation](library.md#offline-evaluation).
 
+During a question, [LibraryRetrieval](../src/SealBot/Library/LibraryRetrieval.cs) adapts the selected
+index to [ILibraryTools](../src/SimpleAgent.Abstractions/ILibraryTools.cs). It forwards MCP calls
+to the existing connection. The runner dispatches only enabled operations through the same file-read
+policy as other local readers. The first passages seed a per-question reference list. Search and
+navigation can extend it within a [budget](../src/SealBot/Library/RetrievalBudget.cs). Following a
+reference requires a phrase from an existing passage and looks only inside the approved selection.
+The UI checks quotations against the final snapshots even if the model skipped explicit verification.
+
+```mermaid
+sequenceDiagram
+    participant Chat as SealBot
+    participant Agent as Agent loop
+    participant Library as Local library
+    Chat->>Library: Rank initial passages and validate originals
+    Chat->>Agent: Question and numbered excerpts
+    loop While evidence is incomplete and budget remains
+        Agent->>Library: Search, read, follow or verify
+        Library-->>Agent: Excerpts with references, verdict or error
+    end
+    Agent-->>Chat: Answer with quotations
+    Chat->>Chat: Check citations and display provenance
+```
+
 ## SealBot desktop state
 
 [App](../src/SealBot/App.xaml.cs) supplies the Windows dialogs, palette and UI synchronization context.
