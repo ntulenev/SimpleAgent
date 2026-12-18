@@ -7,6 +7,7 @@ using Microsoft.Extensions.AI.Evaluation.Reporting;
 using Microsoft.Extensions.AI.Evaluation.Reporting.Storage;
 using System.Security.Cryptography;
 using SimpleAgent.Models.Runs;
+using SimpleAgent.Models.Turns;
 using SimpleAgent.Storage;
 using SimpleAgent.Terminal;
 
@@ -99,7 +100,7 @@ internal sealed class GaiaReport : IDisposable
         RunResult? run = null, bool? draftCorrect = null, bool? workerCorrect = null)
     {
         var calls = _observer.Calls;
-        int errors = calls.Count(tool => tool.Status is "failed" or "incomplete");
+        int errors = calls.Count(tool => ToolCallStatus.IsFailure(tool.Status));
         var entry = new
         {
             task_id = id,

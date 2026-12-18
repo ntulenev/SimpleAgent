@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.11** Share hosted search failure classification across adapters and tasks.
+
 **v4.20.10** Reject missing command callbacks at construction.
 
 **v4.20.9** Encapsulate task observations behind a read-only snapshot.

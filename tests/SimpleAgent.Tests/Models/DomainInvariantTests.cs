@@ -10,6 +10,22 @@ namespace SimpleAgent.Tests;
 [Trait("Category", "Models")]
 public sealed class DomainInvariantTests
 {
+    [Theory]
+    [InlineData("incomplete", true)]
+    [InlineData("failed", true)]
+    [InlineData("completed", false)]
+    [InlineData("unknown", false)]
+    [InlineData("FAILED", false)]
+    public void ReportedSearchFailuresRequireAnExactStatus(string status, bool failed)
+    {
+        Assert.Equal(failed, ToolCallStatus.IsFailure(status));
+        Assert.Equal(failed, new ModelTurn(new("r"), [], "answer", [], null, ["failed", status]).AllSearchesFailed);
+    }
+
+    [Fact]
+    public void NoSearchesAreNotAReportedFailure() =>
+        Assert.False(new ModelTurn(new("r"), [], "answer", [], null, []).AllSearchesFailed);
+
     [Fact]
     public void DocumentFactoryChecksTheOriginalBytesAndPreservesText()
     {
