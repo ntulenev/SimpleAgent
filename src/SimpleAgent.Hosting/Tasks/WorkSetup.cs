@@ -3,6 +3,9 @@ namespace SimpleAgent.Hosting;
 /// <summary>Explicit resources and permissions used to create a saved task.</summary>
 public sealed record WorkSetup
 {
+    /// <summary>Gets the optional Deep Research brief for this investigation.</summary>
+    public ResearchBrief? Research { get; init; }
+
     /// <summary>Gets whether to select a local execution strategy before planning.</summary>
     public bool Adaptive { get; init; }
     /// <summary>Gets ordinary attachments.</summary>

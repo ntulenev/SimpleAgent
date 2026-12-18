@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.26.0-preview.1** Persist a reviewed Deep Research brief and cost ceiling.
+
 **v4.25.0** Evaluate recovery, privacy and integrity across research workspaces.
 
 **v4.25.0-preview.8** Navigate projects, evidence and notes in SealBot.

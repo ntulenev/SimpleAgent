@@ -73,6 +73,11 @@ internal sealed class WorkEngine : IWorkEngine
         WorkItem.ValidateName(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(goal);
         ArgumentNullException.ThrowIfNull(setup);
+        var limits = setup.Research?.Apply(_limits) ?? _limits;
+        if (setup.Research is not null)
+        {
+            setup = setup with { Adaptive = false, Validate = true, PlanOnly = true };
+        }
         var route = WorkRoute.Choose(goal, setup, _limits, _run);
         var files = setup.Inputs.Concat(setup.References).ToArray();
         WorkItem.ValidateResources(goal, files);
@@ -95,7 +100,8 @@ internal sealed class WorkEngine : IWorkEngine
             Model = identity.Model,
             Provider = identity.Provider,
             AccountId = identity.AccountId,
-            Limits = _limits,
+            Limits = limits,
+            Research = setup.Research,
             Policy = WorkExecutionPolicy.Capture(_run),
             Route = route,
             Parallel = setup.Parallel && !setup.Mcp || route?.Strategy == WorkStrategy.CheckedParallel,

@@ -9,6 +9,11 @@ internal static class WorkInvariants
 {
     internal static void Validate(WorkItem item)
     {
+        if (item.Research is { } brief && (!item.Validate || item.Route is not null || item.ScheduledBy is not null
+            || item.Limits is null || brief.Apply(item.Limits).MaxTokens != item.Limits.MaxTokens))
+        {
+            throw new InvalidDataException("Invalid research brief or limits.");
+        }
         if (!MemoryOptions.IsProfileName(item.Name) || string.IsNullOrWhiteSpace(item.Goal)
             || string.IsNullOrWhiteSpace(item.Provider) || string.IsNullOrWhiteSpace(item.Model)
             || item.AccountId is not null && (string.IsNullOrWhiteSpace(item.AccountId)
