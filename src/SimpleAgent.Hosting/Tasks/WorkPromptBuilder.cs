@@ -12,6 +12,7 @@ internal static class WorkPromptBuilder
             constraints = WorkConstraints.Read(item),
             goal = item.Goal,
             brief = item.Research,
+            discrepancies = item.Research is null ? null : item.Discrepancies.ToArray(),
             current = step,
             activeDocument = active,
             boundDocument = bound,
@@ -26,6 +27,11 @@ internal static class WorkPromptBuilder
         string stage = index + 1 == item.Steps.Length ? SYNTHESIZE : LOOKUP;
         bool template = WorkTemplate.Available(item, index + 1);
         string format = stage + WorkEvidence.FORMAT;
+        if (item.Research is not null && item.Web)
+        {
+            format += "\nOpen the underlying page with read_web_page when available. " +
+                "Use its output for quotations. Keep search citations as leads only.";
+        }
         if (template)
         {
             format += "\n" + WorkTemplate.FORMAT;
