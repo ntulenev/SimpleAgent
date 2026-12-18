@@ -262,6 +262,8 @@ public sealed class ChatHistoryTests : IDisposable
         bool approved = false;
         history.Confirm += _ => approved;
         await history.Open.ExecuteAsync();
+        await model.NewChat.ExecuteAsync();
+        Assert.Equal(0, session.Resets);
         await history.StartTemporary.ExecuteAsync();
         Assert.Null(history.Active);
         Assert.True(history.Visible);
@@ -273,6 +275,10 @@ public sealed class ChatHistoryTests : IDisposable
         Assert.Equal(header, history.Active);
         Assert.Empty(model.Draft);
         Assert.Empty(model.Files);
+        model.Draft = "Discard me";
+        await model.NewChat.ExecuteAsync();
+        Assert.Empty(model.Draft);
+        Assert.Equal(1, session.Resets);
     }
 
     [Fact]

@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.21** Confirm draft replacement before starting a new chat.
+
 **v4.20.20** Handle invalid SQLite storage types as unavailable attachments.
 
 **v4.20.19** Repair damaged saved attachments from verified originals.
