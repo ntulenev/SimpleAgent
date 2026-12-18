@@ -11,6 +11,7 @@ internal partial class TrendCard : UserControl
 {
     internal TrendCard(Trend trend)
     {
+        ArgumentNullException.ThrowIfNull(trend);
         InitializeComponent();
         DataContext = trend;
         AutomationProperties.SetName(this, trend.Title + Environment.NewLine +

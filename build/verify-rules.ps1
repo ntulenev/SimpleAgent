@@ -2811,6 +2811,36 @@ internal sealed class AccountViewModel
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # SAG012 constructor and storage audit cases
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Reads a URI before checking the required concrete dependency.</summary>
+internal sealed class Target
+{
+    internal Target(Uri endpoint) => Host = endpoint.Host;
+    internal Target(Uri endpoint, bool enabled) : this(new Uri(endpoint.AbsoluteUri)) { }
+    internal string Host { get; }
+}
+'@
+    Invoke-Probe $false @('SAG012') -Counts @{ SAG012 = 2 }
+    Invoke-Probe $true @()
+
+    Set-Content -LiteralPath $source -Value @'
+/// <summary>Delegates validation and respects optional endpoints.</summary>
+internal sealed class Target
+{
+    internal Target(Uri endpoint)
+    {
+        ArgumentNullException.ThrowIfNull(endpoint);
+        Host = endpoint.Host;
+    }
+    internal Target(Uri endpoint, bool enabled) : this(endpoint) { }
+    internal Target(Uri? endpoint, string fallback) => Host = endpoint?.Host ?? fallback;
+    internal string Host { get; }
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

@@ -8,6 +8,7 @@ internal sealed class ChecklistViewModel : INotifyPropertyChanged
 {
     internal ChecklistViewModel(Checklist checklist)
     {
+        ArgumentNullException.ThrowIfNull(checklist);
         Title = checklist.Title;
         Items = checklist.Items.Select(label => new ChecklistItemViewModel(label)).ToArray();
         foreach (var item in Items)

@@ -94,6 +94,14 @@ internal static class ContractRules
             return;
         }
 
+        if (!tests && owner is ConstructorDeclarationSyntax constructor
+            && arg.Type.TypeKind == TypeKind.Class && !arg.IsOptional && arg.RefKind == RefKind.None
+            && arg.NullableAnnotation == NullableAnnotation.NotAnnotated
+            && ParameterFlow.UnsafeAccess(context, constructor, arg))
+        {
+            context.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.RequiredService, node.GetLocation(),
+                arg.Name));
+        }
         if (arg.Type.ContainingNamespace?.ToDisplayString() is COLLECTIONS or "System.Collections")
         {
             return;

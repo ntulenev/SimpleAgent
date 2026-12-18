@@ -8,6 +8,7 @@ internal partial class TimelineCard : UserControl
 {
     internal TimelineCard(Timeline timeline)
     {
+        ArgumentNullException.ThrowIfNull(timeline);
         InitializeComponent();
         DataContext = timeline;
         var lines = timeline.Events.Select(item =>
