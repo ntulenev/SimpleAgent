@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.19** Repair damaged saved attachments from verified originals.
+
 **v4.20.18** Keep open transcripts bound to their original revision.
 
 **v4.20.17** Require a single supported claim for each complete quantity.
