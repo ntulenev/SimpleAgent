@@ -53,7 +53,7 @@ internal sealed class WorkPipeline : IWorkPipeline
                 }, boundary: true);
                 continue;
             }
-            var local = WorkFinalizer.Render(work.Item);
+            var local = work.Item.Research is null ? WorkFinalizer.Render(work.Item) : null;
             if (work.Item.Validate && !WorkValidation.HasBudget(work.Item)
                 && (local is null || work.Item.MissingUsage || work.Item.Budget.Tokens < 0)
                 && !work.Item.Buffered.Any(draft => draft.Evidence.Step == work.Item.Results.Length + 1))

@@ -24,7 +24,7 @@ internal sealed class TaskEvidenceView
     internal string RouteDescription => _item?.Route is { } route
         ? $"Adaptive · {route.Label}{Environment.NewLine}{route.Reason}" : string.Empty;
     internal string Report => _item is { State: WorkState.Completed, Results.Length: > 0 } item
-        ? item.Results[^1] : "The final report will appear after the task completes.";
+        ? item.FinalResult : "The final report will appear after the task completes.";
     internal string Notes => _item is not { } item ? string.Empty : string.Join("\n\n",
         item.Evidence.SelectMany(e => NotesFor(e, $"Step {e.Step}"))
             .Concat(item.PendingDraft is { } draft ? NotesFor(draft.Evidence, "Draft") : [])

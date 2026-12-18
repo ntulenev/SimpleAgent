@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.26.0-preview.9** Publish a grounded research report with traceable sources.
+
 **v4.26.0-preview.8** Run an independent evidence review before synthesis.
 
 **v4.26.0-preview.7** Replan uncovered questions within the approved scope.
