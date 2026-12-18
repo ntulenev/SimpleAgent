@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.25.0-preview.6** Track notes, pinned findings and open research questions.
+
 **v4.25.0-preview.5** Link claims and citations to their supporting snapshots.
 
 **v4.25.0-preview.4** Scope explicit research memory to the selected project.

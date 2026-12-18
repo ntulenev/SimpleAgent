@@ -166,6 +166,37 @@ public sealed class WorkspaceTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => store.Capture(Owner, project));
     }
 
+    [Fact]
+    public async Task NotebookPersistsQuestionsAndPinsFindingsAsync()
+    {
+        var store = Assert.IsAssignableFrom<IWorkspaceStore>(Archive);
+        var model = new WorkspaceViewModel(store, Archive, Owner, null) { Name = "Policies" };
+        await model.Create.ExecuteAsync();
+        model.Kind = NotebookKind.Question;
+        model.Draft = "Applicable year?";
+        await model.AddEntry.ExecuteAsync();
+        model.Kind = NotebookKind.Finding;
+        model.Draft = "Written approval required";
+        await model.AddEntry.ExecuteAsync();
+        Assert.Equal(NotebookKind.Finding, model.Entries[0].Kind);
+        model.Entry = model.Entries[1];
+        await model.Resolve.ExecuteAsync();
+        var reopened = new WorkspaceViewModel(store, Archive, Owner, null);
+        await reopened.LoadAsync();
+        Assert.True(reopened.Entries[1].Resolved);
+        reopened.Entry = reopened.Entries[0];
+        await reopened.Resolve.ExecuteAsync();
+        Assert.Contains("question", reopened.Notice);
+        reopened.Draft = "Approval optional";
+        await reopened.UpdateEntry.ExecuteAsync();
+        Assert.Equal("Approval optional", reopened.Entries[0].Text);
+        reopened.Entry = reopened.Entries[0];
+        reopened.Confirm = _ => true;
+        await reopened.DeleteEntry.ExecuteAsync();
+        Assert.Single(reopened.Entries);
+        Assert.Empty(reopened.Memory);
+    }
+
     public void Dispose() => _root.Delete(true);
 
     private IChatArchive Archive => ChatArchive.Open(_root.FullName);

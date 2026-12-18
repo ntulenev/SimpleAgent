@@ -39,6 +39,13 @@ file digest. A reference such as L1 belongs to one answer in one conversation. U
 have no source. Uncited excerpts appear as retrieved. A match verifies wording only.
 This view uses saved snapshots and does not reload documents or contact a provider.
 
+## Notebook
+
+Open **Notebook**, choose **Note**, **Finding** or **Question**, type your text and select **Add**.
+Findings stay at the top. Select an entry to update or remove it. Select a question and choose
+**Resolve / reopen** to track outstanding work. Each project holds up to 200 entries of 4,000
+characters each. Entries are stored locally, separately from the memory shared with a provider.
+
 ## Local storage
 
 Open **Local history** and enable **Keep library evidence for this chat** before asking a question
