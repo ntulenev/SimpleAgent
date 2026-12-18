@@ -5,7 +5,9 @@ public sealed record WorkRequest
 {
     /// <summary>Gets the sequence number across all attempts.</summary>
     public int Number { get; init; }
-    /// <summary>Gets whether this request generated a plan.</summary>
+    /// <summary>Gets whether this was a tool-free evidence review.</summary>
+    public bool Reviewing { get; init; }
+    /// <summary>Gets whether the request used the isolated planning client.</summary>
     public bool Planning { get; init; }
     /// <summary>Gets the rejected planning rule, even when a later repair succeeds.</summary>
     public WorkPlanIssue? PlanIssue { get; init; }

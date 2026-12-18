@@ -116,6 +116,12 @@ the remaining calls in the batch can still run. The final turn is reserved for a
 
 ## Saved task execution
 
+[Deep Research](deep-research.md) adds an optional brief and assessment to the saved task.
+The host derives questions, source links and coverage from committed steps. Parallel workers
+receive the previous dependency groups. The execution ledger remains shared. A bounded check
+can extend the pending plan. A tool-free review precedes synthesis and local claim validation.
+The desktop and exporter build the citation index from saved observations on demand.
+
 [WorkEngine](../src/SimpleAgent.Hosting/Tasks/WorkEngine.cs) checks ownership, holds the execution lease,
 opens verified resources and prepares the plan. [WorkPipeline](../src/SimpleAgent.Hosting/Tasks/WorkPipeline.cs)
 runs pending steps, selects local results or model calls and validates the evidence. Both use the same

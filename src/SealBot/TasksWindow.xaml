@@ -125,9 +125,10 @@
                                    Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"
                                    ToolTip="{Binding FileNames}"/>
                     </DockPanel>
-                    <CheckBox Content="Deep Research" IsChecked="{Binding Deep}" FontWeight="SemiBold"
+                    <CheckBox x:Name="ResearchModeToggle" Content="Deep Research" IsChecked="{Binding Deep}" FontWeight="SemiBold"
                               Margin="0,0,0,8" Foreground="{DynamicResource Accent}"/>
-                    <StackPanel Visibility="{Binding Deep, Converter={StaticResource Visible}}" Margin="0,0,0,12">
+                    <StackPanel x:Name="ResearchFields" Margin="0,0,0,12"
+                                Visibility="{Binding Deep, Converter={StaticResource Visible}}">
                         <TextBlock Text="Scope and constraints"/>
                         <TextBox Text="{Binding Scope, UpdateSourceTrigger=PropertyChanged}" MaxLength="1000"
                                  AutomationProperties.Name="Research scope" TextWrapping="Wrap"/>
@@ -137,6 +138,23 @@
                         <TextBlock Text="Deliverable" Margin="0,8,0,0"/>
                         <TextBox Text="{Binding Deliverable, UpdateSourceTrigger=PropertyChanged}" MaxLength="1000"
                                  AutomationProperties.Name="Research deliverable" TextWrapping="Wrap"/>
+                        <Grid Margin="0,10,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition/><ColumnDefinition/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,8,0">
+                                <TextBlock Text="Automatic checks (0–3)"/>
+                                <TextBox Text="{Binding Allowance, UpdateSourceTrigger=PropertyChanged}"
+                                         MaxLength="1" AutomationProperties.Name="Automatic checks"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="Model budget in USD (optional)"/>
+                                <TextBox Text="{Binding Ceiling, UpdateSourceTrigger=PropertyChanged}"
+                                         MaxLength="20" AutomationProperties.Name="Model budget in USD"/>
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="A budget requires configured token prices. The last call can exceed the estimate."
+                                   TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
                         <TextBlock Text="Project evidence (optional)" Margin="0,8,0,0"/>
                         <ComboBox ItemsSource="{Binding Projects}" SelectedItem="{Binding Project}"
                                   DisplayMemberPath="Name" AutomationProperties.Name="Research project"/>
@@ -168,9 +186,9 @@
                                   Margin="0,0,0,10" Foreground="{DynamicResource Ink}"/>
                         <CheckBox Content="Allow web research" IsChecked="{Binding Web}" Foreground="{DynamicResource Ink}"/>
                         <CheckBox Content="Require quoted evidence and allow one repair per step"
-                                  IsChecked="{Binding Validate}" Foreground="{DynamicResource Ink}" Margin="0,10,0,0"/>
+                                  IsEnabled="{Binding Standard}" IsChecked="{Binding Validate}" Foreground="{DynamicResource Ink}" Margin="0,10,0,0"/>
                     </StackPanel>
-                    <CheckBox Content="Pause for plan review before the first step" IsChecked="{Binding PlanOnly}"
+                    <CheckBox Content="Pause for plan review before the first step" IsEnabled="{Binding Standard}" IsChecked="{Binding PlanOnly}"
                               Foreground="{DynamicResource Ink}" Margin="0,10,0,14"/>
                     <TextBlock Text="Starting a task sends your goal and filenames to the model. Execution can send file content and previous results. Each model call may incur charges."
                                Foreground="{DynamicResource Muted}" TextWrapping="Wrap" LineHeight="20"/>
@@ -238,6 +256,11 @@
                                     <TextBlock Text="{Binding Summary}" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Border>
+                            <StackPanel Visibility="{Binding Deep, Converter={StaticResource Visible}}" Margin="0,12,0,0">
+                                <TextBlock Text="Deep Research" Foreground="{DynamicResource Accent}" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding ResearchDetails}" Margin="0,5,0,0" TextWrapping="Wrap"
+                                           AutomationProperties.Name="Research coverage" LineHeight="22"/>
+                            </StackPanel>
                             <TextBlock Text="{Binding Graph}" FontWeight="SemiBold" TextWrapping="Wrap"
                                        Foreground="{DynamicResource Accent}" Margin="0,8,0,0"/>
                             <TextBlock Text="{Binding RouteDescription}" TextWrapping="Wrap" Margin="0,8,0,0"
@@ -552,7 +575,7 @@
                            TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="48" Margin="0,0,0,8"/>
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Content="Close" IsCancel="True" Margin="8,0,0,0"/>
-                    <Button DockPanel.Dock="Right" Content="Start task" Command="{Binding Start}" HorizontalAlignment="Right"
+                    <Button DockPanel.Dock="Right" Content="{Binding StartLabel}" Command="{Binding Start}" HorizontalAlignment="Right"
                             Visibility="{Binding Creating, Converter={StaticResource Visible}}"
                             Background="{DynamicResource Accent}" Foreground="{DynamicResource OnAccent}"/>
                     <DockPanel Visibility="{Binding Inspecting, Converter={StaticResource Visible}}">

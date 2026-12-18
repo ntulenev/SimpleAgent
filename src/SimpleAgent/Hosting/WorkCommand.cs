@@ -232,7 +232,7 @@ internal sealed record WorkCommand(string Action, string Name, string[] Values)
         {
             plan_issue = request.PlanIssue,
             number = request.Number,
-            phase = request.Planning ? "planning" : "step",
+            phase = request.Reviewing ? "review" : request.Planning ? "planning" : "step",
             step = request.Step,
             duration_ms = request.Duration?.TotalMilliseconds,
             input = request.Input,

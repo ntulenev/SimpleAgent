@@ -226,6 +226,8 @@ Temporary chats skip this step.
 | Trigger | What the host does | What you can do |
 | --- | --- | --- |
 | Plan review selected in SealBot or `task start --plan-only` | Pause before executing the plan. A revised plan can also stop for review. | Inspect or edit pending steps and resume. Completed results stay intact. |
+| [Deep Research](deep-research.md) starts | Pause after planning. No question has run yet. | Inspect the questions, edit pending steps and choose **Approve and run**. |
+| Evidence review blocks synthesis | Save the assessment and stop before generating the report. | Inspect gaps, replan or edit remaining steps and resume. |
 | A step reports a blocking question | Enter `WaitingForInput` and hold back the draft. | Use **Save answer** or `task answer NAME "reply"`. Resume separately to rerun the step with the decision. |
 | A task MCP call needs consent | [WorkConsent](../src/SimpleAgent.Hosting/Tasks/WorkConsent.cs) saves the exact arguments and waits on the live attempt. | Use **Allow once** or **Deny**. In another terminal run `task approve NAME ID` or `task deny NAME ID`. |
 

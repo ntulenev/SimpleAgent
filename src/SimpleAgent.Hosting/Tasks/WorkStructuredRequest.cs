@@ -9,14 +9,15 @@ internal static class WorkStructuredRequest
 {
     internal static async Task<(string? Text, int Messages, int Blocks)> SendAsync(
         IChatClient client, WorkExecution work, string context,
-        string instructions, ChatResponseFormat format, CancellationToken token)
+        string instructions, ChatResponseFormat format, CancellationToken token,
+        bool reviewing = false)
     {
         var request = new ChatOptions
         {
             ResponseFormat = format,
             MaxOutputTokens = OUTPUT_LIMIT
         };
-        work.BeginRequest(planning: true);
+        work.BeginRequest(planning: true, reviewing: reviewing);
         ChatResponse reply;
         try
         {

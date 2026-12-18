@@ -63,7 +63,7 @@ internal sealed class TaskEvidenceView
     internal IEnumerable<object> Measurements => (_item?.Timeline ?? []).Select(entry => new
     {
         Sequence = $"#{entry.Number}",
-        Phase = entry.Planning ? "Plan" : $"Step {entry.Step}",
+        Phase = entry.Reviewing ? "Review" : entry.Planning ? "Plan" : $"Step {entry.Step}",
         Time = entry.Duration is { } duration ? $"{duration.TotalSeconds:N2}s" : "Unfinished",
         Tokens = entry.Total is { } count ? $"{count:N0} tokens" : "Unknown",
         Breakdown = $"In {entry.Input?.ToString() ?? "?"} · Out {entry.Output?.ToString() ?? "?"}",

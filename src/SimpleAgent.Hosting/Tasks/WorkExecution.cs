@@ -56,15 +56,15 @@ internal sealed class WorkExecution : IRunObserver
         return Item;
     }
 
-    internal void BeginRequest(bool planning = false)
+    internal void BeginRequest(bool planning = false, bool reviewing = false)
     {
         lock (_owner)
         {
-            Reserve(planning);
+            Reserve(planning, reviewing);
         }
     }
 
-    private void Reserve(bool planning)
+    private void Reserve(bool planning, bool reviewing)
     {
         if (Item.State == WorkState.Cancelled)
         {
@@ -78,7 +78,8 @@ internal sealed class WorkExecution : IRunObserver
         {
             Number = Item.Requests + 1,
             Step = Number ?? Item.Results.Length + 1,
-            Planning = planning
+            Reviewing = reviewing,
+            Planning = planning || reviewing
         };
         Save(Item with { Requests = request.Number, Timeline = Item.Timeline.Add(request) });
         _position = Item.Timeline.Length - 1;

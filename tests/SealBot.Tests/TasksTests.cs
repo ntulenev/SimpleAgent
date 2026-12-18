@@ -404,6 +404,88 @@ public sealed class TasksTests : IDisposable
         Assert.Single(panel.Board.Runs);
     }
 
+    [Fact]
+    public async Task DeepResearchDefaultsValidateBeforeDispatchAsync()
+    {
+        using var services = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
+        bool dispatched = false;
+        var panel = new TasksViewModel(services.GetRequiredService<IWorkStore>(), Catalog,
+            services.GetRequiredService<IWorkResultExporter>(), (_, _) =>
+            {
+                dispatched = true;
+                throw new InvalidOperationException();
+            })
+        {
+            Name = "deep",
+            Goal = "Compare",
+            Deep = true,
+            Allowance = "1",
+            Ceiling = "0.50"
+        };
+        var setup = panel.CreateSetup();
+        Assert.True(setup.Parallel && setup.PlanOnly && setup.Validate);
+        Assert.Equal(0.5m, setup.Research?.MaxUsd);
+        Assert.Equal(1, setup.Research?.MaxReplans);
+        panel.Ceiling = "0,50";
+        await panel.Start.ExecuteAsync();
+        Assert.False(dispatched);
+        Assert.Contains("decimal point", panel.Message);
+        Assert.True(panel.Idle);
+    }
+
+    [Fact]
+    public void ProjectMemoryRequiresOptInAndGapsStayVisible()
+    {
+        var project = ResearchProject.Create("Fares") with { Details = new ProjectDetails { Memory = "Private" } };
+        var snapshot = new ResearchSnapshot(project, []);
+        Assert.DoesNotContain("Private", ResearchInputs.Context(snapshot, false));
+        Assert.Contains("Private", ResearchInputs.Context(snapshot, true));
+        var stopped = Example() with
+        {
+            Research = new ResearchBrief("scope", "criteria", "report") { Project = project.Name },
+            Review = new ResearchReview(false, "Missing date")
+        };
+        string summary = ResearchOverview.Describe(stopped);
+        Assert.Contains("Fares", summary);
+        Assert.Contains("Gap", summary);
+        Assert.Contains("Action needed", summary);
+        Assert.Contains("Missing date", summary);
+        Assert.Empty(ResearchOverview.Describe(Example()));
+    }
+
+    [Fact]
+    public Task DesktopToggleShowsBriefAndRequestsApprovalAsync() => AnswerViewTests.OnDesktopAsync(() =>
+    {
+        using var services = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
+        var model = new TasksViewModel(services.GetRequiredService<IWorkStore>(), Catalog,
+            services.GetRequiredService<IWorkResultExporter>(), (_, _) => throw new InvalidOperationException());
+        var fixture = new ChatFixture();
+        var window = new TasksWindow(model, fixture.Skills, fixture.Attachments, fixture.Inputs);
+        try
+        {
+            // Drain the initial DataBind queue on this STA without showing a window.
+            var priority = System.Windows.Threading.DispatcherPriority.Background;
+            window.Dispatcher.Invoke(() => { }, priority);
+            var toggle = window.ResearchModeToggle;
+            var fields = window.ResearchFields;
+            Assert.Same(model, fields.DataContext);
+            Assert.False(model.Deep);
+            Assert.Equal(System.Windows.Visibility.Collapsed, fields.Visibility);
+            var check = System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty;
+            toggle.SetCurrentValue(check, true);
+            window.Dispatcher.Invoke(() => { }, priority);
+            Assert.True(model.Deep);
+            Assert.Equal(System.Windows.Visibility.Visible, fields.Visibility);
+            Assert.Equal("Prepare plan", model.StartLabel);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
     private static WorkItem Example() => new()
     {
         Policy = WorkExecutionPolicy.Capture(new()),

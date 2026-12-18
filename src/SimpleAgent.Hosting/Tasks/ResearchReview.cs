@@ -23,7 +23,8 @@ public sealed record ResearchReview(bool Ready, string Assessment)
             item.Replies,
             observations = item.History()
         }, PromptJson.Options);
-        var response = await WorkStructuredRequest.SendAsync(reviewer, work, context, INSTRUCTIONS, _format, token);
+        var response = await WorkStructuredRequest.SendAsync(reviewer, work, context, INSTRUCTIONS, _format,
+            token, reviewing: true);
         return Parse(response.Text);
     }
 
