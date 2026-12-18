@@ -3077,6 +3077,37 @@ internal sealed class $($case.Type)
         Invoke-Probe $true @()
     }
 
+    # SAG017 coverage for retained inputs and adapters
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+
+/// <summary>Bypasses a registered instance.</summary>
+internal static class Consumer
+{
+    internal static void Register(IServiceCollection services) =>
+        services.AddSingleton<IDisposable>(new MemoryStream());
+
+    internal static IDisposable Create() => new MemoryStream();
+}
+'@
+    Invoke-Probe $false @('SAG017') -Counts @{ SAG017 = 1 }
+    Invoke-Probe $true @('SAG017') -Counts @{ SAG017 = 1 }
+
+    Set-Content -LiteralPath $source -Value @'
+using Microsoft.Extensions.DependencyInjection;
+
+/// <summary>Resolves an explicitly registered instance by its contract.</summary>
+internal static class Consumer
+{
+    internal static void Register(IServiceCollection services) =>
+        services.AddSingleton<IDisposable>(new MemoryStream());
+
+    internal static IDisposable Resolve(IServiceProvider services) => services.GetRequiredService<IDisposable>();
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

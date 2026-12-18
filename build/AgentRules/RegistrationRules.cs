@@ -197,6 +197,19 @@ internal static class RegistrationRules
     {
         foreach (var argument in arguments)
         {
+            if (argument.Parameter?.Name is "implementationInstance" or "instance")
+            {
+                foreach (var source in ReachingValues.Alternatives(context, argument.Value)
+                    .OfType<IObjectCreationOperation>())
+                {
+                    if (source.Type is INamedTypeSymbol concrete
+                        && concrete.AllInterfaces.Contains(api, SymbolEqualityComparer.Default))
+                    {
+                        mappings.TryAdd(concrete, api);
+                        factoryReturns.TryAdd(source.Syntax.GetLocation(), true);
+                    }
+                }
+            }
             if (argument.Value is not IDelegateCreationOperation factory)
             {
                 continue;
