@@ -284,8 +284,8 @@ public sealed class AgentRulesAnalyzer : DiagnosticAnalyzer
     internal static readonly DiagnosticDescriptor ConcreteService = Rule("SAG013", "Inject the service contract",
         "Accept the implemented service contract '{0}' in the constructor");
     internal static readonly DiagnosticDescriptor ManualService = Rule("SAG017",
-        "Use the registered service",
-        "Resolve the registered service through {0} or its factory");
+        "Use the service contract",
+        "Resolve the service through {0} or its factory");
     internal static readonly DiagnosticDescriptor ModelInfrastructure = Rule("SAG018",
         "Keep infrastructure outside models",
         "Move {0} access to an adapter");

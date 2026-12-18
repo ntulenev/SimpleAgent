@@ -39,7 +39,7 @@ internal static class InfrastructureRules
         }, OperationKind.Invocation, OperationKind.ObjectCreation, OperationKind.PropertyReference);
     }
 
-    private static bool DesktopView(INamedTypeSymbol? type)
+    internal static bool DesktopView(INamedTypeSymbol? type)
     {
         for (; type is not null; type = type.ContainingType)
         {

@@ -2737,6 +2737,80 @@ internal sealed class State
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # SAG017 audit regression cases
+    # Compile a real metadata reference so this cannot pass by scanning registrations in the consumer.
+    $adapter = Join-Path $probe 'obj/adapter'
+    [void](New-Item -ItemType Directory -Force -Path $adapter)
+    $project = Join-Path $adapter 'Adapter.csproj'
+    Set-Content -LiteralPath $project -Value '<Project Sdk="Microsoft.NET.Sdk" />'
+    Set-Content -LiteralPath (Join-Path $adapter 'IAccess.cs') -Value @'
+namespace SimpleAgent.Hosting;
+/// <summary>Supplies a desktop session.</summary>
+public interface IAccess
+{
+    /// <summary>Opens a session.</summary>
+    void Open();
+}
+'@
+    Set-Content -LiteralPath (Join-Path $adapter 'Access.cs') -Value @'
+namespace SimpleAgent.Hosting;
+/// <summary>Implements an external session adapter.</summary>
+public sealed class Access : IAccess
+{
+    /// <inheritdoc/>
+    public void Open() { }
+}
+'@
+    if ($MSBuildPath) {
+        & $MSBuildPath $project -restore -nologo -p:Configuration=Release
+    } else {
+        & dotnet build $project -c Release --nologo -m:1
+    }
+    if ($LASTEXITCODE) { throw 'Could not compile the external desktop fixture.' }
+    $consumer = Join-Path $probe 'Probe.csproj'
+    $reference = @'
+  <ItemGroup>
+    <Reference Include="Adapter" HintPath="obj/adapter/bin/Release/$(TargetFramework)/Adapter.dll" />
+  </ItemGroup>
+</Project>
+'@
+    $xml = Get-Content -Raw -LiteralPath $consumer
+    Set-Content -LiteralPath $consumer -Value $xml.Replace('</Project>', $reference)
+    Set-Content -LiteralPath $source -Value @'
+using SimpleAgent.Hosting;
+namespace SealBot;
+/// <summary>Creates a service in a view model.</summary>
+internal sealed class AccountViewModel
+{
+    internal IAccess Open() => new Access();
+}
+'@
+    Invoke-Probe $false @('SAG017', 'IAccess') -Counts @{ SAG017 = 1 }
+    Invoke-Probe $true @()
+
+    Set-Content -LiteralPath $source -Value @'
+using SimpleAgent.Hosting;
+namespace SealBot;
+/// <summary>Creates a service at the factory boundary.</summary>
+internal sealed class AccountFactory
+{
+    internal IAccess Open() => new Access();
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
+    Set-Content -LiteralPath $source -Value @'
+namespace SealBot;
+/// <summary>Creates only data inside a view model.</summary>
+internal sealed class AccountViewModel
+{
+    internal Version Version() => new Version();
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

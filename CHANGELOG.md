@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.16** Check desktop service construction in SAG017.
+
 **v4.20.15** Check internal collection exposure in SAG014.
 
 **v4.20.14** Require guards for constructor delegates in SAG012.
