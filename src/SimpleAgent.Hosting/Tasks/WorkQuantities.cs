@@ -9,12 +9,41 @@ internal static class WorkQuantities
     internal static bool Supported(WorkClaim claim, WorkSource source)
     {
         var quoted = Values(claim.Quote);
-        var observed = Values(source.Excerpt);
+        if (quoted.Count > 0 && !MatchesOccurrence(claim.Quote, source.Excerpt))
+        {
+            return false;
+        }
         return Values(claim.Claim).All(value =>
         {
             string key = source.Tool == ToolNames.CALCULATOR ? value.Split(SEPARATOR)[0] + SEPARATOR : value;
-            return quoted.Contains(key) && observed.Contains(key);
+            return quoted.Contains(key);
         });
+    }
+
+    private static bool MatchesOccurrence(string quote, string excerpt)
+    {
+        if (quote == excerpt)
+        {
+            return true;
+        }
+        var observed = _quantity.Matches(excerpt).ToDictionary(match => match.Index, match => match.Length);
+        var quoted = _quantity.Matches(quote);
+        int start = 0;
+        while (start <= excerpt.Length - quote.Length)
+        {
+            int index = excerpt.IndexOf(quote, start, StringComparison.Ordinal);
+            if (index < 0)
+            {
+                break;
+            }
+            if (quoted.All(match => observed.TryGetValue(index + match.Index, out int length)
+                && length == match.Length))
+            {
+                return true;
+            }
+            start = index + 1;
+        }
+        return false;
     }
 
     internal static bool Covered(string answer, IEnumerable<WorkClaim> claims)
