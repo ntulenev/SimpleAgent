@@ -2,14 +2,18 @@
 
 [README](../Readme.md) · [Storage](../src/SimpleAgent.Hosting/Memory/MemoryStore.cs) · [Tests](../tests/SimpleAgent.Tests/Integration/MemoryTests.cs)
 
-Use a profile for facts or past experiences you want to carry across independent research tasks.
+Use a profile for knowledge, preferences, decisions and experience you want to carry across independent research tasks.
 SealBot and the CLI share the notes you save. A model cannot add, edit or delete them.
 Management works offline without an API key.
 
 ## SealBot
 
 Open the books icon beside **MCP**. Enter a profile name such as `travel` and select **Use profile**.
-Type a fact or select **Past experience** to record an episode. Choose **Add note**.
+Choose **fact** for knowledge, **preference** for personal preferences, **decision** for choices
+or **episode** for prior experience. Enter the text and choose **Add note**.
+Select a note to see its source and UTC timestamps. Existing notes retain their IDs and show
+an unknown source. Editing records the latest change. Deletion also removes the source.
+Source metadata stays local and is excluded from recall.
 Search filters the list as you type. Select a note to edit its text or delete it.
 
 ![Editing a travel preference in SealBot alongside two other example notes](sealbot-memory.png)
@@ -28,6 +32,7 @@ dotnet run --project src/SimpleAgent -- memory travel list
 dotnet run --project src/SimpleAgent -- memory travel search museum
 dotnet run --project src/SimpleAgent -- ask --memory travel --no-web "Suggest a Berlin itinerary."
 # Replace 1 with the ID returned by add or list.
+dotnet run --project src/SimpleAgent -- memory travel show 1
 dotnet run --project src/SimpleAgent -- memory travel edit 1 "Start Berlin trips at Ostbahnhof."
 dotnet run --project src/SimpleAgent -- memory travel forget 1
 ```
