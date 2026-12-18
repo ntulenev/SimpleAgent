@@ -11,8 +11,7 @@ internal sealed class ChatFile
     {
         ArgumentNullException.ThrowIfNull(bytes);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        if (name != Path.GetFileName(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
-            || name is "." or ".." || bytes.Length > MAX_BYTES)
+        if (!ValidName(name) || bytes.Length > MAX_BYTES)
         {
             throw new InvalidDataException("Invalid attachment name or size.");
         }
@@ -20,6 +19,10 @@ internal sealed class ChatFile
         _bytes = [.. bytes];
         Digest = Convert.ToHexString(SHA256.HashData(_bytes.AsSpan()));
     }
+
+    internal static bool ValidName(string? name) =>
+        !string.IsNullOrWhiteSpace(name) && name == Path.GetFileName(name)
+        && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && name is not ("." or "..");
 
     internal byte[] CopyBytes() => _bytes.ToArray();
 

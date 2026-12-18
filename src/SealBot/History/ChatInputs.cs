@@ -63,7 +63,7 @@ internal static class ChatInputs
         {
             var settings = JsonSerializer.Deserialize<ChatSettings>(json);
             return settings is not null && !settings.Names.IsDefault && Enum.IsDefined(settings.Mode)
-                && settings.Names.All(name => !string.IsNullOrWhiteSpace(name)) ? settings : null;
+                && settings.Names.All(ChatFile.ValidName) ? settings : null;
         }
         catch (JsonException)
         {
