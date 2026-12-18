@@ -42,6 +42,13 @@ internal sealed class RunToolDispatcher : IRunToolDispatcher
             return await _external.ExecuteAsync(call, token);
         }
 
+        if (call.Name is ToolNames.LIBRARY_SEARCH)
+        {
+            return _external is ILibraryTools library
+                ? await library.RetrieveAsync(call, token)
+                : ToolExecution.Failed(call, "The library is unavailable for this turn.");
+        }
+
         if (call.Name == ToolNames.WEB)
         {
             return ToolExecution.Failed(call, "Web search is hosted by the model provider.");

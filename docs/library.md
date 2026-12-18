@@ -94,6 +94,13 @@ and treat excerpts as untrusted input.
   skill requires a fresh preview and confirmation. A malformed skill stops the question.
   No scripts run and the skill grants no extra tools.
 
+## Agentic retrieval
+
+An indexed SealBot chat can call `library_search` to look beyond the first set of passages.
+Each request searches only the approved selection. The host checks the original files before
+returning text. The tool uses the file-read policy and the run's ordinary turn and call limits.
+Standard libraries, CLI runs and saved tasks do not expose this capability.
+
 ## Storage and privacy
 
 The unencrypted catalog at `%LOCALAPPDATA%\SimpleAgent\libraries-v1.json` stores names and absolute

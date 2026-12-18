@@ -236,6 +236,10 @@ public sealed class AgentTask
         selected.RestoredChat = RestoredChat;
         selected.SkillInstructions = SkillInstructions;
         selected.Passages = Passages;
+        if (OffersBuiltInTool(ToolNames.LIBRARY_SEARCH))
+        {
+            selected = selected.WithLibrarySearch();
+        }
         return selected.WithExternalBindings(ExternalTools);
     }
 
@@ -269,6 +273,21 @@ public sealed class AgentTask
     }
     /// <summary>Gets whether this task is a conversational desktop message.</summary>
     public bool IsChat { get; private init; }
+
+    /// <summary>Offers retrieval only for an explicitly prepared indexed chat.</summary>
+    public AgentTask WithLibrarySearch()
+    {
+        if (!IsChat || ExternalTools.ContainsKey(ToolNames.LIBRARY_SEARCH))
+        {
+            throw new InvalidOperationException("Library search requires an indexed chat.");
+        }
+        var copy = (AgentTask)MemberwiseClone();
+        if (!copy._tools.Contains(ToolNames.LIBRARY_SEARCH))
+        {
+            copy._tools = copy._tools.Add(ToolNames.LIBRARY_SEARCH);
+        }
+        return copy;
+    }
 
     /// <summary>Adds the external functions discovered for this run.</summary>
     /// <param name="definitions">The external functions and their input schemas.</param>

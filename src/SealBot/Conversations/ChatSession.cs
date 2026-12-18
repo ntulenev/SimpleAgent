@@ -180,10 +180,14 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
 
         var store = _local ? null : host.Services.GetRequiredService<IConversationStore>();
         AgentTask task;
+        LibraryRetrieval? retrieval = null;
+        var connection = _connections.Current;
         if (Library is { Index: { } index } indexed)
         {
             var resultSet = await index.SearchAsync(text, Attachments, Embeddings, ContextWindow, null, token);
             task = await resultSet.CreateTaskAsync(text, current, _previous, Attachments, token);
+            retrieval = new LibraryRetrieval(index, Attachments, Embeddings, ContextWindow, connection);
+            task = task.WithLibrarySearch();
             Library = indexed with { Summary = resultSet.Summary };
             Detail("Library index", $"{resultSet.Summary.Files} documents · {resultSet.Summary.Updated} updated");
         }
@@ -215,7 +219,6 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         }
         Trace("Attachments", task.Files.IsEmpty ? "No files in context." :
             string.Join("\n", task.Files.Select((file, index) => $"{index + 1}. {file.Name}")));
-        var connection = _connections.Current;
         if (connection is not null)
         {
             task = task.WithExternalTools(connection.Definitions);
@@ -226,7 +229,7 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
             throw new InvalidOperationException("Disconnect MCP tools before using Team mode.");
         }
         var result = await host.Services.GetRequiredService<IAgentRunner>()
-            .RunAsync(task.WithMode(Mode), token, connection, this);
+            .RunAsync(task.WithMode(Mode), token, (IExternalTools?)retrieval ?? connection, this);
         token.ThrowIfCancellationRequested();
         if (Library is null)
         {
@@ -237,7 +240,8 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         {
             Detail("Review", "The next question will include the displayed answer.");
         }
-        LibraryPassages = task.Passages;
+        LibraryPassages = retrieval is null ? task.Passages
+            : [.. task.Passages.Concat(retrieval.Passages).Distinct()];
         Sources =
         [
             .. result.Sources.Select(source => $"{source.Title} · {source.Url}"),
