@@ -7,6 +7,29 @@ namespace SealBot.Tests;
 
 public sealed class LibraryTests : IDisposable
 {
+    [Theory]
+    [InlineData(true, "for this task")]
+    [InlineData(false, "Start a new chat")]
+    public async Task ConfirmationDescribesTheActualDestinationAsync(bool forTask, string expected)
+    {
+        string? prompt = null;
+        var editor = new LibraryViewModel(Catalog, Skills, Loader, Inputs, null, _ => false)
+        {
+            ForTask = forTask,
+            Name = "Docs",
+            SelectFiles = () => [Path.Combine(_root.FullName, "one.md")],
+            Confirm = message =>
+            {
+                prompt = message;
+                return false;
+            }
+        };
+        await editor.AddFiles.ExecuteAsync();
+        await editor.Activate.ExecuteAsync();
+        Assert.Contains(expected, prompt);
+        Assert.Empty(Catalog.Read());
+    }
+
     [Fact]
     public async Task OutdatedEditorCannotRecreateOrOverwriteAnotherSelectionAsync()
     {

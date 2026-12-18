@@ -24,7 +24,7 @@
                                Foreground="{DynamicResource Accent}" TextTrimming="CharacterEllipsis" Margin="12,0"/>
                 </DockPanel>
                 <TextBlock Foreground="{DynamicResource Muted}" Margin="0,6,0,18" LineHeight="20" TextWrapping="Wrap"
-                           Text="Save local file paths for reuse. The chat model receives matching passages and any selected skill instructions. Only use skills you trust."/>
+                           Text="Save local file paths for reuse. The model receives matching passages and any selected skill instructions. Only use skills you trust."/>
             </StackPanel>
             <Grid Grid.Row="1" IsEnabled="{Binding Idle}">
                 <Grid.ColumnDefinitions>

@@ -139,9 +139,10 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
 
     internal void Cancel() => _cancel?.Cancel();
 
-    private bool ConfirmSwitch() => Confirm?.Invoke(
-        "Start a new chat? This clears the current chat, attachments, draft and named session pointer. "
-        + "Saved libraries stay on disk.") == true;
+    private bool ConfirmSwitch() => Confirm?.Invoke(ForTask
+        ? "Change the library for this task? The current chat will stay open."
+        : "Start a new chat? This clears the current chat, attachments, draft and named session pointer. "
+            + "Saved libraries stay on disk.") == true;
 
     private void Switch(ChatLibrary? library)
     {
@@ -151,7 +152,7 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
         }
         if (!_apply(library))
         {
-            Message = "Could not reset the chat. The active library has not changed.";
+            Message = "The active library could not be changed.";
             Refresh();
             return;
         }
@@ -209,6 +210,7 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
         }
     }
 
+    internal bool ForTask { get; init; }
     internal Func<string[]>? SelectFiles { get; set; }
     internal Func<string?>? SelectSkill { get; set; }
     internal Func<string, bool>? Confirm { get; set; }

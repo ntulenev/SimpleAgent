@@ -42,7 +42,10 @@ internal partial class TasksWindow : Window
         Loaded += async (_, _) => await model.Board.ShowTasksAsync();
         model.PickLibrary = (active, apply) =>
         {
-            var editor = new LibraryViewModel(model.Libraries, skills, attachments, inputs, active, apply);
+            var editor = new LibraryViewModel(model.Libraries, skills, attachments, inputs, active, apply)
+            {
+                ForTask = true
+            };
             new LibraryWindow(editor) { Owner = this }.ShowDialog();
         };
         model.PickFiles = () =>
