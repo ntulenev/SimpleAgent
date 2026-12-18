@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using SimpleAgent.Logic;
@@ -35,7 +36,7 @@ internal sealed class WorkResources : IWorkResources
         var inputs = ImmutableArray.CreateBuilder<WorkFile>();
         foreach (var path in paths)
         {
-            inputs.Add(await WorkFile.CaptureAsync(path, token));
+            inputs.Add((await ReadSnapshotAsync(path, token)).File);
         }
         return inputs.ToImmutable();
     }
@@ -46,15 +47,42 @@ internal sealed class WorkResources : IWorkResources
         var files = new List<Attachment>();
         foreach (var file in inputs)
         {
-            using var guard = File.OpenRead(file.Path);
-            if (await WorkFile.CaptureAsync(file.Path, token) != file)
+            var snapshot = await ReadSnapshotAsync(file.Path, token);
+            if (snapshot.File != file)
             {
                 throw new InvalidDataException("An input changed. Restore the original document.");
             }
-            files.Add(await _loader.LoadAsync(file.Path, token));
+            using var stream = new MemoryStream(snapshot.Bytes, writable: false);
+            files.Add(await _loader.ReadAsync(stream, Path.GetFileName(file.Path), true, token));
         }
         token.ThrowIfCancellationRequested();
         return files.ToImmutableArray();
+    }
+
+    private static async Task<(WorkFile File, byte[] Bytes)> ReadSnapshotAsync(string path, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        path = Path.GetFullPath(path);
+        string extension = Path.GetExtension(path).ToLowerInvariant();
+        if (extension is not (".txt" or ".md" or ".pdf" or ".docx" or ".csv" or ".xlsx" or ".json")
+            || new Uri(path).IsUnc || File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+        {
+            throw new ArgumentException("Choose local TXT, MD, PDF, DOCX, CSV, XLSX or JSON files.");
+        }
+        await using var stream = File.OpenRead(path);
+        long length = stream.Length;
+        if (length > MAX_BYTES)
+        {
+            throw new InvalidDataException("A task document exceeds 4 MiB.");
+        }
+        var bytes = new byte[checked((int)length)];
+        await stream.ReadExactlyAsync(bytes, token);
+        if (stream.Length != length)
+        {
+            throw new InvalidDataException("A task document changed while being read.");
+        }
+        token.ThrowIfCancellationRequested();
+        return (new WorkFile(path, Convert.ToHexString(SHA256.HashData(bytes))), bytes);
     }
 
     /// <inheritdoc/>
@@ -92,8 +120,9 @@ internal sealed class WorkResources : IWorkResources
 
     /// <inheritdoc/>
     public string ConnectorId() => Convert.ToHexString(
-        System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(Connections())));
+        SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(Connections())));
 
+    private const int MAX_BYTES = 4 * 1024 * 1024;
     private readonly SimpleAgent.Abstractions.IAttachmentLoader _loader;
     private readonly ILocalRecall _memory;
     private readonly WorkConnections _connections;

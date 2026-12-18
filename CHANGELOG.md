@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.12** Decode the verified task file snapshot without reopening its path.
+
 **v4.20.11** Share hosted search failure classification across adapters and tasks.
 
 **v4.20.10** Reject missing command callbacks at construction.
