@@ -155,7 +155,7 @@ internal static class ContractRules
     {
         var node = (MethodDeclarationSyntax)context.Node;
         if (context.SemanticModel.GetDeclaredSymbol(node, context.CancellationToken) is not
-            { DeclaredAccessibility: Accessibility.Public, ReturnsVoid: false } method
+            { DeclaredAccessibility: Accessibility.Public or Accessibility.Internal, ReturnsVoid: false } method
             || method.ContainingType.Name.EndsWith("Options", StringComparison.Ordinal))
         {
             return;
@@ -183,6 +183,8 @@ internal static class ContractRules
         var getter = node.AccessorList?.Accessors.FirstOrDefault(a => a.IsKind(SyntaxKind.GetAccessorDeclaration));
         if (getter is { Body: null, ExpressionBody: null }
             && (property.ContainingType.TypeKind == TypeKind.Interface
+                || property.DeclaredAccessibility == Accessibility.Internal
+                    && !property.ContainingType.Name.EndsWith("Options", StringComparison.Ordinal)
                 || property.ContainingType is { IsRecord: true, DeclaredAccessibility: Accessibility.Public }
                     && !property.ContainingType.Name.EndsWith("Options", StringComparison.Ordinal)
                     && property.DeclaredAccessibility == Accessibility.Public))
@@ -194,7 +196,7 @@ internal static class ContractRules
                 CheckCollection(context, property.Type, node.Identifier);
             }
         }
-        if (property.DeclaredAccessibility != Accessibility.Public
+        if (property.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Internal)
             || property.ContainingType.Name.EndsWith("Options", StringComparison.Ordinal))
         {
             return;

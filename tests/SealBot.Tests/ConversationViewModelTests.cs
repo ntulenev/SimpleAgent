@@ -45,11 +45,13 @@ public sealed class ConversationViewModelTests
     {
         var model = new ConversationState();
         model.Attach(["a.txt", "B.pdf", "A.txt"]);
+        var original = model.Paths;
         model.Attach(["b.pdf", "c.csv"]);
         Assert.Equal(["a.txt", "B.pdf", "c.csv"], model.Paths);
         model.Remove("B.pdf");
         Assert.Equal(["a.txt", "c.csv"], model.Paths);
         model.ClearFiles();
         Assert.Empty(model.Paths);
+        Assert.Equal(["a.txt", "B.pdf"], original);
     }
 }

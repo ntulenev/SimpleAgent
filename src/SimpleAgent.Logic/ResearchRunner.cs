@@ -243,7 +243,7 @@ public abstract class ResearchRunner : IAgentRunner
         var agent = new HarnessAgent(chat, options);
         var functions = agent.GetService<FunctionInvokingChatClient>()
             ?? throw new InvalidOperationException("The agent harness requires function invocation.");
-        functions.AdditionalTools = chat.Functions;
+        chat.BindFunctions(functions);
         functions.FunctionInvoker = chat.Middleware.InvokeAsync;
         functions.AllowConcurrentInvocation = false;
         functions.MaximumConsecutiveErrorsPerRequest = 0;

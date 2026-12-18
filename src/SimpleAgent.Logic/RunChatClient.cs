@@ -18,7 +18,12 @@ internal sealed class RunChatClient : IChatClient
 
     internal ToolInvocationMiddleware Middleware { get; }
 
-    internal List<AITool> Functions { get; } = [];
+    internal void BindFunctions(FunctionInvokingChatClient client)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        // The framework needs a live view as each model turn replaces the available tools.
+        client.AdditionalTools = _functions.AsReadOnly();
+    }
 
     internal async Task<ToolApprovalResponseContent> DecideAsync(ToolApprovalRequestContent request,
         IToolApproval? channel, CancellationToken token)
@@ -42,7 +47,7 @@ internal sealed class RunChatClient : IChatClient
         AcceptInput(messages, options);
         var (turn, response) = await _run.RequestAsync(cancellationToken);
         var message = new ChatMessage(ChatRole.Assistant, response.Answer);
-        Functions.Clear();
+        _functions.Clear();
         if (response.Calls.IsEmpty)
         {
             // Validate evidence before the agent reports a successful completion to telemetry.
@@ -54,7 +59,7 @@ internal sealed class RunChatClient : IChatClient
         {
             _pending = response;
             message.RawRepresentation = response;
-            RunFunction.Bind(_run, turn, Functions);
+            RunFunction.Bind(_run, turn, _functions);
             foreach (var call in response.Calls)
             {
                 message.Contents.Add(RunFunction.Request(turn, call));
@@ -144,8 +149,9 @@ internal sealed class RunChatClient : IChatClient
     }
 
     /// <inheritdoc/>
-    public void Dispose() => Functions.Clear();
+    public void Dispose() => _functions.Clear();
 
+    private readonly List<AITool> _functions = [];
     private readonly RunContext _run;
     private readonly Dictionary<string, ToolExecution> _denied = [];
     private ModelTurn? _pending;
