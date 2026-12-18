@@ -252,7 +252,8 @@ public sealed class SubscriptionTests
                     services.AddSingleton(Options.Create(new SessionOptions { DirectoryPath = root }));
                     services.AddSingleton(Options.Create(new MemoryOptions()));
                 }), new DesktopFixture(), new SynchronizationContext(), root,
-                () => ChatServer("a@example.org", thread, output, follow ? LibraryReply(output) : null));
+                () => ChatServer("a@example.org", thread, output, follow ? LibraryReply(output) : null),
+                ChatArchive.Open(root));
             await model.RestoreProviderAsync();
             var editor = model.CreateLibraryEditor(new LibraryCatalog(Path.Combine(root, "catalog.json")));
             editor.Name = "Travel";
@@ -262,6 +263,8 @@ public sealed class SubscriptionTests
             await editor.AddFiles.ExecuteAsync();
             await editor.Activate.ExecuteAsync();
             Assert.True(model.LibraryActive, editor.Message);
+            Assert.False(model.History.KeepEvidence);
+            model.History.KeepEvidence = follow;
             model.Draft = follow ? "refund" : "Reimbursement";
             await model.Send.ExecuteAsync();
             string request = output.ToString();
@@ -273,9 +276,30 @@ public sealed class SubscriptionTests
             Assert.DoesNotContain(folder.Name, request);
             var answer = Assert.Single(model.Transcript.Entries.OfType<ChatMessage>(),
                 item => item.Kind == MessageKind.Answer);
+            var identity = ProviderIdentity.Codex(null, ProviderIdentity.AccountKey("a@example.org"));
+            var archive = ChatArchive.Open(root);
+            var header = Assert.Single(archive.List(identity, false, ""));
+            var saved = Assert.Single(archive.Read(identity, header).Turns);
+            Assert.Equal(follow, saved.Evidence is not null);
             if (follow)
             {
                 Assert.NotNull(answer.Retrieval);
+                var store = Assert.IsAssignableFrom<IWorkspaceStore>(archive);
+                store.SaveProject(identity, ResearchProject.Create("Travel") with { Chats = [header] });
+                var snapshot = store.Capture(identity, Assert.Single(store.Projects(identity)));
+                var cited = Assert.Single(snapshot.Links, item => item.Citation is not null);
+                Assert.Equal("L3", cited.Reference);
+                Assert.Equal("L2", cited.Parent);
+                Assert.Equal("matched", cited.Citation!.Verdict.Status);
+                Assert.NotNull(cited.Version);
+                await model.ShowHistory.ExecuteAsync();
+                model.History.Selected = header;
+                await model.History.Open.ExecuteAsync();
+                var restored = Assert.Single(model.Transcript.Entries.OfType<ChatMessage>(),
+                    item => item.Kind == MessageKind.Answer);
+                Assert.Equal(3, restored.References.Length);
+                Assert.NotNull(restored.Retrieval);
+                Assert.Contains("not checked", restored.Retrieval.Labels[2]);
                 Assert.Equal(4, answer.Retrieval.Steps.Length);
                 Assert.Equal(3, answer.References.Length);
                 Assert.Contains("L3 via L2 · cited · exceptions.md", answer.Retrieval.Labels[2]);
@@ -440,9 +464,24 @@ public sealed class SubscriptionTests
             history.Selected = Assert.Single(history.Items);
             await history.Open.ExecuteAsync();
             Assert.DoesNotContain("turn/start", output.ToString());
+            var workspace = Assert.IsAssignableFrom<IWorkspaceStore>(archive);
+            workspace.SaveProject(identity, ResearchProject.Create("Review") with
+            {
+                Chats = [history.Active!],
+                Details = new ProjectDetails
+                {
+                    Memory = "OnlyApprovedFacts",
+                    Entries = [new NotebookEntry(Guid.NewGuid(), NotebookKind.Note, "NotebookOnly", false)]
+                }
+            });
+            history.Confirm += _ => true;
+            history.WorkspaceRequested += editor => editor.UseMemory.Execute(null);
+            await history.Workspace.ExecuteAsync();
             model.Draft = "Continue this";
             await model.Send.ExecuteAsync();
             Assert.Contains("snapshot.txt", output.ToString());
+            Assert.Contains("OnlyApprovedFacts", output.ToString());
+            Assert.DoesNotContain("NotebookOnly", output.ToString());
             Assert.Contains("Reviewed answer", output.ToString());
             Assert.Contains("Old question", output.ToString());
             Assert.DoesNotContain("private citation", output.ToString());
@@ -455,6 +494,7 @@ public sealed class SubscriptionTests
             model.Draft = "Private turn";
             await model.Send.ExecuteAsync();
             Assert.Contains("Private turn", output.ToString());
+            Assert.DoesNotContain("OnlyApprovedFacts", output.ToString());
             Assert.DoesNotContain("snapshot.txt", output.ToString());
             Assert.DoesNotContain("Old question", output.ToString());
             Assert.DoesNotContain("thread/resume", output.ToString());

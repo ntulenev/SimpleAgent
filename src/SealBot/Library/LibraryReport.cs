@@ -93,9 +93,9 @@ internal sealed record LibraryReport(string Usage, ImmutableArray<string> Steps,
         return this with { Labels = [.. Labels.Select((label, i) => $"{label} · snapshot · {Status(i)}")] };
     }
 
-    internal ImmutableArray<string?> Parents { get; init; } = [];
+    public ImmutableArray<string?> Parents { get; init; } = [];
 
-    internal ImmutableArray<SourceVersion> Versions { get; init; } = [];
+    public ImmutableArray<SourceVersion> Versions { get; init; } = [];
 
     internal string Summary => Citations.IsEmpty ? "No library quotations cited."
         : string.Join(Environment.NewLine, Citations.Select(item => item.Summary));

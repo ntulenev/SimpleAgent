@@ -68,7 +68,11 @@ public sealed class WorkspaceTests : IDisposable
             Indexed = true,
             Folder = _root.FullName
         }, _root.FullName);
-        var report = Sample().Evidence!.Report with { Versions = [version] };
+        var captured = Sample().Evidence!;
+        var stored = captured with { Report = captured.Report with { Versions = [version] } };
+        var header = Archive.Append(Owner, null, Sample() with { Evidence = stored });
+        var report = Assert.Single(Archive.Read(Owner, header).Turns).Evidence!.Report;
+        Assert.Equal(version, Assert.Single(report.Versions));
         Assert.Contains("not checked", report.ComparedWith(null).Labels[0]);
         Assert.Contains("unchanged", report.ComparedWith(await index.CompareAsync([version], default)).Labels[0]);
         File.WriteAllText(file, "second");
@@ -267,6 +271,58 @@ public sealed class WorkspaceTests : IDisposable
         Assert.Contains("Research workspace", window.Title);
         window.Close();
     });
+
+    [Fact]
+    public void UpgradesPreWorkspaceHistoryWithoutInventingEvidence()
+    {
+        var header = Archive.Append(Owner, null, new ChatExchange("Legacy", "Original", [], "m"));
+        Scalar("""
+            DROP TABLE project_details;
+            DROP TABLE members;
+            DROP TABLE projects;
+            DROP TABLE evidence;
+            PRAGMA user_version=3;
+            SELECT 1
+            """);
+        var turn = Assert.Single(Archive.Read(Owner, header).Turns);
+        Assert.Equal("Original", turn.Answer);
+        Assert.Null(turn.Evidence);
+        Assert.False(turn.EvidenceUnavailable);
+        Assert.Equal(6L, Scalar("PRAGMA user_version"));
+    }
+
+    [Fact]
+    public async Task PaginatesLongEvidenceAndRetainsLastLineAsync()
+    {
+        var store = Assert.IsAssignableFrom<IWorkspaceStore>(Archive);
+        string body = string.Join("\n", Enumerable.Repeat("Long text " + new string('a', 180), 50));
+        var chat = Archive.Append(Owner, null, Sample() with { Answer = body + "\nFinalMarker" });
+        store.SaveProject(Owner, ResearchProject.Create("Pagination") with { Chats = [chat] });
+        string path = Path.Combine(_root.FullName, "long.pdf");
+        store.ExportProject(Owner, Assert.Single(store.Projects(Owner)), path);
+        using var stream = File.OpenRead(path);
+        var file = await AgentHost.StandaloneAttachments.ReadAsync(stream, "long.pdf", true, default);
+        Assert.NotNull(file.Pdf);
+        Assert.True(file.Pdf.PageCount > 1);
+        Assert.Contains("FinalMarker", file.Pdf.Search("FinalMarker"));
+    }
+
+    [Fact]
+    public void InvalidEvidenceAndStaleProjectsCannotPublishPartialReports()
+    {
+        var store = Assert.IsAssignableFrom<IWorkspaceStore>(Archive);
+        var chat = Archive.Append(Owner, null, Sample());
+        store.SaveProject(Owner, ResearchProject.Create("Privacy") with { Chats = [chat] });
+        var project = Assert.Single(store.Projects(Owner));
+        string path = Path.Combine(_root.FullName, "report.md");
+        Assert.Throws<ArgumentException>(() => store.ExportProject(Owner, project, path + ".html"));
+        Scalar("UPDATE evidence SET checksum='damaged'; SELECT 1");
+        Assert.Throws<InvalidDataException>(() => store.ExportProject(Owner, project, path));
+        Archive.Append(Owner, chat, Sample());
+        Assert.Throws<InvalidOperationException>(() => store.ExportProject(Owner, project, path));
+        Assert.False(File.Exists(path));
+        Assert.Single(_root.GetFiles());
+    }
 
     public void Dispose() => _root.Delete(true);
 

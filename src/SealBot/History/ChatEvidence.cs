@@ -37,6 +37,8 @@ internal sealed record ChatEvidence(ImmutableArray<KnowledgePassage> Passages, L
             if (value is null || value.Passages.IsDefault || value.Report is not { } report
                 || report.Labels.IsDefault || report.Citations.IsDefault || report.Steps.IsDefault
                 || report.Versions.IsDefault || report.Versions.Any(item => item?.Key is null || item.Digest is null)
+                || !report.Versions.IsEmpty && report.Versions.Length != value.Passages.Length
+                || report.Parents.IsDefault || !report.Parents.IsEmpty && report.Parents.Length != value.Passages.Length
                 || report.Labels.Length != value.Passages.Length
                 || value.Passages.Any(item => item?.Text is null || item.Document is null || item.Location is null)
                 || report.Citations.Any(item => item?.Verdict is not { Conflicts.IsDefault: false }))

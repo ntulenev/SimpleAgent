@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.25.0** Evaluate recovery, privacy and integrity across research workspaces.
+
 **v4.25.0-preview.8** Navigate projects, evidence and notes in SealBot.
 
 **v4.25.0-preview.7** Export research with citations to Markdown, DOCX and PDF.

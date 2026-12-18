@@ -199,6 +199,22 @@ sequenceDiagram
     Chat->>Chat: Check citations and display provenance
 ```
 
+## Research workspace
+
+[ChatArchive](../src/SealBot/History/ChatArchive.cs) owns the SQLite transaction for a saved
+answer and its optional evidence. The owner scope is the same as for chat history. A snapshot
+is never replayed into a new provider conversation. [SqliteProjects](../src/SealBot/Workspace/SqliteProjects.cs)
+checks the owner and project revision before updating project details and membership. Foreign
+keys remove links on chat deletion and leave chats intact on project deletion.
+
+[WorkspaceViewModel](../src/SealBot/ViewModels/WorkspaceViewModel.cs) loads a snapshot through
+the workspace store. Capture checks the project and its member revisions before and after reading
+the transcripts. [Evidence links](../src/SealBot/Workspace/EvidenceLink.cs) recheck the final
+answer against its own excerpts. [Report export](../src/SimpleAgent.Documents/Reports/ResearchDocument.cs)
+writes to a temporary file before publishing to a new path. Only project memory can be queued
+as separate context, subject to a fresh membership check and approval for one question.
+See the [workspace guide](workspace.md) for retention and export behavior.
+
 ## SealBot desktop state
 
 [App](../src/SealBot/App.xaml.cs) supplies the Windows dialogs, palette and UI synchronization context.

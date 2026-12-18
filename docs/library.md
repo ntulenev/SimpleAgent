@@ -41,7 +41,8 @@ selection, turn it off, select it in the list and choose **Remove library**. The
 4. Ask a question in chat. Expand **Retrieved library passages** under the answer to read the
    literal text and check its filename, PDF page, Word passage or text offset. These are the
    passages supplied to the model. A match alone does not establish that the answer is correct.
-   The live view holds the snippets. History keeps the source labels for export.
+   History retains the source labels. Enable [Keep library evidence](workspace.md#local-storage)
+   before sending to retain snippets and checks as well.
 5. Choose **Clear index** to discard the saved library's cache. The next search rebuilds it.
    Turn off the library to stop retrieval. Removing it also clears the corresponding cache.
 
