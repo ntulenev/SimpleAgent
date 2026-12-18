@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.38** Reject ambiguous library names before catalog mutations.
+
 **v4.20.37** Keep task selections and lists in sync after state changes.
 
 **v4.20.36** Recover chat text and clean up damaged input metadata.
