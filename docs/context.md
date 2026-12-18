@@ -34,6 +34,10 @@ hidden conversation state and image costs can differ. The estimate is a planning
   permissions. Filtering affects declarations and execution on that turn. It cannot grant permissions or
   bypass approvals. Leave the cap unset when a large workflow must discover unrelated tools.
 
+Hosts implementing `IContextObserver` receive a `ContextBudget` before transport, including on overflow.
+It separates estimated input, output reserve, evicted messages and the configured window. An unknown
+window has no percentage. A provider continuation can have additional hidden history.
+
 The trace reports estimates and the number of removed messages without logging the discarded text.
 Use the [evaluation suite](evaluation.md) to compare accuracy and provider-reported usage on the same tasks.
 

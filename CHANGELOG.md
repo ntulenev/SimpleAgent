@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.21.0-preview.1** Report the visible research context budget before each request.
+
 **v4.20.49** Explain agent execution, context management and human decisions.
 
 **v4.20.48** Verify shared and CLI registrations in integration fixtures.

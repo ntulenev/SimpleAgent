@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.Extensions.AI;
 using Microsoft.ML.Tokenizers;
+using SimpleAgent.Models.Runs;
 using SimpleAgent.Models.Tools;
 
 namespace SimpleAgent.OpenAI;
@@ -8,7 +9,7 @@ namespace SimpleAgent.OpenAI;
 /// <summary>Budgets request text and evicts complete exchanges from local history.</summary>
 internal static class ResearchWindow
 {
-    internal static void Fit(IList<ChatMessage> messages, ChatOptions options, int window, IResponseProgress trace)
+    internal static void Fit(IList<ChatMessage> messages, ChatOptions options, int? window, IResponseProgress trace)
     {
         long required = Count(options.Instructions) + (options.MaxOutputTokens ?? 0);
         foreach (var tool in options.Tools ?? [])
@@ -53,6 +54,16 @@ internal static class ResearchWindow
                 history.RemoveRange(0, oldest);
                 removed += oldest;
             }
+        }
+        if (trace is IContextObserver observer)
+        {
+            int reserve = options.MaxOutputTokens ?? 0;
+            observer.ContextMeasured(new ContextBudget(required - reserve, reserve, window, removed,
+                options.ConversationId is not null));
+        }
+        if (window is null)
+        {
+            return;
         }
         if (required > window)
         {

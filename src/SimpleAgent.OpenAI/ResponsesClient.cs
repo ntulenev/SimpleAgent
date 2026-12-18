@@ -134,9 +134,9 @@ public sealed class ResponsesClient : IModelClient
                 reply = await _provider.GetResponseAsync(history, options, deadline.Token);
                 return _history.Complete(history, reply, evaluation, prefix);
             }
-            if (_options.Window is { } limit)
+            if (_options.Window is not null || _trace is IContextObserver)
             {
-                ResearchWindow.Fit(messages, options, limit, _trace);
+                ResearchWindow.Fit(messages, options, _options.Window, _trace);
             }
             deadline.Token.ThrowIfCancellationRequested();
             reply = await _provider.GetResponseAsync(messages, options, deadline.Token);
