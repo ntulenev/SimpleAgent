@@ -13,12 +13,14 @@ namespace SealBot;
 internal sealed class LibraryViewModel : INotifyPropertyChanged
 {
     internal LibraryViewModel(ILibraryCatalog catalog, ISkillLoader skills, IAttachmentLoader attachments,
-        string? active, Func<ChatLibrary?, bool> apply)
+        IDesktopInputLoader inputs, string? active, Func<ChatLibrary?, bool> apply)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(apply);
         ArgumentNullException.ThrowIfNull(skills);
         ArgumentNullException.ThrowIfNull(attachments);
+        ArgumentNullException.ThrowIfNull(inputs);
+        _inputs = inputs;
         _attachments = attachments;
         _skills = skills;
         _catalog = catalog;
@@ -99,7 +101,7 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
         }
         await RunAsync("Reading documents…", async token =>
         {
-            var library = await Task.Run(() => ChatLibrary.OpenAsync(entry, preview, _skills,
+            var library = await Task.Run(() => _inputs.OpenAsync(entry, preview, _skills,
                 _attachments, token), token);
             Entries = await _catalog.SaveAsync(entry, previous, token);
             _selected = entry;
@@ -256,6 +258,7 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
 
     private string? _active;
     private readonly IAttachmentLoader _attachments;
+    private readonly IDesktopInputLoader _inputs;
     private readonly ISkillLoader _skills;
     private readonly ILibraryCatalog _catalog;
     private readonly Func<ChatLibrary?, bool> _apply;

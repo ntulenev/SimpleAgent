@@ -63,7 +63,10 @@ internal partial class MainWindow : Window
                 await _desk.StartAsync(CancellationToken.None);
                 _desk.Model.PropertyChanged += (_, _) => _conversation.SetTaskActivity(!_desk.Model.Idle);
             }
-            var dialog = new TasksWindow(_desk.Model, _desk.Skills, _desk.Attachments) { Owner = this };
+            var dialog = new TasksWindow(_desk.Model, _desk.Skills, _desk.Attachments, _conversation.Inputs)
+            {
+                Owner = this
+            };
             dialog.ShowDialog();
         }
         catch (Exception ex)

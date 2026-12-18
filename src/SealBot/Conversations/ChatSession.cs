@@ -30,18 +30,23 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         return string.Equals(reply.Trim(), "yes", StringComparison.OrdinalIgnoreCase);
     }
 
-    internal ChatSession(IChatFeedback feedback) : this(feedback, AgentHost.ConnectAsync) { }
+    internal ChatSession(IChatFeedback feedback, IDesktopInputLoader inputs)
+        : this(feedback, inputs, AgentHost.ConnectAsync) { }
 
-    internal ChatSession(IChatFeedback feedback, Func<string, CancellationToken, Task<IMcpSession>> connect,
+    internal ChatSession(IChatFeedback feedback, IDesktopInputLoader inputs,
+        Func<string, CancellationToken, Task<IMcpSession>> connect,
         Action<IServiceCollection>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(feedback);
         ArgumentNullException.ThrowIfNull(connect);
+        ArgumentNullException.ThrowIfNull(inputs);
+        Inputs = inputs;
         _feedback = feedback;
         _connections = new ChatConnections(feedback, connect);
         _configure = configure;
     }
 
+    public IDesktopInputLoader Inputs { get; }
     public IAttachmentLoader Attachments => CurrentHost.Services.GetRequiredService<IAttachmentLoader>();
 
     /// <inheritdoc/>
@@ -131,14 +136,14 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         int turnLimit = AgentHost.DesktopTurnLimit(host);
         Trace("Run configuration", $"Turn limit: {turnLimit}\nConnected MCP servers: {Servers?.Count ?? 0}");
         var snapshots = selected.Length == 0 ? LocalFiles : RetainFiles
-            ? await ChatFile.CaptureAsync(selected, token) : [];
+            ? await Inputs.CaptureAsync(selected, token) : [];
         IReadOnlyList<Attachment> current = _files;
         if (selected.Length != 0 || current.Count == 0 && !snapshots.IsEmpty)
         {
             List<Attachment> files = [];
             foreach (var snapshot in snapshots)
             {
-                files.Add(await snapshot.DecodeAsync(Attachments, token));
+                files.Add(await Inputs.DecodeAsync(snapshot, Attachments, token));
                 Detail("File", snapshot.Name);
             }
             if (snapshots.IsEmpty)

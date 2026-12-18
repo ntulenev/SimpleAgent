@@ -4,6 +4,8 @@ namespace SealBot.Tests;
 
 internal sealed class DesktopFixture : IDesktopActions
 {
+    internal static IDesktopInputLoader Inputs { get; } = new DesktopInputLoader();
+
     internal static ConversationViewModel Create(Func<IChatFeedback, IChatSession> createSession,
         IDesktopActions desktop, SynchronizationContext context, string? folder = null,
         Func<CodexChat>? createChat = null, IChatArchive? archive = null) =>

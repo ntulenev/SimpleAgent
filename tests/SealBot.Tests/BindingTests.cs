@@ -18,7 +18,7 @@ public sealed class BindingTests
         Assert.Throws<ArgumentNullException>("model", () => new LibraryWindow(null!));
         Assert.Throws<ArgumentNullException>("model", () => new MemoryWindow(null!));
         Assert.Throws<ArgumentNullException>("model",
-            () => new TasksWindow(null!, session.Skills, session.Attachments));
+            () => new TasksWindow(null!, session.Skills, session.Attachments, session.Inputs));
     });
 
     [Fact]

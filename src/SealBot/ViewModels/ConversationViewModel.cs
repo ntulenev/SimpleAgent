@@ -333,10 +333,11 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         LibraryRequested?.Invoke(CreateLibraryEditor(Libraries));
     }
 
+    internal IDesktopInputLoader Inputs => _session.Inputs;
     internal ILibraryCatalog Libraries => _desktop.Libraries;
 
     internal LibraryViewModel CreateLibraryEditor(ILibraryCatalog catalog) =>
-        new(catalog, _session.Skills, _session.Attachments, _session.Library?.Entry.Name, ApplyLibrary);
+        new(catalog, _session.Skills, _session.Attachments, Inputs, _session.Library?.Entry.Name, ApplyLibrary);
 
     private bool ApplyLibrary(ChatLibrary? library)
     {

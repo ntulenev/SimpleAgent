@@ -9,7 +9,7 @@ public sealed class ChatSessionCleanupTests : IChatFeedback
     public async Task RepeatedNewChatsKeepOneMcpConnectionUntilShutdownAsync()
     {
         var tools = new ToolSessionFixture("research");
-        var chat = new ChatSession(this, (_, _) => Task.FromResult<IMcpSession>(tools));
+        var chat = new ChatSession(this, DesktopFixture.Inputs, (_, _) => Task.FromResult<IMcpSession>(tools));
         await chat.ConnectAsync("local", default);
         for (int i = 0; i < 50; i++)
         {
@@ -28,7 +28,7 @@ public sealed class ChatSessionCleanupTests : IChatFeedback
     {
         var first = new ToolSessionFixture("first");
         var failure = new InvalidOperationException("Discovery failed");
-        await using (var chat = new ChatSession(this, (path, _) => path == "first"
+        await using (var chat = new ChatSession(this, DesktopFixture.Inputs, (path, _) => path == "first"
             ? Task.FromResult<IMcpSession>(first) : Task.FromException<IMcpSession>(failure)))
         {
             await chat.ConnectAsync("first", default);
@@ -47,7 +47,7 @@ public sealed class ChatSessionCleanupTests : IChatFeedback
         using var cancel = new CancellationTokenSource();
         var first = new ToolSessionFixture("first");
         var second = new ToolSessionFixture("second") { CloseError = new InvalidOperationException() };
-        await using var chat = new ChatSession(this, (path, _) =>
+        await using var chat = new ChatSession(this, DesktopFixture.Inputs, (path, _) =>
         {
             if (path == "first")
             {
@@ -73,7 +73,7 @@ public sealed class ChatSessionCleanupTests : IChatFeedback
     {
         var first = new ToolSessionFixture("first");
         var second = new ToolSessionFixture("second");
-        await using (var chat = new ChatSession(this, (path, _) =>
+        await using (var chat = new ChatSession(this, DesktopFixture.Inputs, (path, _) =>
             Task.FromResult<IMcpSession>(path == "first" ? first : second)))
         {
             await chat.ConnectAsync("first", default);
@@ -93,8 +93,9 @@ public sealed class ChatSessionCleanupTests : IChatFeedback
         var first = new ToolSessionFixture("first") { CloseError = new InvalidOperationException("sensitive detail") };
         var second = new ToolSessionFixture("second");
         var desktop = new DesktopFixture { Path = "first" };
-        await using (var model = DesktopFixture.Create(feedback => new ChatSession(feedback, (path, _) =>
-            Task.FromResult<IMcpSession>(path == "first" ? first : second)), desktop, new SynchronizationContext()))
+        await using (var model = DesktopFixture.Create(feedback => new ChatSession(feedback, DesktopFixture.Inputs,
+            (path, _) => Task.FromResult<IMcpSession>(path == "first" ? first : second)), desktop,
+            new SynchronizationContext()))
         {
             await model.Connect.ExecuteAsync();
             desktop.Path = "second";

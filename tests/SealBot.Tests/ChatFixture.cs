@@ -7,6 +7,7 @@ namespace SealBot.Tests;
 
 internal sealed class ChatFixture : IChatSession
 {
+    public IDesktopInputLoader Inputs => DesktopFixture.Inputs;
     public IAttachmentLoader Attachments => SimpleAgent.Hosting.AgentHost.StandaloneAttachments;
     public ISkillLoader Skills { get; } = SkillFixture.Loader;
 
@@ -49,7 +50,7 @@ internal sealed class ChatFixture : IChatSession
     {
         if (paths.Count > 0)
         {
-            LocalFiles = RetainFiles ? await ChatFile.CaptureAsync(paths, token) : [];
+            LocalFiles = RetainFiles ? await Inputs.CaptureAsync(paths, token) : [];
         }
         Requests.Add((text, paths.ToArray()));
         Feedback.Report("Model", "Thinking", "Turn 1");

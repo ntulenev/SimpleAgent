@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.27** Move desktop file capture and library loading behind adapters.
+
 **v4.20.26** Narrow collection parameters to the operations used.
 
 **v4.20.25** Check required window models and parent executions at entry.
