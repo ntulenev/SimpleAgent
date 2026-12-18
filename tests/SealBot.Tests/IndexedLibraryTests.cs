@@ -80,6 +80,22 @@ public sealed class IndexedLibraryTests : IDisposable
             LibraryVectors.SearchAsync(db, "railway", service, new CancellationToken(true)));
     }
 
+    [Fact]
+    public void RankingFusesSignalsDiversifiesAndHonorsTheWindow()
+    {
+        var first = new IndexedPassage(1, "a", "hash", new("a.txt", "Text", "Rail passes"));
+        var next = new IndexedPassage(2, "a", "hash", new("a.txt", "More", "Tickets"));
+        var other = new IndexedPassage(3, "b", "hash", new("b", "Text", "Travel cards"));
+        var duplicate = other with { Id = 4, Path = "c", Passage = first.Passage };
+        var hits = LibraryRanking.Select("Rail", [first, next, duplicate], [first, other], null, default);
+        Assert.Equal([first, other, next], hits.ToArray());
+        Assert.Empty(LibraryRanking.Select("Rail", [first], [], 8, default));
+        var file = Attachment.FromUtf8("a.txt", "Rail passes"u8);
+        var task = SimpleAgent.Models.Runs.AgentTask.ForChat("Rail", [file], null);
+        Assert.Throws<InvalidOperationException>(() => task.WithPassages([other.Passage], default));
+        Assert.Throws<InvalidOperationException>(() => task.WithPassages([next.Passage], default));
+    }
+
     private string Write(string name, string text)
     {
         string path = Path.Combine(_root.FullName, name);
