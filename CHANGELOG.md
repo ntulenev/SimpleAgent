@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.49** Explain agent execution, context management and human decisions.
+
 **v4.20.48** Verify shared and CLI registrations in integration fixtures.
 
 **v4.20.47** Check XML writes and filesystem method groups in SAG018 and SAG020.
