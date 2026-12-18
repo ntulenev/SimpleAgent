@@ -2925,6 +2925,41 @@ internal sealed class ReportViewModel
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # SAG018 constructor and storage audit cases
+    foreach ($case in @(
+        @{ Scope = 'SimpleAgent.Models'; Type = 'RecordReader'; Rule = 'SAG018' },
+        @{ Scope = 'SealBot'; Type = 'ImportViewModel'; Rule = 'SAG020' }
+    )) {
+        $sample = @"
+namespace $($case.Scope);
+/// <summary>Loads XML through a path.</summary>
+internal sealed class $($case.Type)
+{
+    internal object Import(string path) => System.Xml.Linq.XDocument.Load(path);
+    internal object Element(string path) => System.Xml.Linq.XElement.Load(path);
+    internal object Reader(string path) => System.Xml.XmlReader.Create(path);
+    internal void Document(string path) => new System.Xml.XmlDocument().Load(path);
+}
+"@
+        Set-Content -LiteralPath $source -Value $sample
+        $counts = @{}
+        $counts[$case.Rule] = 4
+        Invoke-Probe $false @($case.Rule) -Counts $counts
+        if ($case.Rule -eq 'SAG020') { Invoke-Probe $true @() }
+        Set-Content -LiteralPath $source -Value @"
+namespace $($case.Scope);
+/// <summary>Parses XML already provided by the caller.</summary>
+internal sealed class $($case.Type)
+{
+    internal object Parse(string text) => System.Xml.Linq.XDocument.Parse(text);
+    internal object Read(Stream input) => System.Xml.Linq.XDocument.Load(input);
+    internal object Reader(TextReader input) => System.Xml.XmlReader.Create(input);
+}
+"@
+        Invoke-Probe $false @()
+        Invoke-Probe $true @()
+    }
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>

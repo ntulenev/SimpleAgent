@@ -69,10 +69,13 @@ internal static class InfrastructureRules
     internal static bool OpensPath(IObjectCreationOperation creation) =>
         creation.Constructor?.Parameters.FirstOrDefault()?.Type.SpecialType == SpecialType.System_String
         && creation.Type?.ToDisplayString() is "System.IO.FileStream" or "System.IO.StreamReader"
-            or "System.IO.StreamWriter";
+            or "System.IO.StreamWriter" or "System.Xml.XPath.XPathDocument";
 
     private static bool OpensFile(IMethodSymbol method) => method.ContainingType.ToDisplayString() switch
     {
+        "System.Xml.Linq.XDocument" or "System.Xml.Linq.XElement" or "System.Xml.XmlDocument"
+            or "System.Xml.XmlReader" => method.Name is "Load" or "LoadAsync" or "Create"
+                && method.Parameters.FirstOrDefault()?.Type.SpecialType == SpecialType.System_String,
         "System.IO.Compression.ZipFile" or "System.IO.Compression.ZipFileExtensions" =>
             method.Parameters.Any(parameter => parameter.Type.SpecialType == SpecialType.System_String
                 && parameter.Name is "archiveFileName" or "destinationDirectoryName" or "sourceDirectoryName"
