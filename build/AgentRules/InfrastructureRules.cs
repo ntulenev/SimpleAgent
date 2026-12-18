@@ -20,6 +20,7 @@ internal static class InfrastructureRules
             var owner = context.Operation switch
             {
                 IInvocationOperation call => call.TargetMethod.ContainingType,
+                IMethodReferenceOperation reference => reference.Method.ContainingType,
                 IObjectCreationOperation creation => creation.Constructor?.ContainingType,
                 IPropertyReferenceOperation property => property.Property.ContainingType,
                 _ => null
@@ -27,7 +28,8 @@ internal static class InfrastructureRules
             for (var type = owner; type is not null; type = type.BaseType)
             {
                 if (IsInfrastructure(type) || context.Operation is IInvocationOperation callOp
-                    && OpensFile(callOp.TargetMethod) || context.Operation is IObjectCreationOperation creationOp
+                    && OpensFile(callOp.TargetMethod) || context.Operation is IMethodReferenceOperation method
+                    && OpensFile(method.Method) || context.Operation is IObjectCreationOperation creationOp
                     && OpensPath(creationOp))
                 {
                     context.ReportDiagnostic(Diagnostic.Create(model
@@ -36,7 +38,8 @@ internal static class InfrastructureRules
                     return;
                 }
             }
-        }, OperationKind.Invocation, OperationKind.ObjectCreation, OperationKind.PropertyReference);
+        }, OperationKind.Invocation, OperationKind.ObjectCreation, OperationKind.PropertyReference,
+            OperationKind.MethodReference);
     }
 
     internal static bool DesktopView(INamedTypeSymbol? type)
@@ -74,7 +77,8 @@ internal static class InfrastructureRules
     private static bool OpensFile(IMethodSymbol method) => method.ContainingType.ToDisplayString() switch
     {
         "System.Xml.Linq.XDocument" or "System.Xml.Linq.XElement" or "System.Xml.XmlDocument"
-            or "System.Xml.XmlReader" => method.Name is "Load" or "LoadAsync" or "Create"
+            or "System.Xml.XmlReader" or "System.Xml.XmlWriter" =>
+            method.Name is "Load" or "LoadAsync" or "Create" or "Save" or "SaveAsync"
                 && method.Parameters.FirstOrDefault()?.Type.SpecialType == SpecialType.System_String,
         "System.IO.Compression.ZipFile" or "System.IO.Compression.ZipFileExtensions" =>
             method.Parameters.Any(parameter => parameter.Type.SpecialType == SpecialType.System_String
