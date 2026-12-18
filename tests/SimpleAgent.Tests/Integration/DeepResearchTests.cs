@@ -170,5 +170,36 @@ public sealed class DeepResearchTests : WorkTestBase
         await host.StopAsync();
     }
 
+    [Fact]
+    public async Task IndependentReviewerCanBlockTheReportAsync()
+    {
+        using var host = Build(new ScriptedHandler(PLAN, Calculate(), Finding("found", "calculator", "6"),
+            ReviewResponse(false)));
+        await host.StartAsync();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        var plan = await engine.CreateAsync("review", "Check totals", new WorkSetup { Research = Brief },
+            null, default);
+        var stopped = await engine.ResumeReviewedAsync(plan, false, null, default);
+        Assert.Equal(WorkState.NeedsReview, stopped.State);
+        Assert.False(stopped.Review?.Ready);
+        Assert.Equal("Check totals", stopped.Error);
+        Assert.Single(stopped.Results);
+        Assert.Equal(4, stopped.Requests);
+        Assert.True(stopped.Timeline[^1].Planning);
+        await host.StopAsync();
+    }
+
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("""{"ready":true}""")]
+    [InlineData("""{"ready":true,"assessment":" "}""")]
+    [InlineData("""{"ready":true,"assessment":"ok","tools":true}""")]
+    public void AmbiguousReviewsCannotAuthorizeSynthesis(string text) => Assert.False(ResearchReview.Parse(text).Ready);
+
+    private static string ReviewResponse(bool ready) =>
+        PLAN.Replace("""{\"steps\":[\"Compute\",\"Explain\"]}""", ready
+            ? """{\"ready\":true,\"assessment\":\"Sufficient\"}"""
+            : """{\"ready\":false,\"assessment\":\"Check totals\"}""", StringComparison.Ordinal);
+
     private static ResearchBrief Brief => new("Current year", "Verify prices", "English report");
 }

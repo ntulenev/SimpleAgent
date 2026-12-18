@@ -57,8 +57,8 @@ internal static class WorkGraph
         int width = item.Limits.MaxParallelism;
         if (item.Research is not null)
         {
-            // Reserve room for the report. A branch needing more turns still shares the lifetime ledger.
-            const int reportRequests = 1;
+            // Reserve room for review and the report. A branch needing more turns still shares the lifetime ledger.
+            const int reportRequests = 2;
             width = Math.Min(width, Math.Max(1, item.Budget.Requests - reportRequests));
         }
         await TaskWorkflows.GatherStepsAsync(item, item.Budget, width,

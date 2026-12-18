@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.26.0-preview.8** Run an independent evidence review before synthesis.
+
 **v4.26.0-preview.7** Replan uncovered questions within the approved scope.
 
 **v4.26.0-preview.6** Measure question coverage and flag unresolved evidence.

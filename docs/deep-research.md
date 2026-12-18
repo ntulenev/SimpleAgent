@@ -56,6 +56,14 @@ must remain for a check, review and report. Model-proposed changes after validat
 pause for human review, including unchanged proposals. Prior replans count against the automatic
 allowance. Explicit manual replanning still requires approval and uses the same lifetime budget.
 
+## Independent evidence review
+
+Before synthesis a separate, tool-free request to the same configured model checks the goal,
+criteria, original observations, assumptions and unresolved issues. The response is charged to
+the saved task. A negative or malformed assessment blocks synthesis. Inspect the reasons and
+edit or replan before resuming. An accepted assessment survives a pause. Changing the plan or
+answering a question invalidates it. The review cannot grant permissions or bypass local checks.
+
 ## Limits
 
 The original request, tool, token and active-time limits apply across retries and restarts.

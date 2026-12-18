@@ -146,6 +146,7 @@ internal sealed class WorkStore : IWorkStore
                 State = WorkState.Paused,
                 ReviewPlan = false,
                 FixedOperands = true,
+                Review = null,
                 Error = null,
                 Failure = null,
                 PendingDraft = null,
@@ -178,6 +179,7 @@ internal sealed class WorkStore : IWorkStore
             {
                 State = WorkState.Paused,
                 Replies = item.Replies.Add(reply),
+                Review = null,
                 PendingDraft = null,
                 Error = null
             };

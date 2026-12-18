@@ -31,6 +31,28 @@ internal sealed class WorkPipeline : IWorkPipeline
                 work.Save(expanded, boundary: true);
                 continue;
             }
+            if (work.Item.Research is not null && work.Item.Review?.Ready != true
+                && work.Item.Results.Length == work.Item.Steps.Length - 1)
+            {
+                if (!WorkValidation.HasBudget(work.Item) || work.Item.Budget.Requests < REVIEW_AND_REPORT)
+                {
+                    return work.Save(work.Item with
+                    {
+                        State = WorkState.NeedsReview,
+                        Error = "Insufficient budget for independent review and synthesis."
+                    });
+                }
+                using var reviewer = _planning.Create();
+                var review = await WorkTelemetry.MeasureAsync("review",
+                    () => ResearchReview.AssessAsync(reviewer, work, token));
+                work.Save(work.Item with
+                {
+                    Review = review,
+                    State = review.Ready ? WorkState.Running : WorkState.NeedsReview,
+                    Error = review.Ready ? null : review.Assessment
+                }, boundary: true);
+                continue;
+            }
             var local = WorkFinalizer.Render(work.Item);
             if (work.Item.Validate && !WorkValidation.HasBudget(work.Item)
                 && (local is null || work.Item.MissingUsage || work.Item.Budget.Tokens < 0)
@@ -164,6 +186,7 @@ internal sealed class WorkPipeline : IWorkPipeline
             work.Save(work.Item with
             {
                 Steps = revised,
+                Review = null,
                 Error = item.Research is not null && revised.SequenceEqual(item.Steps, StringComparer.OrdinalIgnoreCase)
                     ? "The proposed plan repeated the same steps. Review the unresolved conflict."
                     : work.Item.Error,
@@ -174,6 +197,7 @@ internal sealed class WorkPipeline : IWorkPipeline
         return false;
     }
 
+    private const int REVIEW_AND_REPORT = 2;
     private readonly IWorkStepRunner _steps;
     private readonly IPlanningClientFactory _planning;
 }

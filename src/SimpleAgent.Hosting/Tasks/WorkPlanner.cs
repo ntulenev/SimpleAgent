@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using Microsoft.Extensions.AI;
 using SimpleAgent.Models.Runs;
-using SimpleAgent.OpenAI;
 
 namespace SimpleAgent.Hosting;
 
@@ -22,6 +21,7 @@ internal static class WorkPlanner
             goal = item.Goal,
             brief = item.Research,
             coverage = item.Coverage,
+            review = item.Review,
             skill = item.Skill,
             preferences = item.Notes,
             passages = work.Library?.Search(item.Goal, token),
@@ -44,7 +44,8 @@ internal static class WorkPlanner
             (string? Text, int Messages, int Blocks) response = default;
             try
             {
-                response = await RequestAsync(client, work, context, instructions, token);
+                response = await WorkStructuredRequest.SendAsync(client, work, context, instructions,
+                    WorkPlanCodec.SchemaFor(work.Item), token);
                 if (response.Text is null)
                 {
                     throw WorkPlanIssue.Invalid(
@@ -88,38 +89,6 @@ internal static class WorkPlanner
                 }
             }
         }
-    }
-
-    private static async Task<(string? Text, int Messages, int Blocks)> RequestAsync(
-        IChatClient client, WorkExecution work, string context,
-        string instructions, CancellationToken token)
-    {
-        var request = new ChatOptions
-        {
-            ResponseFormat = WorkPlanCodec.SchemaFor(work.Item),
-            MaxOutputTokens = OUTPUT_LIMIT
-        };
-        work.BeginRequest(planning: true);
-        ChatResponse reply;
-        try
-        {
-            reply = await client.GetResponseAsync(
-                [new ChatMessage(ChatRole.System, instructions), new ChatMessage(ChatRole.User, context)],
-                request, token);
-        }
-        catch (Exception error) when (error.Data[typeof(FailedUsage)] is FailedUsage usage)
-        {
-            work.ModelFailed(usage);
-            throw;
-        }
-        work.Record(reply.Usage?.TotalTokenCount, reply.Usage?.InputTokenCount, reply.Usage?.OutputTokenCount, 0, 0);
-        if (reply.FinishReason is { } reason && reason != ChatFinishReason.Stop
-            || reply.Messages.SelectMany(message => message.Contents).OfType<FunctionCallContent>().Any())
-        {
-            throw WorkPlanIssue.Invalid(WorkPlanIssueCodes.PLAN_RESPONSE,
-                "The planner returned an incomplete response or a tool call.");
-        }
-        return PlanningChatClient.ReadPlan(reply);
     }
 
     private static bool IsPlanAttempt(string answer)
@@ -187,7 +156,6 @@ internal static class WorkPlanner
         " The previous structure was invalid. Generate a fresh plan from the original inputs. " +
         "Use short instructions, exact filenames and one final answer step. " +
         "Keep all required reads and calculations. Check every string, comma and closing bracket.";
-    private const int OUTPUT_LIMIT = 2_048;
     private const string STEPS = "steps";
     private const string INSTRUCTIONS =
         "Send a single final message with one JSON object and a steps array of typed step objects. " +

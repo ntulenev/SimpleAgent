@@ -247,6 +247,7 @@ internal sealed class WorkEngine : IWorkEngine
                 Steps = steps,
                 ReviewPlan = false,
                 FixedOperands = false,
+                Review = null,
                 State = planOnly ? WorkState.Paused : WorkState.Running,
                 Replans = item.Replans + (item.Steps.IsEmpty ? 0 : 1),
                 PendingDraft = null,
