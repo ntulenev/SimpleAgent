@@ -55,6 +55,8 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
     /// <inheritdoc/>
     public ISkillLoader Skills => CurrentHost.Services.GetRequiredService<ISkillLoader>();
 
+    public ILibraryEmbeddings Embeddings => CurrentHost.Services.GetRequiredService<ILibraryEmbeddings>();
+
     public IMemoryWorkspace Memory => ApiHost.Services.GetRequiredService<IMemoryWorkspace>();
 
     public ISubscriptionProvider? Subscription { get; set; }
@@ -174,9 +176,19 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         }
 
         var store = _local ? null : host.Services.GetRequiredService<IConversationStore>();
-        var task = Library is { } library
-            ? library.CreateTask(text, current, _previous, token)
-            : AgentTask.ForChat(text, current, _previous ?? (_fresh ? null : store?.Load()));
+        AgentTask task;
+        if (Library?.Index is { } index)
+        {
+            var resultSet = await index.SearchAsync(text, Attachments, Embeddings, ContextWindow, null, token);
+            task = await resultSet.CreateTaskAsync(text, current, _previous, Attachments, token);
+            Detail("Library index", $"{resultSet.Summary.Files} documents · {resultSet.Summary.Updated} updated");
+        }
+        else
+        {
+            task = Library is { } library
+                ? library.CreateTask(text, current, _previous, token)
+                : AgentTask.ForChat(text, current, _previous ?? (_fresh ? null : store?.Load()));
+        }
         if (Library is { } active)
         {
             Detail("Library", $"{active.Entry.Name} · {task.Passages.Length} matching passages");

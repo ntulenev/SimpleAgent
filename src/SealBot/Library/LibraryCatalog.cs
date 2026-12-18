@@ -82,7 +82,8 @@ internal sealed class LibraryCatalog : ILibraryCatalog
     }
 
     private static bool Same(LibraryEntry left, LibraryEntry right) =>
-        left.Name == right.Name && left.Skill == right.Skill && left.Documents.SequenceEqual(right.Documents);
+        left.Name == right.Name && left.Skill == right.Skill && left.Indexed == right.Indexed
+        && left.Folder == right.Folder && left.Documents.SequenceEqual(right.Documents);
 
     private static void RequireCurrent(ImmutableArray<LibraryEntry> entries, LibraryEntry expected)
     {

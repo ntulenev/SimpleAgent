@@ -96,6 +96,32 @@ public sealed class IndexedLibraryTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => task.WithPassages([next.Passage], default));
     }
 
+    [Fact]
+    public async Task RefreshTracksChangesAndLoadsOnlyRelevantDocumentsAsync()
+    {
+        var path = Write("travel.md", "Berlin by train");
+        var entry = new LibraryEntry("Guides", [], null) { Indexed = true, Folder = _root.FullName };
+        var cache = new LibraryIndex(entry, Path.Combine(_root.FullName, "cache"));
+        Write("unused.txt", "Unrelated");
+        var before = await cache.SearchAsync("Berlin", Loader, null, null, null, default);
+        Assert.Equal(2, before.Summary.Updated);
+        var task = await before.CreateTaskAsync("Berlin", [], null, Loader, default);
+        Assert.Equal("travel.md", Assert.Single(task.Files).Name);
+        Assert.Equal("Berlin by train", Assert.Single(task.Passages).Text);
+        var same = await cache.SearchAsync("Berlin", Loader, null, null, null, default);
+        Assert.Equal(0, same.Summary.Updated);
+        Write("travel.md", "Paris by train");
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            before.CreateTaskAsync("Berlin", [], null, Loader, default));
+        Assert.Empty((await cache.SearchAsync("Berlin", Loader, null, null, null, default)).Matches);
+        File.Delete(path);
+        var after = await cache.SearchAsync("Paris", Loader, null, null, null, default);
+        Assert.Empty(after.Matches);
+        Assert.Equal(1, after.Summary.Removed);
+        cache.Clear();
+        Assert.False(File.Exists(cache.Database));
+    }
+
     private string Write(string name, string text)
     {
         string path = Path.Combine(_root.FullName, name);

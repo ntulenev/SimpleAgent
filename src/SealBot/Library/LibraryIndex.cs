@@ -1,0 +1,55 @@
+using System.IO;
+using Microsoft.Data.Sqlite;
+using SimpleAgent.Abstractions;
+
+namespace SealBot;
+
+/// <summary>Coordinates refresh and retrieval for an explicitly indexed local library.</summary>
+/// <param name="Entry">Approved files and optional folder.</param>
+/// <param name="Root">Local cache directory.</param>
+internal sealed record LibraryIndex(LibraryEntry Entry, string Root)
+{
+    internal string Database => Path.Combine(Root, ChatLibrary.Stamp(Entry, null) + ".sqlite");
+
+    internal async Task<LibraryResult> SearchAsync(string question, IAttachmentLoader loader,
+        ILibraryEmbeddings? embeddings, int? window, IProgress<string>? progress, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        Entry.Validate();
+        if (!Entry.Indexed)
+        {
+            throw new InvalidOperationException("Enable local indexing before searching.");
+        }
+        var paths = LibraryFiles.Discover(Entry.Documents, Entry.Folder, token);
+        try
+        {
+            using var db = LibraryDatabase.Open(Database);
+            var summary = await LibraryScan.RunAsync(db, paths, loader, progress, token);
+            if (summary.Chunks == 0 || string.IsNullOrWhiteSpace(question))
+            {
+                return new LibraryResult(summary, []);
+            }
+            var lexical = LibraryDatabase.Search(db, question, token);
+            var semantic = embeddings is null ? [] : await LibraryVectors.SearchAsync(db, question, embeddings, token);
+            token.ThrowIfCancellationRequested();
+            var hits = LibraryRanking.Select(question, lexical, semantic, window, token);
+            if (hits.Any(item => !paths.Contains(item.Path)))
+            {
+                throw new InvalidDataException("The selected sources changed. Rebuild the library index.");
+            }
+            return new LibraryResult(summary, hits);
+        }
+        catch (SqliteException error)
+        {
+            throw new IOException("Unable to read the library index. Clear the index and try again.", error);
+        }
+    }
+
+    internal void Clear()
+    {
+        if (File.Exists(Database))
+        {
+            File.Delete(Database);
+        }
+    }
+}
