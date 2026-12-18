@@ -137,6 +137,39 @@ public sealed class WorkTestsValidation : WorkTestBase
         Assert.Equal(valid, WorkQuantities.Supported(new WorkClaim(text, quote, source.Id), source));
     }
 
+    [Theory]
+    [InlineData("Price $17", "Price €17", false)]
+    [InlineData("Price $17", "Price $17", true)]
+    [InlineData("Price $17", "Price 17", false)]
+    [InlineData("Price 17 USD", "Price EUR 17", false)]
+    [InlineData("Price 17 USD", "Price USD 17", true)]
+    [InlineData("Price -£17", "Price £17", false)]
+    [InlineData("Price −€17", "Price €-17", true)]
+    public void ChecksCurrencyInTheCompleteDraft(string quote, string answer, bool valid)
+    {
+        var item = new WorkItem
+        {
+            Name = "verify",
+            Goal = "Report the quoted price",
+            Model = "m",
+            Provider = "local",
+            Limits = new WorkOptions(),
+            Validate = true,
+            Steps = ["Report"]
+        };
+        var evidence = new WorkEvidence
+        {
+            Step = 1,
+            Structured = true,
+            Fulfilled = true,
+            Sources = [new("S1.1", "read_file", "total.txt", quote, "", true)],
+            Claims = [new WorkClaim(answer, quote, "S1.1")]
+        };
+        var draft = new WorkDraft(answer, evidence, string.Empty);
+        Assert.Equal(valid, WorkValidation.Check(item, draft) == "accept");
+        Assert.False(WorkQuantities.Covered("Price €17", [new WorkClaim("17", "17", "S1.1")]));
+    }
+
     [Fact]
     public void RejectsACopiedAmountWhenTheGoalRequiresCalculation()
     {
