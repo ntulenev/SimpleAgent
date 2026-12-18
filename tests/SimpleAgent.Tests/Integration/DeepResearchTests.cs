@@ -72,5 +72,44 @@ public sealed class DeepResearchTests : WorkTestBase
         await host.StopAsync();
     }
 
+    [Fact]
+    public async Task SeparatesCitationsFromQuotesAndKeepsDisputedValuesAsync()
+    {
+        using var host = Build(new ScriptedHandler(PLAN));
+        await host.StartAsync();
+        var setup = new WorkSetup { Research = Brief };
+        var task = await host.Services.GetRequiredService<IWorkEngine>()
+            .CreateAsync("sources", "Check fares", setup, null, default);
+        var first = new WorkClaim("Fare", "Fare: 25", "S1.1");
+        var collected = task with
+        {
+            Steps = ["First", "Second", "Report"],
+            Evidence =
+            [
+                new WorkEvidence
+                {
+                    Step = 1,
+                    Sources = [new WorkSource("S1.1", "reader", "a.txt", "Fare: 25", "", true)],
+                    Claims = [first, first, new WorkClaim("Bad", "Fare: 30", "S1.1")]
+                },
+                new WorkEvidence
+                {
+                    Step = 2,
+                    Sources =
+                    [
+                        new WorkSource("S2.1", "lookup", "table", "Fare: 35", ""),
+                        new WorkSource("S2.2", "web_search", "https://example.org", "Fare: 40", "")
+                    ],
+                    Claims = [first, new WorkClaim("Fare", "Fare: 35", "S2.1")]
+                }
+            ]
+        };
+        Assert.Equal(3, collected.Findings.Length);
+        Assert.Equal([1, 2], collected.Findings[0].Steps.ToArray());
+        Assert.Null(collected.Findings[2].Quote);
+        Assert.Contains("S1.1, S2.1", Assert.Single(collected.Discrepancies));
+        await host.StopAsync();
+    }
+
     private static ResearchBrief Brief => new("Current year", "Verify prices", "English report");
 }

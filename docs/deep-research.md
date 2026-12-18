@@ -33,6 +33,13 @@ results to a question, including when a group is split into batches or resumed s
 The runner divides available tool calls across simultaneous workers and commits results in plan
 order. MCP tasks run sequentially. In-flight model calls may finish after a pause request.
 
+## Evidence
+
+The ledger groups identical claims against the same source, preserving all contributing steps.
+Tool and document quotes must match recorded output. Provider web citations are links only.
+Reported conflicts and different values for a common `field: value` label are flagged for comparison.
+Different dates or scopes can explain a discrepancy. The flag is a heuristic, not a verdict.
+
 ## Limits
 
 The original request, tool, token and active-time limits apply across retries and restarts.

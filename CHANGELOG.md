@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.26.0-preview.5** Aggregate attributed findings and contradictions across research steps.
+
 **v4.26.0-preview.4** Isolate parallel research questions under shared budgets.
 
 **v4.26.0-preview.3** Launch project research with approved memory and indexed source snapshots.

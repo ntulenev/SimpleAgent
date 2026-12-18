@@ -106,6 +106,14 @@ public sealed record WorkItem : WorkSnapshot
     [JsonIgnore]
     public ImmutableArray<ResearchQuestion> Questions => ResearchQuestion.From(this);
 
+    /// <summary>Gets attributed research findings, with provider links kept separate from verified quotes.</summary>
+    [JsonIgnore]
+    public ImmutableArray<ResearchFinding> Findings => ResearchFinding.Collect(this);
+
+    /// <summary>Gets reported conflicts and differing field values for investigation.</summary>
+    [JsonIgnore]
+    public ImmutableArray<string> Discrepancies => Research is null ? [] : ResearchFinding.Conflicts(this);
+
     /// <summary>Gets the dependency stages of the current plan in order.</summary>
     [JsonIgnore]
     public string Graph => string.Concat(Steps.Select((step, index) =>
