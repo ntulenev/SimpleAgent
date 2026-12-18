@@ -47,6 +47,15 @@ decision or declared conflict. Unstarted steps stay pending. Rejected answers sh
 The planner and subsequent steps receive this assessment alongside assumptions and open decisions.
 Coverage measures evidence availability. It cannot certify the truth of a claim.
 
+## Adaptive checks
+
+Before writing the report, the host may insert one targeted cross-check per uncovered question
+or one comparison of disputed values. It preserves accepted answers, the final instruction,
+approved inputs and permissions. It never follows up its own follow-up. At least three requests
+must remain for a check, review and report. Model-proposed changes after validation conflicts
+pause for human review, including unchanged proposals. Prior replans count against the automatic
+allowance. Explicit manual replanning still requires approval and uses the same lifetime budget.
+
 ## Limits
 
 The original request, tool, token and active-time limits apply across retries and restarts.

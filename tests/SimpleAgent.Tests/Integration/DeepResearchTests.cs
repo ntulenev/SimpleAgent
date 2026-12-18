@@ -145,5 +145,30 @@ public sealed class DeepResearchTests : WorkTestBase
         await host.StopAsync();
     }
 
+    [Fact]
+    public async Task RechecksOnlyNewGapsAndReservesCapacityForReviewAndReportAsync()
+    {
+        using var host = Build(new ScriptedHandler(PLAN));
+        await host.StartAsync();
+        var setup = new WorkSetup { Research = Brief };
+        var task = await host.Services.GetRequiredService<IWorkEngine>()
+            .CreateAsync("replan", "Check fares", setup, null, default);
+        var gap = task with
+        {
+            State = WorkState.Running,
+            Results = ["First observation"],
+            Evidence = [new WorkEvidence { Step = 1, NeedsLookup = true }]
+        };
+        var expanded = Assert.IsType<WorkItem>(ResearchFollowUp.Next(gap));
+        Assert.Equal(1, expanded.Replans);
+        Assert.Equal(gap.Steps[^1], expanded.Steps[^1]);
+        Assert.Contains("question 1", expanded.Steps[1]);
+        Assert.Null(ResearchFollowUp.Next(expanded with { Results = [.. gap.Results, "Still unclear"] }));
+        Assert.Null(ResearchFollowUp.Next(gap with { Research = Brief with { MaxReplans = 0 } }));
+        Assert.Null(ResearchFollowUp.Next(gap with { Requests = gap.Limits.MaxRequests - 2 }));
+        Assert.Null(ResearchFollowUp.Next(gap with { State = WorkState.Pausing }));
+        await host.StopAsync();
+    }
+
     private static ResearchBrief Brief => new("Current year", "Verify prices", "English report");
 }
