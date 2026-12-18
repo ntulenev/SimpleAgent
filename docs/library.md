@@ -101,6 +101,8 @@ An indexed SealBot chat can call `library_search` to look beyond the first set o
 Each request searches only the approved selection. The host checks the original files before
 returning text. The tool uses the file-read policy and the run's ordinary turn and call limits.
 Standard libraries, CLI runs and saved tasks do not expose this capability.
+[Deep Research](deep-research.md) can rank indexed files once, before planning. After confirmation,
+the background task uses only the approved file snapshot from that index.
 
 Initial and subsequent matches have references such as `L1` for the current question.
 `library_read` expands a reference into the surrounding chunks in the same file. It accepts

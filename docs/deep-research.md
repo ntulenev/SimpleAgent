@@ -6,6 +6,35 @@ An investigation is a saved task with a goal and a research brief. Describe the 
 completion criteria and expected report. The initial plan pauses for approval. Ordinary tasks
 keep their previous behavior. Deep Research uses checked steps and cannot be scheduled.
 
+## Run an investigation
+
+1. Enter a task name and goal. Set the scope, acceptance criteria and expected deliverable.
+2. Select sources. Set zero to three automatic checks (two by default). For an optional model
+   budget enter USD with a decimal point. Confirm any project or ranked file selection.
+3. Choose **Prepare plan**. Planning sends data to the provider and uses the task budget.
+   Inspect the questions in Overview and edit pending steps in Plan. Choose **Approve and run**.
+4. Watch the coverage and request ledger. Respond to blocking questions and approve or deny
+   allowed connector calls individually. Resume after answering. A rejected review needs
+   inspection. For more access or a larger budget, create a new task with explicit permissions.
+5. Inspect the final claims in **Report** and export Markdown. Completed steps survive restarts.
+   After an interruption, reopen the saved task under the original provider, model and account.
+
+```mermaid
+flowchart TD
+    A[Brief and approved inputs] --> B[Plan]
+    B --> C{Human approval}
+    C -->|Edit| B
+    C -->|Run| D[Independent questions]
+    D --> E[Evidence and coverage]
+    E -->|New gap and capacity| F[Targeted check]
+    F --> E
+    E --> G{Independent review}
+    G -->|Blocked| C
+    G -->|Ready| H[Synthesis and local validation]
+    H -->|Accepted| I[Report with cited excerpts]
+    H -->|Unresolved| C
+```
+
 ## Questions and dependencies
 
 The planner receives the brief and available inputs. A valid plan contains distinct questions
@@ -16,7 +45,7 @@ The final report always follows all investigation steps.
 
 ## SealBot inputs
 
-Open **Tasks**, create a task and select **Deep Research**. Choose an optional project from
+Open the checklist in the title bar and choose **New task → Deep Research**. Choose an optional project from
 the active history account. Review up to four previously matched quotations and optionally
 the project memory. These are historical leads. They cannot establish a fresh claim by themselves.
 The approved text is frozen in the task and can be sent again on resume, even after project deletion.
@@ -72,6 +101,19 @@ numeric support and required documents. SealBot and Markdown export append the s
 from observed source IDs, tool names, origins and literal excerpts. Search leads, assumptions,
 coverage and review notes are labeled separately. The underlying accepted answer stays unchanged.
 The export contains excerpts and may be sensitive. Choose a new local `.md` file.
+
+## Evaluation
+
+Run the offline scenarios from the repository root with the .NET SDK.
+
+```powershell
+dotnet test tests/SimpleAgent.Tests -c Release --filter FullyQualifiedName~DeepResearchTests
+dotnet test tests/SealBot.Tests -c Release --filter FullyQualifiedName~TasksTests
+```
+
+The scripted provider exercises approval, dependency isolation, source matching, divergent
+values, budget exhaustion after restart, blocked review, successful synthesis and export.
+These tests measure control flow and attribution. They do not measure live model accuracy.
 
 ## Limits
 

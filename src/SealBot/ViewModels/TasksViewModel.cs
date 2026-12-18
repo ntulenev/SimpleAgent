@@ -185,6 +185,14 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         _name = item?.Name ?? string.Empty;
         _library = null;
         _deep = item?.Research is not null;
+        if (item is null)
+        {
+            Scope = DEFAULT_SCOPE;
+            Completion = DEFAULT_COMPLETION;
+            Deliverable = DEFAULT_REPORT;
+            Ceiling = string.Empty;
+            Allowance = DEFAULT_ALLOWANCE;
+        }
         Project = null;
         IncludeMemory = false;
         Profile = string.Empty;
@@ -301,7 +309,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         }
         return new WorkSetup
         {
-            Research = Deep ? new ResearchBrief(Scope, Completion, Deliverable) : null,
+            Research = Deep ? ResearchInputs.Read(Scope, Completion, Deliverable, Allowance, Ceiling) : null,
             Parallel = Parallel,
             Files = _files,
             Mcp = Mcp,
@@ -325,7 +333,6 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         }
         string name = _name.Trim();
         string goal = _goal.Trim();
-        var setup = CreateSetup();
         var ui = SynchronizationContext.Current;
         using var stop = new CancellationTokenSource();
         var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -347,12 +354,9 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         string? failure = null;
         try
         {
-            if (selected is null)
-            {
-                setup = await PrepareAsync(setup, goal, stop.Token);
-            }
+            var setup = selected is null ? await PrepareAsync(CreateSetup(), goal, stop.Token) : null;
             var result = await _schedule(engine => selected is null
-                ? engine.CreateAsync(name, goal, setup, Show, stop.Token)
+                ? engine.CreateAsync(name, goal, setup!, Show, stop.Token)
                 : engine.ResumeReviewedAsync(selected, replan, Show, stop.Token), stop.Token);
             Select(result);
         }
@@ -431,9 +435,11 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         }
     }
 
-    public string Scope { get; set; } = "Use approved sources only";
-    public string Completion { get; set; } = "Support each conclusion with evidence or state the gap";
-    public string Deliverable { get; set; } = "Research report with citations";
+    public string Allowance { get; set; } = DEFAULT_ALLOWANCE;
+    public string Ceiling { get; set; } = string.Empty;
+    public string Scope { get; set; } = DEFAULT_SCOPE;
+    public string Completion { get; set; } = DEFAULT_COMPLETION;
+    public string Deliverable { get; set; } = DEFAULT_REPORT;
     public ImmutableArray<ResearchProject> Projects { get; private set; } = [];
     public ResearchProject? Project { get; set; }
     public bool IncludeMemory { get; set; }
@@ -482,7 +488,10 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
     public bool Inspecting => !Creating;
     public bool Editing { get; private set; }
     public string EditLabel => Editing ? "Save steps" : "Edit plan";
-    public string ResumeLabel => _item?.State == WorkState.Failed ? "Retry" : "Resume";
+    public string ResearchDetails => ResearchOverview.Describe(_item);
+    public string StartLabel => Deep ? "Prepare plan" : "Start task";
+    public string ResumeLabel => _item?.State == WorkState.Failed ? "Retry"
+        : Deep && _item is { Results.IsEmpty: true, Steps.IsEmpty: false } ? "Approve and run" : "Resume";
     public bool Web { get; set; }
     public bool Validate { get; set; }
     public bool PlanOnly { get; set; } = true;
@@ -542,6 +551,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
     {
         WorkState.Completed => "Report ready",
         WorkState.WaitingForInput => "Your input is needed",
+        WorkState.NeedsReview when _item.Review is { Ready: false } => "Review evidence gaps before resuming",
         WorkState.NeedsReview => "Review the pending draft in Plan",
         WorkState.Cancelled => "Task cancelled",
         _ => item.Steps.Skip(item.Results.Length).FirstOrDefault() ?? "Preparing the plan"
@@ -603,6 +613,10 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
 
     internal ILibraryCatalog Libraries { get; }
 
+    private const string DEFAULT_ALLOWANCE = "2";
+    private const string DEFAULT_SCOPE = "Use approved sources only";
+    private const string DEFAULT_COMPLETION = "Support each conclusion with evidence or state the gap";
+    private const string DEFAULT_REPORT = "Research report with citations";
     private readonly IWorkResultExporter _exporter;
     private readonly IWorkStore _store;
     private readonly Func<Func<IWorkEngine, Task<WorkItem>>, CancellationToken, Task<WorkItem>> _schedule;

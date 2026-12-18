@@ -95,6 +95,16 @@ The **SimpleAgent CLI** shows each model turn, tool call and source. Record a ru
 
 Both demos run local tools with prerecorded or scripted model responses.
 
+## Deep Research
+
+Open SealBot’s **Agent dashboard → New task → Deep Research**. Give the agent a goal,
+scope and completion criteria. Review the proposed questions before running the plan.
+
+For example, compare two suppliers’ quotes using the same volume and delivery date.
+Attach the quotes, specify which fees to include and ask for a recommendation with missing
+terms called out. Inspect supporting excerpts and price differences in the dashboard.
+A separate evidence review runs before the agent writes the [report with citations](docs/deep-research.md).
+
 <a name="trace-a-saved-task-back-to-its-sources"></a>
 
 ## Verify and schedule saved tasks

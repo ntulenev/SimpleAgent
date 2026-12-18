@@ -187,6 +187,9 @@ public sealed class DeepResearchTests : WorkTestBase
         Assert.Single(stopped.Results);
         Assert.Equal(4, stopped.Requests);
         Assert.True(stopped.Timeline[^1].Planning);
+        var reloaded = host.Services.GetRequiredService<IWorkStore>().Get(stopped.Name);
+        Assert.True(reloaded.Timeline[^1].Reviewing);
+        Assert.Equal(stopped.Review, reloaded.Review);
         await host.StopAsync();
     }
 
@@ -257,6 +260,48 @@ public sealed class DeepResearchTests : WorkTestBase
         Assert.False(review.TryGetProperty("tools", out var tools) && tools.GetArrayLength() > 0);
         Assert.Contains("east.txt", done.FinalResult);
         Assert.Contains(row, done.FinalResult);
+        await host.StopAsync();
+    }
+
+    [Fact]
+    public async Task RestartRetainsUsageAndPausesBeforeUnaffordableReviewAsync()
+    {
+        using (var first = Build(new ScriptedHandler(PLAN)))
+        {
+            await first.StartAsync();
+            var engine = first.Services.GetRequiredService<IWorkEngine>();
+            var plan = await engine.CreateAsync("restart", "Check totals", new WorkSetup { Research = Brief },
+                null, default);
+            Assert.Equal(1, plan.Requests);
+            await first.StopAsync();
+        }
+        using var next = Build(new ScriptedHandler(Calculate(), Finding("found", "calculator", "6")), requests: 4);
+        await next.StartAsync();
+        var saved = next.Services.GetRequiredService<IWorkStore>().Get("restart");
+        var done = await next.Services.GetRequiredService<IWorkEngine>()
+            .ResumeReviewedAsync(saved, false, null, default);
+        Assert.Equal(WorkState.NeedsReview, done.State);
+        Assert.Equal(3, done.Requests);
+        Assert.Equal(4, done.Limits.MaxRequests);
+        Assert.Single(done.Results);
+        Assert.Null(done.Review);
+        Assert.Contains("Insufficient budget", done.Error);
+        await next.StopAsync();
+    }
+
+    [Fact]
+    public async Task RejectsResearchContextFromAnotherAccountBeforePlanningAsync()
+    {
+        using var host = Build(new ScriptedHandler(PLAN));
+        await host.StartAsync();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        var setup = new WorkSetup
+        {
+            ProjectOwner = new ProviderIdentity("another-provider", "fixture", "other"),
+            Research = Brief with { Project = "Confidential" }
+        };
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            engine.CreateAsync("wrong-owner", "Check", setup, null, default));
         await host.StopAsync();
     }
 

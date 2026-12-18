@@ -8,6 +8,11 @@ its own instruction and file. The final step uses the original goal and prior re
 
 ## SealBot
 
+Choose [Deep Research](deep-research.md) for a reviewed investigation with a written brief,
+question coverage, bounded cross-checks and independent evidence review. It always pauses
+after planning and is ineligible for scheduling. The standard task controls below apply
+when Deep Research is off.
+
 Open the checklist icon beside **Trace**. Choose **New task**, give it a unique name, describe the
 deliverable and select any files. **Allow web research** is off by default. **Start task** makes
 a planning request in manual mode. Leave the review checkbox selected to inspect the plan before execution.
