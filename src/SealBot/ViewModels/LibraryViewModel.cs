@@ -27,12 +27,16 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
         _apply = apply;
         _active = active;
         New = new ChatCommand(_ => ResetSelection(), () => Idle);
+        AddFolder = new ChatCommand(_ => PickFolder(), () => Idle && !ForTask);
+        SearchIndex = new ChatCommand(_ => SearchAsync(), () => Idle && SavedIndex);
+        ClearIndex = new ChatCommand(_ => ClearIndexAsync(), () => Idle && SavedIndex);
         AddFiles = new ChatCommand(_ => Try(AddDocuments), () => Idle);
         RemoveFile = new ChatCommand(path => Remove(path as string), () => Idle);
         ChooseSkill = new ChatCommand(_ => PickSkillAsync(), () => Idle);
         ClearSkill = new ChatCommand(_ => ClearPreview(), () => Idle && _skill is not null);
         Activate = new ChatCommand(_ => ActivateAsync(), () => Idle && !string.IsNullOrWhiteSpace(Name)
-            && (_skill is not null || Files.Length != 0) && (_skill is null || Preview is not null));
+            && (!ForTask || !Indexed) && (_skill is not null || Files.Length != 0 || Folder is not null)
+            && (_skill is null || Preview is not null));
         Disable = new ChatCommand(_ => Switch(null), () => Idle && _active is not null);
         Delete = new ChatCommand(_ => DeleteEntryAsync(), () => Idle && _selected is not null);
     }
@@ -50,6 +54,9 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
         _selected = entry;
         _name = entry?.Name ?? string.Empty;
         Files = entry?.Documents ?? [];
+        Folder = entry?.Folder;
+        _indexed = entry?.Indexed == true;
+        Results = Query = string.Empty;
         await PreviewAsync(entry?.Skill, token);
     }
 
@@ -58,6 +65,9 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
         _selected = null;
         _name = string.Empty;
         Files = [];
+        Folder = null;
+        _indexed = false;
+        Results = Query = string.Empty;
         ClearPreview();
     }
 
@@ -97,40 +107,123 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
         }
     });
 
+    private void PickFolder()
+    {
+        if (SelectFolder?.Invoke() is { } path)
+        {
+            Folder = path;
+            Indexed = true;
+            SourceChanged();
+        }
+    }
+
+    private void SourceChanged()
+    {
+        Message = Results = string.Empty;
+        Refresh();
+    }
+
+    private LibraryEntry Selection() => new(Name.Trim(), Files, _skill) { Indexed = Indexed, Folder = Folder };
+
+    private bool SavedIndex => !ForTask && _selected is { Indexed: true } entry && entry == Selection();
+
+    private IProgress<string> Progress()
+    {
+        var current = _cancel;
+        return new Progress<string>(message =>
+        {
+            if (_cancel == current && current is { IsCancellationRequested: false })
+            {
+                Message = message;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Message)));
+            }
+        });
+    }
+
+    private Task SearchAsync() => RunAsync("Scanning documents…", async token =>
+    {
+        Results = string.Empty;
+        if (_selected is not { } entry || !ConfirmIndex())
+        {
+            Message = string.Empty;
+            return;
+        }
+        var progress = Progress();
+        string query = Query.Trim();
+        var index = _inputs.Index(entry);
+        var result = await Task.Run(() =>
+            index.SearchAsync(query, _attachments, Embeddings, Window, progress, token), token);
+        token.ThrowIfCancellationRequested();
+        var summary = result.Summary;
+        Message = $"Files {summary.Files} · Passages {summary.Chunks} · "
+            + $"{summary.Updated} updated · {summary.Removed} removed";
+        Results = result.Matches.IsEmpty ? query.Length == 0 ? "Index updated." : "No matching passages."
+            : string.Join(Environment.NewLine + Environment.NewLine, result.Matches.Select(hit =>
+                $"{hit.Passage.Document} · {hit.Passage.Location}{Environment.NewLine}{hit.Passage.Text}"));
+    });
+
+    private Task ClearIndexAsync() => RunAsync("Clearing index…", async token =>
+    {
+        Message = string.Empty;
+        if (_selected is { } entry && Confirm?.Invoke(
+            "Delete cached text and vectors? The next search will rebuild them from the original files.") == true)
+        {
+            await Task.Run(() => _inputs.Index(entry).Clear(), token);
+            Results = string.Empty;
+            Message = "Index cleared.";
+        }
+    });
+
+    private bool ConfirmIndex() => !Indexed || Confirm?.Invoke(
+        "Index these files and supported files in all selected subfolders? New files are included on refresh. "
+        + "Extracted text and vectors are stored unencrypted on this device. "
+        + "A configured local embedding service can receive the query and all indexed passages. "
+        + "Matching documents are available to the chat model.") == true;
+
     private void AddDocuments()
     {
         string[] paths = SelectFiles?.Invoke() ?? [];
         var merged = Files.Concat(paths).Distinct(StringComparer.OrdinalIgnoreCase).ToImmutableArray();
-        if (merged.Length > KnowledgeBase.MAX_DOCUMENTS)
+        if (merged.Length > FileLimit)
         {
-            throw new ArgumentException($"Choose up to {KnowledgeBase.MAX_DOCUMENTS} documents.");
+            throw new ArgumentException($"Choose up to {FileLimit} documents.");
         }
         Files = merged;
+        Results = string.Empty;
     }
 
     private void Remove(string? path)
     {
+        if (path == Folder)
+        {
+            Folder = null;
+        }
         Files = [.. Files.Where(file => file != path)];
-        Refresh();
+        SourceChanged();
     }
 
     private async Task ActivateAsync()
     {
-        var entry = new LibraryEntry(Name.Trim(), Files, _skill);
+        var entry = Selection();
         var previous = _selected;
         string? preview = Preview;
-        if (!ConfirmSwitch())
+        if (!ConfirmIndex() || !ConfirmSwitch())
         {
             return;
         }
         await RunAsync("Reading documents…", async token =>
         {
+            var progress = Progress();
             var library = await Task.Run(() => _inputs.OpenAsync(entry, preview, _skills,
-                _attachments, token), token);
+                _attachments, token, progress), token);
             var saved = await Task.Run(() => _catalog.SaveAsync(entry, previous, token), token);
             token.ThrowIfCancellationRequested();
             Entries = saved;
             _selected = entry;
+            if (previous is { Indexed: true } && _inputs.Index(previous).Database != _inputs.Index(entry).Database)
+            {
+                await Task.Run(() => _inputs.Index(previous).Clear(), token);
+            }
             Switch(library);
         });
     }
@@ -205,6 +298,10 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
                 var saved = await Task.Run(() => _catalog.DeleteAsync(entry, token), token);
                 token.ThrowIfCancellationRequested();
                 Entries = saved;
+                if (entry.Indexed)
+                {
+                    await Task.Run(() => _inputs.Index(entry).Clear(), token);
+                }
                 ResetSelection();
             });
         }
@@ -231,9 +328,40 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
     private void Refresh()
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
-        foreach (var command in new[] { New, AddFiles, RemoveFile, ChooseSkill, ClearSkill, Activate, Disable, Delete })
+        foreach (var command in new[] { New, AddFiles, AddFolder, SearchIndex, ClearIndex, RemoveFile, ChooseSkill,
+            ClearSkill, Activate, Disable, Delete })
         {
             command.Refresh();
+        }
+    }
+
+    internal ILibraryEmbeddings? Embeddings { get; init; }
+    internal int? Window { get; init; }
+    internal Func<string?>? SelectFolder { get; set; }
+    public ChatCommand AddFolder { get; }
+    public ChatCommand SearchIndex { get; }
+    public ChatCommand ClearIndex { get; }
+    public string Query { get; set; } = string.Empty;
+    public string Results { get; private set; } = string.Empty;
+    public string? Folder { get; private set; }
+    public bool CanIndex => !ForTask;
+    public bool Empty => Files.IsEmpty && Folder is null;
+
+    public bool Indexed
+    {
+        get => _indexed;
+        set
+        {
+            if (_indexed == value || ForTask)
+            {
+                return;
+            }
+            _indexed = value;
+            if (!value)
+            {
+                Folder = null;
+            }
+            SourceChanged();
         }
     }
 
@@ -255,8 +383,10 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
     public string Message { get; private set; } = string.Empty;
     public string Status => _active is null ? "Off" : $"Active · {_active}";
     public ImmutableArray<string> Files { get; private set; } = [];
-    public IEnumerable<object> Sources => Files.Select(path => new { Name = Path.GetFileName(path), Path = path });
-    public string DocumentCount => $"{Files.Length} / {KnowledgeBase.MAX_DOCUMENTS}";
+    private int FileLimit => Indexed ? LibraryFiles.MAX_FILES : KnowledgeBase.MAX_DOCUMENTS;
+    public IEnumerable<object> Sources => (Folder is null ? Files : Files.Insert(0, Folder))
+        .Select(path => new { Name = path == Folder ? $"Folder · {path}" : Path.GetFileName(path), Path = path });
+    public string DocumentCount => $"{Files.Length} / {FileLimit}";
     public string? Preview { get; private set; }
     public string SkillLabel => _skill is null ? "No skill selected" : Path.GetFileName(Path.GetDirectoryName(_skill))!;
     public string? SkillPath => _skill;
@@ -282,9 +412,12 @@ internal sealed class LibraryViewModel : INotifyPropertyChanged
         {
             _name = value;
             Activate.Refresh();
+            SearchIndex.Refresh();
+            ClearIndex.Refresh();
         }
     }
 
+    private bool _indexed;
     private string? _active;
     private readonly IAttachmentLoader _attachments;
     private readonly IDesktopInputLoader _inputs;

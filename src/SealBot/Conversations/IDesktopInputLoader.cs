@@ -29,6 +29,7 @@ internal interface IDesktopInputLoader
     /// <param name="skills">Skill preview service.</param>
     /// <param name="attachments">Attachment format dispatcher.</param>
     /// <param name="token">Cancels loading.</param>
+    /// <param name="progress">Optional index progress for the library editor.</param>
     Task<ChatLibrary> OpenAsync(LibraryEntry entry, string? preview, ISkillLoader skills,
-        IAttachmentLoader attachments, CancellationToken token);
+        IAttachmentLoader attachments, CancellationToken token, IProgress<string>? progress = null);
 }

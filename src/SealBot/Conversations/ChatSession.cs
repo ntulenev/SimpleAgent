@@ -180,10 +180,11 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
 
         var store = _local ? null : host.Services.GetRequiredService<IConversationStore>();
         AgentTask task;
-        if (Library?.Index is { } index)
+        if (Library is { Index: { } index } indexed)
         {
             var resultSet = await index.SearchAsync(text, Attachments, Embeddings, ContextWindow, null, token);
             task = await resultSet.CreateTaskAsync(text, current, _previous, Attachments, token);
+            Library = indexed with { Summary = resultSet.Summary };
             Detail("Library index", $"{resultSet.Summary.Files} documents · {resultSet.Summary.Updated} updated");
         }
         else

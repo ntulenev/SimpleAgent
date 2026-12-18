@@ -20,6 +20,11 @@ internal partial class LibraryWindow : Window
             };
             return dialog.ShowDialog(this) == true ? dialog.FileNames : [];
         };
+        model.SelectFolder = () =>
+        {
+            var dialog = new OpenFolderDialog { Title = "Index a folder and its subfolders" };
+            return dialog.ShowDialog(this) == true ? dialog.FolderName : null;
+        };
         model.SelectSkill = () =>
         {
             var dialog = new OpenFileDialog { Title = "Select a trusted skill", Filter = "Agent skill|SKILL.md" };

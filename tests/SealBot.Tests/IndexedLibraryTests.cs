@@ -139,6 +139,49 @@ public sealed class IndexedLibraryTests : IDisposable
         Assert.Empty(answers[1].References);
     }
 
+    [Fact]
+    public async Task EditorRequiresConsentPersistsFolderAndPreviewsResultsAsync()
+    {
+        Write("travel.md", "Berlin by train");
+        var root = _root.FullName;
+        var catalog = new LibraryCatalog(Path.Combine(root, "catalog.json"));
+        var inputs = new DesktopInputLoader(Path.Combine(root, "cache"));
+        ChatLibrary? active = null;
+        var editor = new LibraryViewModel(catalog, SkillFixture.Loader, Loader, inputs, null,
+            library => (active = library) is not null)
+        {
+            SelectFolder = () => root,
+            Name = "Travel",
+            Confirm = _ => false
+        };
+        await editor.AddFolder.ExecuteAsync();
+        Assert.True(editor.Indexed);
+        await editor.Activate.ExecuteAsync();
+        Assert.Empty(catalog.Read());
+        Assert.False(Directory.Exists(Path.Combine(root, "cache")));
+        editor.Confirm = _ => true;
+        await editor.Activate.ExecuteAsync();
+        Assert.NotNull(active?.Index);
+        Assert.Equal(root, Assert.Single(catalog.Read()).Folder);
+        var reopened = new LibraryViewModel(catalog, SkillFixture.Loader, Loader, inputs, "Travel", _ => true)
+        {
+            Confirm = _ => true
+        };
+        await reopened.InitializeAsync();
+        reopened.Query = "Berlin";
+        await reopened.SearchIndex.ExecuteAsync();
+        Assert.Contains("Berlin by train", reopened.Results);
+        Assert.Contains("Files 1", reopened.Message);
+        await reopened.ClearIndex.ExecuteAsync();
+        Assert.False(File.Exists(active.Index.Database));
+        var tasks = new LibraryViewModel(catalog, SkillFixture.Loader, Loader, inputs, "Travel", _ => true)
+        {
+            ForTask = true
+        };
+        await tasks.InitializeAsync();
+        Assert.False(tasks.Activate.CanExecute(null));
+    }
+
     private string Write(string name, string text)
     {
         string path = Path.Combine(_root.FullName, name);

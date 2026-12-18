@@ -61,7 +61,7 @@ internal sealed class DesktopInputLoader : IDesktopInputLoader
 
     /// <inheritdoc/>
     public async Task<ChatLibrary> OpenAsync(LibraryEntry entry, string? preview, ISkillLoader skills,
-        IAttachmentLoader attachments, CancellationToken token)
+        IAttachmentLoader attachments, CancellationToken token, IProgress<string>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(skills);
@@ -75,7 +75,7 @@ internal sealed class DesktopInputLoader : IDesktopInputLoader
         if (entry.Indexed)
         {
             var index = Index(entry);
-            var scan = await index.SearchAsync(string.Empty, attachments, null, null, null, token);
+            var scan = await index.SearchAsync(string.Empty, attachments, null, null, progress, token);
             return new ChatLibrary(entry, new KnowledgeBase([]), preview) { Index = index, Summary = scan.Summary };
         }
         List<Attachment> files = [];
