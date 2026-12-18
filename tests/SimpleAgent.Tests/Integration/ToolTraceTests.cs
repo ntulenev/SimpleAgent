@@ -141,7 +141,7 @@ public sealed class ToolTraceTests
             trace.Finish(new RunResult(final, [new ToolContinuation(turn, results)]));
 
             using var playback = new StringWriter();
-            await new TraceDisplay(Session.CreateConsole(playback)).ReplayAsync(log, default);
+            await Session.ReplayAsync(Session.CreateConsole(playback), log);
             Assert.Equal(live.ToString().Replace("LIVE  ·", "OFFLINE REPLAY  ·")
                 .Replace("✓ Completed", "✓ Replayed (recorded totals)"), playback.ToString());
             var entries = TraceRecording.Read(log);

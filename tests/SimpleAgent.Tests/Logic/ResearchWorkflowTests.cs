@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using SimpleAgent.Abstractions;
 using SimpleAgent.Hosting;
 using SimpleAgent.Logic;
 using SimpleAgent.Models.Documents;
@@ -87,8 +88,8 @@ public sealed class ResearchWorkflowTests
         Assert.Throws<ArgumentException>(() => Command.Parse(["ask", "--workflow", "--out", "summary.md", "test"]));
     }
 
-    private static AgentRunner Runner(Scenario scenario, int turns, long? tokens = null) =>
-        new(scenario, scenario, scenario, Options.Create(new RunOptions
+    private static IAgentRunner Runner(Scenario scenario, int turns, long? tokens = null) =>
+        TestAgentFactory.Create(scenario, scenario, scenario, Options.Create(new RunOptions
         {
             UseWorkflow = true,
             MaxTurns = turns,

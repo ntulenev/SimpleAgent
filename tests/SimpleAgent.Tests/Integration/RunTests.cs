@@ -531,7 +531,7 @@ public sealed class RunTests
 
             using var output = new StringWriter();
             var console = Session.CreateConsole(output);
-            await new TraceDisplay(console).ReplayAsync(log, default);
+            await Session.ReplayAsync(console, log);
             string expected = session.Output.ToString().Replace("LIVE  ·", "OFFLINE REPLAY  ·")
                 .Replace("✓ Completed", "✓ Replayed (recorded totals)");
             Assert.Equal(expected, output.ToString());

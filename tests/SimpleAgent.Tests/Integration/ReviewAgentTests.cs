@@ -316,14 +316,14 @@ public sealed class ReviewAgentTests
     public void TeamRejectsIncompatibleOptions(params string[] args) =>
         Assert.Throws<ArgumentException>(() => Command.Parse(args));
 
-    private static AgentRunner Runner(Scenario scenario, HttpClient http, int turns, long? tokens = null)
+    private static IAgentRunner Runner(Scenario scenario, HttpClient http, int turns, long? tokens = null)
     {
         var options = Options.Create(new OpenAiOptions { ApiKey = "fixture" });
         var trace = Session.CreateTrace(Session.CreateConsole(TextWriter.Null));
         var provider = ResponsesClient.CreateProvider(http, options, trace);
-        return new AgentRunner(scenario, scenario, scenario,
+        return TestAgentFactory.Create(scenario, scenario, scenario,
             Options.Create(new RunOptions { MaxTurns = turns, MaxTokens = tokens }), new RecordingLogger<AgentRunner>(),
-            new ReviewAgent(new PlanningChatClient(provider, options), new ReviewFormat()));
+            reviewer: new ReviewAgent(new PlanningChatClient(provider, options), new ReviewFormat()));
     }
 
     private static ModelTurn Read() => new(new("read"),
