@@ -2878,6 +2878,53 @@ internal sealed class Snapshot(string[] names)
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # SAG017 constructor and storage audit cases
+    Set-Content -LiteralPath (Join-Path $probe 'IAuditReader.cs') -Value @'
+namespace SealBot;
+/// <summary>Reads a saved title.</summary>
+internal interface IAuditReader
+{
+    /// <summary>Reads the title.</summary>
+    string Read();
+}
+'@
+    Set-Content -LiteralPath (Join-Path $probe 'SqlAuditReader.cs') -Value @'
+namespace SealBot;
+/// <summary>Provides stored titles.</summary>
+internal sealed class SqlAuditReader : IAuditReader
+{
+    /// <inheritdoc/>
+    public string Read() => string.Empty;
+}
+'@
+    Set-Content -LiteralPath $source -Value @'
+namespace SealBot;
+/// <summary>Creates an implementation unrelated to its interface name.</summary>
+internal sealed class ReportViewModel
+{
+    internal IAuditReader Read() => new SqlAuditReader();
+}
+'@
+    Invoke-Probe $false @('SAG017', 'IAuditReader') -Counts @{ SAG017 = 1 }
+    Invoke-Probe $true @()
+
+    Set-Content -LiteralPath $source -Value @'
+namespace SealBot;
+/// <summary>Receives a reader from composition.</summary>
+internal sealed class ReportViewModel
+{
+    internal ReportViewModel(IAuditReader reader)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+        Reader = reader;
+    }
+
+    internal IAuditReader Reader { get; }
+}
+'@
+    Invoke-Probe $false @()
+    Invoke-Probe $true @()
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>
