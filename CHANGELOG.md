@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.25.0-preview.8** Navigate projects, evidence and notes in SealBot.
+
 **v4.25.0-preview.7** Export research with citations to Markdown, DOCX and PDF.
 
 **v4.25.0-preview.6** Track notes, pinned findings and open research questions.

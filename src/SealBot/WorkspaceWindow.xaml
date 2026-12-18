@@ -12,9 +12,47 @@
             <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
             <Setter Property="Padding" Value="10,8"/>
         </Style>
+        <Style TargetType="ListBox">
+            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="Padding" Value="5"/>
+        </Style>
+        <Style TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="8,6"/>
+            <Setter Property="ToolTip" Value="{Binding Label}"/>
+        </Style>
+        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Padding" Value="9,7"/>
+            <Setter Property="Background" Value="{DynamicResource Tint}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+        </Style>
+        <Style TargetType="TabItem">
+            <Setter Property="Padding" Value="9,6"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="HeaderBorder" Padding="{TemplateBinding Padding}" CornerRadius="7">
+                            <ContentPresenter ContentSource="Header" TextElement.Foreground="{DynamicResource Ink}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="HeaderBorder" Property="Background" Value="{DynamicResource Tint}"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="HeaderBorder" Property="Background" Value="{DynamicResource Surface}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
     <DockPanel Margin="24" IsEnabled="{Binding Ready}">
-        <TextBlock DockPanel.Dock="Top" Text="Research workspace" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,18"/>
+        <TextBlock DockPanel.Dock="Top" Text="Research workspace" FontSize="24" FontWeight="SemiBold"/>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Overview}" Foreground="{DynamicResource Muted}" Margin="0,4,0,18"/>
         <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
             <Button Content="Close" IsCancel="True" DockPanel.Dock="Right"/>
             <Button Content="Export report…" Command="{Binding Export}" DockPanel.Dock="Right" Margin="8,0"/>
@@ -32,7 +70,7 @@
             <ListBox ItemsSource="{Binding Projects}" SelectedItem="{Binding Project}" DisplayMemberPath="Caption"
                      AutomationProperties.Name="Projects"/>
         </DockPanel>
-        <TabControl>
+        <TabControl Background="{DynamicResource Paper}" BorderBrush="{DynamicResource Line}">
             <TabItem Header="Conversations">
                 <DockPanel Margin="12">
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
@@ -42,11 +80,28 @@
                     <ListBox DockPanel.Dock="Top" ItemsSource="{Binding Chats}" SelectedItem="{Binding Chat}"
                              DisplayMemberPath="Title" Height="128" AutomationProperties.Name="Linked conversations"/>
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,10">
+                        <Button Content="Open chat" Command="{Binding ContinueChat}" CommandParameter="{Binding Chat}"
+                                Margin="0,0,8,0"/>
                         <Button Content="Preview" Command="{Binding Inspect}"/>
                         <Button Content="Unlink" Command="{Binding RemoveChat}" Margin="8,0"/>
                     </StackPanel>
                     <TextBox Text="{Binding Preview, Mode=OneWay}" IsReadOnly="True" VerticalScrollBarVisibility="Auto"
                              TextWrapping="Wrap" AutomationProperties.Name="Saved transcript"/>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Sources">
+                <DockPanel Margin="12">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <Button DockPanel.Dock="Right" Content="Load sources" Command="{Binding Explore}" Margin="8,0,0,0"/>
+                        <TextBox Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="Filter sources" ToolTip="Filter by source or chat title"/>
+                    </DockPanel>
+                    <Button DockPanel.Dock="Bottom" Content="Open source chat" HorizontalAlignment="Left"
+                            Command="{Binding ContinueChat}" CommandParameter="{Binding SelectedSource.Chat}"/>
+                    <TextBlock DockPanel.Dock="Bottom" Text="{Binding SelectedSource.Label}" TextWrapping="Wrap"
+                               Margin="0,10" Foreground="{DynamicResource Muted}"/>
+                    <ListBox ItemsSource="{Binding Sources}" SelectedItem="{Binding SelectedSource}"
+                             DisplayMemberPath="Label" AutomationProperties.Name="Project sources"/>
                 </DockPanel>
             </TabItem>
             <TabItem Header="Project memory">
@@ -68,6 +123,8 @@
                             HorizontalAlignment="Left" Margin="0,0,0,10"/>
                     <ListBox DockPanel.Dock="Top" ItemsSource="{Binding Links}" SelectedItem="{Binding Link}"
                              DisplayMemberPath="Label" Height="160" AutomationProperties.Name="Evidence links"/>
+                    <Button DockPanel.Dock="Bottom" Content="Open cited chat" Command="{Binding ContinueChat}"
+                            HorizontalAlignment="Left" CommandParameter="{Binding Link.Chat}" Margin="0,8,0,0"/>
                     <TextBox Text="{Binding Link.Details, Mode=OneWay}" TextWrapping="Wrap" IsReadOnly="True"
                              Margin="0,12,0,0" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
                              AutomationProperties.Name="Claim and source"/>

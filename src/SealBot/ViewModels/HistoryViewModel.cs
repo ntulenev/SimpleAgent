@@ -29,7 +29,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         });
         ChangeSaving = Command(ChangeSavingAsync);
         StartTemporary = Command(() => CanReplace() ? StartAsync(null, true) : Task.CompletedTask);
-        Open = Command(OpenAsync);
+        Open = Command(() => OpenAsync(Selected));
         Rename = Command(() => EditAsync(title: Title));
         Pin = Command(() => EditAsync(togglePin: true));
         Archive = Command(() => EditAsync(toggleArchive: true));
@@ -264,6 +264,11 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         await model.LoadAsync();
         Token.ThrowIfCancellationRequested();
         WorkspaceRequested?.Invoke(model);
+        if (model.RequestedChat is { } requested)
+        {
+            await OpenAsync(requested);
+            return;
+        }
         _queued = model.Queued;
         if (_queued is { } queued)
         {
@@ -312,9 +317,9 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         await StartAsync(null, false);
     }
 
-    private async Task OpenAsync()
+    private async Task OpenAsync(ChatHeader? chat)
     {
-        if (Selected is not { } chat || !CanReplace())
+        if (chat is null || !CanReplace())
         {
             return;
         }

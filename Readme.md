@@ -58,6 +58,13 @@ Select **Single**, **Auto**, **Workflow** or **Team** beside **Attach**. [See ro
 
 [![Single uses one agent. Auto routes locally. Workflow checks evidence. Team adds independent review.](docs/research-modes.svg)](docs/routing.md)
 
+## Research workspace
+
+In SealBot, open **Local history → Research workspace** to group conversations into projects.
+Link a chat, save findings and open questions, then inspect the sources behind each answer.
+Opt in to retain library evidence before asking. Project memory stays local until you approve
+sharing it. [Export a research report](docs/workspace.md) to Markdown, DOCX or PDF.
+
 ## Search a document collection
 
 In SealBot, open **Library** and choose **Add folder** to [index local documents](docs/library.md#indexed-libraries).

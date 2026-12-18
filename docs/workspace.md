@@ -54,6 +54,13 @@ citation checks and available excerpts for every linked chat. It excludes projec
 attachment files and search activity. Information repeated in an answer is still visible.
 Missing snapshots are identified. A corrupt snapshot stops export. Existing files are never replaced.
 
+## Find a source or resume a chat
+
+Use **Sources → Load sources** to list saved source labels, retained attachment names and evidence
+across a project. Filter by title or source text. **Open source chat**, **Open cited chat** and
+**Open chat** return to the original conversation through the usual history checks. No file or
+external URL opens automatically. The workspace summary counts pinned findings and open questions.
+
 ## Local storage
 
 Open **Local history** and enable **Keep library evidence for this chat** before asking a question
