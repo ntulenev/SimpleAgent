@@ -10,7 +10,8 @@ namespace SimpleAgent.Tests;
 internal static class WorkFixture
 {
     internal static IHost Create(string root, ScriptedHandler handler, int requests = 24, bool priced = false,
-        string? config = null, ISubscriptionProvider? codex = null, SimpleAgent.Logic.RunOptions? run = null) =>
+        string? config = null, ISubscriptionProvider? codex = null, SimpleAgent.Logic.RunOptions? run = null,
+        SimpleAgent.Abstractions.IAttachmentLoader? loader = null) =>
         Composition.Build(Command.Parse(codex is null ? ["task", "start", "job", "Goal"]
             : ["chatgpt", "task", "start", "job", "Goal"]), new MemoryConfigurationSource
             {
@@ -31,6 +32,10 @@ internal static class WorkFixture
                         InputUsdPerMillion = priced ? 1 : null,
                         OutputUsdPerMillion = priced ? 2 : null
                     }));
+                if (loader is not null)
+                {
+                    services.AddSingleton(loader);
+                }
                 if (run is not null)
                 {
                     services.AddSingleton(Options.Create(run));

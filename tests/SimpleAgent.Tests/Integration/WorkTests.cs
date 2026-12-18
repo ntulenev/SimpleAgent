@@ -43,6 +43,24 @@ public sealed class WorkTests : WorkTestBase
     }
 
     [Fact]
+    public async Task OnlyVerifiedBytesReachTheTaskDecoderAsync()
+    {
+        var loader = new TaskStreamLoader();
+        using var host = WorkFixture.Create(_root.FullName, new ScriptedHandler(), loader: loader);
+        var resources = host.Services.GetRequiredService<IWorkResources>();
+        string path = Path.Combine(_root.FullName, "approved.txt");
+        await File.WriteAllTextAsync(path, "old");
+        var files = await resources.CaptureAsync([path], default);
+        await File.WriteAllTextAsync(path, "new");
+        await Assert.ThrowsAsync<InvalidDataException>(() => resources.LoadAsync(files, default));
+        Assert.Equal(0, loader.Reads);
+        await File.WriteAllTextAsync(path, "old");
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => resources.LoadAsync(files, new(true)));
+        Assert.Equal("old", Assert.Single(await resources.LoadAsync(files, default)).Content);
+        Assert.Equal(1, loader.Reads);
+    }
+
+    [Fact]
     public async Task RequiredInputsAreCheckedBeforeDispatchAndSkillReadsAsync()
     {
         using var host = Build(new ScriptedHandler());
