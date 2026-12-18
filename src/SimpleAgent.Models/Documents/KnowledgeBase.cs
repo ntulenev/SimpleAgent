@@ -80,6 +80,39 @@ public sealed class KnowledgeBase
         return SplitSections(document, token);
     }
 
+    /// <summary>Verifies a located excerpt and returns its full chunk and immediate neighbors.</summary>
+    /// <param name="document">The original decoded document.</param>
+    /// <param name="excerpt">Previously retrieved text to locate.</param>
+    /// <param name="token">Cancels source verification.</param>
+    public static ImmutableArray<KnowledgePassage> Neighbors(Attachment document, KnowledgePassage excerpt,
+        CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(excerpt);
+        KnowledgePassage? previous = null;
+        using var sections = Split(document, token).GetEnumerator();
+        while (sections.MoveNext())
+        {
+            var current = sections.Current;
+            if (current.Contains(excerpt))
+            {
+                var result = ImmutableArray.CreateBuilder<KnowledgePassage>();
+                if (previous is not null)
+                {
+                    result.Add(previous);
+                }
+                result.Add(current);
+                if (sections.MoveNext())
+                {
+                    result.Add(sections.Current);
+                }
+                return result.ToImmutable();
+            }
+            previous = current;
+        }
+        throw new InvalidOperationException("The selected passage no longer matches the original.");
+    }
+
     private static IEnumerable<KnowledgePassage> SplitSections(Attachment document, CancellationToken token)
     {
         foreach (var (location, text) in Sections(document))

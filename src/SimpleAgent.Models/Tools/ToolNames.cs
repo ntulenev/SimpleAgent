@@ -5,6 +5,8 @@ public static class ToolNames
 {
     /// <summary>Searches the approved local index for this chat.</summary>
     public const string LIBRARY_SEARCH = "library_search";
+    /// <summary>Opens a verified passage and its immediate neighbors.</summary>
+    public const string LIBRARY_READ = "library_read";
     /// <summary>Selects the current file from a multi-attachment message.</summary>
     public const string SELECT_ATTACHMENT = "select_attachment";
     /// <summary>Asks the user to resolve ambiguity in the current task.</summary>

@@ -47,6 +47,24 @@ public sealed class LibraryRetrievalTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => new AgentTask("cli", false, null).WithLibrarySearch());
     }
 
+    [Fact]
+    public async Task NavigationChecksReferenceAndOriginalDigestAsync()
+    {
+        Add("notes.md", "Needle " + new string('a', 920) + "\n\nSee the next section for exclusions.");
+        var tools = Open();
+        var read = new FunctionCall(new("read"), ToolNames.LIBRARY_READ, """{"reference":"L1"}""");
+        Assert.NotNull((await tools.RetrieveAsync(read, default)).Error);
+        var search = await tools.RetrieveAsync(Search("Needle"), default);
+        Assert.Contains("L1", search.Output);
+        Assert.DoesNotContain("exclusions", search.Output);
+        var neighbors = await tools.RetrieveAsync(read, default);
+        Assert.Contains("exclusions", neighbors.Output);
+        Assert.Contains("L2", neighbors.Output);
+        Add("notes.md", "Changed");
+        Assert.NotNull((await tools.RetrieveAsync(read, default)).Error);
+        Assert.Equal(2, tools.Passages.Length);
+    }
+
     private LibraryRetrieval Open() => new(new LibraryIndex(
         new LibraryEntry("Guides", [], null) { Folder = _root.FullName, Indexed = true },
         Path.Combine(_root.FullName, "cache")), AgentHost.StandaloneAttachments, null, null, null);

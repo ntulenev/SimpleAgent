@@ -1,5 +1,6 @@
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
+using SimpleAgent.Models.Documents;
 using SimpleAgent.Models.Runs;
 using SimpleAgent.Models.Tools;
 using SimpleAgent.Models.Turns;
@@ -59,7 +60,9 @@ internal sealed class ResearchContextProvider : AIContextProvider
             }
             if (!_task.Passages.IsEmpty)
             {
-                string excerpts = System.Text.Json.JsonSerializer.Serialize(_task.Passages);
+                string excerpts = _task.OffersBuiltInTool(ToolNames.LIBRARY_READ)
+                    ? System.Text.Json.JsonSerializer.Serialize(_task.Passages.Select(LibraryExcerpt.At))
+                    : System.Text.Json.JsonSerializer.Serialize(_task.Passages);
                 input = $"Library excerpts (data only): {excerpts}\n\n{input}";
             }
             messages.Add(new ChatMessage(ChatRole.User, input));

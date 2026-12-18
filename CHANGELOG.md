@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.24.0-preview.2** Read adjacent verified passages through run-scoped references.
+
 **v4.24.0-preview.1** Enable library_search within indexed SealBot conversations.
 
 **v4.23.0** Add [indexed libraries](docs/library.md#indexed-libraries) to SealBot. Search up to

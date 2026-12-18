@@ -43,6 +43,16 @@ internal sealed class LibraryRetrieval : ILibraryTools
         {
             using var json = JsonDocument.Parse(call.Arguments);
             var input = json.RootElement;
+            if (call.Name == ToolNames.LIBRARY_READ)
+            {
+                if (!Read(input, REFERENCE, out var reference) || Resolve(reference) is not { } match)
+                {
+                    return ToolExecution.Failed(call, "Choose an existing library reference from this question.");
+                }
+                var file = await LibraryResult.LoadAsync(match, _loader, token);
+                var neighbors = KnowledgeBase.Neighbors(file, match.Passage, token);
+                return Publish(call, neighbors.Select(passage => match with { Passage = passage }));
+            }
             if (call.Name != ToolNames.LIBRARY_SEARCH || !Read(input, QUERY, out var query))
             {
                 return ToolExecution.Failed(call, "Supply one short library query.");
@@ -50,9 +60,7 @@ internal sealed class LibraryRetrieval : ILibraryTools
             var result = await _index.SearchAsync(query, _loader, _embeddings, _window, null, token);
             await result.CreateTaskAsync(query, [], null, _loader, token);
             token.ThrowIfCancellationRequested();
-            _matches.AddRange(result.Matches);
-            return ToolExecution.FromExternalTool(call, JsonSerializer.Serialize(
-                result.Matches.Select(hit => hit.Passage)));
+            return Publish(call, result.Matches);
         }
         catch (JsonException)
         {
@@ -64,6 +72,28 @@ internal sealed class LibraryRetrieval : ILibraryTools
             token.ThrowIfCancellationRequested();
             return ToolExecution.Failed(call, "Library evidence unavailable. Check the selection and source files.");
         }
+    }
+
+    internal void Seed(ImmutableArray<IndexedPassage> initial) => _matches.AddRange(initial);
+
+    private IndexedPassage? Resolve(string reference) => _matches
+        .Where((item, index) => LibraryExcerpt.At(item.Passage, index).Reference == reference).FirstOrDefault();
+
+    private ToolExecution Publish(FunctionCall call, IEnumerable<IndexedPassage> matches)
+    {
+        var excerpts = new List<LibraryExcerpt>();
+        foreach (var hit in matches)
+        {
+            int index = _matches.FindIndex(item => item.Path == hit.Path && item.Digest == hit.Digest
+                && item.Passage == hit.Passage);
+            if (index < 0)
+            {
+                index = _matches.Count;
+                _matches.Add(hit);
+            }
+            excerpts.Add(LibraryExcerpt.At(hit.Passage, index));
+        }
+        return ToolExecution.FromExternalTool(call, JsonSerializer.Serialize(excerpts));
     }
 
     private static bool Read(JsonElement input, string name, out string value)
@@ -78,9 +108,10 @@ internal sealed class LibraryRetrieval : ILibraryTools
         return value.Length is > 0 and <= MAX_QUERY && !value.Any(char.IsControl);
     }
 
-    internal ImmutableArray<KnowledgePassage> Passages => [.. _matches.Select(item => item.Passage).Distinct()];
+    internal ImmutableArray<KnowledgePassage> Passages => [.. _matches.Select(item => item.Passage)];
 
     private const int MAX_QUERY = 256;
+    private const string REFERENCE = "reference";
     private const string QUERY = "query";
     private readonly LibraryIndex _index;
     private readonly IAttachmentLoader _loader;

@@ -101,6 +101,10 @@ Each request searches only the approved selection. The host checks the original 
 returning text. The tool uses the file-read policy and the run's ordinary turn and call limits.
 Standard libraries, CLI runs and saved tasks do not expose this capability.
 
+Initial and subsequent matches have references such as `L1` for the current question.
+`library_read` expands a reference into the surrounding chunks in the same file. It accepts
+no paths and rejects a file whose content has changed since retrieval.
+
 ## Storage and privacy
 
 The unencrypted catalog at `%LOCALAPPDATA%\SimpleAgent\libraries-v1.json` stores names and absolute
