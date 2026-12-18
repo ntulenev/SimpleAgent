@@ -7,6 +7,6 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-    <Version>4.25.0-preview.4</Version>
+    <Version>4.25.0-preview.5</Version>
   </PropertyGroup>
 </Project>

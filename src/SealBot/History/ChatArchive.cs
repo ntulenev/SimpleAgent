@@ -41,6 +41,28 @@ internal sealed class ChatArchive : IChatArchive, IWorkspaceStore
     }
 
     /// <inheritdoc/>
+    public ResearchSnapshot Capture(ProviderIdentity owner, ResearchProject project)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(project);
+        var current = Verify();
+        var chats = current.Chats.Select(chat => ReadCore(owner, chat, null, false, skipFiles: true))
+            .ToImmutableArray();
+        Verify();
+        return new ResearchSnapshot(current, chats);
+
+        ResearchProject Verify()
+        {
+            var stored = Projects(owner).SingleOrDefault(item => item.Id == project.Id);
+            if (stored is null || stored.Revision != project.Revision || !stored.Chats.SequenceEqual(project.Chats))
+            {
+                throw new InvalidOperationException("The project or its sources changed. Reopen the workspace.");
+            }
+            return stored;
+        }
+    }
+
+    /// <inheritdoc/>
     public void DeleteProject(ProviderIdentity owner, ResearchProject project)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -106,7 +128,8 @@ internal sealed class ChatArchive : IChatArchive, IWorkspaceStore
     public SavedChat Read(ProviderIdentity owner, ChatHeader chat, int? through = null) =>
         ReadCore(owner, chat, through, textOnly: false);
 
-    private SavedChat ReadCore(ProviderIdentity owner, ChatHeader chat, int? through, bool textOnly)
+    private SavedChat ReadCore(ProviderIdentity owner, ChatHeader chat, int? through, bool textOnly,
+        bool skipFiles = false)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(chat);
@@ -150,7 +173,7 @@ internal sealed class ChatArchive : IChatArchive, IWorkspaceStore
             {
                 throw new InvalidOperationException("The selected exchange is unavailable.");
             }
-            if (turns[^1].Settings is { } active)
+            if (!skipFiles && turns[^1].Settings is { } active)
             {
                 try
                 {

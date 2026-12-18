@@ -21,10 +21,19 @@ internal sealed record LibraryCitation(string Reference, string Quote, LibraryVe
             string quote = match.Groups[QUOTE].Value;
             bool bare = quote.Length == 0 && passages.Select(LibraryExcerpt.At).Any(item => item.Reference == id);
             var verdict = bare ? new LibraryVerdict(UNQUOTED, []) : LibraryEvidence.Check(passages, id, quote);
-            results.Add(new LibraryCitation(id, quote, verdict));
+            const char newline = '\n';
+            int start = answer.LastIndexOf(newline, match.Index) + 1;
+            int end = answer.IndexOf(newline, match.Index);
+            const int context = 256;
+            start = Math.Max(start, match.Index - context);
+            end = Math.Min(end < 0 ? answer.Length : end, match.Index + match.Length + context);
+            string line = answer[start..end].Trim();
+            results.Add(new LibraryCitation(id, quote, verdict) { Claim = line });
         }
         return results.ToImmutable();
     }
+
+    internal string Claim { get; init; } = string.Empty;
 
     internal string Summary => Verdict.Conflicts.IsEmpty ? $"[{Reference}] {Verdict.Status}"
         : $"[{Reference}] {Verdict.Status} with {string.Join(", ", Verdict.Conflicts)}";
