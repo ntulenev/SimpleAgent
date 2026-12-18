@@ -42,6 +42,7 @@ internal static class SqliteChatBranch
             command.Parameters.AddWithValue("$copy", copy);
             command.Parameters.AddWithValue("$owner", owner);
             command.CommandText = """
+                INSERT INTO evidence(turn,payload,checksum) SELECT $copy,payload,checksum FROM evidence WHERE turn=$id;
                 INSERT INTO inputs(turn,settings) SELECT $copy,settings FROM inputs WHERE turn=$id;
                 INSERT INTO links(turn,owner,digest)
                 SELECT $copy,owner,digest FROM links WHERE turn=$id AND owner=$owner ORDER BY id;

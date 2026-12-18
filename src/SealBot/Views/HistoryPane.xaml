@@ -35,6 +35,9 @@
                             Content="＋  New chat" Background="{DynamicResource Tint}" Foreground="{DynamicResource Accent}"/>
                     <Button Content="Temporary chat" Command="{Binding StartTemporary}" ToolTip="Start without saving to local history"/>
                 </UniformGrid>
+                <CheckBox Content="Keep library evidence for this chat" IsChecked="{Binding KeepEvidence}"
+                          IsEnabled="{Binding Saving}" Margin="0,0,0,8" Foreground="{DynamicResource Ink}"
+                          ToolTip="Store excerpts and search activity in local history without encryption."/>
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Content="&#xE721;" Command="{Binding Search}" Margin="5,0,0,0"
                             FontFamily="Segoe MDL2 Assets" AutomationProperties.Name="Search history" ToolTip="Search"/>

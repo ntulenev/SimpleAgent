@@ -22,7 +22,7 @@ With [agentic retrieval](library.md#agentic-retrieval), expand **Library activit
 to see the search steps. The summary shows attempts and estimated tool tokens. A label such as
 **L2 via L1 · cited** identifies a reference in the answer and how SealBot found it. Expand the
 passage to compare its wording. Review unsupported, unquoted or conflicting markers before relying
-on them. These details belong to the live answer and are not restored from chat history.
+on them. To retain the details, enable [Keep library evidence](workspace.md) for this chat before sending.
 
 ### What should carry over?
 

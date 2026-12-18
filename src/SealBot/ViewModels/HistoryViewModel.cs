@@ -90,6 +90,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         Selected = null;
         Visible = false;
         Temporary = false;
+        KeepEvidence = false;
         _archived = false;
         Query = Notice = string.Empty;
         Notify();
@@ -384,6 +385,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
     public bool Working { get; private set; }
     public bool Visible { get; private set; }
     public bool Saving { get; private set; }
+    public bool KeepEvidence { get; set; }
     public bool Temporary { get; private set; }
     public string Notice { get; private set; } = string.Empty;
     public string Query { get; set; } = string.Empty;

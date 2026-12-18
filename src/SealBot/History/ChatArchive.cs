@@ -94,9 +94,10 @@ internal sealed class ChatArchive : IChatArchive
             command.Transaction = transaction;
             Match(command, owner, chat);
             command.CommandText = """
-                SELECT turns.id,question,answer,sources,turns.model,inputs.turn AS inputId,settings
+                SELECT turns.id,question,answer,sources,turns.model,inputs.turn AS inputId,settings,payload,checksum
                 FROM turns JOIN chats ON chats.id=turns.chat
                 LEFT JOIN inputs ON inputs.turn=turns.id
+                LEFT JOIN evidence ON evidence.turn=turns.id
                 WHERE chats.id=$id AND owner=$owner AND revision=$revision ORDER BY turns.rowid LIMIT $limit
                 """;
             using var reader = command.ExecuteReader();
@@ -111,9 +112,14 @@ internal sealed class ChatArchive : IChatArchive
                 unavailable = hasInputs && settings is null;
                 var sources = JsonSerializer.Deserialize<string[]>((string)reader["sources"])
                     ?? throw new InvalidDataException("Unreadable citations.");
+                var evidence = textOnly ? null : ChatEvidence.Read(reader["payload"], reader["checksum"]);
                 turns.Add(new ChatExchange((string)reader["question"], (string)reader["answer"],
                     [.. sources], (string)reader["model"])
-                { Settings = settings });
+                {
+                    Settings = settings,
+                    Evidence = evidence,
+                    EvidenceUnavailable = !textOnly && reader["payload"] is not DBNull && evidence is null
+                });
             }
             reader.Close();
             EnsureCurrent(turns.Count);
@@ -217,6 +223,7 @@ internal sealed class ChatArchive : IChatArchive
         }
         const string insert = """
             INSERT INTO turns(chat,question,answer,sources,model) VALUES($id,$question,$answer,$sources,$model)
+            RETURNING id
             """;
         foreach (var turn in turns)
         {
@@ -227,8 +234,12 @@ internal sealed class ChatArchive : IChatArchive
             command.Parameters.AddWithValue("$answer", turn.Answer);
             command.Parameters.AddWithValue("$sources", JsonSerializer.Serialize(turn.Sources));
             command.Parameters.AddWithValue("$model", turn.Model);
-            command.ExecuteNonQuery();
+            long id = (long)command.ExecuteScalar()!;
             ChatInputs.Save(command, Scope(owner), turn);
+            if (turn.Evidence is { } evidence)
+            {
+                ChatEvidence.Save(command, id, evidence);
+            }
         }
         if (turns[^1].Selection is { } selection)
         {
@@ -421,7 +432,8 @@ internal sealed class ChatArchive : IChatArchive
         {
             using var transaction = database.BeginTransaction();
             command.Transaction = transaction;
-            command.CommandText = string.Join(Environment.NewLine, SCHEMA, ChatInputs.SCHEMA, SqliteChatContext.SCHEMA);
+            command.CommandText = string.Join(Environment.NewLine, SCHEMA, ChatInputs.SCHEMA,
+                SqliteChatContext.SCHEMA, ChatEvidence.SCHEMA);
             command.ExecuteNonQuery();
             transaction.Commit();
             command.Transaction = null;
@@ -435,7 +447,7 @@ internal sealed class ChatArchive : IChatArchive
 
     private const int TITLE_LENGTH = 72;
     private const int LOCK_SECONDS = 3;
-    private const int SCHEMA_VERSION = 3;
+    private const int SCHEMA_VERSION = 4;
     private const string SCHEMA = """
         CREATE TABLE IF NOT EXISTS preferences(id INTEGER PRIMARY KEY,enabled INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY,owner TEXT NOT NULL,title TEXT NOT NULL,

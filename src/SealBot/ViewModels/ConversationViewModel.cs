@@ -194,7 +194,12 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
                 ? "\n\n📎 " + string.Join(" · ", input.Names) : string.Empty;
             Transcript.Message("You", turn.Question + names, MessageKind.User);
             Transcript.Message($"SealBot · {turn.Model}", turn.Answer, MessageKind.Answer, turn.Question,
-                position: History.Saving ? ++position : null);
+                position: History.Saving ? ++position : null, references: turn.Evidence?.Passages ?? [],
+                retrieval: turn.Evidence?.Report);
+            if (turn.EvidenceUnavailable)
+            {
+                Transcript.Message("Library", "Saved evidence failed verification and was skipped.");
+            }
             if (!turn.Sources.IsEmpty)
             {
                 Transcript.Message("Sources", string.Join(Environment.NewLine, turn.Sources));
@@ -672,6 +677,8 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
                 }
                 var turn = new ChatExchange(text, answer, _session.Sources, owner.Model)
                 {
+                    Evidence = History.KeepEvidence && _session.Retrieval is { } report
+                        ? new ChatEvidence(_session.LibraryPassages, report) : null,
                     Selection = _conversation.Selection,
                     Files = retained,
                     Settings = ChatSettings.Capture(mode, _session.Library, retained)
