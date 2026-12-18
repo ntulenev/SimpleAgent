@@ -31,6 +31,10 @@ internal static class LibraryDatabase
                     location TEXT NOT NULL, body TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS chunk_file ON chunks(path);
+                CREATE TABLE IF NOT EXISTS vectors(
+                    chunk INTEGER PRIMARY KEY REFERENCES chunks(id) ON DELETE CASCADE,
+                    model TEXT NOT NULL, data BLOB NOT NULL
+                );
                 CREATE VIRTUAL TABLE IF NOT EXISTS passages USING fts5(body);
                 CREATE TRIGGER IF NOT EXISTS add_passage AFTER INSERT ON chunks
                 BEGIN INSERT INTO passages(rowid,body) VALUES(NEW.id,NEW.body); END;

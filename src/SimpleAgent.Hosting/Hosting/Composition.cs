@@ -282,6 +282,14 @@ public static class AgentHost
             var http = sp.GetRequiredService<IHttpClientFactory>().CreateClient(EMBEDDING_CLIENT);
             return LocalEmbeddings.Create(http, options.MemoryEmbeddingEndpoint!, options.MemoryEmbeddingModel!);
         });
+        builder.Services.AddSingleton<ILibraryEmbeddings>(sp =>
+        {
+            var options = sp.GetRequiredService<IOptions<MemoryOptions>>();
+            var generator = options.Value.MemoryEmbeddingEndpoint is null ? null
+                : sp.GetRequiredKeyedService<Microsoft.Extensions.AI.IEmbeddingGenerator<string,
+                    Microsoft.Extensions.AI.Embedding<float>>>(EMBEDDING_CLIENT);
+            return new LibraryEmbeddings(options, generator);
+        });
         builder.Services.AddSingleton<ISemanticIndex>(sp =>
         {
             var generator = sp.GetRequiredKeyedService<Microsoft.Extensions.AI.IEmbeddingGenerator<string,

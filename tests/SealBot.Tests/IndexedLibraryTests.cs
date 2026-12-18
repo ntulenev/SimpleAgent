@@ -61,6 +61,25 @@ public sealed class IndexedLibraryTests : IDisposable
     private static SimpleAgent.Abstractions.IAttachmentLoader Loader =>
         SimpleAgent.Hosting.AgentHost.StandaloneAttachments;
 
+    [Fact]
+    public async Task SemanticMatchesReuseCachedVectorsAndHonorCancellationAsync()
+    {
+        var files = new[] { Write("travel.txt", "Use trains"), Write("food.txt", "Bake bread") };
+        using var db = LibraryDatabase.Open(Path.Combine(_root.FullName, "index.sqlite"));
+        await LibraryScan.RunAsync(db, files, Loader, null, default);
+        var service = new LibraryEmbeddingFixture();
+        Assert.Empty(LibraryDatabase.Search(db, "railway", default));
+        var match = Assert.Single(await LibraryVectors.SearchAsync(db, "railway", service, default));
+        Assert.Equal("travel.txt", match.Passage.Document);
+        Assert.Equal(3, service.Inputs);
+        Assert.Single(await LibraryVectors.SearchAsync(db, "railway", service, default));
+        Assert.Equal(4, service.Inputs);
+        service.Offline = true;
+        Assert.Empty(await LibraryVectors.SearchAsync(db, "railway", service, default));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            LibraryVectors.SearchAsync(db, "railway", service, new CancellationToken(true)));
+    }
+
     private string Write(string name, string text)
     {
         string path = Path.Combine(_root.FullName, name);
