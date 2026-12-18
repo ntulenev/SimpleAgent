@@ -22,6 +22,41 @@ public sealed class TasksTests : IDisposable
     }
 
     [Fact]
+    public async Task SwitchingTasksRequiresConsentToDiscardUnsavedStepsAsync()
+    {
+        using var services = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
+        var repository = services.GetRequiredService<IWorkRepository>();
+        repository.Create(Example());
+        repository.Create(Example() with { Name = "other" });
+        var panel = new TasksViewModel(services.GetRequiredService<IWorkStore>(), Catalog,
+            services.GetRequiredService<IWorkResultExporter>(), (_, _) => throw new InvalidOperationException());
+        await panel.Refresh.ExecuteAsync();
+        var original = panel.Items.Single(item => item.Name == "sample");
+        var other = panel.Items.Single(item => item.Name == "other");
+        panel.Selected = original;
+        await panel.Edit.ExecuteAsync();
+        panel.Pending = "My edits";
+        int prompts = 0;
+        panel.Confirm = _ => ++prompts > 2;
+        await panel.Refresh.ExecuteAsync();
+        panel.Selected = other;
+        await panel.New.ExecuteAsync();
+        Assert.Same(original, panel.Selected);
+        Assert.True(panel.Editing);
+        Assert.Equal("My edits", panel.Pending);
+        Assert.Equal(2, prompts);
+        panel.Selected = other;
+        Assert.Same(other, panel.Selected);
+        Assert.False(panel.Editing);
+        await panel.Edit.ExecuteAsync();
+        await panel.New.ExecuteAsync();
+        Assert.True(panel.Creating);
+        Assert.Equal(3, prompts);
+        Assert.Equal("Summarize", repository.Read("sample").Steps[^1]);
+    }
+
+    [Fact]
     public async Task EditAndCancelOperateOnlyOnTheSelectedTaskAsync()
     {
         using var storeServices = AgentHost.RegisterStorage(new ServiceCollection()
