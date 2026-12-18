@@ -24,6 +24,7 @@ internal partial class MainWindow : Window
         conversation.History.Confirm += message => MessageBox.Show(this, message, "Chat history",
             MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
         conversation.History.ExportPath += ExportPath;
+        conversation.History.WorkspaceRequested += model => new WorkspaceWindow(model) { Owner = this }.ShowDialog();
         StateChanged += (_, _) => UpdateWindowButtons();
         Subscription.ModeChanged += ArrangeHeader;
         SizeChanged += (_, _) => ArrangeHeader();

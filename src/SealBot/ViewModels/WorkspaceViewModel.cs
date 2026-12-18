@@ -1,0 +1,138 @@
+using System.Collections.Immutable;
+using System.ComponentModel;
+using System.IO;
+using SimpleAgent.Hosting;
+
+namespace SealBot;
+
+/// <summary>Edits one account's projects and opens the linked conversations through local history.</summary>
+internal sealed class WorkspaceViewModel : INotifyPropertyChanged
+{
+    internal WorkspaceViewModel(IWorkspaceStore store, IChatArchive archive, ProviderIdentity owner, ChatHeader? source)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(archive);
+        ArgumentNullException.ThrowIfNull(owner);
+        _store = store;
+        _archive = archive;
+        _owner = owner;
+        _source = source;
+        Create = Action(() => SaveAsync(ResearchProject.Create(Name)));
+        Rename = Action(() => SaveAsync(Current with { Name = Name.Trim() }));
+        AddChat = Action(AddAsync);
+        RemoveChat = Action(() => SaveAsync(Current with { Chats = Current.Chats.Remove(SelectedChat) }));
+        Delete = Action(DeleteAsync);
+        Inspect = Action(InspectAsync);
+    }
+
+    private ChatCommand Action(Func<Task> action) => new(_ => RunAsync(action), () => !Busy);
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        Busy = true;
+        Notice = string.Empty;
+        Notify();
+        try
+        {
+            await action();
+        }
+        catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException
+            or ArgumentException or InvalidOperationException)
+        {
+            Notice = error is ArgumentException or InvalidOperationException
+                ? error.Message : "Could not complete the operation. Check names and storage, then reopen.";
+        }
+        finally
+        {
+            Busy = false;
+            Notify();
+        }
+    }
+
+    internal async Task LoadAsync(ProjectId? selected = null)
+    {
+        var items = await Task.Run(() => _store.Projects(_owner));
+        Projects = items;
+        Project = items.FirstOrDefault(item => item.Id == selected) ?? items.FirstOrDefault();
+        Notify();
+    }
+
+    private async Task SaveAsync(ResearchProject project)
+    {
+        await Task.Run(() => _store.SaveProject(_owner, project));
+        await LoadAsync(project.Id);
+    }
+
+    private async Task AddAsync()
+    {
+        var chat = _source ?? throw new InvalidOperationException("Select a conversation in Local history first.");
+        if (Current.Chats.Any(item => item.Id == chat.Id))
+        {
+            throw new InvalidOperationException("This chat is already in the project.");
+        }
+        await SaveAsync(Current with { Chats = Current.Chats.Add(chat) });
+    }
+
+    private async Task DeleteAsync()
+    {
+        var project = Current;
+        if (Confirm?.Invoke($"Delete “{project.Name}” and its notes? The original chats will remain.") == true)
+        {
+            await Task.Run(() => _store.DeleteProject(_owner, project));
+            await LoadAsync();
+        }
+    }
+
+    private async Task InspectAsync()
+    {
+        var chat = SelectedChat;
+        var saved = await Task.Run(() => _archive.Read(_owner, chat));
+        Preview = saved.Markdown();
+    }
+
+    private void Notify() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
+
+    private ResearchProject Current => Project ?? throw new InvalidOperationException("Select a project first.");
+    private ChatHeader SelectedChat => Chat ?? throw new InvalidOperationException("Select a linked chat first.");
+
+    public ResearchProject? Project
+    {
+        get => _project;
+        set
+        {
+            if (ReferenceEquals(_project, value))
+            {
+                return;
+            }
+            _project = value;
+            Name = value?.Name ?? string.Empty;
+            Chat = value?.Chats.FirstOrDefault();
+            Preview = string.Empty;
+            Notify();
+        }
+    }
+
+    public string Source => _source is null ? "Select a chat in Local history to link it." : $"Link · {_source.Title}";
+    public string Name { get; set; } = string.Empty;
+    public string Notice { get; private set; } = string.Empty;
+    public string Preview { get; private set; } = string.Empty;
+    public ImmutableArray<ResearchProject> Projects { get; private set; } = [];
+    public ImmutableArray<ChatHeader> Chats => Project?.Chats ?? [];
+    public ChatHeader? Chat { get; set; }
+    public bool Busy { get; private set; }
+    public bool Ready => !Busy;
+    public ChatCommand Create { get; }
+    public ChatCommand Rename { get; }
+    public ChatCommand AddChat { get; }
+    public ChatCommand RemoveChat { get; }
+    public ChatCommand Delete { get; }
+    public ChatCommand Inspect { get; }
+    public event PropertyChangedEventHandler? PropertyChanged;
+    internal Func<string, bool>? Confirm { get; set; }
+
+    private readonly IWorkspaceStore _store;
+    private readonly IChatArchive _archive;
+    private readonly ProviderIdentity _owner;
+    private readonly ChatHeader? _source;
+    private ResearchProject? _project;
+}
