@@ -103,6 +103,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         finally
         {
             _subscription.Cancel();
+            await History.StopAsync();
             await _session.DisposeAsync();
         }
     }
@@ -110,7 +111,10 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     internal async Task RestoreProviderAsync()
     {
         await History.InitializeAsync();
-        await _subscription.RestoreProviderAsync(Idle);
+        if (!_closing)
+        {
+            await _subscription.RestoreProviderAsync(Idle);
+        }
     }
 
     private ProviderIdentity? HistoryOwner(bool other)
@@ -122,7 +126,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         return Account is { } account ? ProviderIdentity.Codex(Model?.Id, ProviderIdentity.AccountKey(account)) : null;
     }
 
-    private async Task OpenSavedChatAsync(SavedChat? chat)
+    private async Task OpenSavedChatAsync(SavedChat? chat, CancellationToken token)
     {
         var latest = chat?.DraftTurn ?? chat?.Turns.LastOrDefault();
         var settings = latest?.Settings;
@@ -130,8 +134,9 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         if (settings?.Library is { } name && History.Approve(
             $"Reload “{name}” from the current local documents and reviewed skill? Choose No to open without it."))
         {
-            restored = await Task.Run(() => settings.RestoreAsync(Libraries, _session));
+            restored = await Task.Run(() => settings.RestoreAsync(Libraries, _session, token), token);
         }
+        token.ThrowIfCancellationRequested();
         ClearView();
         _session.BeginLocalChat(chat is { Turns.IsEmpty: false } ? chat.Context() : null);
         if (chat is null)
@@ -194,6 +199,10 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
             return;
         }
         await History.BranchAsync(position, replace);
+        if (_closing)
+        {
+            return;
+        }
         if (History.Notice.Length > 0)
         {
             Transcript.Message("SealBot", History.Notice, MessageKind.Error);

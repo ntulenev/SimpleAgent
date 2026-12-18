@@ -8,8 +8,8 @@ namespace SealBot;
 /// <summary>Coordinates local chat selection, retention, search and explicit cross-provider copies.</summary>
 internal sealed class HistoryViewModel : INotifyPropertyChanged
 {
-    internal HistoryViewModel(IChatArchive? archive, Func<bool, ProviderIdentity?> owner, Func<SavedChat?, Task> open,
-        Action refresh, Func<bool> hasDraft)
+    internal HistoryViewModel(IChatArchive? archive, Func<bool, ProviderIdentity?> owner,
+        Func<SavedChat?, CancellationToken, Task> open, Action refresh, Func<bool> hasDraft)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(open);
@@ -38,7 +38,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         Export = Command(ExportAsync);
     }
 
-    private ChatCommand Command(Func<Task> action) => new(_ => RunAsync(action), () => !Working);
+    private ChatCommand Command(Func<Task> action) => new(_ => RunAsync(action), () => !Working && !_stopped);
 
     internal async Task InitializeAsync()
     {
@@ -46,12 +46,28 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         {
             return;
         }
-        await RunAsync(async () => Saving = await Task.Run(() => _archive.Enabled));
-        if (!Saving)
+        await RunAsync(async () =>
         {
-            await _open(null);
+            Saving = await Task.Run(() => _archive.Enabled);
+            if (!Saving)
+            {
+                await StartAsync(null, false);
+            }
+        });
+    }
+
+    internal async Task StopAsync()
+    {
+        _stopped = true;
+        var pending = _pending?.Task;
+        _operation?.Cancel();
+        if (pending is not null)
+        {
+            await pending;
         }
     }
+
+    private CancellationToken Token => _operation?.Token ?? CancellationToken.None;
 
     internal bool LocalOnly => _archive is not null && !Saving;
     internal bool SaveFailed { get; private set; }
@@ -80,7 +96,9 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
 
     private async Task StartAsync(SavedChat? chat, bool temporary)
     {
-        await _open(chat);
+        Token.ThrowIfCancellationRequested();
+        await _open(chat, Token);
+        Token.ThrowIfCancellationRequested();
         Active = chat?.Header;
         Count = chat?.Turns.Length ?? 0;
         ExpectsLibrary = chat?.DraftTurn?.Settings?.Library is not null;
@@ -143,10 +161,14 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
 
     private async Task RunAsync(Func<Task> action)
     {
-        if (Working || _archive is null)
+        if (_stopped || Working || _archive is null)
         {
             return;
         }
+        using var operation = new CancellationTokenSource();
+        _operation = operation;
+        var pending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pending = pending;
         Working = true;
         Notice = string.Empty;
         _refresh();
@@ -155,6 +177,10 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         {
             await action();
         }
+        catch (OperationCanceledException) when (operation.IsCancellationRequested)
+        {
+            // The window is closing. Do not publish a stale history result.
+        }
         catch (Exception error) when (StorageError(error))
         {
             Notice = "History unavailable or changed. Check access, refresh the list or choose a new export file.";
@@ -162,8 +188,14 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         finally
         {
             Working = false;
-            _refresh();
-            Notify();
+            _operation = null;
+            _pending = null;
+            pending.TrySetResult();
+            if (!_stopped)
+            {
+                _refresh();
+                Notify();
+            }
         }
     }
 
@@ -183,7 +215,9 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
             return;
         }
         string query = Query;
-        Items = await Task.Run(() => _archive!.List(owner, _archived, query));
+        var items = await Task.Run(() => _archive!.List(owner, _archived, query));
+        Token.ThrowIfCancellationRequested();
+        Items = items;
         Selected = Items.FirstOrDefault(item => item.Id == Active?.Id);
     }
 
@@ -358,11 +392,14 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
     public ChatCommand Rename { get; }
     public ChatCommand Export { get; }
     public ChatCommand Copy { get; }
+    private CancellationTokenSource? _operation;
+    private TaskCompletionSource? _pending;
+    private bool _stopped;
     private ChatOrigin? _origin;
     private ChatHeader? _selected;
     private bool _archived;
     private readonly Func<bool, ProviderIdentity?> _owner;
-    private readonly Func<SavedChat?, Task> _open;
+    private readonly Func<SavedChat?, CancellationToken, Task> _open;
     private readonly IChatArchive? _archive;
     private readonly Action _refresh;
     private readonly Func<bool> _hasDraft;

@@ -18,11 +18,15 @@ internal sealed record ChatSettings(ResearchMode Mode, string? Library, string? 
         new(mode, library?.Entry.Name, library is null ? null : Stamp(library.Entry, library.Preview),
             [.. files.Select(file => file.Name)]);
 
-    internal async Task<ChatLibrary?> RestoreAsync(ILibraryCatalog catalog, IChatSession session)
+    internal async Task<ChatLibrary?> RestoreAsync(ILibraryCatalog catalog, IChatSession session,
+        CancellationToken token)
     {
         try
         {
-            var entry = catalog.Read().FirstOrDefault(candidate => candidate.Name == Library);
+            token.ThrowIfCancellationRequested();
+            var entries = catalog.Read();
+            token.ThrowIfCancellationRequested();
+            var entry = entries.FirstOrDefault(candidate => candidate.Name == Library);
             if (entry is null)
             {
                 return null;
@@ -34,7 +38,7 @@ internal sealed record ChatSettings(ResearchMode Mode, string? Library, string? 
                 return null;
             }
             return await ChatLibrary.OpenAsync(entry, preview, session.Skills, session.Attachments,
-                CancellationToken.None);
+                token);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException
             or ArgumentException or InvalidDataException or JsonException or FormatException or NotSupportedException)

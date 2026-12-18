@@ -164,7 +164,7 @@ public sealed class ChatHistoryTests : IDisposable
         var codex = ProviderIdentity.Codex(null, ProviderIdentity.AccountKey("owner"));
         store.Append(api, null, new ChatExchange("Sample", "Done", [], api.Model));
         var history = new HistoryViewModel(store, other => other ? codex : api,
-            _ => Task.CompletedTask, () => { }, () => false);
+            (_, _) => Task.CompletedTask, () => { }, () => false);
         bool approved = false;
         history.Confirm += _ => approved;
         await history.InitializeAsync();
@@ -232,6 +232,41 @@ public sealed class ChatHistoryTests : IDisposable
         Assert.Equal(header, history.Active);
         Assert.Empty(model.Draft);
         Assert.Empty(model.Files);
+    }
+
+    [Fact]
+    public async Task ClosingDrainsLibraryReadsWithoutApplyingTheResultAsync()
+    {
+        var store = ChatArchive.Open(_root.FullName);
+        var session = new ChatFixture();
+        var delayed = new DelayedCatalog();
+        var desktop = new DesktopFixture { Libraries = delayed };
+        var model = session.CreateModel(desktop, store, _root.FullName);
+        var history = model.History;
+        await history.InitializeAsync();
+        history.Confirm += _ => true;
+        history.Selected = store.Append(session.ApiIdentity, null, new ChatExchange("Old", "Saved", [], "m")
+        {
+            Settings = new ChatSettings(SimpleAgent.Models.Runs.ResearchMode.Auto, "Policy", "stub", [])
+        });
+        var open = history.Open.ExecuteAsync();
+        await delayed.Started.Task.WaitAsync(DelayedCatalog.TimeoutLimit);
+        var close = model.DisposeAsync().AsTask();
+        try
+        {
+            Assert.False(close.IsCompleted);
+            Assert.Equal(0, session.Disposals);
+        }
+        finally
+        {
+            delayed.Resume.TrySetResult();
+            await Task.WhenAll(open, close).WaitAsync(DelayedCatalog.TimeoutLimit);
+        }
+        Assert.Equal(1, session.Disposals);
+        Assert.Null(session.Restored);
+        Assert.Null(history.Active);
+        Assert.False(history.Working);
+        Assert.False(history.Open.CanExecute(null));
     }
 
     private ConversationViewModel Create(ChatFixture session, IChatArchive archive) =>
