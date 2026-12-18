@@ -13,7 +13,7 @@ internal static class RegistrationRules
     internal static void Register(CompilationStartAnalysisContext start, bool tests)
     {
         var factoryReturns = new ConcurrentDictionary<Location, bool>();
-        var creations = new ConcurrentBag<(ITypeSymbol Type, Location Location)>();
+        var creations = new ConcurrentBag<(ITypeSymbol Type, Location Location, INamedTypeSymbol? Desktop)>();
         start.RegisterOperationAction(ctx =>
         {
             var creation = (IObjectCreationOperation)ctx.Operation;
@@ -23,7 +23,9 @@ internal static class RegistrationRules
             {
                 return;
             }
-            creations.Add((type, creation.Syntax.GetLocation()));
+            var desktop = !tests && InfrastructureRules.DesktopView(ctx.ContainingSymbol.ContainingType)
+                ? DesktopContract(type) : null;
+            creations.Add((type, creation.Syntax.GetLocation(), desktop));
         }, OperationKind.ObjectCreation);
         var validators = new ConcurrentDictionary<ITypeSymbol, bool>(SymbolEqualityComparer.Default);
         var pending = new ConcurrentBag<(ITypeSymbol Options, Location Location)>();
@@ -91,9 +93,10 @@ internal static class RegistrationRules
         }, SyntaxKind.Parameter);
         start.RegisterCompilationEndAction(ctx =>
         {
-            foreach (var (type, location) in creations)
+            foreach (var (type, location, desktop) in creations)
             {
-                if (!factoryReturns.ContainsKey(location) && mappings.TryGetValue(type, out var contract))
+                var contract = mappings.TryGetValue(type, out var registered) ? registered : desktop;
+                if (contract is not null && !factoryReturns.ContainsKey(location))
                 {
                     ctx.ReportDiagnostic(Diagnostic.Create(AgentRulesAnalyzer.ManualService, location, contract.Name));
                 }
@@ -119,6 +122,29 @@ internal static class RegistrationRules
                 }
             }
         });
+    }
+
+    private static INamedTypeSymbol? DesktopContract(INamedTypeSymbol implementation)
+    {
+        if (implementation.TypeKind != TypeKind.Class)
+        {
+            return null;
+        }
+        foreach (var api in implementation.AllInterfaces)
+        {
+            if (api.Name != "I" + implementation.Name)
+            {
+                continue;
+            }
+            string scope = api.ContainingNamespace.ToDisplayString();
+            if (scope is "SealBot" or "SimpleAgent" || scope.StartsWith("SealBot.", StringComparison.Ordinal)
+                || scope.StartsWith("SimpleAgent.", StringComparison.Ordinal) && scope != "SimpleAgent.Models"
+                    && !scope.StartsWith("SimpleAgent.Models.", StringComparison.Ordinal))
+            {
+                return api;
+            }
+        }
+        return null;
     }
 
     private static void IncludeHostAdapters(Compilation compilation,
