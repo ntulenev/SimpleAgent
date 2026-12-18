@@ -92,7 +92,8 @@ internal static class WorkTemplate
         return BuildDecision(item, lines[0], ids, recovered);
     }
 
-    private static WorkDraft? RecoverCalculation(WorkItem item, string line, List<string> ids, WorkEvidence evidence)
+    private static WorkDraft? RecoverCalculation(WorkItem item, string line, IReadOnlyCollection<string> ids,
+        WorkEvidence evidence)
     {
         var prior = item.Evidence[^1];
         if (prior.Step < 1 || prior.Step != item.Results.Length

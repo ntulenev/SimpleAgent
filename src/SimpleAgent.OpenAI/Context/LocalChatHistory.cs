@@ -8,7 +8,7 @@ namespace SimpleAgent.OpenAI;
 /// <summary>Keeps independent histories alive only while their opaque continuation objects are in use.</summary>
 internal sealed class LocalChatHistory
 {
-    internal List<ChatMessage> Prepare(ResponseId? previous, IList<ChatMessage> messages)
+    internal List<ChatMessage> Prepare(ResponseId? previous, IEnumerable<ChatMessage> messages)
     {
         List<ChatMessage> history = [];
         if (previous is not null)
@@ -36,7 +36,8 @@ internal sealed class LocalChatHistory
         return history;
     }
 
-    internal ModelTurn Complete(List<ChatMessage> history, ChatResponse reply, bool structured, string? prefix)
+    internal ModelTurn Complete(IEnumerable<ChatMessage> history, ChatResponse reply, bool structured,
+        string? prefix)
     {
         // Chat providers can omit identifiers or reuse the same value across requests.
         reply.ConversationId = Guid.NewGuid().ToString("N");

@@ -128,13 +128,13 @@ internal sealed class CodexProvider : ISubscriptionProvider
         }
     }
 
-    private static object Image(List<object> media, DataContent data)
+    private static object Image(ICollection<object> media, DataContent data)
     {
         media.Add(new { type = "image", url = data.Uri });
         return new { image = media.Count };
     }
 
-    private static ChatMessage Decode(string output, List<string> names)
+    private static ChatMessage Decode(string output, IReadOnlyCollection<string> names)
     {
         using var document = JsonDocument.Parse(output, _strictJson);
         var root = document.RootElement;

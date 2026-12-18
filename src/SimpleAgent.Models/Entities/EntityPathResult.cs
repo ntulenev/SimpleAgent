@@ -64,7 +64,7 @@ public sealed class EntityPathResult
     }
 
     private static void AddRead(string hop, EntityLookupResult read, List<(string, string)> rows,
-        List<SourceCitation> sources)
+        ICollection<SourceCitation> sources)
     {
         var source = read.Source!;
         rows.Add((hop, $"{read.Property!.Name} ({read.Property.Code})"));

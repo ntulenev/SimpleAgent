@@ -53,7 +53,7 @@ internal sealed record SavedChat(ChatHeader Header, ImmutableArray<ChatExchange>
         return context;
     }
 
-    private void AddEarlierNotes(List<string> context)
+    private void AddEarlierNotes(ICollection<string> context)
     {
         // Keep the original question even when a few large answers displace it.
         string goal = Note(Turns[0]);
