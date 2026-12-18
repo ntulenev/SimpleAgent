@@ -142,8 +142,20 @@
                 </Grid.ColumnDefinitions>
                 <local:SealMascot IsThinking="{Binding Thinking}" Width="48" Height="48" Margin="4,0,10,0"
                                   AutomationProperties.Name="SealBot mascot"/>
-                <TextBlock Grid.Column="1" x:Name="StatusLabel" Text="{Binding Status}" VerticalAlignment="Center" FontSize="13"
-                           AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource Muted}"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                    <TextBlock x:Name="StatusLabel" Text="{Binding Status}" FontSize="13" TextTrimming="CharacterEllipsis"
+                               AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource Muted}"/>
+                    <DockPanel Visibility="{Binding Meter.Visible, Converter={StaticResource Visible}}"
+                               ToolTip="{Binding Meter.Detail}" Margin="0,3,0,0">
+                        <ProgressBar Width="54" Height="4" Margin="0,0,7,0" Maximum="1" VerticalAlignment="Center"
+                                     Foreground="{DynamicResource Accent}" Background="{DynamicResource Outline}"
+                                     BorderThickness="0" Value="{Binding Meter.Fill, Mode=OneWay}"
+                                     AutomationProperties.Name="Estimated visible request size"
+                                     Visibility="{Binding Meter.HasWindow, Converter={StaticResource Visible}}"/>
+                        <TextBlock Text="{Binding Meter.Label}" TextTrimming="CharacterEllipsis" FontSize="12"
+                                   Foreground="{DynamicResource Muted}" AutomationProperties.HelpText="{Binding Meter.Detail}"/>
+                    </DockPanel>
+                </StackPanel>
                 <Button Grid.Column="2" x:Name="NewChat" Command="{Binding NewChat}" VerticalAlignment="Center"
                         ToolTip="Start a new conversation" AutomationProperties.Name="New chat">
                     <StackPanel Orientation="Horizontal">

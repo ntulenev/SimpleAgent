@@ -1,8 +1,14 @@
+using SimpleAgent.Models.Runs;
+
 namespace SealBot;
 
 /// <summary>Accepts progress and clarification requests from an active session.</summary>
 internal interface IChatFeedback
 {
+    /// <summary>Reports the latest visible request estimate.</summary>
+    /// <param name="budget">Estimated input and reserved output before transport.</param>
+    void ContextMeasured(ContextBudget budget);
+
     /// <summary>Records a step in the current run.</summary>
     /// <param name="label">The step title.</param>
     /// <param name="summary">Optional short description.</param>

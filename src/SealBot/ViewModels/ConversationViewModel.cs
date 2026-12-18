@@ -73,6 +73,17 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     }
 
     /// <inheritdoc/>
+    public void ContextMeasured(ContextBudget budget) => _context.Send(_ => ShowBudget(budget), null);
+
+    private void ShowBudget(ContextBudget? budget)
+    {
+        Meter = new ContextMeter(budget);
+        Notify(nameof(Meter));
+    }
+
+    public ContextMeter Meter { get; private set; } = new(null);
+
+    /// <inheritdoc/>
     public void Report(string label, string? summary, string trace)
     {
         ArgumentNullException.ThrowIfNull(label);
@@ -393,6 +404,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
 
     private void ClearView()
     {
+        ShowBudget(null);
         History.Detach();
         if (History.LocalOnly)
         {

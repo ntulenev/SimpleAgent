@@ -87,6 +87,13 @@ SealBot recognizes common English and Russian questions about the illustrated to
 
 The model chooses the format. A combined question can yield only a total or a text summary. Ask explicitly for a chart or table when the format matters. Desktop instructions request fenced JSON blocks tagged `weather`, `sports`, `games`, `news`, `newyear`, `christmas`, `list`, `address`, `hours`, `recipe`, `steps`, `result`, `bars`, `unsolved`, `timeline`, `checklist`, `clocks`, `trend` or `tradeoffs`. SealBot checks the shape of each block and shows unsupported or incomplete data as code. The widgets display the agent’s results without making additional network requests. The CLI and exact-answer evaluations retain their own formats.
 
+## Context meter
+
+Above the composer, **Context** estimates the last research request including reserved output.
+Hover for the input estimate and evictions. A bar and percentage appear only for a configured window.
+**Visible only** excludes history held by the provider. Images can also add cost. Check Trace for
+reported usage. See [context budgets](context.md).
+
 ## Local chat history
 
 SealBot automatically saves completed exchanges on this Windows profile. Open **Local history**
