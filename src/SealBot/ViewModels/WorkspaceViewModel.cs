@@ -24,6 +24,7 @@ internal sealed class WorkspaceViewModel : INotifyPropertyChanged
         Delete = Action(DeleteAsync);
         Inspect = Action(InspectAsync);
         Explore = Action(ExploreAsync);
+        Export = Action(ExportAsync);
         AddEntry = Action(() => WriteEntryAsync(false));
         UpdateEntry = Action(() => WriteEntryAsync(true));
         Resolve = Action(ResolveAsync);
@@ -47,7 +48,7 @@ internal sealed class WorkspaceViewModel : INotifyPropertyChanged
             await action();
         }
         catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException
-            or ArgumentException or InvalidOperationException)
+            or ArgumentException or InvalidOperationException or NotSupportedException)
         {
             Notice = error is ArgumentException or InvalidOperationException
                 ? error.Message : "Could not complete the operation. Check names and storage, then reopen.";
@@ -128,6 +129,18 @@ internal sealed class WorkspaceViewModel : INotifyPropertyChanged
         Queued = Current;
         Notice = "Close the workspace and send a question in the linked chat to review sharing.";
         return Task.CompletedTask;
+    }
+
+    private async Task ExportAsync()
+    {
+        var project = Current;
+        if (Confirm?.Invoke($"Export all linked questions, answers, notes and evidence for “{project.Name}” " +
+            "to an unencrypted file?") != true || ExportPath?.Invoke() is not { } path)
+        {
+            return;
+        }
+        await Task.Run(() => _store.ExportProject(_owner, project, path));
+        Notice = "Research report exported.";
     }
 
     private async Task ExploreAsync()
@@ -226,6 +239,8 @@ internal sealed class WorkspaceViewModel : INotifyPropertyChanged
     public ChatCommand UpdateEntry { get; }
     public ChatCommand Resolve { get; }
     public ChatCommand DeleteEntry { get; }
+    internal Func<string?>? ExportPath { get; set; }
+    public ChatCommand Export { get; }
     public ChatCommand Explore { get; }
     public ImmutableArray<EvidenceLink> Links { get; private set; } = [];
     public EvidenceLink? Link

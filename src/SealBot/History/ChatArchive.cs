@@ -63,6 +63,20 @@ internal sealed class ChatArchive : IChatArchive, IWorkspaceStore
     }
 
     /// <inheritdoc/>
+    public void ExportProject(ProviderIdentity owner, ResearchProject project, string path)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var snapshot = Capture(owner, project);
+        if (snapshot.Unavailable != 0)
+        {
+            throw new InvalidDataException("A saved snapshot is damaged. Review the evidence before export.");
+        }
+        AgentHost.WriteResearchReport(path, WorkspaceReport.Compose(snapshot));
+    }
+
+    /// <inheritdoc/>
     public void DeleteProject(ProviderIdentity owner, ResearchProject project)
     {
         ArgumentNullException.ThrowIfNull(owner);

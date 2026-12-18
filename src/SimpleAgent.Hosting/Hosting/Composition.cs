@@ -244,6 +244,9 @@ public static class AgentHost
         RegisterStorage(builder.Services);
     }
 
+    internal static void WriteResearchReport(string path, IReadOnlyList<ReportParagraph> paragraphs) =>
+        ResearchDocument.Write(path, paragraphs);
+
     internal static IAttachmentLoader StandaloneAttachments => AttachmentLoaderFactory.Default;
 
     internal static void RegisterSkills(IServiceCollection services) =>

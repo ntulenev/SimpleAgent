@@ -17,6 +17,7 @@
         <TextBlock DockPanel.Dock="Top" Text="Research workspace" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,18"/>
         <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
             <Button Content="Close" IsCancel="True" DockPanel.Dock="Right"/>
+            <Button Content="Export report…" Command="{Binding Export}" DockPanel.Dock="Right" Margin="8,0"/>
             <TextBlock Text="{Binding Notice}" Foreground="{DynamicResource Accent}" TextWrapping="Wrap"/>
         </DockPanel>
         <DockPanel DockPanel.Dock="Left" Width="248" Margin="0,0,20,0">
