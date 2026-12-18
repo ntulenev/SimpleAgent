@@ -105,6 +105,10 @@ Initial and subsequent matches have references such as `L1` for the current ques
 `library_read` expands a reference into the surrounding chunks in the same file. It accepts
 no paths and rejects a file whose content has changed since retrieval.
 
+`library_search` keeps the original query for embeddings and ranking, then supplements lexical
+matches with up to six alternatives from small English and Russian word groups. The agent can
+try a narrower paraphrase when evidence is weak. No separate rewrite model is required.
+
 ## Storage and privacy
 
 The unencrypted catalog at `%LOCALAPPDATA%\SimpleAgent\libraries-v1.json` stores names and absolute

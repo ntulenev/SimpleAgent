@@ -65,6 +65,20 @@ public sealed class LibraryRetrievalTests : IDisposable
         Assert.Equal(2, tools.Passages.Length);
     }
 
+    [Theory]
+    [InlineData("Reimbursement", "Refund")]
+    [InlineData("компенсация", "Возмещение")]
+    public async Task ExpandedSearchKeepsOriginalFirstAsync(string query, string alternative)
+    {
+        Add("a.txt", alternative);
+        Add("b.txt", query);
+        var tools = Open();
+        Assert.Null((await tools.RetrieveAsync(Search(query), default)).Error);
+        Assert.Equal([query, alternative], tools.Passages.Select(item => item.Text));
+        Assert.NotNull((await tools.RetrieveAsync(Search("***"), default)).Error);
+        Assert.Empty(LibraryQuery.Alternatives("ABC123"));
+    }
+
     private LibraryRetrieval Open() => new(new LibraryIndex(
         new LibraryEntry("Guides", [], null) { Folder = _root.FullName, Indexed = true },
         Path.Combine(_root.FullName, "cache")), AgentHost.StandaloneAttachments, null, null, null);

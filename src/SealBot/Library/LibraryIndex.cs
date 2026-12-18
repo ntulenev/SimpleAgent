@@ -12,7 +12,8 @@ internal sealed record LibraryIndex(LibraryEntry Entry, string Root)
     internal string Database => Path.Combine(Root, ChatLibrary.Stamp(Entry, null) + ".sqlite");
 
     internal async Task<LibraryResult> SearchAsync(string question, IAttachmentLoader loader,
-        ILibraryEmbeddings? embeddings, int? window, IProgress<string>? progress, CancellationToken token)
+        ILibraryEmbeddings? embeddings, int? window, IProgress<string>? progress, CancellationToken token,
+        bool expand = false)
     {
         token.ThrowIfCancellationRequested();
         Entry.Validate();
@@ -30,6 +31,11 @@ internal sealed record LibraryIndex(LibraryEntry Entry, string Root)
                 return new LibraryResult(summary, []);
             }
             var lexical = LibraryDatabase.Search(db, question, token);
+            if (expand && LibraryQuery.Alternatives(question) is { Length: > 0 } variants)
+            {
+                var extra = LibraryDatabase.Search(db, variants, token);
+                lexical = [.. lexical.Concat(extra).DistinctBy(hit => hit.Id)];
+            }
             var semantic = embeddings is null ? [] : await LibraryVectors.SearchAsync(db, question, embeddings, token);
             token.ThrowIfCancellationRequested();
             var hits = LibraryRanking.Select(question, lexical, semantic, window, token);
