@@ -121,6 +121,12 @@ internal sealed class DashboardModel : INotifyPropertyChanged
         return Loading;
     }
 
+    internal void ApplyChange(WorkItem updated)
+    {
+        _items = [.. _items.Select(item => item.Name == updated.Name ? updated : item)];
+        Notify();
+    }
+
     internal void CancelRefresh() => _refresh?.Cancel();
 
     internal Task StopAsync()
