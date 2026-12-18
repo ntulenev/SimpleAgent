@@ -36,6 +36,31 @@ public sealed class IndexedLibraryTests : IDisposable
             KnowledgeBase.Split(file, new CancellationToken(true)).ToArray());
     }
 
+    [Fact]
+    public async Task IndexSurvivesReopeningAndFailedUpdatesAsync()
+    {
+        var path = Write("guide.md", "Deployment permissions");
+        string index = Path.Combine(_root.FullName, "index.sqlite");
+        using (var db = LibraryDatabase.Open(index))
+        {
+            var summary = await LibraryScan.RunAsync(db, [path], Loader, null, default);
+            Assert.Equal(new IndexSummary(1, 1, 1, 0), summary);
+        }
+        using var reopened = LibraryDatabase.Open(index);
+        Assert.Equal("guide.md", Assert.Single(LibraryDatabase.Search(reopened, "deployment", default))
+            .Passage.Document);
+        Assert.Empty(LibraryDatabase.Search(reopened, "+++ * \"\"", default));
+        Write("guide.md", "Changed");
+        var broken = Write("invalid.txt", "bad\0text");
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            LibraryScan.RunAsync(reopened, [path, broken], Loader, null, default));
+        Assert.Single(LibraryDatabase.Search(reopened, "deployment", default));
+        Assert.Empty(LibraryDatabase.Search(reopened, "changed", default));
+    }
+
+    private static SimpleAgent.Abstractions.IAttachmentLoader Loader =>
+        SimpleAgent.Hosting.AgentHost.StandaloneAttachments;
+
     private string Write(string name, string text)
     {
         string path = Path.Combine(_root.FullName, name);
