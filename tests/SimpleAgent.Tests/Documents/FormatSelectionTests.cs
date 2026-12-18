@@ -33,7 +33,10 @@ public sealed class FormatSelectionTests(ReaderFixture readers) : IClassFixture<
     public void FirstRecognizedFormatWinsBeforeTheTextFallback()
     {
         IAttachmentFormat pdf = new PdfReader();
-        IAttachmentFormat text = new TextFormat();
+        using var services = new ServiceCollection()
+            .AddSingleton<IAttachmentFormat>(new TextFormat())
+            .BuildServiceProvider();
+        var text = services.GetRequiredService<IAttachmentFormat>();
         IAttachmentFormat[] formats = [new ImageReader(), pdf, text];
         Assert.Same(pdf, AttachmentReader.Select(formats, ".pdf"));
         Assert.Same(text, AttachmentReader.Select(formats, ".log"));

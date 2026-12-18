@@ -14,6 +14,18 @@ namespace SimpleAgent.Tests;
 public sealed class HostTests
 {
     [Fact]
+    [Trait("Category", "Architecture")]
+    public void FixturesRespectCliAndAgentRegistrations()
+    {
+        using var host = Composition.Build(Command.Parse(["ask", "Hello"]), new MemoryConfigurationSource(), services =>
+        {
+            Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(IAgentRunner));
+            Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(ITaskSession));
+            SharedRegistrationTests.CheckRegistrations(services);
+        });
+    }
+
+    [Fact]
     public void OfflineResetDoesNotRequireModelCredentials()
     {
         using var host = Composition.Build(Command.Parse(["ask", "Hello"]), new MemoryConfigurationSource());

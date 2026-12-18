@@ -15,7 +15,13 @@ public sealed class SharedRegistrationTests
         var services = AgentHost.RegisterStorage(new ServiceCollection());
         AgentHost.RegisterSkills(services);
         AgentHost.RegisterReaders(services);
-        var implementations = services.Select(entry => entry.ImplementationType?.FullName)
+        CheckRegistrations(services);
+    }
+
+    internal static void CheckRegistrations(IServiceCollection services)
+    {
+        var implementations = services.Select(entry => entry.IsKeyedService
+            ? entry.KeyedImplementationType?.FullName : entry.ImplementationType?.FullName)
             .OfType<string>().ToHashSet(StringComparer.Ordinal);
         Assert.NotEmpty(implementations);
         using var file = System.IO.File.OpenRead(typeof(SharedRegistrationTests).Assembly.Location);
