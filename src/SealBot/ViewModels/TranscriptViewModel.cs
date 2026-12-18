@@ -26,12 +26,13 @@ internal sealed class TranscriptViewModel : INotifyPropertyChanged
 
     internal void Message(string author, string message, MessageKind kind = MessageKind.Notice,
         string question = "", bool connecting = false, int? position = null,
-        ImmutableArray<KnowledgePassage> references = default)
+        ImmutableArray<KnowledgePassage> references = default, LibraryReport? retrieval = null)
     {
         _current = null;
         _entries.Add(new ChatMessage(author, message, kind, question, connecting)
         {
             Position = position,
+            Retrieval = retrieval,
             References = references.IsDefault ? [] : references
         });
         SetContent(true);

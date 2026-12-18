@@ -69,6 +69,8 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         AgentHost.Desktop(this, this, Answers.AnswerView.ValidateReview, provider, _configure);
 
     public ProviderIdentity ApiIdentity => AgentHost.DesktopApiIdentity(ApiHost);
+    public LibraryReport? Retrieval { get; private set; }
+
     public ImmutableArray<KnowledgePassage> LibraryPassages { get; private set; } = [];
 
     public ImmutableArray<string> Sources { get; private set; } = [];
@@ -125,6 +127,7 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         _restored = null;
         Sources = [];
         LibraryPassages = [];
+        Retrieval = null;
         _previousReview = null;
         _files = [];
         LocalFiles = [];
@@ -241,12 +244,13 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         {
             Detail("Review", "The next question will include the displayed answer.");
         }
+        Retrieval = null;
         LibraryPassages = retrieval?.Passages ?? task.Passages;
         if (retrieval is not null)
         {
             var citations = LibraryCitation.Inspect(result.Answer, LibraryPassages);
-            Detail("Library citations", citations.IsEmpty ? "No library quotations cited."
-                : string.Join(Environment.NewLine, citations.Select(item => item.Summary)));
+            Retrieval = LibraryReport.Create(retrieval, result.Executions, citations);
+            Detail("Library citations", Retrieval.Summary);
         }
         Sources =
         [

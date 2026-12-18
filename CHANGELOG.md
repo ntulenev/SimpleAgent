@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.24.0-preview.8** Show retrieval steps and citation checks beside SealBot answers.
+
 **v4.24.0-preview.7** Validate quoted library citations against retrieved passages.
 
 **v4.24.0-preview.6** Bound library calls and token use and suppress duplicate lookups.

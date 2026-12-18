@@ -60,11 +60,30 @@ internal sealed class MessageBubble : ContentControl
             header.Children.Add(Label(author, "Accent", true));
             block.Children.Add(header);
             block.Children.Add(view);
+            if (item.Retrieval is { } report)
+            {
+                block.Children.Add(Label(report.Usage, "Muted", true));
+                if (report.NeedsReview)
+                {
+                    block.Children.Add(Label("Check the highlighted citations against the excerpts.", "Accent", true));
+                }
+                block.Children.Add(Label(report.Summary, report.NeedsReview ? "Accent" : "Muted"));
+                if (!report.Steps.IsEmpty)
+                {
+                    block.Children.Add(new Expander
+                    {
+                        Header = Label("Library activity", "Accent"),
+                        Content = Label(string.Join(Environment.NewLine, report.Steps), "Ink")
+                    });
+                }
+            }
             if (!item.References.IsEmpty)
             {
                 block.Children.Add(Label("Retrieved library passages", "Muted", true));
-                foreach (var passage in item.References)
+                for (int i = 0; i < item.References.Length; i++)
                 {
+                    var passage = item.References[i];
+                    string label = item.Retrieval?.Labels[i] ?? $"{passage.Document} · {passage.Location}";
                     var text = new TextBox
                     {
                         Text = passage.Text,
@@ -76,7 +95,7 @@ internal sealed class MessageBubble : ContentControl
                     text.SetResourceReference(ForegroundProperty, "Ink");
                     block.Children.Add(new Expander
                     {
-                        Header = Label($"{passage.Document} · {passage.Location}", "Accent"),
+                        Header = Label(label, "Accent"),
                         Content = text
                     });
                 }

@@ -179,6 +179,24 @@ public sealed class LibraryRetrievalTests : IDisposable
         Assert.True(AgentTask.ForChat("find", [], null).WithLibrarySearch().WithRemainingTurns(1).UsesIndexedLibrary);
     }
 
+    [Fact]
+    public async Task ReportDistinguishesCitedAndRetrievedSourcesAsync()
+    {
+        Add("guide.md", "Flights: consult exceptions.md.");
+        Add("exceptions.md", "Delayed departures");
+        var tools = Open();
+        var search = await tools.RetrieveAsync(Search("Flights"), default);
+        var follow = await tools.RetrieveAsync(Follow("L1", "exceptions.md"), default);
+        var citations = LibraryCitation.Inspect("\"Unknown\" [L2]", tools.Passages);
+        var report = LibraryReport.Create(tools, [search, follow], citations);
+        Assert.True(report.NeedsReview);
+        Assert.Contains("unsupported", report.Summary);
+        Assert.Contains("2/8", report.Usage);
+        Assert.Contains("Flights", report.Steps[0]);
+        Assert.Contains("L1 · retrieved", report.Labels[0]);
+        Assert.Contains("L2 via L1 · cited", report.Labels[1]);
+    }
+
     private LibraryRetrieval Open(int? window = null) => new(new LibraryIndex(
         new LibraryEntry("Guides", [], null) { Folder = _root.FullName, Indexed = true },
         Path.Combine(_root.FullName, "cache")), AgentHost.StandaloneAttachments, null, window, null);

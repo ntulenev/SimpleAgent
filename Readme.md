@@ -62,7 +62,10 @@ Select **Single**, **Auto**, **Workflow** or **Team** beside **Attach**. [See ro
 
 In SealBot, open **Library** and choose **Add folder** to [index local documents](docs/library.md#indexed-libraries).
 Preview matches before asking a question. Expand a retrieved passage below an answer to check
-the original wording and location. SealBot refreshes the index before each question.
+the original wording and location. [Agentic retrieval](docs/library.md#agentic-retrieval) lets
+SealBot refine a query, follow a reference to another document and check quotes. Below a live
+answer, **Library activity** shows the steps and estimated tool cost. Compare citations with
+the retrieved passages and check for conflicting values.
 
 [![SealBot searches an indexed travel handbook and finds the rail reimbursement rule.](docs/sealbot-index.png)](docs/library.md#indexed-libraries)
 
