@@ -24,7 +24,7 @@ internal sealed record LibraryEntry(string Name, ImmutableArray<string> Document
             throw new ArgumentException("Choose a local SKILL.md file.");
         }
         if (Documents.Any(path => !LocalPath(path)
-            || Path.GetExtension(path).ToLowerInvariant() is not (".txt" or ".md" or ".pdf" or ".docx")))
+            || !LibraryFiles.Supported(path)))
         {
             throw new ArgumentException("Choose local TXT, MD, PDF or DOCX files.");
         }
