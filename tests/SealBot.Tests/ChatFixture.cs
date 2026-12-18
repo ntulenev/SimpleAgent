@@ -16,7 +16,7 @@ internal sealed class ChatFixture : IChatSession
     public ResearchMode Mode { get; set; }
 
     internal ConversationViewModel CreateModel(DesktopFixture desktop, IChatArchive? archive = null,
-        string? folder = null) => new(feedback =>
+        string? folder = null) => DesktopFixture.Create(feedback =>
     {
         Feedback = feedback;
         return this;

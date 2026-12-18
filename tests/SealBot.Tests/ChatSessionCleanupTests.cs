@@ -93,7 +93,7 @@ public sealed class ChatSessionCleanupTests : IChatFeedback
         var first = new ToolSessionFixture("first") { CloseError = new InvalidOperationException("sensitive detail") };
         var second = new ToolSessionFixture("second");
         var desktop = new DesktopFixture { Path = "first" };
-        await using (var model = new ConversationViewModel(feedback => new ChatSession(feedback, (path, _) =>
+        await using (var model = DesktopFixture.Create(feedback => new ChatSession(feedback, (path, _) =>
             Task.FromResult<IMcpSession>(path == "first" ? first : second)), desktop, new SynchronizationContext()))
         {
             await model.Connect.ExecuteAsync();

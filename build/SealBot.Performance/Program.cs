@@ -31,8 +31,7 @@ internal static class Program
         var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.InitializeComponent();
         long initialized = Stopwatch.GetTimestamp();
-        var model = new ConversationViewModel(feedback => new ChatSession(feedback), app,
-            new DispatcherSynchronizationContext(app.Dispatcher));
+        var model = app.CreateConversation(null);
         long composed = Stopwatch.GetTimestamp();
         var window = new MainWindow(model)
         {

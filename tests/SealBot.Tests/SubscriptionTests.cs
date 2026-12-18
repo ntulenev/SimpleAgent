@@ -119,7 +119,7 @@ public sealed class SubscriptionTests
             string path = Path.Combine(folder.FullName, "private-alpha.txt");
             File.WriteAllText(path, "Alpha confidential attachment");
             var desktop = new DesktopFixture { Files = [path] };
-            await using var model = new ConversationViewModel(
+            await using var model = DesktopFixture.Create(
                 feedback => new ChatSession(feedback, AgentHost.ConnectAsync, services =>
                     services.AddSingleton(Options.Create(new SessionOptions { DirectoryPath = folder.FullName }))),
                 desktop, new SynchronizationContext(), folder.FullName,
@@ -240,7 +240,7 @@ public sealed class SubscriptionTests
             var api = new ConversationStore(alpha);
             api.Save(new ResponseId("resp_api"));
             using var output = new StringWriter();
-            ConversationViewModel Open(string name, string email, string thread) => new(
+            ConversationViewModel Open(string name, string email, string thread) => DesktopFixture.Create(
                 feedback => new ChatSession(feedback, AgentHost.ConnectAsync, services =>
                     services.AddSingleton(Options.Create(new SessionOptions
                     {
@@ -321,7 +321,7 @@ public sealed class SubscriptionTests
             string original = CodexChat.BindThread(email, Guid.NewGuid().ToString("D"));
             named.Save(new ResponseId(original));
             using var output = new StringWriter();
-            await using var model = new ConversationViewModel(
+            await using var model = DesktopFixture.Create(
                 feedback => new ChatSession(feedback, AgentHost.ConnectAsync,
                     services => services.AddSingleton(settings)),
                 new DesktopFixture(), new SynchronizationContext(), folder.FullName,
@@ -393,7 +393,7 @@ public sealed class SubscriptionTests
             "supportedReasoningEfforts":[{"reasoningEffort":"low"},{"reasoningEffort":"high"}]}]}}
             {"id":4,"result":{"rateLimits":{}}}
             """;
-        return new ConversationViewModel(_ => session, new DesktopFixture(), new SynchronizationContext(), folder, () =>
+        return DesktopFixture.Create(_ => session, new DesktopFixture(), new SynchronizationContext(), folder, () =>
         {
             string body = catalog.Replace(",\r\n", ",").Replace(",\n", ",");
             return new CodexChat(new StringReader(account.Replace("EMAIL", "a@example.org") + "\n" + body), output);

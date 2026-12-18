@@ -51,6 +51,16 @@ public sealed class BindingTests
     }
 
     [Fact]
+    public void ConversationReceivesSubscriptionAdaptersFromComposition()
+    {
+        var parameters = Assert.Single(typeof(ConversationViewModel)
+            .GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic)).GetParameters();
+        Assert.Contains(parameters, p => p.ParameterType == typeof(ISubscriptionPreferences) && !p.IsOptional);
+        Assert.Contains(parameters, p => p.ParameterType == typeof(SimpleAgent.Hosting.ISubscriptionAccess)
+            && !p.IsOptional);
+    }
+
+    [Fact]
     public void ViewModelsDoNotOwnVisualElementsAndWindowDoesNotOwnSessionState()
     {
         const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public

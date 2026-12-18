@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using SimpleAgent.Hosting;
 
 namespace SealBot;
 
@@ -29,13 +30,16 @@ internal partial class App : Application, IDesktopActions
             // The default palette also works with a read-only profile.
         }
         base.OnStartup(e);
-        var conversation = new ConversationViewModel(feedback => new ChatSession(feedback), this,
-            new DispatcherSynchronizationContext(Dispatcher), archive: ChatArchive.Open(Path.Combine(
+        var conversation = CreateConversation(ChatArchive.Open(Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SealBot")));
         MainWindow = new MainWindow(conversation);
         MainWindow.Loaded += async (_, _) => await conversation.RestoreProviderAsync();
         MainWindow.Show();
     }
+
+    internal ConversationViewModel CreateConversation(IChatArchive? archive) =>
+        new(feedback => new ChatSession(feedback), this, new DispatcherSynchronizationContext(Dispatcher),
+            SubscriptionPreferences.Local(null), new SubscriptionAccess(null), archive);
 
     public IChatLibraryRestorer LibraryRestorer => new ChatLibraryRestorer(Libraries);
 
