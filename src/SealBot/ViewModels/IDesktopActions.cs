@@ -13,6 +13,7 @@ internal interface IDesktopActions
     void ToggleTheme();
 
     ILibraryCatalog Libraries { get; }
+    IChatLibraryRestorer LibraryRestorer { get; }
 
     bool IsDark { get; }
 }

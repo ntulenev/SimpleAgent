@@ -134,7 +134,8 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         if (settings?.Library is { } name && History.Approve(
             $"Reload “{name}” from the current local documents and reviewed skill? Choose No to open without it."))
         {
-            restored = await Task.Run(() => settings.RestoreAsync(Libraries, _session, token), token);
+            var restorer = _desktop.LibraryRestorer;
+            restored = await Task.Run(() => restorer.RestoreAsync(settings, _session, token), token);
         }
         token.ThrowIfCancellationRequested();
         ClearView();

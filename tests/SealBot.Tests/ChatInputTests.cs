@@ -129,13 +129,14 @@ public sealed class ChatInputTests : IDisposable
         var session = new ChatFixture();
         var library = await ChatLibrary.OpenAsync(entry, null, session.Skills, session.Attachments, default);
         var settings = ChatSettings.Capture(ResearchMode.Auto, library, []);
-        Assert.Null(await settings.RestoreAsync(catalog, session, default));
+        IChatLibraryRestorer restorer = new ChatLibraryRestorer(catalog);
+        Assert.Null(await restorer.RestoreAsync(settings, session, default));
         await catalog.SaveAsync(entry, null, default);
-        Assert.NotNull(await settings.RestoreAsync(catalog, session, default));
+        Assert.NotNull(await restorer.RestoreAsync(settings, session, default));
         var changed = settings with { Fingerprint = "changed" };
-        Assert.Null(await changed.RestoreAsync(catalog, session, default));
+        Assert.Null(await restorer.RestoreAsync(changed, session, default));
         File.Delete(path);
-        Assert.Null(await settings.RestoreAsync(catalog, session, default));
+        Assert.Null(await restorer.RestoreAsync(settings, session, default));
     }
 
     [Theory]
