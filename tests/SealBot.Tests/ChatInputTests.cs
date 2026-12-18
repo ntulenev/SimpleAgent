@@ -72,7 +72,7 @@ public sealed class ChatInputTests : IDisposable
     }
 
     [Fact]
-    public void UpgradesPreviousHistoryAndRejectsDamagedFiles()
+    public async Task UpgradesPreviousHistoryAndIsolatesDamagedFilesAsync()
     {
         var store = ChatArchive.Open(_root.FullName);
         var owner = new ProviderIdentity("responses", "model");
@@ -88,7 +88,28 @@ public sealed class ChatInputTests : IDisposable
             Settings = ChatSettings.Capture(ResearchMode.Single, null, [file])
         });
         Scalar("UPDATE blobs SET data=X'03'; SELECT 1");
-        Assert.Throws<InvalidDataException>(() => store.Read(owner, updated));
+        var text = store.Read(owner, updated);
+        Assert.True(text.FilesUnavailable);
+        Assert.Empty(text.Turns[^1].Files);
+        Assert.Equal("Upgrade", text.Turns[^1].Answer);
+        string path = Path.Combine(_root.FullName, "recovered.md");
+        store.Export(owner, updated, path);
+        Assert.Contains("Upgrade", File.ReadAllText(path));
+        var target = new ProviderIdentity("another", "model");
+        var copy = store.Copy(owner, target, updated);
+        Assert.Null(store.Read(target, copy).Turns[^1].Settings);
+        var session = new ChatFixture();
+        await using var model = session.CreateModel(new DesktopFixture(), store, _root.FullName);
+        await model.History.InitializeAsync();
+        model.History.Selected = updated;
+        model.History.Confirm += _ => true;
+        await model.History.Open.ExecuteAsync();
+        var transcript = model.Transcript.Entries.OfType<ChatMessage>();
+        Assert.Contains(transcript, entry => entry.Text.Contains("missing or damaged", StringComparison.Ordinal));
+        await model.Regenerate.ExecuteAsync(transcript.Last(entry => entry.Kind == MessageKind.Answer));
+        Assert.Empty(session.Requests);
+        Assert.Empty(session.LocalFiles);
+        Assert.Equal("Before", model.Draft);
         Assert.Throws<InvalidDataException>(() => new ChatFile("../unsafe.txt", []));
         Assert.Throws<InvalidOperationException>(() => store.ForgetFiles(owner, old));
         store.ForgetFiles(owner, updated);

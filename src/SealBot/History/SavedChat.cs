@@ -9,6 +9,7 @@ namespace SealBot;
 /// <param name="Turns">Completed messages in send order.</param>
 internal sealed record SavedChat(ChatHeader Header, ImmutableArray<ChatExchange> Turns)
 {
+    internal bool FilesUnavailable { get; init; }
     internal ChatExchange? DraftTurn { get; init; }
 
     internal string Context()

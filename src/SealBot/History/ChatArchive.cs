@@ -80,7 +80,10 @@ internal sealed class ChatArchive : IChatArchive
     }
 
     /// <inheritdoc/>
-    public SavedChat Read(ProviderIdentity owner, ChatHeader chat, int? through = null)
+    public SavedChat Read(ProviderIdentity owner, ChatHeader chat, int? through = null) =>
+        ReadCore(owner, chat, through, textOnly: false);
+
+    private SavedChat ReadCore(ProviderIdentity owner, ChatHeader chat, int? through, bool textOnly)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(chat);
@@ -102,7 +105,7 @@ internal sealed class ChatArchive : IChatArchive
             while (reader.Read())
             {
                 last = (long)reader["id"];
-                var settings = reader["settings"] is string json
+                var settings = !textOnly && reader["settings"] is string json
                     ? JsonSerializer.Deserialize<ChatSettings>(json) : null;
                 if (settings is not null && (settings.Names.IsDefault || !Enum.IsDefined(settings.Mode)))
                 {
@@ -120,12 +123,21 @@ internal sealed class ChatArchive : IChatArchive
             {
                 throw new InvalidOperationException("The selected exchange is unavailable.");
             }
+            bool unavailable = false;
             if (turns[^1].Settings is { } active)
             {
-                turns[^1] = turns[^1] with { Files = ChatInputs.Read(command, Scope(owner), last, active) };
+                try
+                {
+                    turns[^1] = turns[^1] with { Files = ChatInputs.Read(command, Scope(owner), last, active) };
+                }
+                catch (InvalidDataException)
+                {
+                    // A partial or unverified selection must never enter a new request.
+                    unavailable = true;
+                }
             }
             transaction.Commit();
-            return new SavedChat(chat, turns.ToImmutable());
+            return new SavedChat(chat, turns.ToImmutable()) { FilesUnavailable = unavailable };
         });
     }
 
@@ -149,9 +161,8 @@ internal sealed class ChatArchive : IChatArchive
         ArgumentNullException.ThrowIfNull(from);
         ArgumentNullException.ThrowIfNull(to);
         ArgumentNullException.ThrowIfNull(chat);
-        var saved = Read(from, chat);
-        return Save(to, null, chat.Title,
-            [.. saved.Turns.Select(turn => turn with { Settings = null, Files = [] })]);
+        var saved = ReadCore(from, chat, null, textOnly: true);
+        return Save(to, null, chat.Title, saved.Turns);
     }
 
     private ChatHeader Save(ProviderIdentity owner, ChatHeader? current, string title,
@@ -278,7 +289,7 @@ internal sealed class ChatArchive : IChatArchive
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(chat);
         ArgumentNullException.ThrowIfNull(path);
-        string markdown = Read(owner, chat).Markdown();
+        string markdown = ReadCore(owner, chat, null, textOnly: true).Markdown();
         if (!string.Equals(Path.GetExtension(path), ".md", StringComparison.OrdinalIgnoreCase))
         {
             throw new ArgumentException("Choose a Markdown file.");

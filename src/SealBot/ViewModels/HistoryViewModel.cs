@@ -84,6 +84,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         Active = null;
         _origin = null;
         Count = 0;
+        FilesUnavailable = false;
         ExpectsLibrary = false;
         Items = [];
         Selected = null;
@@ -100,6 +101,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         await _open(chat, Token);
         Token.ThrowIfCancellationRequested();
         Active = chat?.Header;
+        FilesUnavailable = chat?.FilesUnavailable == true;
         Count = chat?.Turns.Length ?? 0;
         ExpectsLibrary = chat?.DraftTurn?.Settings?.Library is not null;
         Temporary = temporary;
@@ -347,6 +349,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
     internal event Func<string, bool>? Confirm;
     internal event Func<string?>? ExportPath;
+    internal bool FilesUnavailable { get; private set; }
     internal bool ExpectsLibrary { get; private set; }
     internal int Count { get; private set; }
     internal ChatHeader? Active { get; private set; }

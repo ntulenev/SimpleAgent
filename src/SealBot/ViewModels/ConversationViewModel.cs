@@ -168,6 +168,11 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         string notice = chat.Turns.IsEmpty ? "Starting from the first question."
             : "Recent messages will be included with your next question.";
         Transcript.Message("SealBot", $"Local history · {notice} {files}");
+        if (chat.FilesUnavailable)
+        {
+            Transcript.Message("SealBot", "Saved attachments are missing or damaged. No files were restored. " +
+                "Reattach trusted copies before continuing.", MessageKind.Error);
+        }
         if (settings?.Library is { } expected && restored is null)
         {
             Transcript.Message("SealBot", $"Library “{expected}” was not loaded. Review it in Library before use.");
@@ -210,7 +215,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         }
         if (regenerate)
         {
-            if (History.ExpectsLibrary && !LibraryActive || !Send.CanExecute(null))
+            if (History.FilesUnavailable || History.ExpectsLibrary && !LibraryActive || !Send.CanExecute(null))
             {
                 Transcript.Message("SealBot", "Nothing sent. Check the context and send the draft when ready.");
                 return;
