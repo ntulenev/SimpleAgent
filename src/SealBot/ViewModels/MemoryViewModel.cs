@@ -84,28 +84,24 @@ internal sealed class MemoryViewModel : INotifyPropertyChanged
 
     private void SaveNote()
     {
-        if (_selected is { } note)
+        var review = new MemoryReview(_store, Kind, _editor, _selected, _proposal);
+        bool keepBoth = false;
+        if (review.Conflict is { } existing)
         {
-            if (!_store.Edit(note.Id, _editor))
-            {
-                Reload();
-                Show("This note no longer exists.");
-                return;
-            }
-        }
-        else if (_proposal is { } proposal)
-        {
-            if (_store.ActiveProfile != proposal.Profile || Confirm?.Invoke(
-                $"Save this note to {proposal.Profile}? Matching notes can be sent to the chat model.") != true)
+            keepBoth = Confirm?.Invoke(
+                $"Possible conflicts: {review.ConflictCount}. Latest note #{existing.Id}:\n{existing.Text}\n\n"
+                + "Keep both? Choose No to cancel and edit the existing note instead.") == true;
+            if (!keepBoth)
             {
                 return;
             }
-            _store.Accept(proposal with { Kind = Kind, Text = _editor });
         }
-        else
+        if (_proposal is { } proposal && Confirm?.Invoke(
+            $"Save this note to {proposal.Profile}? Matching notes can be sent to the chat model.") != true)
         {
-            _store.Add(Kind, _editor);
+            return;
         }
+        _store.Save(review, keepBoth);
         _query = string.Empty;
         ClearEditor();
         Reload();

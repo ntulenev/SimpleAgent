@@ -16,6 +16,24 @@ public interface IMemoryWorkspace : IMemoryStore
     /// <summary>Lists the current profile's notes for local inspection.</summary>
     IReadOnlyList<MemoryNote> Notes();
 
+    /// <summary>Commits a reviewed change only if the expected notes are still current.</summary>
+    /// <param name="review">Snapshot and the proposed change.</param>
+    /// <param name="keepBoth">Whether the user explicitly accepted potential conflicts.</param>
+    long Save(MemoryReview review, bool keepBoth)
+    {
+        ArgumentNullException.ThrowIfNull(review);
+        if (review.Conflict is not null && !keepBoth || ActiveProfile != review.Profile
+            || !review.Snapshot.SequenceEqual(Notes()))
+        {
+            throw new InvalidOperationException("Review the current profile before saving.");
+        }
+        if (review.Original is { } original)
+        {
+            return Edit(original.Id, review.Text) ? original.Id : throw new InvalidOperationException("Note removed.");
+        }
+        return review.Proposal is { } suggestion ? Accept(suggestion) : Add(review.Kind, review.Text);
+    }
+
     /// <summary>Records a user-approved suggestion with its local reference.</summary>
     /// <param name="suggestion">The reviewed candidate including the final category and text.</param>
     long Accept(MemorySuggestion suggestion) => throw new NotSupportedException();
