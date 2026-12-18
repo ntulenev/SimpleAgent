@@ -126,6 +126,11 @@ window, whichever is smaller. Initial excerpts have their own allowance. Repeate
 ignore case and redundant spaces. A quote may be checked again after new evidence arrives.
 Oversized results are withheld and their references are discarded. Ordinary run limits still apply.
 
+For a checkable answer, ask for a short literal quotation followed by its reference, for example
+`"Daily limit: 50 EUR" [L1]`. SealBot checks the final answer against the retrieved snapshots,
+including evidence found later in the run. The citation log flags unknown references, mismatches,
+bare markers (`unquoted`) and possible conflicts. These checks do not validate paraphrases.
+
 ## Storage and privacy
 
 The unencrypted catalog at `%LOCALAPPDATA%\SimpleAgent\libraries-v1.json` stores names and absolute

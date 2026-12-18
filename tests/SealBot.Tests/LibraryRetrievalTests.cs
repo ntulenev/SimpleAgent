@@ -160,6 +160,25 @@ public sealed class LibraryRetrievalTests : IDisposable
         Assert.Equal(0, tools.Budget.Tokens);
     }
 
+    [Fact]
+    public async Task AnswerChecksEveryCitationAgainstItsOwnPassageAsync()
+    {
+        Add("one.txt", "Domestic\nCap: 50 EUR");
+        Add("two.txt", "Abroad\nCap: 70 EUR");
+        var tools = Open();
+        await tools.RetrieveAsync(Search("Domestic"), default);
+        await tools.RetrieveAsync(Search("Abroad"), default);
+        const string answer = """
+            "Domestic" [L1] “Abroad” [L1] «50 EUR» [L1] [L2] [L90] "Abroad" [L2]
+            """;
+        var checks = LibraryCitation.Inspect(answer, tools.Passages);
+        Assert.Equal(["matched", "unsupported", "conflict", "unquoted", "unsupported", "matched"],
+            checks.Select(check => check.Verdict.Status));
+        Assert.Contains("L2", checks[2].Summary);
+        Assert.Empty(LibraryCitation.Inspect("No citations [1].", tools.Passages));
+        Assert.True(AgentTask.ForChat("find", [], null).WithLibrarySearch().WithRemainingTurns(1).UsesIndexedLibrary);
+    }
+
     private LibraryRetrieval Open(int? window = null) => new(new LibraryIndex(
         new LibraryEntry("Guides", [], null) { Folder = _root.FullName, Indexed = true },
         Path.Combine(_root.FullName, "cache")), AgentHost.StandaloneAttachments, null, window, null);
