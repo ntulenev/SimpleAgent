@@ -2,37 +2,58 @@
 
 [README](../Readme.md) · [Tool guide](agent-tools.md) · [CLI reference](cli-reference.md)
 
-## Windows x64 download
-
-Choose a [3.0.0 release archive](https://github.com/ntulenev/SimpleAgent/releases/tag/v3.0.0)
-and download `SHA256SUMS.txt`. SealBot requires the .NET 10 Windows Desktop Runtime.
-The SimpleAgent CLI requires the .NET 10 Runtime.
-
-1. In PowerShell, compare `Get-FileHash .\*.zip -Algorithm SHA256` with the matching
-   entries in `SHA256SUMS.txt`.
-2. Extract each ZIP into its own folder, including `.playwright`. Start `SealBot.exe`
-   or run `.\SimpleAgent.exe demo --plain` in the CLI folder for an offline example.
-3. For live questions, [configure a provider](providers.md). Keep your key outside the app folder.
-
-When upgrading, stop the worker and back up your profile and job store together.
-Keep the previous binaries in a separate directory. Settings and SQLite schema are
-unchanged from RC2. To roll back, restore the matching backup and binaries.
-See [compatibility notes](release-readiness.md#compatibility-notes).
-
 ## Run the desktop app or CLI
 
-Install the .NET 10 SDK and run either command from the repository root. Set `OPENAI_API_KEY` for live questions in either interface. [API key setup](#ask-a-live-question)
+To try the features shown in the [README](../Readme.md), install the [.NET 10 SDK](../global.json)
+and run a command from the repository root. The first run restores packages from NuGet.
 
 | Interface | Command | What opens |
 | --- | --- | --- |
-| **SealBot UI** (Windows) | `dotnet run --project src/SealBot` | A WPF chat with file attachments, MCP connections and a live view of each step. |
-| **SimpleAgent CLI** | `dotnet run --project src/SimpleAgent -- demo` | An offline terminal demo. Use `ask "your question"` in place of `demo` for a live run. |
+| **SealBot** on Windows | `dotnet run --project src/SealBot` | Desktop chat with local history, attachments, a context inspector and optional memory profiles. |
+| **SimpleAgent CLI** | `dotnet run --project src/SimpleAgent -- demo` | A scripted [offline demo](#try-the-inspector) with live local tool execution. |
+
+For a live session, [sign in with ChatGPT via Codex](sealbot.md#chatgpt-via-codex),
+[set an OpenAI API key](#ask-a-live-question) or [configure another endpoint](providers.md).
+
+To ask about the sample CSV from a terminal after signing in with ChatGPT, run
+
+```sh
+dotnet run --project src/SimpleAgent -- chatgpt "Count orders" --file examples/data-query/orders.csv
+```
+
+## Windows x64 download
+
+Check the [release assets](https://github.com/ntulenev/SimpleAgent/releases) for a Windows build.
+Compare the archive version with the [change log](../CHANGELOG.md). Older builds may lack the
+context inspector or memory commands. For framework-dependent archives, SealBot requires the
+.NET 10 Windows Desktop Runtime and the CLI requires the .NET 10 Runtime.
+
+1. Download the ZIP and its matching `SHA256SUMS.txt`. Compare the entry for your ZIP with
+   `Get-FileHash .\*.zip -Algorithm SHA256` in PowerShell.
+2. Extract each archive into its own folder, including `.playwright`. Start `SealBot.exe`
+   or run `.\SimpleAgent.exe demo --plain` in the CLI folder.
+
+Before upgrading, close SealBot, stop the worker and back up your local data and job store.
+Opening older [chat histories](sealbot.md#context-inspector-and-restart) can upgrade their schema.
+Keep the previous binaries and matching backup together for rollback.
+
+## Try a conversation in SealBot
+
+1. Attach [orders.csv](../examples/data-query/orders.csv) and ask “How many orders are there per month?”
+   If you want to use the file after restarting, allow SealBot to keep a local copy.
+2. Type “Which month had the most orders?” in the composer. Before sending, open **Context**,
+   select the first exchange and choose **Pin / unpin**. Select **Preview next request** to
+   inspect the draft and the pinned exchange. Close the inspector to send your question.
+3. Press **Ctrl+H** to [reopen the conversation](sealbot.md#local-chat-history). Use **Branch**
+   beside an answer to try another question while keeping the original thread.
+4. To reuse a preference across chats, open **Manage memory** and [activate a profile](memory.md#sealbot).
+   Changing profiles starts a new chat. A note you approve stays in that profile until you remove it.
 
 ## Try the inspector
 
 The live CLI trace shows each model request, the tools it calls and the evidence they return. Each run ends with the answer, cited sources, elapsed time and reported token usage.
 
-The first run restores packages from NuGet. Run the demo from the repository root.
+Run the demo from the repository root.
 
 ```sh
 dotnet run --project src/SimpleAgent -- demo

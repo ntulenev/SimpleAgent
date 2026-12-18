@@ -56,17 +56,23 @@ dotnet run --project src/SimpleAgent -- ask --session trip --no-web "My train le
 dotnet run --project src/SimpleAgent -- ask --session trip --no-web "When should I arrive to be 20 minutes early?"
 ```
 
-[SealBot local history](sealbot.md#local-chat-history) stores completed desktop messages separately.
-Opening a saved chat or starting a temporary chat bypasses the named provider pointer.
+Choose the state you want to carry forward.
+
+| Goal | Mechanism |
+| --- | --- |
+| Ask a follow-up on the same provider thread | Use the same `--session NAME` with a provider that supports stored responses. |
+| Use preferences in an independent question | Add [profile notes](memory.md#cli) and pass `--memory PROFILE` to `ask`. |
+| Reopen or branch from a visible transcript | Use [SealBot history](sealbot.md#local-chat-history). Reopened and temporary chats bypass the named provider pointer. |
+| Continue interrupted tool work | Use a [checkpoint](durable-execution.md). It cannot be combined with `--session` or `--memory`. |
 
 SealBot reads `SimpleAgent__SessionName` on startup. The CLI requires an explicit `--session`.
 Use 1–64 ASCII letters, digits, underscores or hyphens. Both hosts share the same per-user namespace.
 Use one writer per name. The last successful save wins. GAIA and demo runs stay isolated.
 
-The research checkpoint contains the provider response ID only. On Windows it lives in
+For stored Responses sessions, the named session file contains only the provider response ID. On Windows it lives in
 `%LOCALAPPDATA%\SimpleAgent\sessions\v1-trip.txt` for the example above. Reattach files and reconnect MCP
 after a restart. Previous messages and tool results may still be visible to the provider.
-Delete the checkpoint or start a new conversation in SealBot to forget the pointer locally.
+Delete the session file or start a new conversation in SealBot to forget the pointer locally.
 Provider retention and account access determine whether an old ID still works.
 
 ## Export and replay an ECB trip budget

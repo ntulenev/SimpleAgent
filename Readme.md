@@ -1,18 +1,44 @@
 # SimpleAgent
 
-**SimpleAgent** is a .NET 10 research agent built with Microsoft Agent Framework. It can search the web, read documents, join spreadsheets and check calculations. The CLI and **SealBot**, its Windows desktop app, share the same agent and tools.
+**SimpleAgent** is a .NET 10 research agent built with Microsoft Agent Framework. Ask it to
+compare spreadsheets, check a calculation against source documents or research a question on the web.
+The CLI and **SealBot**, its Windows desktop app, share the same agent and tools.
 
-[Get started](docs/getting-started.md) · [How the agent works](docs/how-the-agent-works.md) · [SealBot guide](docs/sealbot.md) · [CLI reference](docs/cli-reference.md) · [Release history](CHANGELOG.md) · [Download 3.0 for Windows](https://github.com/ntulenev/SimpleAgent/releases/tag/v3.0.0)
+[Get started](docs/getting-started.md) · [SealBot guide](docs/sealbot.md) · [CLI reference](docs/cli-reference.md) · [How the agent works](docs/how-the-agent-works.md) · [Release history](CHANGELOG.md) · [Downloads](https://github.com/ntulenev/SimpleAgent/releases)
+
+## Try it from source
+
+With the .NET 10 SDK installed, run the offline demo from the repository root.
+It replays a search and runs the calculator locally. No API key is required.
+
+```sh
+dotnet run --project src/SimpleAgent -- demo
+```
+
+On Windows, run `dotnet run --project src/SealBot` and [sign in with ChatGPT](docs/sealbot.md#chatgpt-via-codex)
+or [configure a provider](docs/providers.md). Try attaching [orders.csv](examples/data-query/orders.csv)
+and asking “Show the number of orders per month as a bar chart.”
+
+## Conversation context and long-term memory
+
+| [Pin an exchange in Context](docs/sealbot.md#compact-and-pin) | [Review long-term memory](docs/memory.md) |
+| --- | --- |
+| [![The context inspector keeps the April filter pinned and previews the local reference for the next question.](docs/sealbot-context.png)](docs/sealbot-context.png) | [![The travel profile shows four note categories and the chat exchange that supplied the selected fact.](docs/sealbot-memory.png)](docs/sealbot-memory.png) |
+| **For this chat** · Pin an exchange about a reporting period to keep the question and answer in full. Preview the next local reference or send `/compact` to shorten it without changing the transcript. | **For future chats** · Activate a `travel` profile and try “I prefer trains for trips under four hours.” Choose **Review memory** to edit and confirm the note. The CLI can use the same profile with `ask --memory travel`. |
+
+SealBot can [compact long conversations automatically](docs/context.md#automatic-compaction-in-sealbot).
+The **Context** meter estimates request size. **Trace** shows the usage the provider reports.
+[See what compaction retains](docs/context-benchmarks.md).
+
+Memory starts off by default. **Find related** ranks notes by shared words and optional
+[local embeddings](docs/memory.md#semantic-recall). Notes are stored unencrypted on this device.
+Up to four matches can go to the chat provider, even in a temporary chat with a profile active.
 
 ## SealBot for Windows
 
 Press **Ctrl+H** to [search and reopen local conversations](docs/sealbot.md#local-chat-history).
 SealBot saves completed exchanges on this device by default. Choose **Temporary chat** to skip saving.
 You can keep local copies of attachments to continue working with them after restarting SealBot.
-Open **[Context](docs/sealbot.md#context-inspector-and-restart)** to pin exchanges, preview the next
-local reference or compact a long chat. You can also send `/compact` without calling the model.
-See the [offline context benchmarks](docs/context-benchmarks.md).
-
 Use [**Edit question**, **Regenerate** or **Branch**](docs/sealbot.md#branch-from-a-saved-answer)
 to try another approach while keeping the original conversation.
 
@@ -25,9 +51,6 @@ Attach files, ask a follow-up question and switch between **Answer**, **Activity
 | Monthly orders from a saved CSV | Sample forecast for Berlin |
 | --- | --- |
 | [![SealBot restores orders.csv and shows monthly order counts from January to July in dark mode.](docs/sealbot-csv-chart.png)](docs/sealbot-csv-chart.png) | [![SealBot shows a three-day forecast in light mode.](docs/sealbot-weather.png)](docs/sealbot-weather.png) |
-
-To use the agent with your Codex allowance, [sign in with ChatGPT](docs/sealbot.md#chatgpt-via-codex)
-in SealBot or run `dotnet run --project src/SimpleAgent -- chatgpt "Count orders" --file examples/data-query/orders.csv`.
 
 ## Choose a research mode
 
@@ -67,8 +90,9 @@ In this example, **Adaptive** chooses to check a rental log and an Excel price l
 
 | Topic | Guides |
 | --- | --- |
-| Run a task | [Research modes](docs/routing.md) · [Planning and sessions](docs/running-tasks.md) · [Autonomous tasks](docs/autonomous-tasks.md) · [Dashboard](docs/autonomous-tasks.md#agent-dashboard) · [Checkpoints](docs/durable-execution.md) · [Long-term memory](docs/memory.md) · [Evidence workflows](docs/workflows.md) |
+| Continue a conversation | [Chat history and attachments](docs/sealbot.md#local-chat-history) · [Context inspector](docs/sealbot.md#context-inspector-and-restart) · [Long-term memory](docs/memory.md) |
+| Run a task | [Research modes](docs/routing.md) · [Planning and sessions](docs/running-tasks.md) · [Autonomous tasks](docs/autonomous-tasks.md) · [Dashboard](docs/autonomous-tasks.md#agent-dashboard) · [Checkpoints](docs/durable-execution.md) · [Evidence workflows](docs/workflows.md) |
 | Explore tools | [SealBot Library](docs/library.md) · [Agent Skills](docs/skills.md) · [Examples](docs/agent-tools.md) · [Tool reference](docs/tool-reference.md) · [MCP servers](docs/mcp.md) · [Permissions](docs/policies.md) |
 | Configure the agent | [Providers](docs/providers.md) · [Settings and limits](docs/cli-reference.md#configuration-and-limits) · [Context budgets](docs/context.md) |
-| Inspect and evaluate | [Aspire and replay](docs/developer-experience.md) · [GAIA setup](docs/gaia.md) · [Benchmarks](docs/evaluation.md) · [Experimental team review](docs/team-review.md) · [Conflicting evidence](docs/conflicting-evidence.md) |
+| Inspect and evaluate | [Context benchmarks](docs/context-benchmarks.md) · [Aspire and replay](docs/developer-experience.md) · [GAIA setup](docs/gaia.md) · [Benchmarks](docs/evaluation.md) · [Experimental team review](docs/team-review.md) · [Conflicting evidence](docs/conflicting-evidence.md) |
 | Develop | [Contributing](CONTRIBUTING.md) · [Repository rules](AGENTS.md) · [Build and test](docs/build.md) · [Architecture](docs/architecture.md) · [Hand-written loop vs. Microsoft Agent Framework](docs/agent-framework.md) |

@@ -4,15 +4,24 @@
 
 Use a profile for knowledge, preferences, decisions and experience you want to carry across independent research tasks.
 SealBot and the CLI share the notes you save. A model cannot add, edit or delete them.
-Management works offline without an API key.
+Memory starts off by default. You can manage notes without a chat provider or API key.
+The local database is unencrypted. Matching notes may be sent to the configured chat provider.
+
+| Category | Example | When to use it |
+| --- | --- | --- |
+| `fact` | I live in Amsterdam. | Record a piece of background information. |
+| `preference` | I prefer trains for trips under four hours. | Reuse a personal preference across requests. |
+| `decision` | Start the Berlin trip at Hauptbahnhof. | Preserve an agreed choice. |
+| `episode` | Museum visits worked best before noon. | Keep an observation from a previous experience. |
+
+All four categories use the same ranking rules. A saved decision supplies context and grants no permissions.
 
 ## SealBot
 
 Open the books icon beside **MCP**. Enter a profile name such as `travel` and select **Use profile**.
-Choose **fact** for knowledge, **preference** for personal preferences, **decision** for choices
-or **episode** for prior experience. Enter the text and choose **Add note**.
+Choose a category, enter the text and choose **Add note**.
 Select a note to see its source and UTC timestamps. Existing notes retain their IDs and show
-an unknown source. Editing records the latest change. Deletion also removes the source.
+an unknown source if they predate source tracking. Editing records the latest change. Deletion also removes the source.
 Source metadata stays local and is excluded from recall.
 Search filters the list as you type. Select **Find related** for the same top four matches the
 agent would recall. Typing again restores the literal filter. Select a note to view its source,
@@ -25,10 +34,13 @@ asks for confirmation, then clears the current chat, draft, attachments and name
 The selection lasts until you exit SealBot. To start with a profile, set `SimpleAgent__MemoryProfile`
 before launching the app. Without a profile, recall never opens the database.
 
+**Temporary chat** skips local transcript storage and new suggestions. An active profile can still
+supply notes for the current question. To skip recall too, turn memory off before starting the chat.
+
 ### Suggestions
 
 With an active profile, SealBot checks your own message after a successful turn. A short statement
-such as “I prefer trains” or “Мы решили использовать SQLite” can trigger **Review memory**.
+such as “I prefer trains” or “We decided to use SQLite” can trigger **Review memory**.
 The local English and Russian rules ignore temporary chats, questions, exact duplicates, common
 secret markers and multi-sentence input. They never extract from replies, attachments or tools.
 These rules can miss statements and sensitive data. Check the text and category before confirming.
@@ -50,19 +62,35 @@ A change to the profile during review invalidates the write. Reopen the editor a
 
 ## CLI
 
+Create a sample profile and inspect it locally. Use a fresh name if you already have a
+`travel` profile. The literal search for `train` finds the preference. The ranked query `Berlin trains`
+finds both notes with the default word matching.
+
 ```powershell
-dotnet run --project src/SimpleAgent -- memory travel add fact "Berlin trips should start at Hauptbahnhof."
-dotnet run --project src/SimpleAgent -- memory travel add episode "Berlin museum visits worked best before noon."
+dotnet run --project src/SimpleAgent -- memory travel add preference "I prefer trains for trips under four hours."
+dotnet run --project src/SimpleAgent -- memory travel add decision "Start the Berlin trip at Hauptbahnhof."
 dotnet run --project src/SimpleAgent -- memory travel list
-dotnet run --project src/SimpleAgent -- memory travel search museum
-dotnet run --project src/SimpleAgent -- memory travel find railway
-dotnet run --project src/SimpleAgent -- ask --memory travel --no-web "Suggest a Berlin itinerary."
-# Replace 1 with the ID returned by add or list.
-dotnet run --project src/SimpleAgent -- memory travel show 1
-dotnet run --project src/SimpleAgent -- memory travel edit 1 "Start Berlin trips at Ostbahnhof."
-dotnet run --project src/SimpleAgent -- memory travel forget 1
+dotnet run --project src/SimpleAgent -- memory travel search train
+dotnet run --project src/SimpleAgent -- memory travel find "Berlin trains"
 ```
 
+With a [chat provider](providers.md) configured, ask a question that shares words with both notes.
+Check the **Memory** entry in the trace for the number of matches.
+
+```powershell
+dotnet run --project src/SimpleAgent -- ask --memory travel --no-web "Plan a Berlin trip using trains."
+```
+
+To inspect or change a note, substitute its actual ID from `list` for `42` below.
+Run `forget` only when you want to delete that note.
+
+```powershell
+dotnet run --project src/SimpleAgent -- memory travel show 42
+dotnet run --project src/SimpleAgent -- memory travel edit 42 "Start the Berlin trip at Ostbahnhof."
+dotnet run --project src/SimpleAgent -- memory travel forget 42
+```
+
+See the [command reference](cli-reference.md#memory-commands) for conflict handling and flag combinations.
 The CLI ignores `SimpleAgent__MemoryProfile` and requires an explicit `--memory` for recall.
 Demo, planning, replay and GAIA do not use research memory. Working state stays in the current run.
 [Named conversations](running-tasks.md#named-sessions) and planning sessions have separate storage.
