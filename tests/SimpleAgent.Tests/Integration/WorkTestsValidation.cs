@@ -138,6 +138,42 @@ public sealed class WorkTestsValidation : WorkTestBase
     }
 
     [Theory]
+    [InlineData("170", false)]
+    [InlineData("1717", false)]
+    [InlineData("17 and 0", true)]
+    [InlineData("17 and 17", true)]
+    [InlineData("-17", false)]
+    [InlineData("17 kg", false)]
+    public void RequiresOneClaimToCoverEachWholeQuantity(string answer, bool valid)
+    {
+        const string quote = "A 17 B 0";
+        var item = new WorkItem
+        {
+            Name = "verify",
+            Goal = "Report the quoted price",
+            Model = "m",
+            Provider = "local",
+            Limits = new(),
+            Validate = true,
+            Steps = ["Report"]
+        };
+        var evidence = new WorkEvidence
+        {
+            Step = 1,
+            Structured = true,
+            Fulfilled = true,
+            Sources = [new("S1.1", "read_file", "total.txt", quote, "", true)],
+            Claims = [new WorkClaim("17", quote, "S1.1")]
+        };
+        if (answer.Contains('0'))
+        {
+            evidence = evidence with { Claims = evidence.Claims.Add(new WorkClaim("0", quote, "S1.1")) };
+        }
+        var draft = new WorkDraft(answer, evidence, string.Empty);
+        Assert.Equal(valid, WorkValidation.Check(item, draft) == "accept");
+    }
+
+    [Theory]
     [InlineData("Price $17", "Price €17", false)]
     [InlineData("Price $17", "Price $17", true)]
     [InlineData("Price $17", "Price 17", false)]

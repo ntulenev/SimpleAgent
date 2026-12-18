@@ -19,9 +19,10 @@ internal static class WorkQuantities
 
     internal static bool Covered(string answer, IEnumerable<WorkClaim> claims)
     {
-        var covered = new bool[answer.Length];
+        var lengths = new int[answer.Length];
         foreach (var claim in claims)
         {
+            var quantities = _quantity.Matches(claim.Claim);
             int offset = 0;
             while (offset < answer.Length && claim.Claim.Length > 0)
             {
@@ -30,11 +31,15 @@ internal static class WorkQuantities
                 {
                     break;
                 }
-                Array.Fill(covered, true, index, claim.Claim.Length);
+                foreach (Match quantity in quantities)
+                {
+                    int start = index + quantity.Index;
+                    lengths[start] = Math.Max(lengths[start], quantity.Length);
+                }
                 offset = index + claim.Claim.Length;
             }
         }
-        return _quantity.Matches(answer).All(match => covered.AsSpan(match.Index, match.Length).IndexOf(false) < 0);
+        return _quantity.Matches(answer).All(match => lengths[match.Index] == match.Length);
     }
 
     private static HashSet<string> Values(string text) => _quantity.Matches(text).Select(match =>
