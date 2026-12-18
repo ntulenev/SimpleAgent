@@ -114,6 +114,12 @@ excerpt. For example, a travel guide might name the International Allowances pol
 turn mentions `exceptions.md`. Each newly discovered passage records its first parent. A name
 in a document is a search term, never authorization to open a path or visit a URL.
 
+`library_verify` checks an exact, case-sensitive quote against the passages seen so far.
+A missing reference or invented quote is `unsupported`. Different values in single-line fields
+such as `Daily limit: 50 EUR` and `Daily limit = 60 EUR` produce `conflict` with the related IDs.
+`matched` means the wording occurs in the excerpt. It cannot establish truth, completeness,
+applicability or which document supersedes another. The model must qualify unresolved answers.
+
 ## Storage and privacy
 
 The unencrypted catalog at `%LOCALAPPDATA%\SimpleAgent\libraries-v1.json` stores names and absolute

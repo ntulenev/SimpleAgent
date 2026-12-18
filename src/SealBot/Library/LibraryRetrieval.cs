@@ -53,6 +53,15 @@ internal sealed class LibraryRetrieval : ILibraryTools
                 var neighbors = KnowledgeBase.Neighbors(file, match.Passage, token);
                 return Publish(call, neighbors.Select(passage => match with { Passage = passage }), reference);
             }
+            if (call.Name == ToolNames.LIBRARY_VERIFY)
+            {
+                if (!Read(input, REFERENCE, out var source, PAIR) || !Read(input, QUOTE, out var quote, PAIR))
+                {
+                    return ToolExecution.Failed(call, "Supply one reference and a literal quotation.");
+                }
+                var verdict = LibraryEvidence.Check(Passages, source, quote);
+                return ToolExecution.FromExternalTool(call, JsonSerializer.Serialize(verdict));
+            }
             if (call.Name == ToolNames.LIBRARY_FOLLOW)
             {
                 return await FollowAsync(call, input, token);
@@ -139,6 +148,7 @@ internal sealed class LibraryRetrieval : ILibraryTools
     internal string? Parent(string reference) => _parents.GetValueOrDefault(reference);
 
     private const int MIN_PHRASE = 3;
+    private const string QUOTE = "quote";
     private const int PAIR = 2;
     private readonly Dictionary<string, string> _parents = [];
     private const int MAX_QUERY = 256;
