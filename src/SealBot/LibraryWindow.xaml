@@ -2,10 +2,11 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="SealBot · Library" Icon="Assets/SealBot.ico" WindowStartupLocation="CenterOwner"
-    Width="794" Height="706" MinWidth="690" MinHeight="568" ShowInTaskbar="False"
+    Width="886" Height="754" MinWidth="780" MinHeight="650" ShowInTaskbar="False"
     Background="{DynamicResource Paper}" Foreground="{DynamicResource Ink}"
     FontFamily="Segoe UI Variable, Segoe UI" FontSize="14">
     <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="Visible"/>
         <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
             <Setter Property="Background" Value="{DynamicResource Surface}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
@@ -24,7 +25,7 @@
                                Foreground="{DynamicResource Accent}" TextTrimming="CharacterEllipsis" Margin="12,0"/>
                 </DockPanel>
                 <TextBlock Foreground="{DynamicResource Muted}" Margin="0,6,0,18" LineHeight="20" TextWrapping="Wrap"
-                           Text="Save local file paths for reuse. The model receives matching passages and any selected skill instructions. Only use skills you trust."/>
+                           Text="Reuse documents and a trusted skill. Local indexing stores text on disk and scans folders before each question."/>
             </StackPanel>
             <Grid Grid.Row="1" IsEnabled="{Binding Idle}">
                 <Grid.ColumnDefinitions>
@@ -69,7 +70,8 @@
                 <Grid Grid.Column="1">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="1.25*"/>
+                        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="0.62*"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <StackPanel>
                         <TextBlock Text="Library name" FontWeight="SemiBold" Margin="0,0,0,8"/>
@@ -80,6 +82,11 @@
                         <TextBlock Text="Knowledge base" FontWeight="SemiBold" VerticalAlignment="Center"/>
                         <TextBlock Text="{Binding DocumentCount}" Margin="10,0" VerticalAlignment="Center"
                                    Foreground="{DynamicResource Muted}"/>
+                        <CheckBox Content="Local index" IsChecked="{Binding Indexed}" Margin="12,0"
+                                  IsEnabled="{Binding CanIndex}" VerticalAlignment="Center"
+                                  Foreground="{DynamicResource Ink}" ToolTip="Enable large libraries for chat"/>
+                        <Button Content="Add folder" Command="{Binding AddFolder}"
+                                ToolTip="Include supported files in this folder and its subfolders"/>
                         <Button HorizontalAlignment="Right" Content="+   Add files" Command="{Binding AddFiles}"
                                 Foreground="{DynamicResource Accent}"/>
                     </DockPanel>
@@ -93,7 +100,7 @@
                                     <Style TargetType="TextBlock">
                                         <Setter Property="Visibility" Value="Collapsed"/>
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Files.Length}" Value="0">
+                                            <DataTrigger Binding="{Binding Empty}" Value="True">
                                                 <Setter Property="Visibility" Value="Visible"/>
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -131,6 +138,21 @@
                     <TextBox Grid.Row="5" Text="{Binding Preview, Mode=OneWay, TargetNullValue='Choose a trusted SKILL.md to preview its instructions here.'}" IsReadOnly="True" TextWrapping="Wrap"
                              FontFamily="Consolas" FontSize="13" VerticalScrollBarVisibility="Auto"
                              VerticalContentAlignment="Top" AutomationProperties.Name="Skill preview"/>
+                    <StackPanel Grid.Row="6" Visibility="{Binding Indexed, Converter={StaticResource Visible}}"
+                                Margin="0,10,0,0">
+                        <TextBlock Text="Search the saved index · Leave the query blank to refresh"
+                                   Foreground="{DynamicResource Muted}" Margin="0,0,0,6"/>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Clear index" Command="{Binding ClearIndex}"/>
+                            <Button DockPanel.Dock="Right" Content="Search" Command="{Binding SearchIndex}"
+                                    Background="{DynamicResource Tint}" Foreground="{DynamicResource Accent}" Margin="8,0"/>
+                            <TextBox Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="Library search"/>
+                        </DockPanel>
+                        <TextBox Text="{Binding Results, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto" Height="90" Margin="0,6,0,0"
+                                 AutomationProperties.Name="Retrieved passages"/>
+                    </StackPanel>
                 </Grid>
             </Grid>
             <DockPanel Grid.Row="2" Margin="0,16,0,0">

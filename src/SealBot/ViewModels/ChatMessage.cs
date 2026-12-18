@@ -1,3 +1,6 @@
+using System.Collections.Immutable;
+using SimpleAgent.Models.Documents;
+
 namespace SealBot;
 
 /// <summary>One message in the transcript with the context required for rendering a reply.</summary>
@@ -8,5 +11,6 @@ namespace SealBot;
 /// <param name="Connecting">Whether an error belongs to MCP discovery.</param>
 internal sealed record ChatMessage(string Author, string Text, MessageKind Kind, string Question, bool Connecting)
 {
+    internal ImmutableArray<KnowledgePassage> References { get; init; } = [];
     internal int? Position { get; init; }
 }

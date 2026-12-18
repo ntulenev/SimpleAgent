@@ -127,6 +127,14 @@ and up to three recent unpinned exchanges. The original conversation remains ava
 when saving is enabled. The [benchmarks](context-benchmarks.md) include a case where an unmarked
 detail disappears without a pin.
 
+### Document libraries
+
+For an [indexed library](library.md#indexed-libraries), SealBot refreshes the selected files,
+ranks passages by full-text search and optional local embeddings, then verifies each chosen
+excerpt against its source. Up to eight excerpts share a bounded part of the research window.
+These passages support the current question and can be inspected below the live answer.
+The library never creates profile notes from document text.
+
 ### Long-term memory
 
 An optional [profile](memory.md) lets a new question use notes from other conversations.

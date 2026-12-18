@@ -8,6 +8,10 @@ namespace SealBot;
 /// <summary>Reads approved desktop inputs and turns retained bytes into local attachments.</summary>
 internal interface IDesktopInputLoader
 {
+    /// <summary>Locates the cache for one approved library.</summary>
+    /// <param name="entry">Saved source selection.</param>
+    LibraryIndex Index(LibraryEntry entry);
+
     /// <summary>Captures the selection in order within the retention limit.</summary>
     /// <param name="paths">User-selected paths.</param>
     /// <param name="token">Cancels file reads.</param>
@@ -25,6 +29,7 @@ internal interface IDesktopInputLoader
     /// <param name="skills">Skill preview service.</param>
     /// <param name="attachments">Attachment format dispatcher.</param>
     /// <param name="token">Cancels loading.</param>
+    /// <param name="progress">Optional index progress for the library editor.</param>
     Task<ChatLibrary> OpenAsync(LibraryEntry entry, string? preview, ISkillLoader skills,
-        IAttachmentLoader attachments, CancellationToken token);
+        IAttachmentLoader attachments, CancellationToken token, IProgress<string>? progress = null);
 }

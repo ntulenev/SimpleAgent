@@ -180,6 +180,31 @@ public sealed class AgentTask
         return copy;
     }
 
+    /// <summary>Attaches verified index matches from the documents selected for this question.</summary>
+    /// <param name="passages">Literal excerpts with their original document locations.</param>
+    /// <param name="token">Cancels source verification.</param>
+    public AgentTask WithPassages(IEnumerable<KnowledgePassage> passages, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(passages);
+        token.ThrowIfCancellationRequested();
+        var selected = passages.ToImmutableArray();
+        if (!IsChat || selected.Any(item => item is null))
+        {
+            throw new InvalidOperationException("Passages require a chat with matching documents.");
+        }
+        foreach (var group in selected.GroupBy(item => item.Document))
+        {
+            var file = Files.SingleOrDefault(item => item.Name == group.Key);
+            if (file is null || group.Any(hit => !KnowledgeBase.Split(file, token).Any(chunk => chunk.Contains(hit))))
+            {
+                throw new InvalidOperationException("A passage no longer matches its source.");
+            }
+        }
+        var copy = (AgentTask)MemberwiseClone();
+        copy.Passages = selected;
+        return copy;
+    }
+
     /// <summary>Gets the matching excerpts included as reference data on the initial turn.</summary>
     public ImmutableArray<KnowledgePassage> Passages { get; private set; } = [];
 

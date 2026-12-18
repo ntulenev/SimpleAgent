@@ -58,6 +58,17 @@ Select **Single**, **Auto**, **Workflow** or **Team** beside **Attach**. [See ro
 
 [![Single uses one agent. Auto routes locally. Workflow checks evidence. Team adds independent review.](docs/research-modes.svg)](docs/routing.md)
 
+## Search a document collection
+
+In SealBot, open **Library** and choose **Add folder** to [index local documents](docs/library.md#indexed-libraries).
+Preview matches before asking a question. Expand a retrieved passage below an answer to check
+the original wording and location. SealBot refreshes the index before each question.
+
+[![SealBot searches an indexed travel handbook and finds the rail reimbursement rule.](docs/sealbot-index.png)](docs/library.md#indexed-libraries)
+
+The text index works offline. Optional loopback embeddings add semantic matches. Indexing stores
+extracted text unencrypted on this device. Choose a folder you are comfortable sharing with the agent.
+
 ## Connect MCP and add Skills
 
 | [MCP · Connect a tool server](docs/mcp.md#connect-mcp-tools) | [Skills · Activate a skill in Library](docs/library.md#try-it-with-the-repository) |

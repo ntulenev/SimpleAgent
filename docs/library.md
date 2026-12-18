@@ -6,7 +6,12 @@ A library pairs reference documents with an optional Agent Skill. For example, a
 can supply the rules for reimbursements. The skill can tell the agent how to check effective dates
 and compare conflicting policies. You can also save just the documents or just the skill.
 
-![SealBot Library with three travel documents and a preview of the evidence-audit skill](sealbot-library.png)
+| Choose | Best for | How updates work |
+| --- | --- | --- |
+| Standard library | Up to 12 explicitly selected documents, a skill or a saved task | Apply the library again to load a new snapshot. |
+| Local index | Chat with a larger collection, including a folder and its subfolders | SealBot refreshes before each question or preview search. |
+
+Existing libraries use the standard mode until you enable **Local index**.
 
 ## Try it with the repository
 
@@ -23,7 +28,54 @@ The active name replaces **Library** beside the composer. Click it to edit or re
 **New chat** keeps the library active. **Turn off** starts a fresh chat without it. To delete a saved
 selection, turn it off, select it in the list and choose **Remove library**. The source files stay intact.
 
+## Indexed libraries
+
+1. Open **Library**, select **New library** and enter a name. Choose **Add folder** for one local
+   folder tree or enable **Local index** and add individual files. You can combine both.
+   Selecting a new folder replaces the previous folder. Remove the folder to stop including its tree.
+2. Select **Save and use**. Review the indexing and new-chat confirmations. Future files in the
+   selected folder are included automatically. Use a dedicated folder without sensitive material.
+3. Reopen the library. Enter a query and choose **Search** to inspect the passages before sending
+   a chat request. An empty query refreshes the index and shows counts for files, passages, changes
+   and removals. Save changes to the selection before searching.
+4. Ask a question in chat. Expand **Retrieved library passages** under the answer to read the
+   literal text and check its filename, PDF page, Word passage or text offset. These are the
+   passages supplied to the model. A match alone does not establish that the answer is correct.
+   The live view holds the snippets. History keeps the source labels for export.
+5. Choose **Clear index** to discard the saved library's cache. The next search rebuilds it.
+   Turn off the library to stop retrieval. Removing it also clears the corresponding cache.
+
+![Search preview for a saved library of three travel documents](sealbot-index.png)
+
+The index supports up to 2,048 distinct files and 256 MiB of source bytes per selection.
+The existing reader limits still apply, including 32 KiB for TXT and Markdown and 2 MiB for
+PDF and DOCX. Use searchable PDF text. Folder scans skip hidden, system, dot-prefixed and linked
+entries. A manually selected link is rejected. Repeated filenames get distinct display labels.
+The folder is scanned on demand. No background watcher runs while SealBot is closed.
+
+### Ranking and verification
+
+SealBot checks file hashes and reuses unchanged chunks. It splits text within pages and Word
+passages, preferring paragraph and word boundaries, with a maximum of 960 UTF-16 code units.
+If decoding fails, SQLite rolls back the scan. Correct the file or remove it from the selection
+and try again. SealBot checks matched files against their hashes again before use.
+
+SQLite FTS5 ranks word matches. With the [local embedding settings](memory.md#semantic-recall),
+SealBot also searches by cosine similarity. The endpoint receives the query and uncached chunks,
+potentially from every file, even with no memory profile. A service failure or 15-second deadline
+leaves word search available. Completed vector batches can be reused on a later search.
+
+The two lists contribute reciprocal rank scores. Query word coverage boosts results. SealBot
+prefers distinct sources, skips duplicate text and keeps up to eight excerpts within one eighth
+of the context window or 2,048 estimated tokens, whichever is smaller. An oversized top match
+can be shortened around a query term. One-off attachments remain available. Only matched library
+documents are exposed to the document tools, so an unmatched file can require a more specific query.
+See the [offline retrieval checks](#offline-evaluation).
+
 ## How retrieval works
+
+The following limits apply to **standard libraries**. Both modes use the same skill validation
+and treat excerpts as untrusted input.
 
 - Select up to 12 local files with distinct names. Use UTF-8 TXT or Markdown, PDFs with selectable
   text and DOCX files. Use **Attach** for spreadsheets, archives, images and other one-off inputs.
@@ -46,9 +98,39 @@ selection, turn it off, select it in the list and choose **Remove library**. The
 
 The unencrypted catalog at `%LOCALAPPDATA%\SimpleAgent\libraries-v1.json` stores names and absolute
 paths. It contains no document bodies, skill text or chat history. SealBot starts with Library off.
+An indexed library also writes an **unencrypted** SQLite database under
+`%LOCALAPPDATA%\SimpleAgent\libraries-v1\`. The cache includes absolute paths, hashes, extracted
+text, locations and any local vectors. Clearing an index leaves the original files intact.
+
 Applying or disabling a library clears the current chat, draft, attachments and named session pointer
 after confirmation. Library chats never load or save named response IDs. Separate [memory](memory.md)
 and MCP settings stay in effect.
 
 The configured model can receive filenames, matching text, skill instructions and any further tool
 results it requests. Clearing a local library cannot erase earlier provider history or exported traces.
+
+## Offline evaluation
+
+Run the [retrieval fixtures](../tests/SealBot.Tests/LibraryEvaluationTests.cs) on Windows from the repository root.
+
+```powershell
+dotnet test tests/SealBot.Tests -c Release --filter "FullyQualifiedName~LibraryEvaluationTests" --logger "console;verbosity=detailed"
+```
+
+The [six labelled questions](../tests/SealBot.Tests/LibraryEvaluationTests.cs) use a deterministic
+embedding double that connects “railway” to “trains”. The offline reference run produced these results.
+
+| Check | Result |
+| --- | --- |
+| Expected source in word search results | 5 of 6 |
+| Expected source in hybrid results | 6 of 6 |
+| Expected source ranked first with hybrid search | 6 of 6 |
+| Retrieved excerpts matching the original text and location | 8 of 8 |
+
+A separate [desktop integration test](../tests/SealBot.Tests/SubscriptionTests.cs) captures the
+outbound request with a scripted transport. It checks that the matched file and quote are present
+and that the other file, its contents and the local directory name are absent.
+
+These checks measure retrieval and source alignment on controlled inputs. They do not measure
+the accuracy of a live embedding model or the claims generated by a chat provider.
+Other fixtures check PDF and Word locations, short context windows and selection from 1,000 files.

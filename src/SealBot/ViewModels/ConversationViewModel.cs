@@ -158,7 +158,9 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         var settings = latest?.Settings;
         ChatLibrary? restored = null;
         if (settings?.Library is { } name && History.Approve(
-            $"Reload “{name}” from the current local documents and reviewed skill? Choose No to open without it."))
+            $"Reload “{name}” from the current documents and skill? Indexed folders include new files. "
+            + "Local indexing stores text on disk and may send passages to a configured embedding service. "
+            + "Choose No to open without it."))
         {
             var restorer = _desktop.LibraryRestorer;
             restored = await Task.Run(() => restorer.RestoreAsync(settings, _session, token), token);
@@ -364,7 +366,11 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     internal ILibraryCatalog Libraries => _desktop.Libraries;
 
     internal LibraryViewModel CreateLibraryEditor(ILibraryCatalog catalog) =>
-        new(catalog, _session.Skills, _session.Attachments, Inputs, _session.Library?.Entry.Name, ApplyLibrary);
+        new(catalog, _session.Skills, _session.Attachments, Inputs, _session.Library?.Entry.Name, ApplyLibrary)
+        {
+            Embeddings = _session.Embeddings,
+            Window = _session.ContextWindow
+        };
 
     private bool ApplyLibrary(ChatLibrary? library)
     {
@@ -676,7 +682,8 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
                     savedPosition = History.Count;
                 }
             }
-            Transcript.Message("SealBot", answer, MessageKind.Answer, text, position: savedPosition);
+            Transcript.Message("SealBot", answer, MessageKind.Answer, text, position: savedPosition,
+                references: _session.LibraryPassages);
             await SuggestAsync(text, savedPosition);
             if (History.SaveFailed && History.Saving && !History.Temporary)
             {
@@ -789,7 +796,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     public bool LibraryActive => _session.Library is not null;
     public string LibraryLabel => _session.Library?.Entry.Name ?? "Library";
     public string LibraryHint => _session.Library is { } library
-        ? $"{library.Entry.Name} · {library.Knowledge.Documents.Length} documents · " +
+        ? $"{library.Entry.Name} · {library.Summary?.Files ?? library.Knowledge.Documents.Length} documents · " +
             (library.Entry.Skill is null ? "No skill" : Path.GetFileName(Path.GetDirectoryName(library.Entry.Skill)))
         : "Manage skills and knowledge bases";
     public bool HasSuggestion => _suggestion is not null;

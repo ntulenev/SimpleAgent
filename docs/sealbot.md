@@ -14,7 +14,9 @@ Use the [research workspace](autonomous-tasks.md#research-workspace) to inspect 
 review pending steps and export a completed report.
 
 Choose [**Library**](library.md) beside the research modes to save a set of documents,
-review a skill or use both together. The button shows the active library name.
+review a skill or use both together. The button shows the active library name. For larger collections,
+choose **Add folder** or enable **Local index**. [Preview search results](library.md#indexed-libraries)
+and inspect the retrieved passages below a live answer. Saved tasks use standard libraries.
 
 ### What should carry over?
 

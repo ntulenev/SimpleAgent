@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.IO;
+using System.Text.Json.Serialization;
 using SimpleAgent.Models.Documents;
 
 namespace SealBot;
@@ -10,11 +11,19 @@ namespace SealBot;
 /// <param name="Skill">An optional path to the exact SKILL.md manifest.</param>
 internal sealed record LibraryEntry(string Name, ImmutableArray<string> Documents, string? Skill)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Indexed { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Folder { get; init; }
+
     internal void Validate()
     {
         if (string.IsNullOrWhiteSpace(Name) || Name.Length > MAX_NAME || Name.Any(char.IsControl)
-            || Documents.IsDefault || Documents.Length > KnowledgeBase.MAX_DOCUMENTS
-            || (Documents.Length == 0 && Skill is null))
+            || Documents.IsDefault
+            || Documents.Length > (Indexed ? LibraryFiles.MAX_FILES : KnowledgeBase.MAX_DOCUMENTS)
+            || (Documents.Length == 0 && Skill is null && Folder is null)
+            || Folder is not null && (!Indexed || !LocalPath(Folder)))
         {
             throw new ArgumentException("Give the library a name and choose documents or a skill.");
         }
@@ -24,7 +33,7 @@ internal sealed record LibraryEntry(string Name, ImmutableArray<string> Document
             throw new ArgumentException("Choose a local SKILL.md file.");
         }
         if (Documents.Any(path => !LocalPath(path)
-            || Path.GetExtension(path).ToLowerInvariant() is not (".txt" or ".md" or ".pdf" or ".docx")))
+            || !LibraryFiles.Supported(path)))
         {
             throw new ArgumentException("Choose local TXT, MD, PDF or DOCX files.");
         }

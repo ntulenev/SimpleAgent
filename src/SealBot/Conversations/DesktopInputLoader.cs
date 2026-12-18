@@ -9,6 +9,24 @@ namespace SealBot;
 /// <summary>Reads local desktop files and applies the shared checks for opening a library.</summary>
 internal sealed class DesktopInputLoader : IDesktopInputLoader
 {
+    internal DesktopInputLoader() : this(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SimpleAgent", "libraries-v1"))
+    {
+    }
+
+    internal DesktopInputLoader(string root)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(root);
+        _root = root;
+    }
+
+    /// <inheritdoc/>
+    public LibraryIndex Index(LibraryEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return new LibraryIndex(entry, _root);
+    }
+
     /// <inheritdoc/>
     public async Task<ImmutableArray<ChatFile>> CaptureAsync(IReadOnlyList<string> paths,
         CancellationToken token)
@@ -43,7 +61,7 @@ internal sealed class DesktopInputLoader : IDesktopInputLoader
 
     /// <inheritdoc/>
     public async Task<ChatLibrary> OpenAsync(LibraryEntry entry, string? preview, ISkillLoader skills,
-        IAttachmentLoader attachments, CancellationToken token)
+        IAttachmentLoader attachments, CancellationToken token, IProgress<string>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(skills);
@@ -53,6 +71,12 @@ internal sealed class DesktopInputLoader : IDesktopInputLoader
         if (entry.Skill is not null && skills.Preview(Path.GetDirectoryName(entry.Skill)!) != preview)
         {
             throw new InvalidOperationException("The skill changed. Select it again to review the new text.");
+        }
+        if (entry.Indexed)
+        {
+            var index = Index(entry);
+            var scan = await index.SearchAsync(string.Empty, attachments, null, null, progress, token);
+            return new ChatLibrary(entry, new KnowledgeBase([]), preview) { Index = index, Summary = scan.Summary };
         }
         List<Attachment> files = [];
         foreach (var path in entry.Documents)
@@ -66,4 +90,6 @@ internal sealed class DesktopInputLoader : IDesktopInputLoader
         }
         return new(entry, new KnowledgeBase(files), preview);
     }
+
+    private readonly string _root;
 }

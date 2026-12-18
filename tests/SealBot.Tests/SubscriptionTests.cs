@@ -227,6 +227,54 @@ public sealed class SubscriptionTests
     }
 
     [Fact]
+    public async Task IndexedLibraryOnlySendsSelectedDocumentAndLocatedTextAsync()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            string root = folder.FullName;
+            string guide = Path.Combine(root, "rules.md");
+            string other = Path.Combine(root, "excluded.txt");
+            File.WriteAllText(guide, "Reimbursement requires receipts");
+            File.WriteAllText(other, "UnrelatedPrivateContent");
+            var inputs = new DesktopInputLoader(Path.Combine(root, "cache"));
+            using var output = new StringWriter();
+            await using var model = DesktopFixture.Create(
+                feedback => new ChatSession(feedback, inputs, AgentHost.ConnectAsync, services =>
+                {
+                    services.AddSingleton(Options.Create(new SessionOptions { DirectoryPath = root }));
+                    services.AddSingleton(Options.Create(new MemoryOptions()));
+                }), new DesktopFixture(), new SynchronizationContext(), root,
+                () => ChatServer("a@example.org", Guid.NewGuid().ToString("D"), output));
+            await model.RestoreProviderAsync();
+            var editor = model.CreateLibraryEditor(new LibraryCatalog(Path.Combine(root, "catalog.json")));
+            editor.Name = "Travel";
+            editor.SelectFiles = () => [guide, other];
+            editor.Indexed = true;
+            editor.Confirm = _ => true;
+            await editor.AddFiles.ExecuteAsync();
+            await editor.Activate.ExecuteAsync();
+            Assert.True(model.LibraryActive, editor.Message);
+            model.Draft = "Reimbursement";
+            await model.Send.ExecuteAsync();
+            string request = output.ToString();
+            Assert.Contains("turn/start", request);
+            Assert.Contains("rules.md", request);
+            Assert.Contains("Reimbursement requires receipts", request);
+            Assert.DoesNotContain("excluded.txt", request);
+            Assert.DoesNotContain("UnrelatedPrivateContent", request);
+            Assert.DoesNotContain(folder.Name, request);
+            var answer = Assert.Single(model.Transcript.Entries.OfType<ChatMessage>(),
+                item => item.Kind == MessageKind.Answer);
+            Assert.Equal("Text · offset 0", Assert.Single(answer.References).Location);
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task ManualCompactionStartsANewThreadWithVisibleDataAsync()
     {
         var folder = Directory.CreateTempSubdirectory();

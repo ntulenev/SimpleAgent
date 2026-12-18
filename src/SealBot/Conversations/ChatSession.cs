@@ -55,6 +55,8 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
     /// <inheritdoc/>
     public ISkillLoader Skills => CurrentHost.Services.GetRequiredService<ISkillLoader>();
 
+    public ILibraryEmbeddings Embeddings => CurrentHost.Services.GetRequiredService<ILibraryEmbeddings>();
+
     public IMemoryWorkspace Memory => ApiHost.Services.GetRequiredService<IMemoryWorkspace>();
 
     public ISubscriptionProvider? Subscription { get; set; }
@@ -67,6 +69,8 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         AgentHost.Desktop(this, this, Answers.AnswerView.ValidateReview, provider, _configure);
 
     public ProviderIdentity ApiIdentity => AgentHost.DesktopApiIdentity(ApiHost);
+    public ImmutableArray<KnowledgePassage> LibraryPassages { get; private set; } = [];
+
     public ImmutableArray<string> Sources { get; private set; } = [];
 
     /// <inheritdoc/>
@@ -120,6 +124,7 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         _fresh = true;
         _restored = null;
         Sources = [];
+        LibraryPassages = [];
         _previousReview = null;
         _files = [];
         LocalFiles = [];
@@ -174,9 +179,20 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         }
 
         var store = _local ? null : host.Services.GetRequiredService<IConversationStore>();
-        var task = Library is { } library
-            ? library.CreateTask(text, current, _previous, token)
-            : AgentTask.ForChat(text, current, _previous ?? (_fresh ? null : store?.Load()));
+        AgentTask task;
+        if (Library is { Index: { } index } indexed)
+        {
+            var resultSet = await index.SearchAsync(text, Attachments, Embeddings, ContextWindow, null, token);
+            task = await resultSet.CreateTaskAsync(text, current, _previous, Attachments, token);
+            Library = indexed with { Summary = resultSet.Summary };
+            Detail("Library index", $"{resultSet.Summary.Files} documents · {resultSet.Summary.Updated} updated");
+        }
+        else
+        {
+            task = Library is { } library
+                ? library.CreateTask(text, current, _previous, token)
+                : AgentTask.ForChat(text, current, _previous ?? (_fresh ? null : store?.Load()));
+        }
         if (Library is { } active)
         {
             Detail("Library", $"{active.Entry.Name} · {task.Passages.Length} matching passages");
@@ -221,7 +237,12 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         {
             Detail("Review", "The next question will include the displayed answer.");
         }
-        Sources = [.. result.Sources.Select(source => $"{source.Title} · {source.Url}")];
+        LibraryPassages = task.Passages;
+        Sources =
+        [
+            .. result.Sources.Select(source => $"{source.Title} · {source.Url}"),
+            .. LibraryPassages.Select(passage => $"Library · {passage.Document} · {passage.Location}")
+        ];
         _restored = null;
         _fresh = false;
         _previous = result.ResearchResponse;
