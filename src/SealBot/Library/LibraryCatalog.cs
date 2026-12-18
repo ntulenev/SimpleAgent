@@ -7,7 +7,11 @@ namespace SealBot;
 /// <summary>Maintains a small local list of named libraries without reopening their sources at startup.</summary>
 internal sealed class LibraryCatalog : ILibraryCatalog
 {
-    internal LibraryCatalog(string path) => _path = path;
+    internal LibraryCatalog(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        _path = path;
+    }
 
     internal static ILibraryCatalog Local() => new LibraryCatalog(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SimpleAgent", "libraries-v1.json"));

@@ -1,16 +1,25 @@
 namespace SimpleAgent.Hosting;
 
 /// <summary>Holds the legacy compatibility lock together with one case-sensitive task lock.</summary>
-/// <param name="legacy">Shared handle excluding older executors.</param>
-/// <param name="exact">Exclusive handle for the exact SQLite key.</param>
-internal sealed class WorkLeaseHandle(FileStream legacy, FileStream exact) : IDisposable
+internal sealed class WorkLeaseHandle : IDisposable
 {
+    internal WorkLeaseHandle(FileStream legacy, FileStream exact)
+    {
+        ArgumentNullException.ThrowIfNull(legacy);
+        ArgumentNullException.ThrowIfNull(exact);
+        _legacy = legacy;
+        _exact = exact;
+    }
+
     /// <inheritdoc/>
     public void Dispose()
     {
-        using (legacy)
+        using (_legacy)
         {
-            exact.Dispose();
+            _exact.Dispose();
         }
     }
+
+    private readonly FileStream _legacy;
+    private readonly FileStream _exact;
 }

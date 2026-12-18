@@ -54,6 +54,13 @@ public sealed class LibraryTests : IDisposable
     }
 
     [Fact]
+    public void RequiresCatalogPathAtConstruction()
+    {
+        Assert.Throws<ArgumentNullException>("path", () => new LibraryCatalog(null!));
+        Assert.Throws<ArgumentException>("path", () => new LibraryCatalog(" "));
+    }
+
+    [Fact]
     public async Task OutdatedEditorCannotRecreateOrOverwriteAnotherSelectionAsync()
     {
         var entry = new LibraryEntry("Guides", [Path.Combine(_root.FullName, "a.md")], null);
