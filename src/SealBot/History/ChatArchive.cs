@@ -196,7 +196,10 @@ internal sealed class ChatArchive : IChatArchive
                 """;
         }
         EnsureCurrent(command.ExecuteNonQuery());
-        origin?.CopyTo(command, header.Id, Scope(owner));
+        if (origin is not null)
+        {
+            SqliteChatBranch.Copy(command, origin, header.Id, Scope(owner));
+        }
         const string insert = """
             INSERT INTO turns(chat,question,answer,sources,model) VALUES($id,$question,$answer,$sources,$model)
             """;

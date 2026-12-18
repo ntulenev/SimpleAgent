@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.7** Move branch SQL and library restoration out of chat records.
+
 **v4.20.6** Keep the original goal when restored turns exceed the size budget.
 
 **v4.20.5** Read and export chat text independently of attachment integrity.

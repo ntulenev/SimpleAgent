@@ -1,5 +1,7 @@
 using SimpleAgent.Abstractions;
 using System.IO;
+using System.Security.Cryptography;
+using System.Text.Json;
 using SimpleAgent.Hosting;
 using SimpleAgent.Logic;
 using SimpleAgent.Models.Documents;
@@ -15,6 +17,11 @@ namespace SealBot;
 /// <param name="Preview">The skill text explicitly approved in the editor.</param>
 internal sealed record ChatLibrary(LibraryEntry Entry, KnowledgeBase Knowledge, string? Preview)
 {
+    internal string Fingerprint => Stamp(Entry, Preview);
+
+    internal static string Stamp(LibraryEntry entry, string? preview) =>
+        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { entry, preview })));
+
     internal static async Task<ChatLibrary> OpenAsync(LibraryEntry entry, string? preview, ISkillLoader skills,
         IAttachmentLoader attachments, CancellationToken token)
     {

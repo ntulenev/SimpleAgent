@@ -37,6 +37,8 @@ internal partial class App : Application, IDesktopActions
         MainWindow.Show();
     }
 
+    public IChatLibraryRestorer LibraryRestorer => new ChatLibraryRestorer(Libraries);
+
     public ILibraryCatalog Libraries { get; } = LibraryCatalog.Local();
 
     /// <inheritdoc/>

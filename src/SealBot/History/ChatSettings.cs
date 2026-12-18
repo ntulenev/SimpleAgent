@@ -1,7 +1,4 @@
 using System.Collections.Immutable;
-using System.IO;
-using System.Security.Cryptography;
-using System.Text.Json;
 using SimpleAgent.Models.Runs;
 
 namespace SealBot;
@@ -15,38 +12,6 @@ internal sealed record ChatSettings(ResearchMode Mode, string? Library, string? 
     ImmutableArray<string> Names)
 {
     internal static ChatSettings Capture(ResearchMode mode, ChatLibrary? library, ImmutableArray<ChatFile> files) =>
-        new(mode, library?.Entry.Name, library is null ? null : Stamp(library.Entry, library.Preview),
+        new(mode, library?.Entry.Name, library?.Fingerprint,
             [.. files.Select(file => file.Name)]);
-
-    internal async Task<ChatLibrary?> RestoreAsync(ILibraryCatalog catalog, IChatSession session,
-        CancellationToken token)
-    {
-        try
-        {
-            token.ThrowIfCancellationRequested();
-            var entries = catalog.Read();
-            token.ThrowIfCancellationRequested();
-            var entry = entries.FirstOrDefault(candidate => candidate.Name == Library);
-            if (entry is null)
-            {
-                return null;
-            }
-            entry.Validate();
-            string? preview = entry.Skill is null ? null : session.Skills.Preview(Path.GetDirectoryName(entry.Skill)!);
-            if (Stamp(entry, preview) != Fingerprint)
-            {
-                return null;
-            }
-            return await ChatLibrary.OpenAsync(entry, preview, session.Skills, session.Attachments,
-                token);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException
-            or ArgumentException or InvalidDataException or JsonException or FormatException or NotSupportedException)
-        {
-            return null;
-        }
-    }
-
-    private static string Stamp(LibraryEntry entry, string? preview) =>
-        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { entry, preview })));
 }
