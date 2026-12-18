@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.44** Compose integration fixtures through registered interfaces.
+
 **v4.20.43** Accept only the collection operations each consumer needs.
 
 **v4.20.42** Protect the table comparison index from mutation.

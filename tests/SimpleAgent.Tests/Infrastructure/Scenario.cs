@@ -13,8 +13,9 @@ internal sealed class Scenario : IModelClient, ILocalTools, IRunObserver
 {
     internal Scenario(params ModelTurn[] responses) => _responses = responses;
 
-    internal AgentRunner CreateRunner(int limit, ILocalTools? tools = null, long? maxTokens = null) =>
-        new(this, tools ?? this, this, Options.Create(new RunOptions { MaxTurns = limit, MaxTokens = maxTokens }),
+    internal IAgentRunner CreateRunner(int limit, ILocalTools? tools = null, long? maxTokens = null) =>
+        TestAgentFactory.Create(this, tools ?? this, this,
+            Options.Create(new RunOptions { MaxTurns = limit, MaxTokens = maxTokens }),
             new RecordingLogger<AgentRunner>());
 
     public Task<ModelTurn> SendAsync(AgentTask task, ToolContinuation? continuation, CancellationToken token)

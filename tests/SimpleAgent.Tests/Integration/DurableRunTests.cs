@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using SimpleAgent.Abstractions;
 using SimpleAgent.Durability;
 using SimpleAgent.Hosting;
 using SimpleAgent.Logic;
@@ -212,8 +213,8 @@ public sealed class DurableRunTests : IDisposable
         }));
     }
 
-    private static AgentRunner Runner(Scenario scenario, IRunJournal journal) =>
-        new(scenario, scenario, scenario, Options.Create(new RunOptions()),
+    private static IAgentRunner Runner(Scenario scenario, IRunJournal journal) =>
+        TestAgentFactory.Create(scenario, scenario, scenario, Options.Create(new RunOptions()),
             new RecordingLogger<AgentRunner>(), journal);
 
     private FileRunJournal Journal(bool resume) =>

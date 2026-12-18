@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using SimpleAgent.Hosting;
 using SimpleAgent.Logic;
@@ -108,7 +109,16 @@ public sealed class PlanningTests
         var options = Options.Create(new OpenAiOptions { ApiKey = "fixture" });
         var trace = Session.CreateTrace(Session.CreateConsole(TextWriter.Null));
         var provider = ResponsesClient.CreateProvider(http, options, trace);
-        var store = settings is null ? null : new PlanningSessionStore(settings, provider, options);
+        var services = new ServiceCollection();
+        if (settings is not null)
+        {
+            services.AddSingleton(settings)
+                .AddSingleton(options)
+                .AddSingleton(provider)
+                .AddSingleton<IAgentSessionStore, PlanningSessionStore>();
+        }
+        using var fixtures = services.BuildServiceProvider();
+        var store = settings is null ? null : fixtures.GetRequiredService<IAgentSessionStore>();
         return new PlanRunner(new PlanningChatClient(provider, options),
             Options.Create(new RunOptions { MaxTurns = maxTurns }), store);
     }

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using SimpleAgent.Hosting;
 using SimpleAgent.Models.Runs;
@@ -172,7 +173,7 @@ public sealed class MemoryTests : IDisposable
             MemoryEmbeddingEndpoint = endpoint,
             MemoryEmbeddingModel = "fixture"
         });
-        MemoryStore Open() => new(options, new SemanticIndex(options, generator));
+        IMemoryWorkspace Open() => Workspace(options, new SemanticIndex(options, generator));
         var store = Open();
         Store("other").Add("fact", "Never share this");
         var id = store.Add("fact", "Take the train");
@@ -208,10 +209,32 @@ public sealed class MemoryTests : IDisposable
         Assert.Empty(_root.EnumerateFiles());
     }
 
-    public void Dispose() => _root.Delete(true);
+    public void Dispose()
+    {
+        foreach (var host in _hosts)
+        {
+            host.Dispose();
+        }
+        _root.Delete(true);
+    }
 
-    private MemoryStore Store(string? name) =>
-        new(Options.Create(new MemoryOptions { Root = _root.FullName, MemoryProfile = name }));
+    private IMemoryWorkspace Store(string? name) =>
+        Workspace(Options.Create(new MemoryOptions { Root = _root.FullName, MemoryProfile = name }));
 
+    private IMemoryWorkspace Workspace(IOptions<MemoryOptions> options, ISemanticIndex? index = null)
+    {
+        var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
+        AgentHost.RegisterMemory(builder);
+        builder.Services.AddSingleton(options);
+        if (index is not null)
+        {
+            builder.Services.AddSingleton(index);
+        }
+        var host = builder.Build();
+        _hosts.Add(host);
+        return host.Services.GetRequiredService<IMemoryWorkspace>();
+    }
+
+    private readonly List<IHost> _hosts = [];
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory();
 }

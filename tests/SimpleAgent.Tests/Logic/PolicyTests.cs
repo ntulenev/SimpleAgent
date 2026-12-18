@@ -26,7 +26,7 @@ public sealed class PolicyTests
     {
         var scenario = Batch(new FunctionCall(new("write"), "write_report", """{"markdown":"hello"}"""));
         var writer = new RecordingReportWriter();
-        var runner = new AgentRunner(scenario, new LocalTools(reports: writer), scenario,
+        var runner = TestAgentFactory.Create(scenario, new LocalTools(reports: writer), scenario,
             Options.Create(new RunOptions { AgentPolicies = new() { FileWrite = policy } }),
             new RecordingLogger<AgentRunner>());
         using var output = new StringWriter();
@@ -48,7 +48,7 @@ public sealed class PolicyTests
         var tools = new RecordingExternalTools("run");
         var task = new AgentTask("Run", false, null).WithExternalTools(tools.Definitions);
         var scenario = Batch(new FunctionCall(new("a"), "run", "{}"), new FunctionCall(new("b"), "run", "{}"));
-        var runner = new AgentRunner(scenario, scenario, scenario,
+        var runner = TestAgentFactory.Create(scenario, scenario, scenario,
             Options.Create(new RunOptions { AgentPolicies = new() { MaxToolCalls = 1 } }),
             new RecordingLogger<AgentRunner>());
         var result = await runner.RunAsync(task, default, tools);
