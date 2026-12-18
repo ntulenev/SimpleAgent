@@ -1,7 +1,7 @@
-using SimpleAgent.Abstractions;
 using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using SimpleAgent.Abstractions;
 using SimpleAgent.Hosting;
 using SimpleAgent.OpenAI;
 using SimpleAgent.Skills;

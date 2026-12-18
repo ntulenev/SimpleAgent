@@ -2,12 +2,12 @@ using System.ClientModel;
 using System.ClientModel.Primitives;
 using System.Net;
 using Microsoft.Extensions.AI;
-using OpenAI.Responses;
-using Provider = OpenAI.Responses.ResponsesClient;
 using Microsoft.Extensions.Options;
+using OpenAI.Responses;
 using SimpleAgent.Abstractions;
 using SimpleAgent.Models.Runs;
 using SimpleAgent.Models.Turns;
+using Provider = OpenAI.Responses.ResponsesClient;
 
 namespace SimpleAgent.OpenAI;
 

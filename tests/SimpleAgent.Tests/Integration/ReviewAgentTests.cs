@@ -1,5 +1,4 @@
 using Microsoft.Extensions.AI;
-using FunctionCall = SimpleAgent.Models.Turns.FunctionCall;
 using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -13,6 +12,7 @@ using SimpleAgent.Models.Turns;
 using SimpleAgent.OpenAI;
 using SimpleAgent.Terminal;
 using Xunit;
+using FunctionCall = SimpleAgent.Models.Turns.FunctionCall;
 
 namespace SimpleAgent.Tests;
 

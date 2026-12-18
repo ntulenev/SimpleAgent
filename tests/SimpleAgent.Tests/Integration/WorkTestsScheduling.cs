@@ -1,4 +1,3 @@
-using SimpleAgent.Models.Tasks;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -9,6 +8,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using SimpleAgent.Hosting;
 using SimpleAgent.Logic;
+using SimpleAgent.Models.Tasks;
 using SimpleAgent.OpenAI;
 using Xunit;
 using static SimpleAgent.Tests.ResponseFrames;

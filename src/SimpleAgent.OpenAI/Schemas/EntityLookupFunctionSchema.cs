@@ -1,5 +1,5 @@
-using Microsoft.Extensions.AI;
 using System.Text.Json;
+using Microsoft.Extensions.AI;
 using SimpleAgent.Abstractions;
 using SimpleAgent.Models.Entities;
 using SimpleAgent.Models.Runs;

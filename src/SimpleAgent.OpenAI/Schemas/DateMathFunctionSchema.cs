@@ -1,5 +1,5 @@
-using Microsoft.Extensions.AI;
 using System.Text.Json;
+using Microsoft.Extensions.AI;
 using SimpleAgent.Models.Time;
 using SimpleAgent.Models.Tools;
 using SimpleAgent.Models.Turns;

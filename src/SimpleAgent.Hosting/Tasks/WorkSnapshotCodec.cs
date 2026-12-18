@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-using SimpleAgent.Logic;
 using Microsoft.Data.Sqlite;
+using SimpleAgent.Logic;
 
 namespace SimpleAgent.Hosting;
 

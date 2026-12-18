@@ -1,5 +1,5 @@
-using SimpleAgent.Models.Tasks;
 using System.Collections.Immutable;
+using SimpleAgent.Models.Tasks;
 
 namespace SimpleAgent.Hosting;
 
