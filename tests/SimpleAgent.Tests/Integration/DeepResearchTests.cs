@@ -34,5 +34,24 @@ public sealed class DeepResearchTests : WorkTestBase
         Assert.Throws<ArgumentException>(() => (Brief with { MaxReplans = 4 }).Validate());
     }
 
+    [Fact]
+    public async Task EditedResearchPlansKeepDependenciesAndRejectDuplicateQuestionsAsync()
+    {
+        using var host = Build(new ScriptedHandler(PLAN));
+        await host.StartAsync();
+        var setup = new WorkSetup { Research = Brief, Parallel = true };
+        var task = await host.Services.GetRequiredService<IWorkEngine>()
+            .CreateAsync("plan", "Check pricing", setup, null, default);
+        var store = host.Services.GetRequiredService<IWorkStore>();
+        Assert.Single(task.Questions);
+        Assert.ThrowsAny<InvalidDataException>(() => store.Edit(task, ["Report only"]));
+        Assert.ThrowsAny<InvalidDataException>(() => store.Edit(task, ["Prices", "+ prices", "Report"]));
+        var edited = store.Edit(task, ["Prices", "+ Taxes", "Compare totals", "Report"]);
+        Assert.Empty(edited.Questions[1].DependsOn);
+        Assert.Equal([1, 2], edited.Questions[2].DependsOn.ToArray());
+        Assert.Equal("Taxes", edited.Questions[1].Instruction);
+        await host.StopAsync();
+    }
+
     private static ResearchBrief Brief => new("Current year", "Verify prices", "English report");
 }

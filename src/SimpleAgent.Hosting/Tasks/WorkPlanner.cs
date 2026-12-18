@@ -36,7 +36,8 @@ internal static class WorkPlanner
             previousPlan = item.Steps.Skip(item.Results.Length),
             completed = item.History()
         }, PromptJson.Options);
-        string instructions = INSTRUCTIONS;
+        string original = item.Research is null ? INSTRUCTIONS : INSTRUCTIONS + ResearchQuestion.GUIDANCE;
+        string instructions = original;
         while (true)
         {
             (string? Text, int Messages, int Blocks) response = default;
@@ -59,7 +60,7 @@ internal static class WorkPlanner
                     issue = issue with { Messages = response.Messages, Blocks = response.Blocks };
                 }
                 var current = work.Item;
-                bool repair = instructions == INSTRUCTIONS && item.Validate && current.State == WorkState.Planning
+                bool repair = instructions == original && item.Validate && current.State == WorkState.Planning
                     && WorkValidation.HasBudget(current)
                     && (item.ReviewPlan || current.Budget.Requests > 1)
                     && (response.Text is not null && IsPlanAttempt(response.Text)
