@@ -416,6 +416,12 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
             if (_deep != value)
             {
                 _deep = value;
+                if (value)
+                {
+                    Parallel = true;
+                    PlanOnly = true;
+                    Validate = true;
+                }
                 _adaptive = false;
                 _library = null;
                 Project = null;

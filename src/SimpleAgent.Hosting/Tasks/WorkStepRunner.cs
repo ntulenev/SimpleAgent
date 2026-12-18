@@ -33,6 +33,7 @@ internal sealed class WorkStepRunner : IWorkStepRunner
             throw new InvalidOperationException("Task budget exhausted.");
         }
         int index = work.Number is { } number ? number - 1 : item.Results.Length;
+        item = ResearchQuestion.ContextFor(item, index);
         int tools = work.ToolAllowance ?? budget.Tools;
         var options = item.Policy!.ForStep(budget, _run.MaxTurns, tools, work.External is not null, item.Web);
         var runner = _createRunner(work, Options.Create(options));
@@ -81,7 +82,7 @@ internal sealed class WorkStepRunner : IWorkStepRunner
         {
             throw new InvalidDataException("The step result exceeded the saved answer limit.");
         }
-        return WorkEvidence.Collect(item, result, work.Number);
+        return WorkEvidence.Collect(item, result, index + 1);
     }
 
     private readonly IWorkRepository _repository;
