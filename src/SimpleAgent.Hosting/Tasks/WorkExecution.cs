@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Diagnostics;
 using SimpleAgent.Abstractions;
 using SimpleAgent.Models.Runs;
@@ -188,7 +189,7 @@ internal sealed class WorkExecution : IRunObserver
         if (Item.Route?.Strategy == WorkStrategy.Single && result.Error is null
             && result.Call.Name is ToolNames.READ_FILE or ToolNames.PDF_READ_PAGE or ToolNames.TABLE_READ)
         {
-            Reads.Add(result);
+            _reads.Add(result);
         }
         if (result.Error is not null)
         {
@@ -198,13 +199,24 @@ internal sealed class WorkExecution : IRunObserver
         }
     }
 
-    internal System.Collections.Immutable.ImmutableArray<WorkSchema> Schemas { get; set; } = [];
-    internal List<ToolExecution> Reads { get; } = [];
+    internal ImmutableArray<ToolExecution> Reads
+    {
+        get
+        {
+            lock (_owner)
+            {
+                return [.. _reads];
+            }
+        }
+    }
+
+    internal ImmutableArray<WorkSchema> Schemas { get; set; } = [];
     internal IExternalTools? External { get; set; }
     internal SimpleAgent.Models.Documents.KnowledgeBase? Library { get; set; }
     internal WorkItem Item => _owner._item;
     internal int? Number { get; }
     internal int? ToolAllowance { get; }
+    private readonly List<ToolExecution> _reads = [];
     private WorkItem _item;
     private readonly WorkExecution _owner;
     private int _position;

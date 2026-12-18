@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.9** Encapsulate task observations behind a read-only snapshot.
+
 **v4.20.8** Inject subscription access and preferences at desktop composition.
 
 **v4.20.7** Move branch SQL and library restoration out of chat records.
