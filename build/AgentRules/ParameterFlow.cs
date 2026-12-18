@@ -102,7 +102,8 @@ internal static class ParameterFlow
                     }
                 }
                 if (operation is IExpressionStatementOperation { Operation: IInvocationOperation invocation }
-                    && Guards(invocation, parameter, aliases))
+                    && (Guards(invocation, parameter, aliases)
+                        || ChecksInInitializer(context, invocation, parameter, aliases)))
                 {
                     guarded = true;
                     break;
@@ -140,6 +141,39 @@ internal static class ParameterFlow
         return false;
     }
 
+    private static bool ChecksInInitializer(SyntaxNodeAnalysisContext context, IInvocationOperation call,
+        IParameterSymbol parameter, HashSet<ISymbol> aliases)
+    {
+        if (call.TargetMethod.MethodKind != MethodKind.Constructor)
+        {
+            return false;
+        }
+        foreach (var argument in call.Arguments)
+        {
+            if (argument.Value is not IInvocationOperation { TargetMethod.IsStatic: true } helper)
+            {
+                continue;
+            }
+            foreach (var input in helper.Arguments)
+            {
+                if (RefersTo(input.Value, parameter, aliases)
+                    && input.Parameter?.DeclaringSyntaxReferences.FirstOrDefault()
+                        ?.GetSyntax(context.CancellationToken) is ParameterSyntax node
+                    && node.Parent?.Parent is MethodDeclarationSyntax
+                    && context.Compilation.ContainsSyntaxTree(node.SyntaxTree))
+                {
+                    var model = context.Compilation.GetSemanticModel(node.SyntaxTree);
+                    if (model.GetDeclaredSymbol(node) is IParameterSymbol target
+                        && DependencyRules.Guarded(node, target, model))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     private static HashSet<ISymbol> Copy(HashSet<ISymbol> symbols) =>
         new(symbols, SymbolEqualityComparer.Default);
 
@@ -147,6 +181,15 @@ internal static class ParameterFlow
     {
         foreach (var operation in root.DescendantsAndSelf())
         {
+            if (parameter.ContainingSymbol is IMethodSymbol
+                { MethodKind: MethodKind.Constructor, DeclaredAccessibility: not Accessibility.Private }
+                && operation is ISimpleAssignmentOperation
+                {
+                    Target: IFieldReferenceOperation or IPropertyReferenceOperation
+                } assignment && RefersTo(assignment.Value, parameter, aliases))
+            {
+                return true;
+            }
             if (aliases.Count != 0 && StartsFileWork(operation))
             {
                 return true;
@@ -259,17 +302,7 @@ internal static class ParameterFlow
         }
         if (test is IIsPatternOperation pattern && IsParameter(pattern.Value, parameter))
         {
-            return pattern.Pattern switch
-            {
-                IConstantPatternOperation { Value.ConstantValue: { HasValue: true, Value: null } } => true,
-                INegatedPatternOperation
-                {
-                    Pattern: IConstantPatternOperation
-                    { Value.ConstantValue: { HasValue: true, Value: null } }
-                } => false,
-                IRecursivePatternOperation or IDeclarationPatternOperation => false,
-                _ => null
-            };
+            return MatchesNull(pattern.Pattern);
         }
         if (test is IBinaryOperation comparison
             && comparison.OperatorKind is BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals
@@ -287,6 +320,16 @@ internal static class ParameterFlow
         }
         return null;
     }
+
+    private static bool? MatchesNull(IPatternOperation pattern) => pattern switch
+    {
+        IConstantPatternOperation constant => IsNull(constant.Value),
+        INegatedPatternOperation negated => !MatchesNull(negated.Pattern),
+        IBinaryPatternOperation { OperatorKind: BinaryOperatorKind.Or } either =>
+            MatchesNull(either.LeftPattern) | MatchesNull(either.RightPattern),
+        IRecursivePatternOperation or IDeclarationPatternOperation => false,
+        _ => null
+    };
 
     private static bool IsNull(IOperation value) => value.ConstantValue is { HasValue: true, Value: null };
 }

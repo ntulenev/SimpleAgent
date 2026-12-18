@@ -9,11 +9,18 @@ using SealBot.Answers;
 namespace SealBot.Performance;
 
 /// <summary>Measures synthetic turns, display changes and reset in the live transcript.</summary>
-/// <param name="window">The loaded desktop window.</param>
-/// <param name="model">The conversation bound to the window.</param>
-/// <param name="process">The isolated process whose memory is sampled.</param>
-internal sealed class TranscriptAudit(MainWindow window, ConversationViewModel model, Process process)
+internal sealed class TranscriptAudit
 {
+    internal TranscriptAudit(MainWindow window, ConversationViewModel model, Process process)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(process);
+        _window = window;
+        _model = model;
+        _process = process;
+    }
+
     internal async Task<IReadOnlyList<Measurement>> MeasureAsync(string scenario, double startupMs)
     {
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
@@ -36,10 +43,10 @@ internal sealed class TranscriptAudit(MainWindow window, ConversationViewModel m
             }
         }
 
-        Record("trace", TOTAL_TURNS, [await TimeAsync(() => model.Transcript.TraceMode = true)]);
-        Record("answer", TOTAL_TURNS, [await TimeAsync(() => model.Transcript.AnswerMode = true)]);
-        Record("activity", TOTAL_TURNS, [await TimeAsync(() => model.Transcript.ActivityMode = true)]);
-        Record("resize", TOTAL_TURNS, [await TimeAsync(() => window.Width = NARROW_WIDTH)]);
+        Record("trace", TOTAL_TURNS, [await TimeAsync(() => _model.Transcript.TraceMode = true)]);
+        Record("answer", TOTAL_TURNS, [await TimeAsync(() => _model.Transcript.AnswerMode = true)]);
+        Record("activity", TOTAL_TURNS, [await TimeAsync(() => _model.Transcript.ActivityMode = true)]);
+        Record("resize", TOTAL_TURNS, [await TimeAsync(() => _window.Width = NARROW_WIDTH)]);
         var started = Stopwatch.GetTimestamp();
         await ResetAsync();
         Record("reset", 0, [Stopwatch.GetElapsedTime(started).TotalMilliseconds]);
@@ -50,7 +57,7 @@ internal sealed class TranscriptAudit(MainWindow window, ConversationViewModel m
 
     private void CheckAnswer(string scenario)
     {
-        var answer = FindAnswer(window.TranscriptList);
+        var answer = FindAnswer(_window.TranscriptList);
         if (answer is null || answer.ActualHeight <= 0 ||
             scenario == "markdown" && answer.Document.Blocks.Count != PARAGRAPHS + 1 ||
             scenario == "checklist" &&
@@ -83,7 +90,7 @@ internal sealed class TranscriptAudit(MainWindow window, ConversationViewModel m
 
     internal void Append(string scenario, int turn)
     {
-        var transcript = model.Transcript;
+        var transcript = _model.Transcript;
         string question = $"Review batch {turn}.";
         transcript.Begin();
         transcript.Message("You", question, MessageKind.User);
@@ -101,9 +108,9 @@ internal sealed class TranscriptAudit(MainWindow window, ConversationViewModel m
 
     internal async Task ResetAsync()
     {
-        await model.NewChat.ExecuteAsync();
+        await _model.NewChat.ExecuteAsync();
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-        if (!model.Welcome || model.Transcript.Entries.Count != 0)
+        if (!_model.Welcome || _model.Transcript.Entries.Count != 0)
         {
             throw new InvalidOperationException("The transcript did not reset.");
         }
@@ -119,7 +126,7 @@ internal sealed class TranscriptAudit(MainWindow window, ConversationViewModel m
 
     private void Record(string phase, int turns, List<double> samples)
     {
-        var list = window.TranscriptList;
+        var list = _window.TranscriptList;
         if (list.Items.Count != turns * ITEMS_PER_TURN)
         {
             throw new InvalidOperationException("The displayed transcript does not match the scenario.");
@@ -136,7 +143,7 @@ internal sealed class TranscriptAudit(MainWindow window, ConversationViewModel m
             throw new InvalidOperationException(
                 $"Unexpected layout at {phase} ({turns} turns, {realized} containers, {remaining} pixels to end).");
         }
-        _rows.Add(Measurement.Capture(process, phase, samples, turns, realized));
+        _rows.Add(Measurement.Capture(_process, phase, samples, turns, realized));
     }
 
     private const double END_TOLERANCE = 1;
@@ -157,4 +164,7 @@ internal sealed class TranscriptAudit(MainWindow window, ConversationViewModel m
         "Record the change in the totals and explain the difference. " +
         "Keep the original units and the source of each measurement."));
     private readonly List<Measurement> _rows = [];
+    private readonly MainWindow _window;
+    private readonly ConversationViewModel _model;
+    private readonly Process _process;
 }

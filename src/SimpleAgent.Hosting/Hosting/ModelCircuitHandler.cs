@@ -9,6 +9,7 @@ internal sealed class ModelCircuitHandler : DelegatingHandler
 {
     internal ModelCircuitHandler(HttpMessageHandler transport)
     {
+        ArgumentNullException.ThrowIfNull(transport);
         var pipeline = new ResiliencePipelineBuilder<HttpResponseMessage>()
             .AddCircuitBreaker(new HttpCircuitBreakerStrategyOptions
             {

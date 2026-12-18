@@ -13,6 +13,7 @@ internal partial class TopicCard : UserControl
     /// <param name="answer">The existing Markdown view.</param>
     internal TopicCard(DesktopTopic topic, FlowDocumentScrollViewer answer)
     {
+        ArgumentNullException.ThrowIfNull(answer);
         InitializeComponent();
         Body.Content = answer;
         SetPortrait(Presenter, topic);

@@ -10,6 +10,8 @@ internal partial class IllustratedCard : UserControl
 {
     internal IllustratedCard(DesktopTopic topic, string title, IEnumerable<ICardRow> rows, string? intro = null)
     {
+        ArgumentNullException.ThrowIfNull(title);
+        ArgumentNullException.ThrowIfNull(rows);
         InitializeComponent();
         TopicCard.SetPortrait(Portrait, topic);
         Heading.Text = title;

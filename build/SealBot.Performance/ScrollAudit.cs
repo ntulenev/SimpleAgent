@@ -10,15 +10,22 @@ using SealBot.Answers;
 namespace SealBot.Performance;
 
 /// <summary>Measures the same route through mixed answers at three history sizes.</summary>
-/// <param name="list">The transcript in the offscreen window.</param>
-/// <param name="audit">Shared fixtures and chat commands.</param>
-/// <param name="process">Process whose memory is sampled.</param>
-internal sealed class ScrollAudit(TranscriptView list, TranscriptAudit audit, Process process)
+internal sealed class ScrollAudit
 {
+    internal ScrollAudit(TranscriptView list, TranscriptAudit audit, Process process)
+    {
+        ArgumentNullException.ThrowIfNull(list);
+        ArgumentNullException.ThrowIfNull(audit);
+        ArgumentNullException.ThrowIfNull(process);
+        _list = list;
+        _audit = audit;
+        _process = process;
+    }
+
     internal async Task<List<ScrollSample>> RunAsync()
     {
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-        var scroll = (ScrollViewer)VisualTreeHelper.GetChild(list, 0);
+        var scroll = (ScrollViewer)VisualTreeHelper.GetChild(_list, 0);
         // The probe owns one window and exits after this scenario.
         EventManager.RegisterClassHandler(typeof(FlowDocumentScrollViewer), FrameworkElement.LoadedEvent,
             new RoutedEventHandler(CountDocument));
@@ -27,7 +34,7 @@ internal sealed class ScrollAudit(TranscriptView list, TranscriptAudit audit, Pr
         {
             for (int turn = 0; turn < turns; turn++)
             {
-                audit.Append(_fixtures[turn % _fixtures.Length], turn);
+                _audit.Append(_fixtures[turn % _fixtures.Length], turn);
             }
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             await TranscriptAudit.TimeAsync(scroll.ScrollToTop);
@@ -41,12 +48,12 @@ internal sealed class ScrollAudit(TranscriptView list, TranscriptAudit audit, Pr
             rows.Add(await TraverseAsync(scroll, turns, step, "back", forward: false));
             rows.Add(await TraverseAsync(scroll, turns, step, "revisit", forward: true));
             await TranscriptAudit.TimeAsync(scroll.ScrollToEnd);
-            if (list.ItemContainerGenerator.ContainerFromIndex(list.Items.Count - 1) is null ||
+            if (_list.ItemContainerGenerator.ContainerFromIndex(_list.Items.Count - 1) is null ||
                 scroll.ScrollableHeight - scroll.VerticalOffset > OFFSET_TOLERANCE)
             {
                 throw new InvalidOperationException("The transcript did not return to the last answer.");
             }
-            await audit.ResetAsync();
+            await _audit.ResetAsync();
             await TranscriptAudit.SettleAsync();
             rows.Add(Capture("reset", turns, [], 0));
         }
@@ -87,13 +94,13 @@ internal sealed class ScrollAudit(TranscriptView list, TranscriptAudit audit, Pr
 
     private ScrollSample Capture(string phase, int turns, List<double> samples, long allocated)
     {
-        int realized = Enumerable.Range(0, list.Items.Count)
-            .Count(index => list.ItemContainerGenerator.ContainerFromIndex(index) is not null);
-        if (samples.Count > 0 && (realized == 0 || realized == list.Items.Count))
+        int realized = Enumerable.Range(0, _list.Items.Count)
+            .Count(index => _list.ItemContainerGenerator.ContainerFromIndex(index) is not null);
+        if (samples.Count > 0 && (realized == 0 || realized == _list.Items.Count))
         {
             throw new InvalidOperationException("The transcript must show a virtualized slice of the history.");
         }
-        var result = new ScrollSample(Measurement.Capture(process, phase, samples, turns, realized),
+        var result = new ScrollSample(Measurement.Capture(_process, phase, samples, turns, realized),
             _documents, _checklists, allocated, samples.Sum());
         _documents = 0;
         _checklists = 0;
@@ -107,4 +114,7 @@ internal sealed class ScrollAudit(TranscriptView list, TranscriptAudit audit, Pr
     private readonly ConditionalWeakTable<FlowDocument, ScrollAudit> _seen = new();
     private int _documents;
     private int _checklists;
+    private readonly TranscriptView _list;
+    private readonly TranscriptAudit _audit;
+    private readonly Process _process;
 }
