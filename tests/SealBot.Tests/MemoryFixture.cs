@@ -14,6 +14,13 @@ internal sealed class MemoryFixture : IMemoryWorkspace
         return _id;
     }
 
+    public long Accept(MemorySuggestion suggestion)
+    {
+        long id = Add(suggestion.Kind, suggestion.Text);
+        Current[0] = Current[0] with { Source = suggestion.Source };
+        return id;
+    }
+
     public bool Edit(long id, string text)
     {
         int position = Current.FindIndex(note => note.Id == id);

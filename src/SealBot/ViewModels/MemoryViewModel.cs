@@ -69,6 +69,19 @@ internal sealed class MemoryViewModel : INotifyPropertyChanged
         Refresh();
     }
 
+    internal void Propose(MemorySuggestion candidate)
+    {
+        if (_store.ActiveProfile != candidate.Profile)
+        {
+            return;
+        }
+        ClearEditor();
+        _proposal = candidate;
+        Kind = candidate.Kind;
+        Editor = candidate.Text;
+        Show("Review before saving.");
+    }
+
     private void SaveNote()
     {
         if (_selected is { } note)
@@ -79,6 +92,15 @@ internal sealed class MemoryViewModel : INotifyPropertyChanged
                 Show("This note no longer exists.");
                 return;
             }
+        }
+        else if (_proposal is { } proposal)
+        {
+            if (_store.ActiveProfile != proposal.Profile || Confirm?.Invoke(
+                $"Save this note to {proposal.Profile}? Matching notes can be sent to the chat model.") != true)
+            {
+                return;
+            }
+            _store.Accept(proposal with { Kind = Kind, Text = _editor });
         }
         else
         {
@@ -117,6 +139,7 @@ internal sealed class MemoryViewModel : INotifyPropertyChanged
 
     private void ClearEditor()
     {
+        _proposal = null;
         _selected = null;
         _editor = string.Empty;
         Kind = MemoryNote.Kinds[0];
@@ -151,7 +174,7 @@ internal sealed class MemoryViewModel : INotifyPropertyChanged
     public bool IsNew => Selected is null;
     public IReadOnlyList<string> Kinds => MemoryNote.Kinds;
     public string Kind { get; set; } = MemoryNote.Kinds[0];
-    public string Source => Selected?.Source ?? "Manual";
+    public string Source => Selected?.Source ?? _proposal?.Source ?? "Manual";
     public int MaxLength => MemoryOptions.MAX_TEXT_LENGTH;
     public string Counter => $"{_editor.Length} / {MaxLength}";
     public string Status => Enabled ? $"Active · {_store.ActiveProfile}" : "Off";
@@ -174,6 +197,7 @@ internal sealed class MemoryViewModel : INotifyPropertyChanged
             {
                 return;
             }
+            _proposal = null;
             _selected = value;
             _editor = value?.Text ?? string.Empty;
             Kind = value?.Kind ?? MemoryNote.Kinds[0];
@@ -215,6 +239,7 @@ internal sealed class MemoryViewModel : INotifyPropertyChanged
     private readonly IMemoryWorkspace _store;
     private readonly Func<bool> _reset;
     private IReadOnlyList<MemoryNote> _all = [];
+    private MemorySuggestion? _proposal;
     private MemoryNote? _selected;
     private string _profile;
     private string _query = string.Empty;

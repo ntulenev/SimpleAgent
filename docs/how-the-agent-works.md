@@ -128,7 +128,8 @@ when saving is enabled. The [benchmarks](context-benchmarks.md) include a case w
 detail disappears without a pin.
 
 **Across unrelated runs**, an optional [memory profile](memory.md) supplies matching notes you saved.
-The model cannot edit those notes. A profile and a saved conversation have separate lifetimes.
+SealBot can suggest short user statements after an answer. Local rules detect candidates.
+Only the user can approve an edited suggestion. The model cannot edit those notes. A profile and a saved conversation have separate lifetimes.
 
 ## Token management
 
