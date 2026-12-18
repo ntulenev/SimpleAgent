@@ -23,6 +23,19 @@ asks for confirmation, then clears the current chat, draft, attachments and name
 The selection lasts until you exit SealBot. To start with a profile, set `SimpleAgent__MemoryProfile`
 before launching the app. Without a profile, recall never opens the database.
 
+### Suggestions
+
+With an active profile, SealBot checks your own message after a successful turn. A short statement
+such as “I prefer trains” or “Мы решили использовать SQLite” can trigger **Review memory**.
+The local English and Russian rules ignore temporary chats, questions, exact duplicates, common
+secret markers and multi-sentence input. They never extract from replies, attachments or tools.
+These rules can miss statements and sensitive data. Check the text and category before confirming.
+**Dismiss**, starting another turn or closing the editor discards the proposal. No suggestion is
+saved as a note until you approve it. Chat history has its own retention settings.
+
+Approved notes include the chat ID and exchange number when available, or an unsaved-chat label.
+Deleting a chat leaves independently approved notes and their references intact. Forget them separately.
+
 ## CLI
 
 ```powershell

@@ -186,6 +186,14 @@
                         </Style>
                     </Border.Style>
                     <StackPanel>
+                        <DockPanel Visibility="{Binding HasSuggestion, Converter={StaticResource Visible}}"
+                                   Margin="0,0,0,8">
+                            <Button Content="Dismiss" Command="{Binding DismissMemory}" DockPanel.Dock="Right"/>
+                            <Button Content="Review memory" Command="{Binding ReviewMemory}" DockPanel.Dock="Right"
+                                    Foreground="{DynamicResource Accent}"/>
+                            <TextBlock Text="Remember this for future chats?" VerticalAlignment="Center"
+                                       TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+                        </DockPanel>
                         <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="84" Focusable="False">
                             <ItemsControl ItemsSource="{Binding Files}">
                                 <ItemsControl.ItemsPanel>

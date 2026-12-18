@@ -48,6 +48,8 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         ManageTasks = new ChatCommand(_ => TasksRequested?.Invoke(), () => !_closing);
         ManageLibrary = new ChatCommand(_ => OpenLibrary(), () => Idle);
         ManageMemory = new ChatCommand(_ => OpenMemory(), () => Idle);
+        ReviewMemory = new ChatCommand(_ => OpenMemory(_suggestion), () => Idle && HasSuggestion);
+        DismissMemory = new ChatCommand(_ => DismissSuggestion(), () => Idle && HasSuggestion);
         Attach = new ChatCommand(_ => PickFiles(), () => Idle);
         RemoveFile = new ChatCommand(Remove, () => Idle);
         UseExample = new ChatCommand(UsePrompt, () => ShowExamples);
@@ -377,12 +379,53 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         return true;
     }
 
-    private void OpenMemory()
+    private void DismissSuggestion()
+    {
+        _suggestion = null;
+        Notify(nameof(HasSuggestion));
+    }
+
+    private async Task SuggestAsync(string text, int? position)
+    {
+        if (History.Temporary || _memoryProfile is not { } profile)
+        {
+            return;
+        }
+        var candidate = MemorySuggestion.Detect(profile, text, position.HasValue ? History.Active?.Id : null,
+            position ?? _conversation.Count);
+        if (candidate is null)
+        {
+            return;
+        }
+        try
+        {
+            var store = _session.Memory;
+            var notes = await Task.Run(store.Notes);
+            if (store.ActiveProfile == profile && !notes.Any(note =>
+                note.Text.Trim().Equals(candidate.Text, StringComparison.OrdinalIgnoreCase)))
+            {
+                _suggestion = candidate;
+                Notify(nameof(HasSuggestion));
+            }
+        }
+        catch (Exception ex) when (IsMemoryError(ex))
+        {
+            ReportMemoryError();
+        }
+    }
+
+    private void OpenMemory(MemorySuggestion? candidate = null)
     {
         try
         {
             ConnectionsOpen = false;
-            MemoryRequested?.Invoke(new MemoryViewModel(_session.Memory, Reset));
+            var editor = new MemoryViewModel(_session.Memory, Reset);
+            if (candidate is not null)
+            {
+                editor.Propose(candidate);
+            }
+            DismissSuggestion();
+            MemoryRequested?.Invoke(editor);
             _memoryProfile = _session.Memory.ActiveProfile;
             Notify(nameof(MemoryHint));
             Notify(nameof(MemoryEnabled));
@@ -418,6 +461,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
 
     private void ClearView()
     {
+        DismissSuggestion();
         Inspection = string.Empty;
         ContextNotice = DEFAULT_CONTEXT_NOTICE;
         _conversation = new ConversationContext();
@@ -566,6 +610,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
             return;
         }
 
+        DismissSuggestion();
         string[] paths = [.. _state.Paths];
         _session.RetainFiles = paths.Length != 0 && History.Saving && !History.Temporary && History.Approve(
             "Keep copies of these attachments in unencrypted local history for follow-ups? " +
@@ -632,6 +677,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
                 }
             }
             Transcript.Message("SealBot", answer, MessageKind.Answer, text, position: savedPosition);
+            await SuggestAsync(text, savedPosition);
             if (History.SaveFailed && History.Saving && !History.Temporary)
             {
                 Transcript.Message("SealBot", History.Notice, MessageKind.Error);
@@ -669,7 +715,8 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     {
         Notify(null);
         foreach (var command in new[] { Send, Stop, NewChat, Branch, EditQuestion, Regenerate, ShowHistory,
-            ManageMemory, ManageLibrary, ManageTasks, Attach, RemoveFile, ManageContext, Inspect,
+            ManageMemory, ReviewMemory, DismissMemory,
+            ManageLibrary, ManageTasks, Attach, RemoveFile, ManageContext, Inspect,
             Compact, TogglePin,
                      UseExample, Connect, ToggleConnections, SwitchTheme, OpenProviders, OpenModels,
                      OpenEfforts, ReloadLimits, SelectProvider, ManageAccount })
@@ -745,6 +792,9 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         ? $"{library.Entry.Name} · {library.Knowledge.Documents.Length} documents · " +
             (library.Entry.Skill is null ? "No skill" : Path.GetFileName(Path.GetDirectoryName(library.Entry.Skill)))
         : "Manage skills and knowledge bases";
+    public bool HasSuggestion => _suggestion is not null;
+    public ChatCommand ReviewMemory { get; }
+    public ChatCommand DismissMemory { get; }
     public ChatCommand ManageMemory { get; }
     public bool MemoryEnabled => _memoryProfile is not null;
     public string MemoryHint => MemoryEnabled ? $"Memory · {_memoryProfile}" : "Manage memory";
@@ -834,6 +884,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
     private const string DEFAULT_CONTEXT_NOTICE =
         "Select an exchange to pin or unpin it. Compaction starts a fresh continuation without calling the model.";
     private readonly ConversationState _state = new();
+    private MemorySuggestion? _suggestion;
     private string? _memoryProfile;
     private readonly SubscriptionState _subscription;
     private readonly IChatSession _session;

@@ -56,7 +56,20 @@ internal sealed class MemoryStore : IMemoryWorkspace, ILocalRecall
     }
 
     /// <inheritdoc/>
-    public long Add(string kind, string text)
+    public long Add(string kind, string text) => Insert(kind, text, null);
+
+    /// <inheritdoc/>
+    public long Accept(MemorySuggestion suggestion)
+    {
+        ArgumentNullException.ThrowIfNull(suggestion);
+        if (ActiveProfile != suggestion.Profile || suggestion.Exchange < 1)
+        {
+            throw new InvalidOperationException("The suggestion is no longer available.");
+        }
+        return Insert(suggestion.Kind, suggestion.Text, suggestion);
+    }
+
+    private long Insert(string kind, string text, MemorySuggestion? suggestion)
     {
         ArgumentNullException.ThrowIfNull(kind);
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
@@ -67,6 +80,8 @@ internal sealed class MemoryStore : IMemoryWorkspace, ILocalRecall
         }
         return Execute(command =>
         {
+            using var transaction = command.Connection!.BeginTransaction();
+            command.Transaction = transaction;
             command.CommandText = """
                 INSERT INTO notes(profile, kind, body)
                 SELECT $profile, $kind, $body
@@ -76,8 +91,21 @@ internal sealed class MemoryStore : IMemoryWorkspace, ILocalRecall
             command.Parameters.AddWithValue("$kind", kind);
             command.Parameters.AddWithValue("$body", text);
             command.Parameters.AddWithValue("$capacity", CAPACITY);
-            return command.ExecuteScalar() is long id ? id :
+            if (command.ExecuteScalar() is not long id)
+            {
                 throw new InvalidOperationException("Memory profile is full. Forget an entry first.");
+            }
+            if (suggestion is not null)
+            {
+                command.CommandText = """
+                    UPDATE note_sources SET origin=$source || ' · ' || datetime('now') || ' UTC' WHERE note_id=$id
+                    """;
+                command.Parameters.AddWithValue("$id", id);
+                command.Parameters.AddWithValue("$source", suggestion.Source);
+                command.ExecuteNonQuery();
+            }
+            transaction.Commit();
+            return id;
         });
     }
 

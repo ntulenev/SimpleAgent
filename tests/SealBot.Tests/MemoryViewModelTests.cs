@@ -4,6 +4,62 @@ namespace SealBot.Tests;
 
 public sealed class MemoryViewModelTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReviewUserStatementsBeforeSavingAsync(bool confirm)
+    {
+        var chat = new ChatFixture();
+        chat.Memory.SelectProfile("work");
+        await using var model = chat.CreateModel(new DesktopFixture());
+        model.Draft = "I prefer trains";
+        await model.Send.ExecuteAsync();
+        Assert.True(model.HasSuggestion);
+        Assert.Empty(chat.Memory.Notes());
+        MemoryViewModel? review = null;
+        model.MemoryRequested += editor => review = editor;
+        await model.ReviewMemory.ExecuteAsync();
+        Assert.False(model.HasSuggestion);
+        Assert.NotNull(review);
+        Assert.Equal("preference", review.Kind);
+        Assert.Equal("I prefer trains", review.Editor);
+        review.Editor = "I prefer trains in Europe";
+        review.Confirm = _ => confirm;
+        await review.Save.ExecuteAsync();
+        if (confirm)
+        {
+            var note = Assert.Single(chat.Memory.Notes());
+            Assert.Equal("I prefer trains in Europe", note.Text);
+            Assert.Contains("SealBot", note.Source);
+        }
+        else
+        {
+            Assert.Empty(chat.Memory.Notes());
+        }
+    }
+
+    [Fact]
+    public async Task DismissAndIgnoreDuplicatesAsync()
+    {
+        var chat = new ChatFixture();
+        await using var model = chat.CreateModel(new DesktopFixture());
+        model.Draft = "We decided to use SQLite";
+        await model.Send.ExecuteAsync();
+        Assert.False(model.HasSuggestion);
+        chat.Memory.SelectProfile("work");
+        await model.ManageMemory.ExecuteAsync();
+        model.Draft = "We decided to use SQLite";
+        await model.Send.ExecuteAsync();
+        Assert.True(model.HasSuggestion);
+        await model.DismissMemory.ExecuteAsync();
+        Assert.False(model.HasSuggestion);
+        Assert.Empty(chat.Memory.Notes());
+        chat.Memory.Add("decision", "We decided to use SQLite");
+        model.Draft = "We decided to use SQLite";
+        await model.Send.ExecuteAsync();
+        Assert.False(model.HasSuggestion);
+    }
+
     [Fact]
     public async Task EditFilterAndDeleteOnlyAfterConfirmationAsync()
     {
