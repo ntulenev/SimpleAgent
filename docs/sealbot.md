@@ -90,7 +90,8 @@ The model chooses the format. A combined question can yield only a total or a te
 
 SealBot automatically saves completed exchanges on this Windows profile. Open **Local history**
 or the clock icon in the title bar. The panel docks on wide windows and overlays the left side
-of narrower ones. **Ctrl+H** toggles the panel.
+of narrower ones. **Ctrl+H** toggles the panel. If you have an unsent message or selected files,
+SealBot asks before discarding them when you open another chat from history.
 
 ![Local chat history with an illustrative conversation about the sample orders](sealbot-history.png)
 

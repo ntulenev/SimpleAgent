@@ -9,11 +9,13 @@ namespace SealBot;
 internal sealed class HistoryViewModel : INotifyPropertyChanged
 {
     internal HistoryViewModel(IChatArchive? archive, Func<bool, ProviderIdentity?> owner, Func<SavedChat?, Task> open,
-        Action refresh)
+        Action refresh, Func<bool> hasDraft)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(open);
         ArgumentNullException.ThrowIfNull(refresh);
+        ArgumentNullException.ThrowIfNull(hasDraft);
+        _hasDraft = hasDraft;
         _archive = archive;
         _owner = owner;
         _open = open;
@@ -25,7 +27,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
             await LoadAsync();
         });
         ChangeSaving = Command(ChangeSavingAsync);
-        StartTemporary = Command(() => StartAsync(null, true));
+        StartTemporary = Command(() => CanReplace() ? StartAsync(null, true) : Task.CompletedTask);
         Open = Command(OpenAsync);
         Rename = Command(() => EditAsync(title: Title));
         Pin = Command(() => EditAsync(togglePin: true));
@@ -187,9 +189,12 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
 
     internal bool Approve(string message) => Confirm?.Invoke(message) == true;
 
+    private bool CanReplace() =>
+        !_hasDraft() || Approve("Discard your unsent message and attachment selection?");
+
     private async Task ChangeSavingAsync()
     {
-        if (Confirm?.Invoke(Saving
+        if (!CanReplace() || Confirm?.Invoke(Saving
             ? "Stop saving new chats? This starts a blank chat. Existing history will remain on this device."
             : "Save completed questions, answers and citations on this device? This starts a blank chat.") != true)
         {
@@ -203,7 +208,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
 
     private async Task OpenAsync()
     {
-        if (Selected is not { } chat)
+        if (Selected is not { } chat || !CanReplace())
         {
             return;
         }
@@ -238,7 +243,8 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
 
     private async Task ForgetFilesAsync()
     {
-        if (Selected is not { } chat || !Approve($"Remove saved attachments from “{chat.Title}”? " +
+        if (Selected is not { } chat || (Active ?? _origin?.Source)?.Id == chat.Id && !CanReplace()
+            || !Approve($"Remove saved attachments from “{chat.Title}”? " +
             "This closes the chat if open. Messages, original files and other chats will stay intact."))
         {
             return;
@@ -255,8 +261,8 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
 
     private async Task DeleteAsync()
     {
-        if (Selected is not { } chat ||
-            Confirm?.Invoke($"Delete “{chat.Title}” and its local messages and files?") != true)
+        if (Selected is not { } chat || (Active ?? _origin?.Source)?.Id == chat.Id && !CanReplace()
+            || Confirm?.Invoke($"Delete “{chat.Title}” and its local messages and files?") != true)
         {
             return;
         }
@@ -359,4 +365,5 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
     private readonly Func<SavedChat?, Task> _open;
     private readonly IChatArchive? _archive;
     private readonly Action _refresh;
+    private readonly Func<bool> _hasDraft;
 }

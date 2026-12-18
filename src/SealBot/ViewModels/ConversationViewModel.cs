@@ -18,7 +18,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         _desktop = desktop;
         _context = context;
         _session = createSession(this);
-        History = new HistoryViewModel(archive, HistoryOwner, OpenSavedChatAsync, Refresh);
+        History = new HistoryViewModel(archive, HistoryOwner, OpenSavedChatAsync, Refresh, HasDraft);
         Branch = AnswerCommand(SavedAnswerAction.Branch);
         EditQuestion = AnswerCommand(SavedAnswerAction.Edit);
         Regenerate = AnswerCommand(SavedAnswerAction.Regenerate);
@@ -169,6 +169,8 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         }
     }
 
+    private bool HasDraft() => Draft.Length > 0 || Files.Count > 0;
+
     private ChatCommand AnswerCommand(SavedAnswerAction action) =>
         new(value => BranchAsync(value, action), () => Idle && History.Saving && !History.Temporary);
 
@@ -181,7 +183,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         }
         bool replace = action != SavedAnswerAction.Branch;
         bool regenerate = action == SavedAnswerAction.Regenerate;
-        bool hasDraft = Draft.Length > 0 || Files.Count > 0;
+        bool hasDraft = HasDraft();
         string prompt = regenerate
             ? "Send the saved question again with the current model in a new branch? " +
                 "Only saved attachments can be reused. This starts a new request and may use tools." +

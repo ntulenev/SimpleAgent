@@ -164,7 +164,7 @@ public sealed class ChatHistoryTests : IDisposable
         var codex = ProviderIdentity.Codex(null, ProviderIdentity.AccountKey("owner"));
         store.Append(api, null, new ChatExchange("Sample", "Done", [], api.Model));
         var history = new HistoryViewModel(store, other => other ? codex : api,
-            _ => Task.CompletedTask, () => { });
+            _ => Task.CompletedTask, () => { }, () => false);
         bool approved = false;
         history.Confirm += _ => approved;
         await history.InitializeAsync();
@@ -195,6 +195,43 @@ public sealed class ChatHistoryTests : IDisposable
         Assert.Contains(transcript, message => message.Kind == MessageKind.Answer && message.Text == "Done");
         Assert.Contains(transcript, message => message.Kind == MessageKind.Error);
         Assert.Empty(store.List(session.ApiIdentity, false, ""));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task ReplacingAChatProtectsUnsentInputAsync(bool hasText, bool hasFile)
+    {
+        var store = ChatArchive.Open(_root.FullName);
+        var session = new ChatFixture();
+        var header = store.Append(session.ApiIdentity, null, new ChatExchange("Old", "Saved", [], "m"));
+        var desktop = new DesktopFixture { Files = ["draft.csv"] };
+        await using var model = session.CreateModel(desktop, store, _root.FullName);
+        await model.History.InitializeAsync();
+        string draft = hasText ? "Unsent" : "";
+        model.Draft = draft;
+        if (hasFile)
+        {
+            await model.Attach.ExecuteAsync();
+        }
+        await model.ShowHistory.ExecuteAsync();
+        var history = model.History;
+        history.Selected = header;
+        bool approved = false;
+        history.Confirm += _ => approved;
+        await history.Open.ExecuteAsync();
+        await history.StartTemporary.ExecuteAsync();
+        Assert.Null(history.Active);
+        Assert.True(history.Visible);
+        Assert.False(history.Temporary);
+        Assert.Equal(draft, model.Draft);
+        Assert.Equal(hasFile, model.Files.Count > 0);
+        approved = true;
+        await history.Open.ExecuteAsync();
+        Assert.Equal(header, history.Active);
+        Assert.Empty(model.Draft);
+        Assert.Empty(model.Files);
     }
 
     private ConversationViewModel Create(ChatFixture session, IChatArchive archive) =>

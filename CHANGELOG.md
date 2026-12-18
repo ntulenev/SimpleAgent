@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.3** Preserve unsent text and attachments when switching saved chats.
+
 **v4.20.2** Check prefix currencies and signs against quoted task evidence.
 
 **v4.20.0** Regenerate a saved answer with the selected model while keeping both versions in history.
