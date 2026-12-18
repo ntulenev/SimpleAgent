@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.21.0-preview.3** Build structured local summaries from completed chat exchanges.
+
 **v4.21.0-preview.2** Show the estimated request size and output reserve in SealBot.
 
 **v4.21.0-preview.1** Report the visible research context budget before each request.

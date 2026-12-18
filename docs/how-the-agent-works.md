@@ -112,9 +112,9 @@ local operations. Neither calls a model to write a summary.
 
 **When reopening a chat**, [SavedChat](../src/SealBot/History/SavedChat.cs) works in characters.
 It starts with the latest 12 question and answer pairs within a 12,000-character allowance, clipping
-long fields to fit. If older pairs would be left out, it reserves 2,400 of those characters for brief
-notes from the first exchange and as many recent omitted exchanges as fit. Each note clips each field
-at 120 characters. The result is chronological JSON text. Tool traces, source metadata and previous
+long fields to fit. If older pairs would be left out, it reserves 2,400 of those characters for
+the original goal and a structured summary. Local rules select short excerpts about decisions,
+constraints, reported facts and open items with turn numbers and speaker labels. The result is chronological JSON text. Tool traces, source metadata and previous
 approvals stay out of the replay. A reopened chat may remember that you asked about a PDF yet lack the
 page needed to verify the answer. Reattach the file if its local copy is unavailable.
 
