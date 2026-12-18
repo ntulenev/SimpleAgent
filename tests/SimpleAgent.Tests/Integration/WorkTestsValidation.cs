@@ -174,6 +174,17 @@ public sealed class WorkTestsValidation : WorkTestBase
     }
 
     [Theory]
+    [InlineData("Price 17 GBP", "Price 17 CHF", false)]
+    [InlineData("Price GBP 17", "Price 17 GBP", true)]
+    [InlineData("Price 7", "Price 7 million", false)]
+    [InlineData("Price 7 million GBP", "Price GBP 7 million", true)]
+    [InlineData("Price 7 million GBP", "Price 7 billion GBP", false)]
+    [InlineData("Price 7 million GBP", "Price 7 million CHF", false)]
+    [InlineData("Price 7 million", "Price 7", false)]
+    [InlineData("7 млн руб", "7 млрд руб", false)]
+    [InlineData("try 7", "Price 7", true)]
+    [InlineData("7 for the year", "Price 7", true)]
+    [InlineData("Rate 5‰", "Rate 5%", false)]
     [InlineData("Price $17", "Price €17", false)]
     [InlineData("Price $17", "Price $17", true)]
     [InlineData("Price $17", "Price 17", false)]
