@@ -27,6 +27,27 @@ public sealed record ResearchQuestion(int Number, string Instruction, ImmutableA
         return questions.ToImmutable();
     }
 
+    internal static WorkItem ContextFor(WorkItem item, int index)
+    {
+        if (item.Research is null || index == item.Steps.Length - 1)
+        {
+            return item;
+        }
+        var question = item.Questions[index];
+        int visible = question.DependsOn.Length;
+        if (item.Results.Length < visible)
+        {
+            throw new InvalidOperationException("The preceding research group is incomplete.");
+        }
+        return item with
+        {
+            Results = [.. item.Results.Take(visible)],
+            Evidence = [.. item.Evidence.Where(entry => entry.Step <= visible)],
+            Buffered = [],
+            PendingDraft = item.PendingDraft?.Evidence.Step == question.Number ? item.PendingDraft : null
+        };
+    }
+
     internal static void Validate(WorkItem item, ImmutableArray<string> steps)
     {
         if (item.Research is null)

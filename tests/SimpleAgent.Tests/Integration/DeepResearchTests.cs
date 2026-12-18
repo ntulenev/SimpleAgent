@@ -53,5 +53,24 @@ public sealed class DeepResearchTests : WorkTestBase
         await host.StopAsync();
     }
 
+    [Fact]
+    public async Task ResumedSiblingCannotSeeItsPeersEvenWhenExecutionIsSerialAsync()
+    {
+        using var host = Build(new ScriptedHandler(PLAN));
+        await host.StartAsync();
+        var setup = new WorkSetup { Research = Brief, Parallel = true };
+        var task = await host.Services.GetRequiredService<IWorkEngine>()
+            .CreateAsync("parallel", "Research", setup, null, default);
+        var plan = task with { Steps = ["Base", "Left", "+ Right", "Report"] };
+        Assert.Throws<InvalidOperationException>(() => ResearchQuestion.ContextFor(plan, 1));
+        var resumed = plan with { Results = ["Prior", "Sibling secret"] };
+        var visible = ResearchQuestion.ContextFor(resumed, 2);
+        Assert.Equal("Prior", Assert.Single(visible.Results));
+        Assert.DoesNotContain("Sibling secret", WorkPromptBuilder.Build(visible, 2, "Right", null, null));
+        Assert.Same(resumed, ResearchQuestion.ContextFor(resumed, 3));
+        Assert.Equal(1, resumed.Requests);
+        await host.StopAsync();
+    }
+
     private static ResearchBrief Brief => new("Current year", "Verify prices", "English report");
 }

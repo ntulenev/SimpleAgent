@@ -54,7 +54,14 @@ internal static class WorkGraph
             }
         }
 
-        await TaskWorkflows.GatherStepsAsync(item, item.Budget, item.Limits.MaxParallelism,
+        int width = item.Limits.MaxParallelism;
+        if (item.Research is not null)
+        {
+            // Reserve room for the report. A branch needing more turns still shares the lifetime ledger.
+            const int reportRequests = 1;
+            width = Math.Min(width, Math.Max(1, item.Budget.Requests - reportRequests));
+        }
+        await TaskWorkflows.GatherStepsAsync(item, item.Budget, width,
             item.PendingDraft is not null || !item.Buffered.IsEmpty, BranchAsync, token);
     }
 

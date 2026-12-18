@@ -26,6 +26,13 @@ files the agent can read in full. At most eight files, including regular attachm
 Each must fit the 4 MiB task limit. Changed files fail verification. Background steps search
 the frozen selection and cannot discover new paths. Web access is a separate choice.
 
+## Parallel research
+
+Independent questions run in fresh sessions under one task budget. Only earlier groups supply
+results to a question, including when a group is split into batches or resumed serially.
+The runner divides available tool calls across simultaneous workers and commits results in plan
+order. MCP tasks run sequentially. In-flight model calls may finish after a pause request.
+
 ## Limits
 
 The original request, tool, token and active-time limits apply across retries and restarts.
