@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using Microsoft.Extensions.AI;
 using SimpleAgent.Models.Turns;
 
@@ -16,7 +17,16 @@ internal sealed class LocalChatHistory
             {
                 throw new InvalidOperationException("This chat continuation belongs to another session.");
             }
-            history.AddRange(snapshot);
+            history = JsonSerializer.Deserialize<List<ChatMessage>>(snapshot)
+                ?? throw new InvalidDataException("Invalid local conversation.");
+            foreach (var result in history.SelectMany(message => message.Contents).OfType<FunctionResultContent>())
+            {
+                // Tool output is typed as object. Keep text visible to the token budget and provider.
+                if (result.Result is JsonElement { ValueKind: JsonValueKind.String } text)
+                {
+                    result.Result = text.GetString();
+                }
+            }
         }
         foreach (var message in messages)
         {
@@ -36,10 +46,11 @@ internal sealed class LocalChatHistory
             reply.Messages = [new ChatMessage(ChatRole.Assistant, EvaluationAnswerFormat.Decode(reply.Text))];
         }
         var turn = ResearchTurn.FromResponse(reply, structured: false, prefix);
-        _snapshots.Add(turn.Id, [.. history, .. reply.Messages]);
+        // Keep only the SDK message payload. Never share mutable provider objects between branches.
+        _snapshots.Add(turn.Id, JsonSerializer.SerializeToUtf8Bytes(history.Concat(reply.Messages)));
         return turn;
     }
 
     private const string DEVELOPER = "developer";
-    private readonly ConditionalWeakTable<ResponseId, ChatMessage[]> _snapshots = new();
+    private readonly ConditionalWeakTable<ResponseId, byte[]> _snapshots = new();
 }
