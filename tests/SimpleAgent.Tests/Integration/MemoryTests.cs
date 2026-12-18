@@ -102,7 +102,9 @@ public sealed class MemoryTests : IDisposable
         var id = store.Add("episode", "Old meeting time");
         var edit = Command.Parse(["memory", "work", "edit", id.ToString(), "New meeting time"]);
         Assert.Contains("updated", Assert.Single(edit.Memory!.Run(store)));
-        Assert.Equal(new MemoryNote(id, "episode", "New meeting time"), Assert.Single(store.Notes()));
+        var updated = Assert.Single(store.Notes());
+        Assert.Equal((id, "episode", "New meeting time"), (updated.Id, updated.Kind, updated.Text));
+        Assert.Contains("edited", updated.Source);
         Assert.Throws<ArgumentException>(() => store.Edit(id, " "));
         Assert.Throws<ArgumentException>(() => store.Edit(id, new string('a', 513)));
         Assert.Throws<ArgumentException>(() => store.SelectProfile("../escape"));
@@ -200,6 +202,21 @@ public sealed class MemoryTests : IDisposable
         store.SelectProfile(null);
         Assert.Empty(await store.RecallAsync("Cooking", default));
         Assert.Equal(calls, handler.Requests.Count);
+    }
+
+    [Theory]
+    [InlineData("decision")]
+    [InlineData("preference")]
+    public void SourceIsLocalAndProfileScoped(string kind)
+    {
+        var add = Command.Parse(["memory", "work", "add", kind, "Use Oslo"]);
+        Assert.Single(add.Memory!.Run(Store("work")));
+        var show = Command.Parse(["memory", "work", "show", "1"]).Memory!;
+        Assert.Contains("Source: Manual", show.Run(Store("work")).Last());
+        Assert.Equal("No matching note.", Assert.Single(show.Run(Store("home"))));
+        Assert.Equal($"[{kind}] Use Oslo", Assert.Single(Store("work").Recall("Oslo")));
+        Assert.True(Store("work").Forget(1));
+        Assert.Equal("No matching note.", Assert.Single(show.Run(Store("work"))));
     }
 
     [Fact]

@@ -60,10 +60,10 @@ internal sealed class MemoryStore : IMemoryWorkspace, ILocalRecall
     {
         ArgumentNullException.ThrowIfNull(kind);
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
-        if (kind is not ("fact" or "episode") || text.Length > MemoryOptions.MAX_TEXT_LENGTH)
+        if (!MemoryNote.Kinds.Contains(kind) || text.Length > MemoryOptions.MAX_TEXT_LENGTH)
         {
             throw new ArgumentException(
-                $"Choose fact or episode and supply at most {MemoryOptions.MAX_TEXT_LENGTH} characters.");
+                $"Choose a valid category and supply at most {MemoryOptions.MAX_TEXT_LENGTH} characters.");
         }
         return Execute(command =>
         {
@@ -161,13 +161,18 @@ internal sealed class MemoryStore : IMemoryWorkspace, ILocalRecall
 
     private static IReadOnlyList<MemoryNote> ReadNotes(SqliteCommand command)
     {
-        command.CommandText = "SELECT id,kind,body FROM notes WHERE profile=$profile ORDER BY id DESC LIMIT $capacity";
+        command.CommandText = """
+            SELECT id,kind,body,origin || coalesce(' · edited ' || edited || ' UTC', '')
+            FROM notes LEFT JOIN note_sources ON notes.id=note_sources.note_id
+            WHERE profile=$profile ORDER BY id DESC LIMIT $capacity
+            """;
         command.Parameters.AddWithValue("$capacity", CAPACITY);
         using var rows = command.ExecuteReader();
         var result = new List<MemoryNote>();
         while (rows.Read())
         {
-            result.Add(new MemoryNote(rows.GetInt64(0), rows.GetString(1), rows.GetString(BODY_COLUMN)));
+            var note = new MemoryNote(rows.GetInt64(0), rows.GetString(1), rows.GetString(BODY_COLUMN));
+            result.Add(rows.IsDBNull(SOURCE_COLUMN) ? note : note with { Source = rows.GetString(SOURCE_COLUMN) });
         }
         return result;
     }
@@ -176,6 +181,7 @@ internal sealed class MemoryStore : IMemoryWorkspace, ILocalRecall
         MemoryDatabase.Execute(_options,
             ActiveProfile ?? throw new InvalidOperationException("Select a memory profile."), operation);
 
+    private const int SOURCE_COLUMN = 3;
     private const int BODY_COLUMN = 2;
     private const int CAPACITY = 1_000;
     private const int RECALL_LIMIT = 4;

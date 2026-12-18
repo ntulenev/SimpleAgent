@@ -82,7 +82,7 @@ internal sealed class MemoryViewModel : INotifyPropertyChanged
         }
         else
         {
-            _store.Add(IsEpisode ? "episode" : "fact", _editor);
+            _store.Add(Kind, _editor);
         }
         _query = string.Empty;
         ClearEditor();
@@ -119,7 +119,7 @@ internal sealed class MemoryViewModel : INotifyPropertyChanged
     {
         _selected = null;
         _editor = string.Empty;
-        IsEpisode = false;
+        Kind = MemoryNote.Kinds[0];
         Show(string.Empty);
     }
 
@@ -149,7 +149,9 @@ internal sealed class MemoryViewModel : INotifyPropertyChanged
     public string Message { get; private set; } = string.Empty;
     public bool Enabled => _store.ActiveProfile is not null;
     public bool IsNew => Selected is null;
-    public bool IsEpisode { get; set; }
+    public IReadOnlyList<string> Kinds => MemoryNote.Kinds;
+    public string Kind { get; set; } = MemoryNote.Kinds[0];
+    public string Source => Selected?.Source ?? "Manual";
     public int MaxLength => MemoryOptions.MAX_TEXT_LENGTH;
     public string Counter => $"{_editor.Length} / {MaxLength}";
     public string Status => Enabled ? $"Active · {_store.ActiveProfile}" : "Off";
@@ -174,7 +176,7 @@ internal sealed class MemoryViewModel : INotifyPropertyChanged
             }
             _selected = value;
             _editor = value?.Text ?? string.Empty;
-            IsEpisode = value?.Kind == "episode";
+            Kind = value?.Kind ?? MemoryNote.Kinds[0];
             Show(string.Empty);
         }
     }

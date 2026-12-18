@@ -13,7 +13,7 @@ public sealed class MemoryViewModelTests
         Assert.False(model.Save.CanExecute(null));
         await model.Activate.ExecuteAsync();
         model.Editor = "Use spreadsheets";
-        model.IsEpisode = true;
+        model.Kind = "episode";
         await model.Save.ExecuteAsync();
         var first = Assert.Single(model.Items);
         Assert.Equal("episode", first.Kind);

@@ -185,7 +185,8 @@ internal static class Program
           task replan NAME                       Regenerate the pending plan for review
           task edit NAME "step" ["step" ...]      Replace only the pending steps
           task export NAME report.md              Save a completed answer to a new file
-          memory PROFILE add fact|episode "text"  Save an explicit local note without a model
+          memory PROFILE add KIND "text"          Save a fact, preference, decision or episode
+          memory PROFILE show ID                  Inspect a note and its source
           memory PROFILE list|search "query"      Inspect local notes
           memory PROFILE edit ID "text"           Replace the text of one saved note
           memory PROFILE forget ID                Delete one local note

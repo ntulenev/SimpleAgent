@@ -24,6 +24,21 @@ internal static class MemoryDatabase
                     id INTEGER PRIMARY KEY AUTOINCREMENT, profile TEXT NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS profile_notes ON notes(profile,id);
+                CREATE TABLE IF NOT EXISTS note_sources(
+                    note_id INTEGER PRIMARY KEY, origin TEXT NOT NULL, edited TEXT
+                );
+                CREATE TRIGGER IF NOT EXISTS record_note_source AFTER INSERT ON notes
+                BEGIN
+                    INSERT INTO note_sources(note_id, origin) VALUES(NEW.id, 'Manual · ' || datetime('now') || ' UTC');
+                END;
+                CREATE TRIGGER IF NOT EXISTS record_note_edit AFTER UPDATE OF body ON notes
+                BEGIN
+                    INSERT INTO note_sources(note_id, origin, edited)
+                    VALUES(NEW.id, 'Unknown (legacy note)', datetime('now'))
+                    ON CONFLICT(note_id) DO UPDATE SET edited=excluded.edited;
+                END;
+                CREATE TRIGGER IF NOT EXISTS remove_note_source AFTER DELETE ON notes
+                BEGIN DELETE FROM note_sources WHERE note_id=OLD.id; END;
                 CREATE TABLE IF NOT EXISTS note_embeddings(
                     note_id INTEGER PRIMARY KEY, model TEXT NOT NULL, vector BLOB NOT NULL
                 );
