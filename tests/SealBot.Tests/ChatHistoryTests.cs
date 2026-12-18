@@ -80,6 +80,47 @@ public sealed class ChatHistoryTests : IDisposable
         Assert.Empty(store.List(owner, false, "renamed"));
     }
 
+    [Theory]
+    [InlineData("pin")]
+    [InlineData("archive")]
+    [InlineData("rename")]
+    public async Task MetadataChangesCannotAdvanceAStaleTranscriptAsync(string action)
+    {
+        var store = ChatArchive.Open(_root.FullName);
+        var session = new ChatFixture();
+        var owner = session.ApiIdentity;
+        var original = store.Append(owner, null, new ChatExchange("Original", "First", [], owner.Model));
+        await using var model = Create(session, store);
+        var history = model.History;
+        await history.InitializeAsync();
+        history.Selected = original;
+        await history.Open.ExecuteAsync();
+        var latest = store.Append(owner, original, new ChatExchange("External", "Second", [], owner.Model));
+        await model.ShowHistory.ExecuteAsync();
+        Assert.Equal(latest, history.Selected);
+        history.Title = "Rename";
+        var command = action switch
+        {
+            "pin" => history.Pin,
+            "archive" => history.Archive,
+            _ => history.Rename
+        };
+        await command.ExecuteAsync();
+        Assert.Contains("Reopen", history.Notice);
+        Assert.Equal(original, history.Active);
+        Assert.Equal(1, history.Count);
+        Assert.Equal(latest, Assert.Single(store.List(owner, false, "")));
+        await history.Open.ExecuteAsync();
+        history.Selected = latest;
+        await history.Pin.ExecuteAsync();
+        Assert.True(history.Active!.Pinned);
+        model.Draft = "Local";
+        await model.Send.ExecuteAsync();
+        var last = model.Transcript.Entries.OfType<ChatMessage>().Last(message => message.Position.HasValue);
+        await model.EditQuestion.ExecuteAsync(last);
+        Assert.Equal("Local", model.Draft);
+    }
+
     [Fact]
     public async Task SwitchesChatsWithoutCarryingOverAttachmentsOrTemporaryTurnsAsync()
     {

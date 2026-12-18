@@ -104,6 +104,7 @@ SealBot asks before discarding them when you open another chat from history.
    leave out the opening question, SealBot also includes a short excerpt of the goal and earlier answers. The combined context
    fits within 12,000 characters. Long messages can be shortened. The transcript itself remains complete.
 4. Use **Rename**, **Pin** or **Archive** to organize chats. Find archived chats under **Archived chats**.
+   If a chat changed in another window, reopen it before editing its details or continuing.
    **Restore** returns a chat to the recent list. Sending a new question in an archived chat also restores it.
 5. **Export** writes questions, answers, models and citations to a new Markdown file. Choose an unused
    filename. **Delete** removes the local conversation after confirmation. Other copies, provider threads,
