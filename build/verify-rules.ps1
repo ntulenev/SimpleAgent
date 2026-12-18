@@ -3041,6 +3041,42 @@ internal sealed class Snapshot
     Invoke-Probe $false @()
     Invoke-Probe $true @()
 
+    # SAG018 coverage for retained inputs and adapters
+    foreach ($case in @(
+        @{ Scope = 'SimpleAgent.Models'; Type = 'RecordWriter'; Rule = 'SAG018' },
+        @{ Scope = 'SealBot'; Type = 'ExportViewModel'; Rule = 'SAG020' }
+    )) {
+        Set-Content -LiteralPath $source -Value @"
+namespace $($case.Scope);
+/// <summary>Accesses local paths through XML and method references.</summary>
+internal sealed class $($case.Type)
+{
+    internal void Write(string path, System.Xml.Linq.XDocument data) => data.Save(path);
+    internal void Write(string path, System.Xml.XmlDocument data) => data.Save(path);
+    internal object Open(string path) => System.Xml.XmlWriter.Create(path);
+    internal Func<string, string> Reader() => File.ReadAllText;
+    internal Action<string> Writer(System.Xml.Linq.XElement data) => data.Save;
+}
+"@
+        $counts = @{}
+        $counts[$case.Rule] = 5
+        Invoke-Probe $false @($case.Rule) -Counts $counts
+        if ($case.Rule -eq 'SAG020') { Invoke-Probe $true @() }
+        Set-Content -LiteralPath $source -Value @"
+namespace $($case.Scope);
+/// <summary>Writes only to caller-supplied streams and formats names.</summary>
+internal sealed class $($case.Type)
+{
+    internal void Write(Stream stream, System.Xml.Linq.XDocument data) => data.Save(stream);
+    internal object Open(TextWriter output) => System.Xml.XmlWriter.Create(output);
+    internal Func<string?, string?> Name() => Path.GetFileName;
+    internal Action<Stream> Writer(System.Xml.Linq.XElement data) => data.Save;
+}
+"@
+        Invoke-Probe $false @()
+        Invoke-Probe $true @()
+    }
+
     # End on a positive control so callers also receive a successful native exit code.
     Set-Content -LiteralPath $source -Value @'
 /// <summary>Checks an inherited contract and a named comparison limit.</summary>
