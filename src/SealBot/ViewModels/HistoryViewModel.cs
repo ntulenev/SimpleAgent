@@ -262,6 +262,12 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
         {
             return;
         }
+        var displayed = Active ?? _origin?.Source;
+        if (displayed?.Id == chat.Id && displayed.Revision != chat.Revision)
+        {
+            Notice = "This chat changed elsewhere. Reopen it before editing its details.";
+            return;
+        }
         var owner = Current;
         var updated = await Task.Run(() => _archive!.Edit(owner, chat, title ?? chat.Title,
             togglePin ? !chat.Pinned : chat.Pinned, toggleArchive ? !chat.Archived : chat.Archived));
