@@ -94,6 +94,14 @@ Hover for the input estimate and evictions. A bar and percentage appear only for
 **Visible only** excludes history held by the provider. Images can also add cost. Check Trace for
 reported usage. See [context budgets](context.md).
 
+## Structured summaries
+
+Long chats keep an excerpt of the goal. English and Russian keywords help select lines about
+constraints, decisions, reported facts and open items, with the original turn number and speaker.
+The most recent matching lines take priority. These are excerpts of statements, which can be wrong
+or outdated. Implicit requirements and details inside long lines can be missed. The local process
+uses no extra provider calls. Summaries cannot grant permissions or replay earlier tool actions.
+
 ## Local chat history
 
 SealBot automatically saves completed exchanges on this Windows profile. Open **Local history**
@@ -109,7 +117,7 @@ SealBot asks before discarding them when you open another chat from history.
 3. Select a chat and choose **Open**, press **Enter** in the list or double-click the row.
    Opening the transcript is local. When you send your next message, SealBot starts a fresh
    provider conversation with up to 12 recent exchanges. When the number or size of messages would
-   leave out the opening question, SealBot also includes a short excerpt of the goal and earlier answers. The combined context
+   leave out the opening question, SealBot also includes a local summary of the original goal and earlier messages. The combined context
    fits within 12,000 characters. Long messages can be shortened. The transcript itself remains complete.
 4. Use **Rename**, **Pin** or **Archive** to organize chats. Find archived chats under **Archived chats**.
    If a chat changed in another window, reopen it before editing its details or continuing.
