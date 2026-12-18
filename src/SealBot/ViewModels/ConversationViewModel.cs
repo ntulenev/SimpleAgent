@@ -165,6 +165,10 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
             var restorer = _desktop.LibraryRestorer;
             restored = await Task.Run(() => restorer.RestoreAsync(settings, _session, token), token);
         }
+        var current = chat is not null && restored?.Index is { } index
+            ? await Task.Run(() => index.CompareAsync(chat.Turns.SelectMany(turn =>
+                turn.Evidence?.Report.Versions ?? []), token), token)
+            : null;
         var conversation = chat is null ? new ConversationContext()
             : await Task.Run(() => ConversationContext.Restore(chat), token);
         token.ThrowIfCancellationRequested();
@@ -195,7 +199,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
             Transcript.Message("You", turn.Question + names, MessageKind.User);
             Transcript.Message($"SealBot · {turn.Model}", turn.Answer, MessageKind.Answer, turn.Question,
                 position: History.Saving ? ++position : null, references: turn.Evidence?.Passages ?? [],
-                retrieval: turn.Evidence?.Report);
+                retrieval: turn.Evidence?.Report.ComparedWith(current));
             if (turn.EvidenceUnavailable)
             {
                 Transcript.Message("Library", "Saved evidence failed verification and was skipped.");

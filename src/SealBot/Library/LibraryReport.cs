@@ -31,7 +31,7 @@ internal sealed record LibraryReport(string Usage, ImmutableArray<string> Steps,
             string attribution = cited ? "cited" : "retrieved";
             return $"{id}{origin} · {attribution} · {item.Passage.Document} · {item.Passage.Location}";
         }).ToImmutableArray();
-        return new LibraryReport(usage, steps, labels, citations);
+        return new LibraryReport(usage, steps, labels, citations) { Versions = retrieval.Versions };
     }
 
     private static string Describe(ToolExecution item)
@@ -69,6 +69,27 @@ internal sealed record LibraryReport(string Usage, ImmutableArray<string> Steps,
         string ids = hits.Length == 0 ? "No matches" : string.Join(", ", hits.Select(hit => hit.Reference));
         return $"{action} · {input} → {ids}";
     }
+
+    internal LibraryReport ComparedWith(IReadOnlyDictionary<string, string>? current)
+    {
+        string Status(int index)
+        {
+            if (current is null || Versions.IsDefaultOrEmpty || Versions.Length != Labels.Length)
+            {
+                return "not checked";
+            }
+            var saved = Versions[index];
+            if (!current.TryGetValue(saved.Key, out string? digest))
+            {
+                return "source unavailable";
+            }
+            return digest == saved.Digest ? "unchanged" : "source changed";
+        }
+
+        return this with { Labels = [.. Labels.Select((label, i) => $"{label} · snapshot · {Status(i)}")] };
+    }
+
+    internal ImmutableArray<SourceVersion> Versions { get; init; } = [];
 
     internal string Summary => Citations.IsEmpty ? "No library quotations cited."
         : string.Join(Environment.NewLine, Citations.Select(item => item.Summary));

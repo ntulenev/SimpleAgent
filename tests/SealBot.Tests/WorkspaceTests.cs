@@ -1,4 +1,5 @@
 using System.IO;
+using System.Security.Cryptography;
 using Microsoft.Data.Sqlite;
 using SimpleAgent.Hosting;
 using SimpleAgent.Models.Documents;
@@ -53,6 +54,29 @@ public sealed class WorkspaceTests : IDisposable
         using var command = db.CreateCommand();
         command.CommandText = query;
         return (long)command.ExecuteScalar()!;
+    }
+
+    [Fact]
+    public async Task RechecksOnlyRequestedFilesFromTheApprovedSelectionAsync()
+    {
+        string file = Path.Combine(_root.FullName, "guide.md");
+        File.WriteAllText(file, "first");
+        var version = new SourceVersion(SourceVersion.Identify(file),
+            Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file))));
+        var index = new LibraryIndex(new LibraryEntry("Travel", [], null)
+        {
+            Indexed = true,
+            Folder = _root.FullName
+        }, _root.FullName);
+        var report = Sample().Evidence!.Report with { Versions = [version] };
+        Assert.Contains("not checked", report.ComparedWith(null).Labels[0]);
+        Assert.Contains("unchanged", report.ComparedWith(await index.CompareAsync([version], default)).Labels[0]);
+        File.WriteAllText(file, "second");
+        Assert.Contains("changed", report.ComparedWith(await index.CompareAsync([version], default)).Labels[0]);
+        File.Delete(file);
+        Assert.Contains("unavailable", report.ComparedWith(await index.CompareAsync([version], default)).Labels[0]);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            index.CompareAsync([version], new CancellationToken(true)));
     }
 
     public void Dispose() => _root.Delete(true);

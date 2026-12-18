@@ -1,4 +1,5 @@
 using System.IO;
+using System.Security.Cryptography;
 using Microsoft.Data.Sqlite;
 using SimpleAgent.Abstractions;
 
@@ -52,6 +53,40 @@ internal sealed record LibraryIndex(LibraryEntry Entry, string Root)
         {
             throw new IOException("Unable to read the library index. Clear the index and try again.", error);
         }
+    }
+
+    internal async Task<IReadOnlyDictionary<string, string>> CompareAsync(IEnumerable<SourceVersion> versions,
+        CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(versions);
+        token.ThrowIfCancellationRequested();
+        var requested = versions.Select(version => version.Key).ToHashSet(StringComparer.Ordinal);
+        var current = new Dictionary<string, string>();
+        if (requested.Count == 0)
+        {
+            return current;
+        }
+        try
+        {
+            var files = LibraryFiles.Discover(Entry.Documents, Entry.Folder, token);
+            foreach (var path in files)
+            {
+                token.ThrowIfCancellationRequested();
+                string key = SourceVersion.Identify(path);
+                if (requested.Contains(key))
+                {
+                    var bytes = await LibraryScan.ReadAsync(path, token);
+                    current.Add(key, Convert.ToHexString(SHA256.HashData(bytes)));
+                }
+            }
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
+            or ArgumentException or InvalidOperationException or NotSupportedException)
+        {
+            // Unreadable sources remain unverified. Never substitute a file with the same display name.
+            token.ThrowIfCancellationRequested();
+        }
+        return current;
     }
 
     internal void Clear()

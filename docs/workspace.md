@@ -2,6 +2,14 @@
 
 [SealBot](sealbot.md) · [Agentic retrieval](library.md#agentic-retrieval)
 
+## Source versions
+
+On reopening a conversation, approve reloading the library to recheck original files. Each
+snapshot records SHA-256 fingerprints of the path and file contents. SealBot reads only selected
+files for the comparison, never a path taken from a saved citation. Labels distinguish unchanged,
+changed, unavailable and unchecked sources. Older snapshots have no version and stay unchecked.
+The historical excerpt is never replaced with current text. Ask again for an updated answer.
+
 ## Local storage
 
 Open **Local history** and enable **Keep library evidence for this chat** before asking a question
