@@ -47,27 +47,34 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
             _focus = null;
             Update();
         }, () => Focused);
-        Approve = new ChatCommand(_ => Try(() => Decide(true)), () => ApprovalPending);
-        Deny = new ChatCommand(_ => Try(() => Decide(false)), () => ApprovalPending);
-        Answer = new ChatCommand(_ => TryAndRefreshAsync(SaveReply),
+        Approve = new ChatCommand(_ => WriteAsync(() => DecideAsync(true)), () => ApprovalPending);
+        Deny = new ChatCommand(_ => WriteAsync(() => DecideAsync(false)), () => ApprovalPending);
+        Answer = new ChatCommand(_ => WriteAsync(SaveReplyAsync),
             () => Idle && Waiting && !string.IsNullOrWhiteSpace(_reply));
         Resume = new ChatCommand(_ => RunAsync(), () => CanContinue);
         Replan = new ChatCommand(_ => RunAsync(true), () => CanContinue);
-        Pause = new ChatCommand(_ => Try(() => ApplyChange(_store.Pause(_item!.Name))),
-            () => _item?.State is WorkState.Running or WorkState.Planning);
-        Cancel = new ChatCommand(_ => Try(CancelTask), () => _item is { } item
+        Pause = new ChatCommand(_ => WriteAsync(PauseAsync),
+            () => CanWrite && _item?.State is WorkState.Running or WorkState.Planning);
+        Cancel = new ChatCommand(_ => WriteAsync(CancelTaskAsync), () => CanWrite && _item is { } item
             && item.State is not (WorkState.Completed or WorkState.Cancelled));
-        Edit = new ChatCommand(_ => TryAndRefreshAsync(EditPending), () => Idle
+        Edit = new ChatCommand(_ => WriteAsync(EditPendingAsync), () => Idle
             && _item?.State is WorkState.Paused or WorkState.Failed or WorkState.NeedsReview);
-        Export = new ChatCommand(_ => Try(ExportAnswer), () => Idle && _item?.State == WorkState.Completed);
+        Export = new ChatCommand(_ => WriteAsync(ExportAnswerAsync),
+            () => Idle && _item?.State == WorkState.Completed);
     }
 
-    private void Decide(bool approve)
+    private async Task PauseAsync()
     {
-        if (_item?.Approval is { } action && (!approve || Confirm?.Invoke(
+        string name = _item!.Name;
+        ApplyChange(await Task.Run(() => _store.Pause(name)));
+    }
+
+    private async Task DecideAsync(bool approve)
+    {
+        if (_item is { Approval: { } action } item && (!approve || Confirm?.Invoke(
             $"Allow one call to {action.Tool} with the displayed arguments?") == true))
         {
-            ApplyChange(_store.Decide(_item.Name, action.Id, approve));
+            ApplyChange(await Task.Run(() => _store.Decide(item.Name, action.Id, approve)));
         }
     }
 
@@ -79,9 +86,11 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         Board.ApplyChange(updated);
     }
 
-    private void SaveReply()
+    private async Task SaveReplyAsync()
     {
-        Select(_store.Answer(_item!, _reply));
+        var item = _item!;
+        string reply = _reply;
+        ApplyChange(await Task.Run(() => _store.Answer(item, reply)));
         Message = "Answer saved. Resume when ready.";
     }
 
@@ -100,16 +109,16 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         Update();
     }
 
-    private void CancelTask()
+    private async Task CancelTaskAsync()
     {
         if (_item is { } item && Confirm?.Invoke("Cancel this task permanently? Completed steps stay on disk.") == true)
         {
-            ApplyChange(_store.Cancel(item));
+            ApplyChange(await Task.Run(() => _store.Cancel(item)));
             _stop?.Cancel();
         }
     }
 
-    private void EditPending()
+    private async Task EditPendingAsync()
     {
         if (_item is not { } item)
         {
@@ -124,14 +133,15 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         }
         var steps = Pending.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries
             | StringSplitOptions.TrimEntries);
-        Select(_store.Edit(item, steps));
+        ApplyChange(await Task.Run(() => _store.Edit(item, steps)));
     }
 
-    private void ExportAnswer()
+    private async Task ExportAnswerAsync()
     {
         if (PickOutput?.Invoke() is { } path)
         {
-            _exporter.Export(_item!, path);
+            var item = _item!;
+            await Task.Run(() => _exporter.Export(item, path));
             Message = $"Saved {Path.GetFileName(path)}";
         }
     }
@@ -189,30 +199,42 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         Update();
     }
 
-    private async Task TryAndRefreshAsync(Action action)
+    internal bool CanWrite => _writing is null;
+
+    internal async Task WriteAsync(Func<Task> action)
     {
-        bool changed = false;
-        Try(() =>
+        ArgumentNullException.ThrowIfNull(action);
+        if (!CanWrite)
         {
-            action();
-            changed = !Editing;
-        });
-        if (changed)
+            return;
+        }
+        var pending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _writing = pending.Task;
+        Message = string.Empty;
+        Update();
+        Board.Notify();
+        try
         {
-            string message = Message;
-            await Board.RefreshAsync();
-            if (message.Length > 0 && Message.Length == 0)
-            {
-                Message = message;
-                Update();
-            }
+            await action();
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException
+            or ArgumentException or InvalidDataException or KeyNotFoundException or System.Text.Json.JsonException)
+        {
+            Message = ex.Message;
+        }
+        finally
+        {
+            _writing = null;
+            pending.TrySetResult();
+            Update();
+            Board.Notify();
         }
     }
 
     internal void Apply(WorkListing listing, string? name)
     {
         ArgumentNullException.ThrowIfNull(listing);
-        if (!Idle || Editing)
+        if (_running is not null || Editing)
         {
             return;
         }
@@ -313,22 +335,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
     internal Task StopAsync()
     {
         _stop?.Cancel();
-        return Task.WhenAll(_running ?? Task.CompletedTask, Board.StopAsync());
-    }
-
-    private void Try(Action action)
-    {
-        Message = string.Empty;
-        try
-        {
-            action();
-        }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException
-            or ArgumentException or InvalidDataException or KeyNotFoundException or System.Text.Json.JsonException)
-        {
-            Message = ex.Message;
-        }
-        Update();
+        return Task.WhenAll(_running ?? Task.CompletedTask, _writing ?? Task.CompletedTask, Board.StopAsync());
     }
 
     private void Update()
@@ -376,7 +383,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
     public bool Parallel { get; set; }
     public string Graph => _item is { Parallel: true } item ? $"Dependencies   {item.Graph}" : string.Empty;
     public bool Mcp { get; set; }
-    public bool ApprovalPending => _item is { Active: true, Approval.Granted: null };
+    public bool ApprovalPending => CanWrite && _item is { Active: true, Approval.Granted: null };
     public string ApprovalText => _item?.Approval is { } action
         ? System.Text.Json.JsonSerializer.Serialize(action.Tool) + "\n" + action.Arguments : string.Empty;
     public ChatCommand Answer { get; }
@@ -398,7 +405,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
     public ChatCommand Export { get; }
     private bool CanContinue => Idle && !Editing
         && _item?.State is WorkState.Paused or WorkState.Failed or WorkState.NeedsReview;
-    public bool Idle => _running is null;
+    public bool Idle => _running is null && CanWrite;
     public bool Creating => _item is null;
     public bool Inspecting => !Creating;
     public bool Editing { get; private set; }
@@ -543,5 +550,6 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
     private string? _focus;
     private WorkItem? _item;
     private Task? _running;
+    private Task? _writing;
     private CancellationTokenSource? _stop;
 }

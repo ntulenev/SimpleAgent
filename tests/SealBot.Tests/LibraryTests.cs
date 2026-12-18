@@ -31,6 +31,29 @@ public sealed class LibraryTests : IDisposable
     }
 
     [Fact]
+    public async Task LoadingCatalogYieldsAndIgnoresResultsAfterCloseAsync()
+    {
+        var delayed = new DelayedCatalog();
+        var editor = new LibraryViewModel(delayed, Skills, Loader, Inputs, null, _ => false);
+        var loading = editor.InitializeAsync();
+        try
+        {
+            await delayed.Started.Task.WaitAsync(DelayedCatalog.TimeoutLimit);
+            Assert.False(editor.Idle);
+            Assert.False(editor.Activate.CanExecute(null));
+            editor.Cancel();
+        }
+        finally
+        {
+            delayed.Resume.TrySetResult();
+            await loading.WaitAsync(DelayedCatalog.TimeoutLimit);
+        }
+        Assert.True(editor.Idle);
+        Assert.Empty(editor.Entries);
+        Assert.Contains("cancelled", editor.Message);
+    }
+
+    [Fact]
     public async Task OutdatedEditorCannotRecreateOrOverwriteAnotherSelectionAsync()
     {
         var entry = new LibraryEntry("Guides", [Path.Combine(_root.FullName, "a.md")], null);
@@ -103,6 +126,7 @@ public sealed class LibraryTests : IDisposable
         await model.Disable.ExecuteAsync();
         Assert.Null(active);
         var reopened = new LibraryViewModel(Catalog, Skills, Loader, Inputs, null, _ => true) { Confirm = _ => true };
+        await reopened.InitializeAsync();
         Assert.Null(reopened.Selected);
         reopened.Selected = Assert.Single(reopened.Entries);
         Assert.Equal(path, Assert.Single(reopened.Files));
@@ -242,6 +266,7 @@ public sealed class LibraryTests : IDisposable
         {
             Confirm = _ => true
         };
+        await editor.InitializeAsync();
         editor.Name = "Revised";
         using (File.Open(CatalogPath, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
@@ -266,6 +291,7 @@ public sealed class LibraryTests : IDisposable
             new { Name = "History", Documents = new[] { path }, Skill = (string?)null }
         }));
         var editor = new LibraryViewModel(Catalog, Skills, Loader, Inputs, "History", _ => true);
+        await editor.InitializeAsync();
         var original = Assert.Single(editor.Entries);
         Assert.Throws<NotSupportedException>(() => ((IList<string>)editor.Files)[0] = "changed");
         await editor.RemoveFile.ExecuteAsync(path);
