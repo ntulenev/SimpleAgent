@@ -20,6 +20,7 @@ internal static class WorkPlanner
             documentSchemas = work.Schemas,
             intent,
             goal = item.Goal,
+            brief = item.Research,
             skill = item.Skill,
             preferences = item.Notes,
             passages = work.Library?.Search(item.Goal, token),

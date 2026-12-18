@@ -68,6 +68,9 @@ public sealed record WorkItem : WorkSnapshot
 
     [JsonInclude]
     internal WorkExecutionPolicy? Policy { get; init; }
+    /// <summary>Gets the optional Deep Research brief for this investigation.</summary>
+    public ResearchBrief? Research { get; init; }
+
     /// <summary>Gets the lifetime budget chosen at creation.</summary>
     public required WorkOptions Limits { get; init; }
     /// <summary>Gets the approved source files.</summary>
@@ -80,9 +83,9 @@ public sealed record WorkItem : WorkSnapshot
     public WorkApproval? Approval { get; init; }
     /// <summary>Gets whether this reviewed template is eligible for a new schedule.</summary>
     [JsonIgnore]
-    public bool CanSchedule => State == WorkState.Paused && !ReviewPlan && !Steps.IsEmpty && Results.IsEmpty
-        && Buffered.IsEmpty && PendingDraft is null && ScheduledBy is null && !MissingUsage && Approval is null
-        && !RequiresTurnReview && Policy is not null
+    public bool CanSchedule => Research is null && State == WorkState.Paused && !ReviewPlan && !Steps.IsEmpty
+        && Results.IsEmpty && Buffered.IsEmpty && PendingDraft is null && ScheduledBy is null && !MissingUsage
+        && Approval is null && !RequiresTurnReview && Policy is not null
         && (Provider != ProviderIdentity.CODEX || !string.IsNullOrWhiteSpace(AccountId));
 
     /// <summary>Gets the saved adaptive decision, or null for a manually configured task.</summary>

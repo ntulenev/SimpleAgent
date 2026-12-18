@@ -11,6 +11,7 @@ internal static class WorkPromptBuilder
         {
             constraints = WorkConstraints.Read(item),
             goal = item.Goal,
+            brief = item.Research,
             current = step,
             activeDocument = active,
             boundDocument = bound,
