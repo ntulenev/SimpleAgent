@@ -16,7 +16,8 @@ review pending steps and export a completed report.
 Choose [**Library**](library.md) beside the research modes to save a set of documents,
 review a skill or use both together. The button shows the active library name. For larger collections,
 choose **Add folder** or enable **Local index**. [Preview search results](library.md#indexed-libraries)
-and inspect the retrieved passages below a live answer. Saved tasks use standard libraries.
+and inspect the retrieved passages below a live answer. Standard tasks use standard libraries.
+[Deep Research](deep-research.md) can freeze selected matches from an indexed library.
 
 With [agentic retrieval](library.md#agentic-retrieval), expand **Library activity** after a tool call
 to see the search steps. The summary shows attempts and estimated tool tokens. A label such as

@@ -44,7 +44,7 @@ internal partial class TasksWindow : Window
         {
             var editor = new LibraryViewModel(model.Libraries, skills, attachments, inputs, active, apply)
             {
-                ForTask = true
+                ForTask = !model.Deep
             };
             new LibraryWindow(editor) { Owner = this }.ShowDialog();
         };

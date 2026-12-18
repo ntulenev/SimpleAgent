@@ -47,6 +47,9 @@ public sealed record WorkSetup
     /// <summary>Gets whether to check each step before committing it.</summary>
     public bool Validate { get; init; }
 
+    internal ProviderIdentity? ProjectOwner { get; init; }
+    internal System.Collections.Immutable.ImmutableArray<WorkFile> IndexedSources { get; init; } = [];
+
     internal IReadOnlyList<string> Inputs => _files;
     internal IReadOnlyList<string> References => _knowledge;
 

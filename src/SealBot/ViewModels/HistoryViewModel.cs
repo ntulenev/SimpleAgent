@@ -254,6 +254,22 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
             $"It may remain in provider context. Choose No to send without it.\n\n{memory}") ? memory : null;
     }
 
+    internal async Task BindResearchAsync(TasksViewModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        var owner = _owner(false);
+        var store = _archive as IWorkspaceStore;
+        model.BindProjects(null, null, []);
+        if (!Temporary && Saving && store is not null && owner is not null)
+        {
+            var projects = await Task.Run(() => store.Projects(owner));
+            if (owner == _owner(false))
+            {
+                model.BindProjects(store, owner, projects);
+            }
+        }
+    }
+
     private async Task ShowWorkspaceAsync()
     {
         if (_archive is not IWorkspaceStore store)

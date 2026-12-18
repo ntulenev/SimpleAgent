@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.ComponentModel;
 using System.IO;
 using SimpleAgent.Hosting;
@@ -183,6 +184,9 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         _item = item;
         _name = item?.Name ?? string.Empty;
         _library = null;
+        _deep = item?.Research is not null;
+        Project = null;
+        IncludeMemory = false;
         Profile = string.Empty;
         _goal = item?.Goal ?? string.Empty;
         _files = item?.Files.Select(file => file.Path).ToArray() ?? [];
@@ -256,14 +260,48 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         Update();
     }
 
+    internal void BindProjects(IWorkspaceStore? store, ProviderIdentity? owner,
+        ImmutableArray<ResearchProject> projects)
+    {
+        Project = null;
+        IncludeMemory = false;
+        Projects = projects;
+        _workspace = store;
+        _owner = owner;
+        Update();
+    }
+
+    private async Task<WorkSetup> PrepareAsync(WorkSetup setup, string goal, CancellationToken token)
+    {
+        if (setup.Research is not { } brief)
+        {
+            return setup;
+        }
+        if (Project is { } project && _workspace is { } store && _owner is { } owner)
+        {
+            var snapshot = await Task.Run(() => store.Capture(owner, project), token);
+            setup = setup with
+            {
+                ProjectOwner = owner,
+                Research = brief with
+                {
+                    Project = project.Name,
+                    Context = ResearchInputs.Context(snapshot, IncludeMemory)
+                }
+            };
+        }
+        return await ResearchInputs.PrepareAsync(setup, goal, _library?.Index, Confirm, token);
+    }
+
     internal WorkSetup CreateSetup()
     {
-        if (Adaptive)
+        if (Adaptive && !Deep)
         {
             return new WorkSetup { Files = _files, PlanOnly = PlanOnly, Adaptive = true };
         }
         return new WorkSetup
         {
+            Research = Deep ? new ResearchBrief(Scope, Completion, Deliverable) : null,
             Parallel = Parallel,
             Files = _files,
             Mcp = Mcp,
@@ -309,6 +347,10 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         string? failure = null;
         try
         {
+            if (selected is null)
+            {
+                setup = await PrepareAsync(setup, goal, stop.Token);
+            }
             var result = await _schedule(engine => selected is null
                 ? engine.CreateAsync(name, goal, setup, Show, stop.Token)
                 : engine.ResumeReviewedAsync(selected, replan, Show, stop.Token), stop.Token);
@@ -366,6 +408,30 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
     public ChatCommand Replan { get; }
     public ChatCommand Approve { get; }
     public ChatCommand Deny { get; }
+    public bool Deep
+    {
+        get => _deep;
+        set
+        {
+            if (_deep != value)
+            {
+                _deep = value;
+                _adaptive = false;
+                _library = null;
+                Project = null;
+                IncludeMemory = false;
+                Update();
+            }
+        }
+    }
+
+    public string Scope { get; set; } = "Use approved sources only";
+    public string Completion { get; set; } = "Support each conclusion with evidence or state the gap";
+    public string Deliverable { get; set; } = "Research report with citations";
+    public ImmutableArray<ResearchProject> Projects { get; private set; } = [];
+    public ResearchProject? Project { get; set; }
+    public bool IncludeMemory { get; set; }
+    public bool Standard => !Deep;
     public bool Adaptive
     {
         get => _adaptive;
@@ -536,6 +602,9 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
     private readonly Func<Func<IWorkEngine, Task<WorkItem>>, CancellationToken, Task<WorkItem>> _schedule;
     private bool _adaptive;
     private string _name = string.Empty;
+    private IWorkspaceStore? _workspace;
+    private ProviderIdentity? _owner;
+    private bool _deep;
     private ChatLibrary? _library;
     private string _reply = string.Empty;
     private string _goal = string.Empty;

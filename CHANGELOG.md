@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.26.0-preview.3** Launch project research with approved memory and indexed source snapshots.
+
 **v4.26.0-preview.2** Plan bounded research questions with explicit dependencies.
 
 **v4.26.0-preview.1** Persist a reviewed Deep Research brief and cost ceiling.

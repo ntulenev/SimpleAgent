@@ -14,6 +14,18 @@ resuming. When parallel execution is enabled, prefix an independent sibling with
 the editor. A subsequent unmarked question depends on every step of the preceding groups.
 The final report always follows all investigation steps.
 
+## SealBot inputs
+
+Open **Tasks**, create a task and select **Deep Research**. Choose an optional project from
+the active history account. Review up to four previously matched quotations and optionally
+the project memory. These are historical leads. They cannot establish a fresh claim by themselves.
+The approved text is frozen in the task and can be sent again on resume, even after project deletion.
+
+Choose an indexed library to rank files locally against the goal. The confirmation shows the exact
+files the agent can read in full. At most eight files, including regular attachments, can be bound.
+Each must fit the 4 MiB task limit. Changed files fail verification. Background steps search
+the frozen selection and cannot discover new paths. Web access is a separate choice.
+
 ## Limits
 
 The original request, tool, token and active-time limits apply across retries and restarts.

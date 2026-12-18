@@ -84,7 +84,16 @@ internal sealed class WorkEngine : IWorkEngine
         WorkTransitions.RequireFileAccess(files.Length, _run.AgentPolicies);
         using var lease = _lease.Acquire(name);
         var identity = await ResolveOwnerAsync(token);
+        if (setup.Research?.Project is not null && (setup.ProjectOwner is not { } expected
+            || expected.Provider != identity.Provider || expected.AccountId != identity.AccountId))
+        {
+            throw new InvalidOperationException("Reopen the workspace with the current task account.");
+        }
         var inputs = await _resources.CaptureAsync(files, token);
+        if (!setup.IndexedSources.IsEmpty && !inputs.Skip(setup.Inputs.Count).SequenceEqual(setup.IndexedSources))
+        {
+            throw new InvalidDataException("Indexed sources changed. Review the selection again.");
+        }
         string? skill = null;
         if (setup.Skill is { } directory)
         {
