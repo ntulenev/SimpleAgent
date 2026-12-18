@@ -109,6 +109,11 @@ no paths and rejects a file whose content has changed since retrieval.
 matches with up to six alternatives from small English and Russian word groups. The agent can
 try a narrower paraphrase when evidence is weak. No separate rewrite model is required.
 
+`library_follow` searches other approved files for a phrase or filename taken from an existing
+excerpt. For example, a travel guide might name the International Allowances policy, which in
+turn mentions `exceptions.md`. Each newly discovered passage records its first parent. A name
+in a document is a search term, never authorization to open a path or visit a URL.
+
 ## Storage and privacy
 
 The unencrypted catalog at `%LOCALAPPDATA%\SimpleAgent\libraries-v1.json` stores names and absolute

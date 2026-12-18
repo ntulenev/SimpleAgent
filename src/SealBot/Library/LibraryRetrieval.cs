@@ -51,7 +51,11 @@ internal sealed class LibraryRetrieval : ILibraryTools
                 }
                 var file = await LibraryResult.LoadAsync(match, _loader, token);
                 var neighbors = KnowledgeBase.Neighbors(file, match.Passage, token);
-                return Publish(call, neighbors.Select(passage => match with { Passage = passage }));
+                return Publish(call, neighbors.Select(passage => match with { Passage = passage }), reference);
+            }
+            if (call.Name == ToolNames.LIBRARY_FOLLOW)
+            {
+                return await FollowAsync(call, input, token);
             }
             if (call.Name != ToolNames.LIBRARY_SEARCH || !Read(input, QUERY, out var query)
                 || LibraryDatabase.Terms(query).Length == 0)
@@ -75,12 +79,29 @@ internal sealed class LibraryRetrieval : ILibraryTools
         }
     }
 
+    private async Task<ToolExecution> FollowAsync(FunctionCall call, JsonElement input, CancellationToken token)
+    {
+        if (!Read(input, REFERENCE, out var reference, PAIR) || Resolve(reference) is not { } origin
+            || !Read(input, QUERY, out var query, PAIR) || query.Length < MIN_PHRASE
+            || LibraryDatabase.Terms(query).Length == 0
+            || !origin.Passage.Text.Contains(query, StringComparison.OrdinalIgnoreCase))
+        {
+            return ToolExecution.Failed(call, "Quote a phrase from an existing library reference.");
+        }
+        await LibraryResult.LoadAsync(origin, _loader, token);
+        var result = await _index.SearchAsync(query, _loader, null, _window, null, token, origin: origin);
+        await result.CreateTaskAsync(query, [], null, _loader, token);
+        token.ThrowIfCancellationRequested();
+        return Publish(call, result.Matches, reference);
+    }
+
     internal void Seed(ImmutableArray<IndexedPassage> initial) => _matches.AddRange(initial);
 
     private IndexedPassage? Resolve(string reference) => _matches
         .Where((item, index) => LibraryExcerpt.At(item.Passage, index).Reference == reference).FirstOrDefault();
 
-    private ToolExecution Publish(FunctionCall call, IEnumerable<IndexedPassage> matches)
+    private ToolExecution Publish(FunctionCall call, IEnumerable<IndexedPassage> matches,
+        string? parent = null)
     {
         var excerpts = new List<LibraryExcerpt>();
         foreach (var hit in matches)
@@ -91,16 +112,20 @@ internal sealed class LibraryRetrieval : ILibraryTools
             {
                 index = _matches.Count;
                 _matches.Add(hit);
+                if (parent is not null)
+                {
+                    _parents.Add(LibraryExcerpt.At(hit.Passage, index).Reference, parent);
+                }
             }
             excerpts.Add(LibraryExcerpt.At(hit.Passage, index));
         }
         return ToolExecution.FromExternalTool(call, JsonSerializer.Serialize(excerpts));
     }
 
-    private static bool Read(JsonElement input, string name, out string value)
+    private static bool Read(JsonElement input, string name, out string value, int count = 1)
     {
         value = string.Empty;
-        if (input.ValueKind != JsonValueKind.Object || input.EnumerateObject().Count() != 1
+        if (input.ValueKind != JsonValueKind.Object || input.EnumerateObject().Count() != count
             || !input.TryGetProperty(name, out var element) || element.ValueKind != JsonValueKind.String)
         {
             return false;
@@ -111,6 +136,11 @@ internal sealed class LibraryRetrieval : ILibraryTools
 
     internal ImmutableArray<KnowledgePassage> Passages => [.. _matches.Select(item => item.Passage)];
 
+    internal string? Parent(string reference) => _parents.GetValueOrDefault(reference);
+
+    private const int MIN_PHRASE = 3;
+    private const int PAIR = 2;
+    private readonly Dictionary<string, string> _parents = [];
     private const int MAX_QUERY = 256;
     private const string REFERENCE = "reference";
     private const string QUERY = "query";

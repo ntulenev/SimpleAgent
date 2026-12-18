@@ -79,6 +79,29 @@ public sealed class LibraryRetrievalTests : IDisposable
         Assert.Empty(LibraryQuery.Alternatives("ABC123"));
     }
 
+    [Fact]
+    public async Task FollowsPhrasesAndNamesOnlyFromKnownHitsAsync()
+    {
+        Add("travel.md", "Flights: see International Allowances.");
+        Add("policy.md", "International Allowances: consult exceptions.md.");
+        Add("exceptions.md", "Exemption for delayed departures.");
+        var tools = Open();
+        await tools.RetrieveAsync(Search("flights"), default);
+        Assert.NotNull((await tools.RetrieveAsync(Follow("L1", "exceptions.md"), default)).Error);
+        Assert.NotNull((await tools.RetrieveAsync(Follow("L9", "Flights"), default)).Error);
+        var first = await tools.RetrieveAsync(Follow("L1", "International Allowances"), default);
+        Assert.Contains("L2", first.Output);
+        Assert.DoesNotContain("travel.md", first.Output);
+        var second = await tools.RetrieveAsync(Follow("L2", "exceptions.md"), default);
+        Assert.Contains("delayed departures", second.Output);
+        Assert.Equal("L1", tools.Parent("L2"));
+        Assert.Equal("L2", tools.Parent("L3"));
+    }
+
+    private static FunctionCall Follow(string reference, string query) =>
+        new(new("call"), ToolNames.LIBRARY_FOLLOW,
+            System.Text.Json.JsonSerializer.Serialize(new { reference, query }));
+
     private LibraryRetrieval Open() => new(new LibraryIndex(
         new LibraryEntry("Guides", [], null) { Folder = _root.FullName, Indexed = true },
         Path.Combine(_root.FullName, "cache")), AgentHost.StandaloneAttachments, null, null, null);

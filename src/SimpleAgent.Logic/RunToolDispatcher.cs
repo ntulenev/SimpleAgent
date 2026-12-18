@@ -43,7 +43,8 @@ internal sealed class RunToolDispatcher : IRunToolDispatcher
         }
 
         if (call.Name is ToolNames.LIBRARY_SEARCH
-            or ToolNames.LIBRARY_READ)
+            or ToolNames.LIBRARY_READ
+            or ToolNames.LIBRARY_FOLLOW)
         {
             return _external is ILibraryTools library
                 ? await library.RetrieveAsync(call, token)

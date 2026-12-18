@@ -77,6 +77,31 @@ internal static class LibraryDatabase
         return matches;
     }
 
+    internal static List<IndexedPassage> Follow(SqliteConnection db, string query, string origin,
+        CancellationToken token)
+    {
+        using var command = db.CreateCommand();
+        command.CommandText = """
+            SELECT c.id,c.path,f.digest,f.label,c.location,c.body FROM chunks c JOIN files f ON f.path=c.path
+            WHERE c.path<>$origin AND (f.label=$phrase COLLATE NOCASE
+                OR c.id IN (SELECT rowid FROM passages WHERE passages MATCH $terms))
+            ORDER BY (f.label=$phrase COLLATE NOCASE) DESC,c.id LIMIT $limit
+            """;
+        command.Parameters.AddWithValue("$origin", origin);
+        command.Parameters.AddWithValue("$phrase", query);
+        const string quote = "\"";
+        command.Parameters.AddWithValue("$terms", quote + query.Replace(quote, quote + quote) + quote);
+        command.Parameters.AddWithValue("$limit", CANDIDATES);
+        using var rows = command.ExecuteReader();
+        var matches = new List<IndexedPassage>();
+        while (rows.Read())
+        {
+            token.ThrowIfCancellationRequested();
+            matches.Add(Read(rows));
+        }
+        return matches;
+    }
+
     internal static IndexedPassage Read(SqliteDataReader row) =>
         new(row.GetInt64(0), row.GetString(1), row.GetString(DIGEST), new KnowledgePassage(
             row.GetString(LABEL), row.GetString(LOCATION), row.GetString(BODY)));
