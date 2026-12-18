@@ -225,7 +225,7 @@ internal sealed class HistoryViewModel : INotifyPropertyChanged
 
     internal bool Approve(string message) => Confirm?.Invoke(message) == true;
 
-    private bool CanReplace() =>
+    internal bool CanReplace() =>
         !_hasDraft() || Approve("Discard your unsent message and attachment selection?");
 
     private async Task ChangeSavingAsync()

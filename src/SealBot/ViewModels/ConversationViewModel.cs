@@ -32,7 +32,13 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
         Send = new ChatCommand(_ => SubmitAsync(), () => !_subscription.Restoring
             && !_subscription.ChoiceRequired && !ReadOnly && !string.IsNullOrWhiteSpace(Draft));
         Stop = new ChatCommand(_ => Cancel(), () => Busy && !_state.Stopping && !_closing);
-        NewChat = new ChatCommand(_ => Reset(), () => Idle);
+        NewChat = new ChatCommand(_ =>
+        {
+            if (History.CanReplace())
+            {
+                Reset();
+            }
+        }, () => Idle);
         ManageTasks = new ChatCommand(_ => TasksRequested?.Invoke(), () => !_closing);
         ManageLibrary = new ChatCommand(_ => OpenLibrary(), () => Idle);
         ManageMemory = new ChatCommand(_ => OpenMemory(), () => Idle);

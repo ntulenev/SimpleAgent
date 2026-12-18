@@ -32,6 +32,7 @@ can refer to the last set of attachments. The seal stays beside the composer thr
 While SealBot works, green zeros and ones scroll down the visor on both the mascot and its title-bar portrait.
 With Windows animations off, the visor shows a still pattern. **Stop** cancels the request.
 After a run, select **New chat** beside the seal to clear the conversation and attachments. MCP connections stay open.
+If you have unsent text or selected files, SealBot asks before discarding them.
 When the agent asks for clarification, type your reply in the same box. **Answer** shows the conversation.
 **Activity** adds short updates and is selected by default. **Trace** shows a selectable timeline with
 elapsed times, request settings, response and tool call IDs, full text tool arguments and results,
