@@ -53,11 +53,12 @@ internal sealed class LibraryRetrieval : ILibraryTools
                 var neighbors = KnowledgeBase.Neighbors(file, match.Passage, token);
                 return Publish(call, neighbors.Select(passage => match with { Passage = passage }));
             }
-            if (call.Name != ToolNames.LIBRARY_SEARCH || !Read(input, QUERY, out var query))
+            if (call.Name != ToolNames.LIBRARY_SEARCH || !Read(input, QUERY, out var query)
+                || LibraryDatabase.Terms(query).Length == 0)
             {
                 return ToolExecution.Failed(call, "Supply one short library query.");
             }
-            var result = await _index.SearchAsync(query, _loader, _embeddings, _window, null, token);
+            var result = await _index.SearchAsync(query, _loader, _embeddings, _window, null, token, expand: true);
             await result.CreateTaskAsync(query, [], null, _loader, token);
             token.ThrowIfCancellationRequested();
             return Publish(call, result.Matches);

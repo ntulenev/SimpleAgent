@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.24.0-preview.3** Reformulate library searches with bounded alternative terms.
+
 **v4.24.0-preview.2** Read adjacent verified passages through run-scoped references.
 
 **v4.24.0-preview.1** Enable library_search within indexed SealBot conversations.
