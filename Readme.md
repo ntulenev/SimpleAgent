@@ -18,9 +18,9 @@ to try another approach while keeping the original conversation.
 
 Attach files, ask a follow-up question and switch between **Answer**, **Activity** and **Trace** to see how SealBot reached its answer. The desktop app can turn results into charts, timelines and illustrated cards.
 
-| Monthly orders from a CSV | Sample forecast for Berlin |
+| Monthly orders from a saved CSV | Sample forecast for Berlin |
 | --- | --- |
-| [![SealBot charts monthly orders from January to July in dark mode.](docs/sealbot-csv-chart.png)](docs/sealbot-csv-chart.png) | [![SealBot shows a three-day forecast in light mode.](docs/sealbot-weather.png)](docs/sealbot-weather.png) |
+| [![SealBot restores orders.csv and shows monthly order counts from January to July in dark mode.](docs/sealbot-csv-chart.png)](docs/sealbot-csv-chart.png) | [![SealBot shows a three-day forecast in light mode.](docs/sealbot-weather.png)](docs/sealbot-weather.png) |
 
 To use the agent with your Codex allowance, [sign in with ChatGPT](docs/sealbot.md#chatgpt-via-codex)
 in SealBot or run `dotnet run --project src/SimpleAgent -- chatgpt "Count orders" --file examples/data-query/orders.csv`.
