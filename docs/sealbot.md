@@ -16,11 +16,22 @@ review pending steps and export a completed report.
 Choose [**Library**](library.md) beside the research modes to save a set of documents,
 review a skill or use both together. The button shows the active library name.
 
-Open **Manage memory** beside MCP to [review and manage long-term memory](memory.md).
-Use **Review memory** to approve a suggested note or **Dismiss** to discard it.
-Select **Find related** to rank notes using shared words and optional local embeddings.
-Memory starts off unless you configure a profile. Switching profiles or turning memory off
-asks for confirmation before starting a fresh chat.
+### What should carry over?
+
+| Goal | Use | What changes |
+| --- | --- | --- |
+| Come back to a project tomorrow | [Local history](#local-chat-history) | Reopen the transcript and any attachments you chose to keep. Pin a chat to find it faster. |
+| Preserve an exact requirement during a long discussion | [Context](#compact-and-pin) | Pin the question and answer so they stay in the local reference when older messages are shortened. |
+| Reuse a preference in independent chats | [Manage memory](memory.md#sealbot) beside MCP | Activate a profile and approve individual notes. Changing profiles starts a new chat. |
+
+For example, send “I prefer trains” with a profile active. If **Review memory** appears, open it,
+check the proposed category and text, then save and confirm. **Dismiss** drops the suggestion.
+Use **Find related** in the memory editor to inspect likely matches and select one to see its source.
+[Temporary chats](#local-chat-history) skip suggestions, but can still recall an active profile.
+Turn memory off before starting a chat that should use no saved notes.
+[See an example profile and the four categories](memory.md#sealbot).
+
+### Research modes
 
 Choose [Single, Auto, Workflow or Team](routing.md) beside Attach before sending a question.
 The mode stays selected until you change it. Activity reports the decision for each question.
@@ -151,9 +162,9 @@ SealBot asks before discarding them when you open another chat from history.
    in questions and final answers. Clear the query and press **Enter** to show the full list.
 3. Select a chat and choose **Open**, press **Enter** in the list or double-click the row.
    Opening the transcript is local. When you send your next message, SealBot starts a fresh
-   provider conversation with up to 12 recent exchanges. When the number or size of messages would
-   leave out the opening question, SealBot also includes a local summary of the original goal and earlier messages. The combined context
-   fits within 12,000 characters. Long messages can be shortened. The transcript itself remains complete.
+   provider conversation. By default it restores up to 12 recent exchanges and can summarize
+   earlier messages within a 12,000-character allowance. [Pinned or compacted chats](#compact-and-pin)
+   rebuild their saved selection instead. The full transcript remains available.
 4. Use **Rename**, **Pin** or **Archive** to organize chats. Find archived chats under **Archived chats**.
    If a chat changed in another window, reopen it before editing its details or continuing.
    **Restore** returns a chat to the recent list. Sending a new question in an archived chat also restores it.

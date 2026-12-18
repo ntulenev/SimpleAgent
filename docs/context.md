@@ -5,6 +5,23 @@
 The model context is the input and answer space for one request. The run budget (`SimpleAgent__MaxTokens`)
 uses provider-reported usage across requests and stops subsequent work after the threshold is reached.
 
+## What the desktop preview covers
+
+Type a follow-up, then open **Context** and choose **Preview next request**. The inspector
+shows the draft and any local transcript reference, including pinned exchanges. If the provider
+thread will continue directly, the preview says so. It also lists the library and file count.
+
+The actual request can include [profile notes](memory.md#selection-and-privacy), library excerpts,
+file contents, instructions and tools that the preview omits. The [context meter](sealbot.md#context-meter)
+estimates the last visible request. Use Trace for reported usage and the
+[token guide](how-the-agent-works.md#token-management) for cumulative limits.
+
+| To keep a detail available | Action |
+| --- | --- |
+| Preserve the exact wording in one conversation | [Pin its question and answer](sealbot.md#compact-and-pin) before compacting. |
+| Carry a preference into other chats | [Save a note](memory.md#suggestions) in the active profile. Compaction never creates notes. |
+| Verify a value against the original file later | Retain the [attachment](sealbot.md#local-chat-history) or attach it again. Summaries can omit details. |
+
 ## Research
 
 ```powershell

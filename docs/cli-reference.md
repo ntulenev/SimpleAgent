@@ -3,6 +3,7 @@
 [README](../Readme.md) · [Getting started](getting-started.md) · [Tool guide](agent-tools.md)
 
 - [Commands and tools](#commands-and-tools)
+- [Memory commands](#memory-commands)
 - [Configuration and limits](#configuration-and-limits)
 
 ## Commands and tools
@@ -32,7 +33,7 @@
 | `--workflow` | [Check for evidence and allow one repair](workflows.md) in `ask` or `eval gaia`. |
 | `--team` | [Reserve one request for independent review](team-review.md) in `ask` or `eval gaia`. |
 | `--checkpoint NAME`, `--resume NAME`, `--pause-after N` | [Pause or resume research](durable-execution.md). |
-| `memory PROFILE` | [Manage notes offline](memory.md) with `add KIND TEXT`, `list`, `show ID`, `search QUERY`, `find QUERY`, `edit ID TEXT` or `forget ID`. |
+| `memory PROFILE ACTION` | [Inspect, search and edit local notes](#memory-commands) without a chat provider. |
 | `--memory PROFILE` | [Recall local notes](memory.md) during research. |
 | `--mcp-config PATH` | [Load tool servers](mcp.md) from a configuration file. |
 | `eval gaia --dataset PATH` | [Evaluate a dataset](gaia.md) with an optional report. |
@@ -43,11 +44,32 @@
 | `--help` | Prints usage and exits. Running without arguments also shows help. |
 | `Ctrl+C` | Cancels the active run and its in-flight request. |
 
+## Memory commands
+
+Run `dotnet run --project src/SimpleAgent -- memory PROFILE ACTION` with a profile name such
+as `travel`. Use the ID from `list` or `add` for operations on a single note.
+
+| Action | Result |
+| --- | --- |
+| `add KIND "text"` | Save a `fact`, `preference`, `decision` or `episode`. |
+| `list` or `show ID` | List the profile or inspect one note and its source. |
+| `search "text"` | Filter by a case-insensitive substring. |
+| `find "query"` | Rank up to four notes by shared words and optional [local embeddings](memory.md#semantic-recall). |
+| `edit ID "text"` | Replace the text and keep the original ID, category and source. |
+| `forget ID` | Remove the note, source and cached embedding from this profile. |
+
+If a write reports a possible conflict, inspect the suggested ID with `show`. Edit the old note
+or append `--keep-both` to the new `add` or `edit` command. Duplicate text is still rejected.
+
+For a live question use `ask --memory travel "Plan a Berlin trip"`. The CLI ignores the desktop
+profile setting. The parser rejects `--memory` with `--auto`, `--team` or checkpointed research.
+See the [end-to-end example and privacy notes](memory.md#cli).
+
 ## Configuration and limits
 
 | Environment variable | Default | Meaning |
 | --- | --- | --- |
-| `OPENAI_API_KEY` | Required for `ask`, `plan`, live evaluation and SealBot | OpenAI project key. The demo uses an in-memory replay transport. |
+| `OPENAI_API_KEY` | Unset | Project key for the default OpenAI provider. See [other providers](providers.md) and [ChatGPT via Codex](sealbot.md#chatgpt-via-codex). The demo and local memory commands need no project key. |
 | `SimpleAgent__SessionName` | Unset | Optional SealBot conversation name. CLI sessions require `--session`. |
 | `SimpleAgent__AgentPolicies__*` | task defaults | [Consent rules and tool call budget](policies.md) for all research hosts. |
 | `SimpleAgent__MemoryEmbeddingEndpoint` | unset | Optional loopback base URL for [local embeddings](memory.md#semantic-recall). |
@@ -61,6 +83,7 @@
 | `SimpleAgent__CodexEffort` | Codex default | Optional reasoning effort supported by the selected Codex model. Blank values fail at startup. |
 | `SimpleAgent__TranscriptionModel` | `gpt-transcribe` | Audio model for a voice note. Uses the same project key. |
 | `SimpleAgent__ResearchContextTokens` | 32768 for Chat, unset for Responses | Estimated outbound text budget including 1024 output tokens, minimum 2048. |
+| `SimpleAgent__AutoCompactPercent` | 80 | SealBot [automatic compaction](context.md#automatic-compaction-in-sealbot) threshold from 1 to 100. Set 0 to disable the threshold. Manual compaction and pins still work. |
 | `SimpleAgent__MaxToolResultTokens` | 4096 with a context budget, otherwise unset | Text excerpt size per tool, minimum 128. |
 | `SimpleAgent__MaxExternalTools` | unset | Positive limit on MCP functions per turn. Built-in tools stay available. |
 | `SimpleAgent__PlanContextTokens` | 32768 | Harness planning window, minimum 8192. |

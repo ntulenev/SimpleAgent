@@ -111,7 +111,7 @@ local operations. Neither calls a model to write a summary.
    still do not fit, fail before sending the request.
 
 **When reopening a chat**, [SavedChat](../src/SealBot/History/SavedChat.cs) works in characters.
-It starts with the latest 12 question and answer pairs within a 12,000-character allowance, clipping
+By default it starts with up to 12 question and answer pairs within a 12,000-character allowance, clipping
 long fields to fit. If older pairs would be left out, it reserves 2,400 of those characters for
 the original goal and a structured summary. Local rules select short excerpts about decisions,
 constraints, reported facts and open items with turn numbers and speaker labels. Explicit factual cues
@@ -127,13 +127,21 @@ and up to three recent unpinned exchanges. The original conversation remains ava
 when saving is enabled. The [benchmarks](context-benchmarks.md) include a case where an unmarked
 detail disappears without a pin.
 
-**Across unrelated runs**, an optional [memory profile](memory.md) supplies matching notes you saved.
-SealBot can suggest short user statements after an answer. Local rules detect candidates.
-Only the user can approve an edited suggestion. The model cannot edit those notes. A profile and a saved conversation have separate lifetimes.
+### Long-term memory
+
+An optional [profile](memory.md) lets a new question use notes from other conversations.
+For example, “Plan a Berlin trip using trains” can retrieve a travel preference and a decision
+about the departure station. The first research request can include up to four notes as untrusted
+data. The model sees their categories and text. IDs, chat references and timestamps stay local.
+
+[Ranking](../src/SimpleAgent.Hosting/Memory/MemoryRanking.cs) counts distinct shared words and
+can add cosine similarity from a [local embedding service](memory.md#semantic-recall). An outage
+falls back to word matches. Use **Find related** or `memory PROFILE find "query"` to try the same
+ranking without calling the chat model.
 
 ## Token management
 
-Three different limits answer three different questions. Environment keys below use the `SimpleAgent__`
+Each limit applies to a different part of the run. Environment keys below use the `SimpleAgent__`
 prefix. For example, set `SimpleAgent__MaxTokens` to configure the cumulative research allowance.
 
 | Scope | Setting and default | What happens at the limit |
@@ -192,6 +200,14 @@ report. `Deny` removes the capability altogether. Provider-hosted search cannot 
 so `WebSearch=RequireApproval` disables hosted search. These policies govern tool dispatch. They do
 not prevent the host from loading attachments you selected or starting configured MCP servers.
 
+### After a SealBot answer
+
+With an active profile, [local rules](../src/SimpleAgent.Hosting/Memory/MemorySuggestion.cs) can
+suggest saving a short statement from your message. **Review memory** opens an editable draft.
+**Dismiss** drops it. Saving a suggestion requires confirmation. A [possible conflict](memory.md#possible-contradictions)
+requires a separate decision to keep both notes. Neither choice authorizes a tool call.
+Temporary chats skip this step.
+
 ### During a saved task
 
 | Trigger | What the host does | What you can do |
@@ -210,6 +226,10 @@ A saved answer to a blocking question persists across restarts.
 to continue a conversation, branch from an answer or start a temporary chat. If saved input metadata
 is unreadable, you can still read the messages. Automatic regeneration is blocked to avoid silently
 sending a different set of inputs.
+
+**Memory profiles** retain approved notes independently of chat history. Deleting a conversation
+leaves those notes on disk. Delete the note separately to remove it from future recall.
+Unapproved suggestions disappear when the chat closes.
 
 **A [CLI checkpoint](durable-execution.md)** records provider turns, tool outcomes and decisions.
 Use `--checkpoint NAME` and later `--resume NAME` with matching inputs. With `--clarify` you can

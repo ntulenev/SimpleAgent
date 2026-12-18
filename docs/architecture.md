@@ -126,6 +126,42 @@ The CLI and desktop use IWorkStore for user actions and recovery. Execution hold
 and reads committed snapshots through IWorkRepository without attempting recovery. The worker
 uses IWorkDispatcher for atomic claims and quota settlement.
 
+## Conversation context and long-term memory
+
+[ConversationContext](../src/SealBot/Conversations/ConversationContext.cs) tracks the visible exchanges
+in one SealBot conversation. [ChatReplay](../src/SealBot/History/ChatReplay.cs) builds a bounded
+reference when the user reopens a chat, changes pins or compacts the conversation. The history
+store retains the transcript, pinned positions and compaction boundary. It can rebuild the text
+after a restart without storing a second summary. See [context limits](context.md).
+
+[MemoryStore](../src/SimpleAgent.Hosting/Memory/MemoryStore.cs) owns the SQLite notes for the
+selected profile. The desktop and CLI use the same editor contract. The research adapter only
+needs recall. These paths meet at the profile.
+
+```mermaid
+flowchart LR
+    U[User message] -->|After a successful reply| S[Local suggestion]
+    S -->|Review and confirm| E[Review changes]
+    C[CLI or manual edits] --> E
+    E -->|Check conflicts and snapshot| P[(Profile notes)]
+    Q[Research question] --> R[Rank notes]
+    P --> R
+    R -->|Up to four matches| A[First model request]
+    F[Find related or CLI find] --> R
+    R -->|Local search| L[Local results with sources]
+```
+
+[MemoryReview](../src/SimpleAgent.Hosting/Memory/MemoryReview.cs) compares a proposed write with
+a snapshot of the profile. The store checks that snapshot again inside the write transaction.
+A concurrent change invalidates the review. SQLite triggers record source changes, invalidate
+cached vectors after text edits and remove both metadata and vectors on deletion.
+
+[SemanticIndex](../src/SimpleAgent.Hosting/Memory/SemanticIndex.cs) optionally embeds the query
+and uncached note text on loopback. After the asynchronous lookup, the store checks the profile
+and excludes changed or deleted notes. [MemoryRanking](../src/SimpleAgent.Hosting/Memory/MemoryRanking.cs)
+orders the remaining matches. Local editors retain IDs and sources. Prompt recall projects only
+the category and text. See [storage and privacy](memory.md#selection-and-privacy).
+
 ## SealBot desktop state
 
 [App](../src/SealBot/App.xaml.cs) supplies the Windows dialogs, palette and UI synchronization context.
@@ -189,7 +225,7 @@ lengths shared with the desktop parser. [WidgetPromptTests](../tests/SealBot.Tes
 the rendered instructions and exercise the parser at each limit and one character beyond it.
 
 - **New local operation** — declare availability in [ToolAvailability](../src/SimpleAgent.Models/Runs/ToolAvailability.cs), describe the provider schema in [Schemas](../src/SimpleAgent.OpenAI/Schemas), and register a handler in [Tools](../src/SimpleAgent.Tools). The public OpenAI Toolbox delegates to the same dispatcher for compatibility. Keep provider field names inside the protocol and argument adapters.
-- **New attachment** — implement [IAttachmentFormat](../src/SimpleAgent.Documents/IAttachmentFormat.cs) and set its priority before the UTF-8 fallback. A decoder error ends selection. Explicitly decide whether archives and public downloads may contain that format. Local PDF OCR stays disabled for remote files and ZIP members.
+- **New attachment** — implement [IAttachmentFormat](../src/SimpleAgent.Abstractions/IAttachmentFormat.cs) and set its priority before the UTF-8 fallback. A decoder error ends selection. Explicitly decide whether archives and public downloads may contain that format. Local PDF OCR stays disabled for remote files and ZIP members.
 - **New desktop card** — add a typed payload under [Data](../src/SealBot/Answers/Data), validate it in [WidgetParser](../src/SealBot/Answers/Parsing/WidgetParser.cs), and build the control in [AnswerWidget](../src/SealBot/Answers/AnswerWidget.cs). Unknown or malformed blocks stay readable as code. The public topic types retain their original namespace. Prompt text lives in [Prompts/v1](../src/SimpleAgent.Presentation/Prompts/v1).
 - **New evaluation scenario** — use a scripted stream or typed client and fixed expectations. Keep live requests out of CI. The CLI smoke check uses an unlabelled row with a missing attachment to verify Python input and reporting without contacting the provider.
 
