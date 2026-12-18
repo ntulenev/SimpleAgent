@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.24.0-preview.1** Enable library_search within indexed SealBot conversations.
+
 **v4.23.0** Add [indexed libraries](docs/library.md#indexed-libraries) to SealBot. Search up to
 2,048 local documents with SQLite full-text search and optional local embeddings. Preview matches,
 refresh changed files and inspect source passages below answers. Indexing is opt-in and stores
