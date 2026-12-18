@@ -46,6 +46,14 @@ Findings stay at the top. Select an entry to update or remove it. Select a quest
 **Resolve / reopen** to track outstanding work. Each project holds up to 200 entries of 4,000
 characters each. Entries are stored locally, separately from the memory shared with a provider.
 
+## Export a report
+
+Select **Export report…**, review the scope, choose Markdown, Word or PDF and enter a new
+filename. The unencrypted report includes the notebook, questions, answers, saved source labels,
+citation checks and available excerpts for every linked chat. It excludes project memory, raw
+attachment files and search activity. Information repeated in an answer is still visible.
+Missing snapshots are identified. A corrupt snapshot stops export. Existing files are never replaced.
+
 ## Local storage
 
 Open **Local history** and enable **Keep library evidence for this chat** before asking a question

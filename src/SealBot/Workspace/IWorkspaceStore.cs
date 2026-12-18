@@ -20,6 +20,12 @@ internal interface IWorkspaceStore
     /// <param name="project">Expected project and member revisions.</param>
     ResearchSnapshot Capture(ProviderIdentity owner, ResearchProject project);
 
+    /// <summary>Exports a reviewed revision with its notebook, answers and citation evidence.</summary>
+    /// <param name="owner">Current account or endpoint.</param>
+    /// <param name="project">Expected project revision and members.</param>
+    /// <param name="path">Destination of a new report.</param>
+    void ExportProject(ProviderIdentity owner, ResearchProject project, string path);
+
     /// <summary>Deletes a project without deleting its conversations.</summary>
     /// <param name="owner">Current account or endpoint.</param>
     /// <param name="project">Expected project revision.</param>

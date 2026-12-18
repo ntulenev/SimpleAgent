@@ -197,6 +197,47 @@ public sealed class WorkspaceTests : IDisposable
         Assert.Empty(reopened.Memory);
     }
 
+    [Theory]
+    [InlineData(".md")]
+    [InlineData(".pdf")]
+    [InlineData(".docx")]
+    public async Task ExportsReadableCitationsWithoutMemoryOrOverwriteAsync(string extension)
+    {
+        var store = Assert.IsAssignableFrom<IWorkspaceStore>(Archive);
+        var turn = Sample() with { Answer = "Policy says \"private excerpt\" [L1]." };
+        var chat = Archive.Append(Owner, null, turn);
+        store.SaveProject(Owner, ResearchProject.Create("Travel") with
+        {
+            Chats = [chat],
+            Details = new ProjectDetails
+            {
+                Memory = "NotForExport",
+                Entries = [new NotebookEntry(Guid.NewGuid(), NotebookKind.Question, "Билеты", false)]
+            }
+        });
+        var project = Assert.Single(store.Projects(Owner));
+        string path = Path.Combine(_root.FullName, "report" + extension);
+        store.ExportProject(Owner, project, path);
+        byte[] bytes = File.ReadAllBytes(path);
+        Assert.Throws<IOException>(() => store.ExportProject(Owner, project, path));
+        Assert.Equal(bytes, File.ReadAllBytes(path));
+        Assert.Throws<InvalidOperationException>(() => store.ExportProject(Other, project, path));
+        using var stream = new MemoryStream(bytes);
+        var file = await AgentHost.StandaloneAttachments.ReadAsync(stream, Path.GetFileName(path), true, default);
+        string text = file.Pdf?.ReadPage(1, 0) ?? file.Word?.Find("guide.md", 1) ?? file.Content;
+        Assert.Contains("guide.md", text);
+        Assert.DoesNotContain("NotForExport", text);
+        if (file.Word is not null)
+        {
+            Assert.Contains("Билеты", file.Word.Find("Билеты", 1));
+        }
+        else
+        {
+            Assert.Contains("Билеты", text);
+            Assert.Contains("matched", text);
+        }
+    }
+
     public void Dispose() => _root.Delete(true);
 
     private IChatArchive Archive => ChatArchive.Open(_root.FullName);
