@@ -132,7 +132,12 @@ detail disappears without a pin.
 For an [indexed library](library.md#indexed-libraries), SealBot refreshes the selected files,
 ranks passages by full-text search and optional local embeddings, then verifies each chosen
 excerpt against its source. Up to eight excerpts share a bounded part of the research window.
-These passages support the current question and can be inspected below the live answer.
+[Agentic retrieval](library.md#agentic-retrieval) can extend that initial selection during the
+same question. The model chooses when to reformulate a search, read adjacent chunks, follow an
+explicit reference or check a quotation. A separate local budget bounds tool attempts and
+returned evidence. SealBot checks quoted markers in the final answer and displays the passages
+and activity for inspection. The host can detect literal mismatches and competing field values,
+but a person still decides which source applies.
 The library never creates profile notes from document text.
 
 ### Long-term memory

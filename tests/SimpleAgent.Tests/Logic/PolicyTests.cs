@@ -42,6 +42,27 @@ public sealed class PolicyTests
         }
     }
 
+    [Theory]
+    [InlineData(ToolPermission.Allow)]
+    [InlineData(ToolPermission.Deny)]
+    [InlineData(ToolPermission.RequireApproval)]
+    public void IndexedLibraryOperationsShareTheFileReadPolicy(ToolPermission permission)
+    {
+        var policy = new AgentPolicies { FileRead = permission };
+        var task = AgentTask.ForChat("expenses", [], null).WithLibrarySearch();
+        string[] names =
+        [
+            ToolNames.LIBRARY_SEARCH, ToolNames.LIBRARY_READ, ToolNames.LIBRARY_FOLLOW, ToolNames.LIBRARY_VERIFY
+        ];
+        foreach (string name in names)
+        {
+            Assert.True(task.OffersBuiltInTool(name));
+            Assert.Equal(permission, policy.Permission(task, name));
+            Assert.False(task.WithRemainingTurns(1).OffersBuiltInTool(name));
+            Assert.False(task.RestrictTools(_ => true, 0).OffersBuiltInTool(name));
+        }
+    }
+
     [Fact]
     public async Task ToolBudgetStopsTheSecondCallInTheSameBatchAsync()
     {

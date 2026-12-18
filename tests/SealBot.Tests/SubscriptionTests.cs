@@ -226,8 +226,10 @@ public sealed class SubscriptionTests
         }
     }
 
-    [Fact]
-    public async Task IndexedLibraryOnlySendsSelectedDocumentAndLocatedTextAsync()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task IndexedLibraryOnlySendsSelectedDocumentAndLocatedTextAsync(bool follow)
     {
         var folder = Directory.CreateTempSubdirectory();
         try
@@ -235,7 +237,12 @@ public sealed class SubscriptionTests
             string root = folder.FullName;
             string guide = Path.Combine(root, "rules.md");
             string other = Path.Combine(root, "excluded.txt");
-            File.WriteAllText(guide, "Reimbursement requires receipts");
+            string policy = Path.Combine(root, "international.md");
+            string exceptions = Path.Combine(root, "exceptions.md");
+            File.WriteAllText(guide, "Reimbursement requires receipts. See international.md.");
+            File.WriteAllText(policy, "International rules: see exceptions.md.");
+            File.WriteAllText(exceptions, "Rail cap: 70 EUR");
+            string thread = Guid.NewGuid().ToString("D");
             File.WriteAllText(other, "UnrelatedPrivateContent");
             var inputs = new DesktopInputLoader(Path.Combine(root, "cache"));
             using var output = new StringWriter();
@@ -245,17 +252,17 @@ public sealed class SubscriptionTests
                     services.AddSingleton(Options.Create(new SessionOptions { DirectoryPath = root }));
                     services.AddSingleton(Options.Create(new MemoryOptions()));
                 }), new DesktopFixture(), new SynchronizationContext(), root,
-                () => ChatServer("a@example.org", Guid.NewGuid().ToString("D"), output));
+                () => ChatServer("a@example.org", thread, output, follow ? LibraryReply(output) : null));
             await model.RestoreProviderAsync();
             var editor = model.CreateLibraryEditor(new LibraryCatalog(Path.Combine(root, "catalog.json")));
             editor.Name = "Travel";
-            editor.SelectFiles = () => [guide, other];
+            editor.SelectFiles = () => [guide, other, policy, exceptions];
             editor.Indexed = true;
             editor.Confirm = _ => true;
             await editor.AddFiles.ExecuteAsync();
             await editor.Activate.ExecuteAsync();
             Assert.True(model.LibraryActive, editor.Message);
-            model.Draft = "Reimbursement";
+            model.Draft = follow ? "refund" : "Reimbursement";
             await model.Send.ExecuteAsync();
             string request = output.ToString();
             Assert.Contains("turn/start", request);
@@ -266,6 +273,17 @@ public sealed class SubscriptionTests
             Assert.DoesNotContain(folder.Name, request);
             var answer = Assert.Single(model.Transcript.Entries.OfType<ChatMessage>(),
                 item => item.Kind == MessageKind.Answer);
+            if (follow)
+            {
+                Assert.NotNull(answer.Retrieval);
+                Assert.Equal(4, answer.Retrieval.Steps.Length);
+                Assert.Equal(3, answer.References.Length);
+                Assert.Contains("L3 via L2 · cited · exceptions.md", answer.Retrieval.Labels[2]);
+                Assert.Equal("matched", Assert.Single(answer.Retrieval.Citations).Verdict.Status);
+                Assert.Contains("Rail cap: 70 EUR", request);
+                Assert.Contains("matched", request);
+                return;
+            }
             Assert.Equal("Text · offset 0", Assert.Single(answer.References).Location);
             Assert.NotNull(answer.Retrieval);
             Assert.Contains("L1 · retrieved · rules.md", Assert.Single(answer.Retrieval.Labels));
@@ -449,7 +467,23 @@ public sealed class SubscriptionTests
         }
     }
 
-    private static CodexChat ChatServer(string email, string thread, StringWriter output)
+    private static string LibraryReply(StringWriter output)
+    {
+        int turn = output.ToString().Split("turn/start").Length - 1;
+        return turn switch
+        {
+            0 => Reply("library_search", new { query = "refund" }),
+            1 => Reply("library_follow", new { reference = "L1", query = "international.md" }),
+            2 => Reply("library_follow", new { reference = "L2", query = "exceptions.md" }),
+            3 => Reply("library_verify", new { reference = "L3", quote = "Rail cap: 70 EUR" }),
+            _ => Reply("__final_answer__", new { }, "\"Rail cap: 70 EUR\" [L3]")
+        };
+
+        static string Reply(string action, object input, string answer = "") =>
+            JsonSerializer.Serialize(new { action, arguments = JsonSerializer.Serialize(input), answer });
+    }
+
+    private static CodexChat ChatServer(string email, string thread, StringWriter output, string? reply = null)
     {
         string[] lines =
         [
@@ -463,7 +497,8 @@ public sealed class SubscriptionTests
             {
                 method = "item/completed", @params = new { item = new
                 {
-                    type = "agentMessage", text = """{"action":"__final_answer__","arguments":"{}","answer":"Hello"}"""
+                    type = "agentMessage",
+                    text = reply ?? """{"action":"__final_answer__","arguments":"{}","answer":"Hello"}"""
                 } }
             }),
             """{"method":"turn/completed","params":{"turn":{"status":"completed"}}}"""

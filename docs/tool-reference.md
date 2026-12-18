@@ -9,6 +9,7 @@
 - [Archive tools](#archive-tools)
 - [Web document reader](#web-document-reader)
 - [Calculator](#calculator)
+- [Indexed library](#indexed-library)
 - [File reader](#file-reader)
 - [Word reader](#word-reader)
 - [PDF tools](#pdf-tools)
@@ -64,6 +65,19 @@ Downloads use a separate HTTP client with no API credentials, cookies or proxy. 
 ## Calculator
 
 **Calculator** takes an operation (`add`, `subtract`, `multiply`, `divide`) and two .NET decimal operands. Invalid input, overflow and division by zero return a tool error that the model can correct on a subsequent turn.
+
+## Indexed library
+
+Available only in SealBot with an [indexed library](library.md#agentic-retrieval). The four tools
+use file-read permissions. Every reference belongs to the current question. Each string must be
+nonempty, single-line and at most 256 characters after trimming.
+
+| Tool | Example arguments | Result |
+| --- | --- | --- |
+| `library_search` | `{"query":"refund"}` | Ranked excerpts with local identifiers |
+| `library_read` | `{"reference":"L1"}` | The selected chunk and its neighbors |
+| `library_follow` | `{"reference":"L1","query":"exceptions.md"}` | Other files matching a quoted phrase or name |
+| `library_verify` | `{"reference":"L2","quote":"Rail cap: 70 EUR"}` | Text match status and possible conflicts |
 
 ## File reader
 
