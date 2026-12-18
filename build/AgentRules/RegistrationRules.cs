@@ -132,7 +132,8 @@ internal static class RegistrationRules
         }
         foreach (var api in implementation.AllInterfaces)
         {
-            if (api.Name != "I" + implementation.Name)
+            if (api.Name != "I" + implementation.Name && !api.GetMembers().OfType<IMethodSymbol>()
+                .Any(method => method is { IsStatic: false, MethodKind: MethodKind.Ordinary }))
             {
                 continue;
             }
