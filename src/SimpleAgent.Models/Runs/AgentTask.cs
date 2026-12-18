@@ -277,14 +277,16 @@ public sealed class AgentTask
     /// <summary>Offers retrieval only for an explicitly prepared indexed chat.</summary>
     public AgentTask WithLibrarySearch()
     {
-        if (!IsChat || ExternalTools.ContainsKey(ToolNames.LIBRARY_SEARCH))
+        if (!IsChat || ExternalTools.ContainsKey(ToolNames.LIBRARY_SEARCH)
+            || ExternalTools.ContainsKey(ToolNames.LIBRARY_READ))
         {
             throw new InvalidOperationException("Library search requires an indexed chat.");
         }
         var copy = (AgentTask)MemberwiseClone();
         if (!copy._tools.Contains(ToolNames.LIBRARY_SEARCH))
         {
-            copy._tools = copy._tools.Add(ToolNames.LIBRARY_SEARCH);
+            copy._tools = copy._tools.Add(ToolNames.LIBRARY_SEARCH)
+                .Add(ToolNames.LIBRARY_READ);
         }
         return copy;
     }

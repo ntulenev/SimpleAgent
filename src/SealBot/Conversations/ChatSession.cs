@@ -187,6 +187,7 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
             var resultSet = await index.SearchAsync(text, Attachments, Embeddings, ContextWindow, null, token);
             task = await resultSet.CreateTaskAsync(text, current, _previous, Attachments, token);
             retrieval = new LibraryRetrieval(index, Attachments, Embeddings, ContextWindow, connection);
+            retrieval.Seed(resultSet.Matches);
             task = task.WithLibrarySearch();
             Library = indexed with { Summary = resultSet.Summary };
             Detail("Library index", $"{resultSet.Summary.Files} documents · {resultSet.Summary.Updated} updated");
@@ -240,8 +241,7 @@ internal sealed class ChatSession : IChatSession, IRunObserver, IResponseProgres
         {
             Detail("Review", "The next question will include the displayed answer.");
         }
-        LibraryPassages = retrieval is null ? task.Passages
-            : [.. task.Passages.Concat(retrieval.Passages).Distinct()];
+        LibraryPassages = retrieval?.Passages ?? task.Passages;
         Sources =
         [
             .. result.Sources.Select(source => $"{source.Title} · {source.Url}"),
