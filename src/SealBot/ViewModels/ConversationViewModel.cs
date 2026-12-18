@@ -647,6 +647,7 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
                 await _subscription.PrepareSubscriptionAsync(token);
             }
             Inspection = string.Empty;
+            var memory = await History.TakeMemoryAsync(token);
             var budget = LatestBudget();
             var answer = await Task.Run(async () =>
             {
@@ -659,9 +660,17 @@ internal sealed class ConversationViewModel : INotifyPropertyChanged, IChatFeedb
                     Report("Context", "Compacted earlier messages locally",
                         $"Started a fresh continuation through exchange {_conversation.Count}. No model call.");
                 }
-                var response = await _session.SendAsync(text, paths, token);
-                _conversation.Complete(text, response);
-                return response;
+                _session.ProjectMemory = memory;
+                try
+                {
+                    var response = await _session.SendAsync(text, paths, token);
+                    _conversation.Complete(text, response);
+                    return response;
+                }
+                finally
+                {
+                    _session.ProjectMemory = null;
+                }
             }, token);
             if (ApiMode)
             {

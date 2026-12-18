@@ -23,6 +23,11 @@ internal sealed class WorkspaceViewModel : INotifyPropertyChanged
         RemoveChat = Action(() => SaveAsync(Current with { Chats = Current.Chats.Remove(SelectedChat) }));
         Delete = Action(DeleteAsync);
         Inspect = Action(InspectAsync);
+        SaveMemory = Action(() => SaveAsync(Current with
+        {
+            Details = Current.Details with { Memory = Memory.Trim() }
+        }));
+        UseMemory = Action(QueueAsync);
     }
 
     private ChatCommand Action(Func<Task> action) => new(_ => RunAsync(action), () => !Busy);
@@ -83,6 +88,17 @@ internal sealed class WorkspaceViewModel : INotifyPropertyChanged
         }
     }
 
+    private Task QueueAsync()
+    {
+        if (Memory != Current.Details.Memory || string.IsNullOrWhiteSpace(Memory))
+        {
+            throw new InvalidOperationException("Save a nonempty memory before using it.");
+        }
+        Queued = Current;
+        Notice = "Close the workspace and send a question in the linked chat to review sharing.";
+        return Task.CompletedTask;
+    }
+
     private async Task InspectAsync()
     {
         var chat = SelectedChat;
@@ -106,6 +122,8 @@ internal sealed class WorkspaceViewModel : INotifyPropertyChanged
             }
             _project = value;
             Name = value?.Name ?? string.Empty;
+            Memory = value?.Details.Memory ?? string.Empty;
+            Queued = null;
             Chat = value?.Chats.FirstOrDefault();
             Preview = string.Empty;
             Notify();
@@ -126,6 +144,10 @@ internal sealed class WorkspaceViewModel : INotifyPropertyChanged
     public ChatCommand AddChat { get; }
     public ChatCommand RemoveChat { get; }
     public ChatCommand Delete { get; }
+    internal ResearchProject? Queued { get; private set; }
+    public string Memory { get; set; } = string.Empty;
+    public ChatCommand SaveMemory { get; }
+    public ChatCommand UseMemory { get; }
     public ChatCommand Inspect { get; }
     public event PropertyChangedEventHandler? PropertyChanged;
     internal Func<string, bool>? Confirm { get; set; }

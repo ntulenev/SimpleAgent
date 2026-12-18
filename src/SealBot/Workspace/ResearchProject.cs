@@ -17,11 +17,14 @@ internal sealed record ResearchProject(ProjectId Id, string Name, long Revision)
     internal void Validate()
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(Name);
+        Details.Validate();
         if (Name.Length > MAX_NAME || Name.Any(char.IsControl) || Id.Value == Guid.Empty || Revision < 0)
         {
             throw new ArgumentException("Choose a short project name on one line.");
         }
     }
+
+    internal ProjectDetails Details { get; init; } = new();
 
     internal ImmutableArray<ChatHeader> Chats { get; init; } = [];
 

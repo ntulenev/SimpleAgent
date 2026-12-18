@@ -102,6 +102,49 @@ public sealed class WorkspaceTests : IDisposable
         Assert.Single(Archive.Read(Owner, header).Turns);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ProjectMemoryRequiresAnExplicitOneTimeDecisionAsync(bool consent)
+    {
+        var store = Assert.IsAssignableFrom<IWorkspaceStore>(Archive);
+        var history = new HistoryViewModel(Archive, _ => Owner, (_, _) => Task.CompletedTask, () => { }, () => false);
+        await history.InitializeAsync();
+        await history.SaveAsync(Sample(), Owner);
+        var project = ResearchProject.Create("Travel") with
+        {
+            Chats = [history.Active!],
+            Details = new ProjectDetails { Memory = "Only refundable tickets" }
+        };
+        store.SaveProject(Owner, project);
+        history.Confirm += _ => consent;
+        history.WorkspaceRequested += model => model.UseMemory.Execute(null);
+        await history.Workspace.ExecuteAsync();
+        Assert.Equal(consent ? project.Details.Memory : null, await history.TakeMemoryAsync(default));
+        Assert.Null(await history.TakeMemoryAsync(default));
+        Assert.Empty(store.Projects(Other));
+        await history.Workspace.ExecuteAsync();
+        var current = Assert.Single(store.Projects(Owner));
+        store.SaveProject(Owner, current with { Details = new ProjectDetails() });
+        await Assert.ThrowsAsync<InvalidOperationException>(() => history.TakeMemoryAsync(default));
+        Assert.DoesNotContain("refundable", Archive.Read(Owner, history.Active!).Context());
+    }
+
+    [Fact]
+    public async Task MemoryEditorPersistsOnlyTheSelectedProjectAsync()
+    {
+        var store = Assert.IsAssignableFrom<IWorkspaceStore>(Archive);
+        var model = new WorkspaceViewModel(store, Archive, Owner, null) { Name = "A" };
+        await model.Create.ExecuteAsync();
+        model.Memory = "A private fact";
+        await model.SaveMemory.ExecuteAsync();
+        model.Name = "B";
+        await model.Create.ExecuteAsync();
+        Assert.Empty(model.Memory);
+        Assert.Equal("A private fact", store.Projects(Owner)[0].Details.Memory);
+        Assert.Throws<ArgumentException>(() => new ProjectDetails { Memory = new string('x', 2001) }.Validate());
+    }
+
     public void Dispose() => _root.Delete(true);
 
     private IChatArchive Archive => ChatArchive.Open(_root.FullName);
