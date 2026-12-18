@@ -25,8 +25,7 @@ internal static class LibraryScan
                 existing.Add(rows.GetString(0), (rows.GetString(1), rows.GetString(LABEL_COLUMN)));
             }
         }
-        var duplicates = paths.GroupBy(path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase)
-            .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var labels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int updated = 0;
         long remaining = MAX_BYTES;
         for (int i = 0; i < paths.Count; i++)
@@ -34,7 +33,11 @@ internal static class LibraryScan
             token.ThrowIfCancellationRequested();
             string path = paths[i];
             string name = Path.GetFileName(path);
-            string label = duplicates.Contains(name) ? $"{i + 1}-{name}" : name;
+            string label = name;
+            for (int suffix = 1; !labels.Add(label); suffix++)
+            {
+                label = $"{suffix}-{name}";
+            }
             progress?.Report($"Indexing {i + 1} of {paths.Count} · {name}");
             byte[] data = await ReadAsync(path, token);
             remaining -= data.Length;

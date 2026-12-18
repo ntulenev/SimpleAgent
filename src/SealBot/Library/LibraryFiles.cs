@@ -24,16 +24,31 @@ internal static class LibraryFiles
             ValidatePath(folder);
             var options = new EnumerationOptions
             {
-                RecurseSubdirectories = true,
+                RecurseSubdirectories = false,
                 IgnoreInaccessible = false,
                 AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.Hidden | FileAttributes.System
             };
-            foreach (var path in Directory.EnumerateFiles(folder, "*", options))
+            var pending = new Stack<DirectoryInfo>();
+            pending.Push(new DirectoryInfo(folder));
+            while (pending.TryPop(out var directory))
             {
                 token.ThrowIfCancellationRequested();
-                if (Supported(path) && !Path.GetFileName(path).StartsWith(DOT))
+                ValidatePath(directory.FullName);
+                foreach (var item in directory.EnumerateFileSystemInfos("*", options))
                 {
-                    Add(path);
+                    token.ThrowIfCancellationRequested();
+                    if (item.Name.StartsWith(DOT))
+                    {
+                        continue;
+                    }
+                    if (item is DirectoryInfo child)
+                    {
+                        pending.Push(child);
+                    }
+                    else if (Supported(item.Name))
+                    {
+                        Add(item.FullName);
+                    }
                 }
             }
         }

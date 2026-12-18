@@ -34,12 +34,17 @@ internal static class LibraryRanking
             {
                 continue;
             }
-            var json = JsonSerializer.Serialize(selected.Append(row).Select(item => item.Passage));
+            var candidate = row;
+            if (selected.Count == 0)
+            {
+                candidate = FitFirst(row, terms, limit);
+            }
+            var json = JsonSerializer.Serialize(selected.Append(candidate).Select(item => item.Passage));
             if (AgentHost.EstimateTextTokens(json) > limit)
             {
                 continue;
             }
-            selected.Add(row);
+            selected.Add(candidate);
             seen.Add(body);
         }
         return [.. selected];
@@ -54,9 +59,36 @@ internal static class LibraryRanking
         }
     }
 
+    private static IndexedPassage FitFirst(IndexedPassage row, string[] terms, int limit)
+    {
+        var passage = row.Passage;
+        string text = passage.Text;
+        int position = terms.Select(term => text.IndexOf(term, StringComparison.OrdinalIgnoreCase))
+            .Where(index => index >= 0).DefaultIfEmpty(0).Min();
+        int length = text.Length;
+        while (length > MIN_EXCERPT &&
+            AgentHost.EstimateTextTokens(JsonSerializer.Serialize(new[] { passage })) > limit)
+        {
+            length /= SHRINK_FACTOR;
+            int start = Math.Clamp(position - length / SHRINK_FACTOR, 0, text.Length - length);
+            if (start > 0 && char.IsLowSurrogate(text[start]))
+            {
+                start--;
+            }
+            if (char.IsHighSurrogate(text[start + length - 1]))
+            {
+                length--;
+            }
+            passage = row.Passage.Slice(start, length);
+        }
+        return row with { Passage = passage };
+    }
+
     private static double Coverage(string text, string[] terms) => terms.Length == 0 ? 0
         : (double)terms.Count(term => text.Contains(term, StringComparison.OrdinalIgnoreCase)) / terms.Length;
 
+    private const int SHRINK_FACTOR = 2;
+    private const int MIN_EXCERPT = 32;
     private const int MAX_PASSAGES = 8;
     private const int MAX_TOKENS = 2048;
     private const int DEFAULT_WINDOW = 32768;

@@ -162,6 +162,20 @@ and excludes changed or deleted notes. [MemoryRanking](../src/SimpleAgent.Hostin
 orders the remaining matches. Local editors retain IDs and sources. Prompt recall projects only
 the category and text. See [storage and privacy](memory.md#selection-and-privacy).
 
+## Indexed library retrieval
+
+SealBot keeps standard libraries and saved tasks on the existing immutable document path.
+For indexed chat, [LibraryIndex](../src/SealBot/Library/LibraryIndex.cs) discovers the approved
+sources and refreshes the SQLite database. [LibraryScan](../src/SealBot/Library/LibraryScan.cs)
+commits the changed files, chunks and deletions together. Cascading deletes invalidate vectors.
+The catalog and history fingerprints omit new fields for standard libraries.
+
+[LibraryRanking](../src/SealBot/Library/LibraryRanking.cs) combines full-text and optional vector
+candidates within a token allowance. [LibraryResult](../src/SealBot/Library/LibraryResult.cs)
+rechecks selected file hashes and loads only those attachments. The domain validates each
+excerpt against the decoded document before the first model request. The desktop displays
+retrieved excerpts separately from the model's answer. See [evaluation](library.md#offline-evaluation).
+
 ## SealBot desktop state
 
 [App](../src/SealBot/App.xaml.cs) supplies the Windows dialogs, palette and UI synchronization context.

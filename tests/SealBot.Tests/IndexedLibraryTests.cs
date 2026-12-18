@@ -12,6 +12,8 @@ public sealed class IndexedLibraryTests : IDisposable
         var path = Write("sample.md", "Knowledge");
         var nested = Directory.CreateDirectory(Path.Combine(_root.FullName, "nested"));
         File.WriteAllText(Path.Combine(nested.FullName, "sample.md"), "Other");
+        var hidden = Directory.CreateDirectory(Path.Combine(_root.FullName, ".private"));
+        File.WriteAllText(Path.Combine(hidden.FullName, "private.txt"), "not selected");
         var image = Write("image.png", "ignored");
         var files = LibraryFiles.Discover([path], _root.FullName, default);
         Assert.Equal(2, files.Length);

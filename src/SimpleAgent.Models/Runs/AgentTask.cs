@@ -195,7 +195,7 @@ public sealed class AgentTask
         foreach (var group in selected.GroupBy(item => item.Document))
         {
             var file = Files.SingleOrDefault(item => item.Name == group.Key);
-            if (file is null || group.Except(KnowledgeBase.Split(file, token)).Any())
+            if (file is null || group.Any(hit => !KnowledgeBase.Split(file, token).Any(chunk => chunk.Contains(hit))))
             {
                 throw new InvalidOperationException("A passage no longer matches its source.");
             }

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using SimpleAgent.Models.Tools;
 
 namespace SimpleAgent.Models.Documents;
@@ -95,7 +96,8 @@ public sealed class KnowledgeBase
                 var part = text.Substring(start, length);
                 if (!string.IsNullOrWhiteSpace(part))
                 {
-                    yield return new KnowledgePassage(document.Name, $"{location} · offset {start}", part);
+                    yield return new KnowledgePassage(document.Name,
+                        location + KnowledgePassage.OFFSET + start.ToString(CultureInfo.InvariantCulture), part);
                 }
                 start += length;
             }
