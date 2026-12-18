@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.41** Guard required paths and captured constructor arguments.
+
 **v4.20.40** Move desktop catalog, task writes and exports off the UI thread.
 
 **v4.20.39** Use task-specific confirmation when selecting a library.
