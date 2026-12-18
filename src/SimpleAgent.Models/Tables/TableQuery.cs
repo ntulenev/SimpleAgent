@@ -81,16 +81,17 @@ public static class TableQuery
         return (matched, results);
     }
 
-    private static decimal? Aggregate(TableAggregate operation, List<decimal> numbers) => operation switch
-    {
-        TableAggregate.Count => numbers.Count,
-        TableAggregate.Sum => numbers.Sum(),
-        _ when numbers.Count == 0 => null,
-        TableAggregate.Min => numbers.Min(),
-        TableAggregate.Max => numbers.Max(),
-        TableAggregate.Average => numbers.Average(),
-        _ => throw new ArgumentOutOfRangeException(nameof(operation))
-    };
+    private static decimal? Aggregate(TableAggregate operation,
+        IReadOnlyCollection<decimal> numbers) => operation switch
+        {
+            TableAggregate.Count => numbers.Count,
+            TableAggregate.Sum => numbers.Sum(),
+            _ when numbers.Count == 0 => null,
+            TableAggregate.Min => numbers.Min(),
+            TableAggregate.Max => numbers.Max(),
+            TableAggregate.Average => numbers.Average(),
+            _ => throw new ArgumentOutOfRangeException(nameof(operation))
+        };
 
     /// <summary>Parses an aggregate name using the same vocabulary advertised to the model.</summary>
     /// <param name="name">The case-sensitive operation name.</param>

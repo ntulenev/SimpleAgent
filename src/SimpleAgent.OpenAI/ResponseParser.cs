@@ -60,7 +60,7 @@ internal sealed class ResponseParser : IResponseDeserializer
         };
     }
 
-    private void ReadMessage(JsonElement item, List<string> parts, List<SourceCitation> sources)
+    private void ReadMessage(JsonElement item, ICollection<string> parts, ICollection<SourceCitation> sources)
     {
         foreach (JsonElement part in item.GetProperty(JsonFields.CONTENT).EnumerateArray())
         {

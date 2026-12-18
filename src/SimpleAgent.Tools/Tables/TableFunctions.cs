@@ -151,7 +151,7 @@ internal static class TableFunctions
         return ToolExecution.FromJsonList(call, SerializeResult(listing), index);
     }
 
-    private static int AppendHeaders(TableSheet sheet, List<string> headers, int budget)
+    private static int AppendHeaders(TableSheet sheet, ICollection<string> headers, int budget)
     {
         int used = 0;
         for (int column = 1; column <= Math.Min(sheet.Columns, MAX_READ_CELLS); column++)
