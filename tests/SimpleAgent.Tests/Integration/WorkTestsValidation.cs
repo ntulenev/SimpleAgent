@@ -174,6 +174,36 @@ public sealed class WorkTestsValidation : WorkTestBase
     }
 
     [Theory]
+    [InlineData("Mass 175 kg; row 17", "Mass 17", false)]
+    [InlineData("Mass 175 kg; row 17", "Mass 175 kg", true)]
+    [InlineData("Mass 175 kg; Mass 17", "Mass 17", true)]
+    [InlineData("Price 7 million; page 7", "Price 7", false)]
+    [InlineData("Price 7 million; page 7", "Price 7 million", true)]
+    [InlineData("17 kg; 1 kg; 17", "17 kg; 1 kg; 1", false)]
+    public void ChecksNumbersWithinOneOccurrence(string source, string quote, bool valid)
+    {
+        var item = new WorkItem
+        {
+            Name = "verify",
+            Goal = "Report",
+            Model = "m",
+            Provider = "local",
+            Limits = new(),
+            Validate = true,
+            Steps = ["Report"]
+        };
+        var evidence = new WorkEvidence
+        {
+            Step = 1,
+            Structured = true,
+            Fulfilled = true,
+            Sources = [new("S1.1", "read_file", "total.txt", source, "", true)],
+            Claims = [new WorkClaim(quote, quote, "S1.1")]
+        };
+        Assert.Equal(valid, WorkValidation.Check(item, new WorkDraft(quote, evidence, "")) == "accept");
+    }
+
+    [Theory]
     [InlineData("Price 17 GBP", "Price 17 CHF", false)]
     [InlineData("Price GBP 17", "Price 17 GBP", true)]
     [InlineData("Price 7", "Price 7 million", false)]

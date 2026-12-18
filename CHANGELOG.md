@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.32** Match quoted quantities at one exact source occurrence.
+
 **v4.20.31** Detect XML path access in SAG018 and SAG020.
 
 **v4.20.30** Recognize desktop service contracts beyond naming pairs in SAG017.
