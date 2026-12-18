@@ -65,7 +65,7 @@ public sealed class TableSheet
         }
     }
 
-    internal Dictionary<string, int> IndexUnique(CellRange range, int keyColumn)
+    internal IReadOnlyDictionary<string, int> IndexUnique(CellRange range, int keyColumn)
     {
         var index = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var (key, row) in KeyedRows(range, keyColumn))
@@ -76,7 +76,7 @@ public sealed class TableSheet
             }
         }
 
-        return index;
+        return index.AsReadOnly();
     }
 
     /// <summary>Gets the worksheet name.</summary>

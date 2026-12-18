@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.20.42** Protect the table comparison index from mutation.
+
 **v4.20.41** Guard required paths and captured constructor arguments.
 
 **v4.20.40** Move desktop catalog, task writes and exports off the UI thread.

@@ -7,6 +7,15 @@ namespace SimpleAgent.Tests;
 public sealed class TableComparisonTests
 {
     [Fact]
+    public void IndexKeepsSourceOrderAndCannotBeCleared()
+    {
+        var table = Source([["Id", "Units"], ["B", "1"], ["A", "1"]]);
+        Assert.Equal(["B", "A"], table.Rows.Keys);
+        Assert.Throws<NotSupportedException>(() => ((IDictionary<string, int>)table.Rows).Clear());
+        Assert.Equal(2, TableComparison.Rank(table, table, false, false, 2).Matched);
+    }
+
+    [Fact]
     public void RanksSignedChangesByKeyAndReturnsBothPhysicalCells()
     {
         var before = Source([["Id", "Units"], ["D", "0"], ["B", "15"], ["A", "50"], ["Lost", "7"]]);
