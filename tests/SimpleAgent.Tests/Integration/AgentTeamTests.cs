@@ -73,5 +73,56 @@ public sealed class AgentTeamTests : WorkTestBase
         Research = new ResearchBrief("Local sources", "Verify totals", "Summary") { Team = true }
     };
 
+    [Fact]
+    public async Task IsolatedPromptsExcludePeersPrivateProjectNotesAndUnapprovedSearchContextAsync()
+    {
+        using var host = Build(new ScriptedHandler(PLAN));
+        await host.StartAsync();
+        var setup = TeamSetup with { Parallel = true };
+        var task = await host.Services.GetRequiredService<IWorkEngine>()
+            .CreateAsync("isolated", "private goal", setup, null, default);
+        var resumed = task with
+        {
+            Steps = ["Base", "Peer", "+ [data] Sum", "[web] Read public rates", "Report"],
+            Results = ["approved evidence", "peer secret"],
+            Research = task.Research! with { Project = "Study", Context = "private context" },
+            Web = true
+        };
+        var math = WorkPromptBuilder.Build(resumed, 2, resumed.Steps[2], null, null);
+        Assert.Contains("approved evidence", math);
+        Assert.DoesNotContain("peer secret", math);
+        Assert.DoesNotContain("private context", math);
+        var next = resumed with { Results = resumed.Results.Add("private total") };
+        var web = WorkPromptBuilder.Build(next, 3, next.Steps[3], null, null);
+        Assert.Contains("Read public rates", web);
+        Assert.DoesNotContain("private", web);
+        Assert.DoesNotContain("peer secret", web);
+        Assert.DoesNotContain("approved evidence", web);
+        await host.StopAsync();
+    }
+
+    [Fact]
+    public async Task ResearcherReceivesLibraryPassagesWithoutUnrelatedAttachmentsAsync()
+    {
+        string library = Path.Combine(_root.FullName, "library.txt");
+        string other = Path.Combine(_root.FullName, "confidential.txt");
+        await File.WriteAllTextAsync(library, "Dispatch registry supply code BlueHarbor");
+        await File.WriteAllTextAsync(other, "Dispatch registry supply code RedValley");
+        var handler = new ScriptedHandler(PLAN,
+            ResponseFrames.Complete("one", ResponseFrames.Message("""{"fulfilled":true}""")));
+        using var host = Build(handler);
+        await host.StartAsync();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        var setup = TeamSetup with { Files = [other], Knowledge = [library] };
+        var task = await engine.CreateAsync("library", "Dispatch registry supply", setup, null, default);
+        var stopped = await engine.ResumeReviewedAsync(task, false, null, default);
+        Assert.Equal(WorkState.NeedsReview, stopped.State);
+        var request = handler.Requests[1].ToString();
+        Assert.Contains("BlueHarbor", request);
+        Assert.DoesNotContain("RedValley", request);
+        Assert.DoesNotContain("confidential.txt", request);
+        await host.StopAsync();
+    }
+
     private const string GOAL = "Compare totals";
 }

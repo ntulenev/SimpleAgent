@@ -3,6 +3,7 @@ using SimpleAgent.Abstractions;
 using SimpleAgent.Logic;
 using SimpleAgent.Models.Documents;
 using SimpleAgent.Models.Runs;
+using SimpleAgent.Models.Teams;
 
 namespace SimpleAgent.Hosting;
 
@@ -38,11 +39,17 @@ internal sealed class WorkStepRunner : IWorkStepRunner
         var profile = item.Research?.Team == true ? _registry.Resolve(item.Assignments[index].Role) : null;
         item = ResearchQuestion.ContextFor(item, index);
         int tools = work.ToolAllowance ?? budget.Tools;
-        var options = item.Policy!.ForStep(budget, _run.MaxTurns, tools, work.External is not null, item.Web);
+        bool web = item.Web && (profile is null || profile.Role == AgentRole.WebResearcher);
+        var external = profile is null ? work.External : null;
+        var options = item.Policy!.ForStep(budget, _run.MaxTurns, tools, external is not null, web);
         var runner = _createRunner(work, Options.Create(options));
         string step = item.Steps[index];
         string? bound = WorkDocuments.Binding(item, step);
-        string? selected = bound ?? WorkDocuments.Preferred(item, step);
+        if (profile is not null && bound is null)
+        {
+            files = profile.Role == AgentRole.Researcher && work.Library is { } approved ? approved.Documents : [];
+        }
+        string? selected = bound ?? (profile is null ? WorkDocuments.Preferred(item, step) : null);
         var available = bound is null ? files : files.Where(file => file.Name == bound).ToList();
         bool extract = item.Validate && bound is not null && index + 1 < item.Steps.Length;
         bool direct = item.Route?.Strategy == WorkStrategy.Single;
@@ -53,23 +60,23 @@ internal sealed class WorkStepRunner : IWorkStepRunner
             question = profile.Instructions + "\n" + question;
         }
         var task = extract ? AgentTask.ForExtraction(question, available.Single())
-            : available.Count == 0 ? new AgentTask(question, item.Web, null)
+            : available.Count == 0 ? new AgentTask(question, web, null)
             : AgentTask.ForChat(question, available, null);
         if (bound is null && selected is not null)
         {
             int position = available.TakeWhile(file => file.Name != selected).Count();
             task = task.SelectFile(position < available.Count ? position + 1 : 0);
         }
-        if (!extract && work.Library is { } library)
+        if (!extract && (profile is null || profile.Role == AgentRole.Researcher) && work.Library is { } library)
         {
             task = task.WithKnowledge(library, token);
         }
-        if (!extract && item.Skill is { } skill)
+        if (profile is null && !extract && item.Skill is { } skill)
         {
             task = task.WithSkill(skill);
         }
         WorkConsent? consent = null;
-        if (!extract && work.External is { } connected && tools > 0)
+        if (!extract && external is { } connected && tools > 0)
         {
             var definitions = connected.Definitions.Where(tool => !tool.Destructive).ToArray();
             task = task.WithExternalTools(definitions);
@@ -88,7 +95,7 @@ internal sealed class WorkStepRunner : IWorkStepRunner
             task = task.WithHostValidation();
         }
         var mode = profile is null && !extract && item.UseWorkflow ? ResearchMode.Workflow : ResearchMode.Single;
-        var result = await runner.RunAsync(task.ForBackgroundStep().WithMode(mode), token, work.External, consent);
+        var result = await runner.RunAsync(task.ForBackgroundStep().WithMode(mode), token, external, consent);
         if (result.Answer.Length > WorkItem.MAX_RESULT)
         {
             throw new InvalidDataException("The step result exceeded the saved answer limit.");

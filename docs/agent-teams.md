@@ -22,6 +22,15 @@ the document analyst. Checked formulas execute locally. Prefix a research instru
 the researcher. The writer depends on every investigation. A separate verifier checks the evidence
 before synthesis and the critic checks the resulting draft. Every model attempt records its role.
 
+## Context boundaries
+
+Every step starts a fresh session. Local investigators receive the goal, constraints, user decisions
+and preceding dependency groups. Only the researcher receives the library. Only a bound document reader
+receives an ordinary attachment. Public workers get the approved step text, without the goal, project notes,
+decisions, drafts or prior findings. Inspect public instructions for sensitive text before approval.
+The writer and reviewers can read the brief and committed evidence. Specialist sessions omit skills
+and external connectors.
+
 ## Compatibility
 
 This feature is separate from the interactive [Team review](team-review.md) mode.
