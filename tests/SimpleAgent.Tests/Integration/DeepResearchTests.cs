@@ -189,7 +189,9 @@ public sealed class DeepResearchTests : WorkTestBase
         Assert.True(stopped.Timeline[^1].Planning);
         var reloaded = host.Services.GetRequiredService<IWorkStore>().Get(stopped.Name);
         Assert.True(reloaded.Timeline[^1].Reviewing);
-        Assert.Equal(stopped.Review, reloaded.Review);
+        Assert.Equal(stopped.Review!.Ready, reloaded.Review!.Ready);
+        Assert.Equal(stopped.Review.Assessment, reloaded.Review.Assessment);
+        Assert.Equal(stopped.Review.Claims.ToArray(), reloaded.Review.Claims.ToArray());
         await host.StopAsync();
     }
 
@@ -200,10 +202,44 @@ public sealed class DeepResearchTests : WorkTestBase
     [InlineData("""{"ready":true,"assessment":"ok","tools":true}""")]
     public void AmbiguousReviewsCannotAuthorizeSynthesis(string text) => Assert.False(ResearchReview.Parse(text).Ready);
 
-    private static string ReviewResponse(bool ready) =>
-        PLAN.Replace("""{\"steps\":[\"Compute\",\"Explain\"]}""", ready
-            ? """{\"ready\":true,\"assessment\":\"Sufficient\"}"""
-            : """{\"ready\":false,\"assessment\":\"Check totals\"}""", StringComparison.Ordinal);
+    private static string ReviewResponse(bool ready, bool supported = true)
+    {
+        var response = System.Text.Json.Nodes.JsonNode.Parse(PLAN)!;
+        response["output"]![0]!["content"]![0]!["text"] = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            ready,
+            assessment = ready ? "Sufficient" : "Check totals",
+            claims = new[] { new { number = 1, passed = supported, reason = "Check scope" } }
+        });
+        return response.ToJsonString();
+    }
+
+    [Fact]
+    public async Task UnsupportedClaimOverridesPositiveOverallReviewAsync()
+    {
+        using var host = Build(new ScriptedHandler(PLAN, Calculate(), Finding("found", "calculator", "6"),
+            ReviewResponse(true, false)));
+        await host.StartAsync();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        var plan = await engine.CreateAsync("meaning", "Check totals", new WorkSetup { Research = Brief },
+            null, default);
+        var stopped = await engine.ResumeReviewedAsync(plan, false, null, default);
+        Assert.Equal(WorkState.NeedsReview, stopped.State);
+        Assert.False(stopped.Review!.Ready);
+        Assert.False(Assert.Single(stopped.Review.Claims).Passed);
+        await host.StopAsync();
+    }
+
+    [Fact]
+    public void MissingOrReorderedClaimJudgmentsFailClosed()
+    {
+        const string review = """
+            {"ready":true,"assessment":"ok","claims":[{"number":2,"passed":true,"reason":"ok"}]}
+            """;
+        Assert.False(ResearchReview.Parse(review, 1).Ready);
+        Assert.False(ResearchReview.Parse(review, 2).Ready);
+        Assert.False(ResearchMeaning.Reversed("Both monthly and annual rates", "Annual rate"));
+    }
 
     [Fact]
     public async Task ExportsReviewedReportWithObservedSourceAndQuoteAsync()

@@ -38,6 +38,7 @@ public sealed class ResearchBenchmarkTests
         }
         Assert.Equal(12, ids.Count);
         Assert.Equal(ids.Count, accepted);
+        Assert.True(rejected >= 10);
         _output.WriteLine($"Correct answers retained {accepted}/{ids.Count}, errors detected {rejected}/{ids.Count}");
     }
 

@@ -8,6 +8,13 @@ of the same quotation. The scoring harness sends only the question and one candi
 host validator. It checks correct retention and error detection separately. A third control
 removes the claim from the answer. All such mismatches must fail.
 
+## Claim verification
+
+The host flags explicit reversals of periods, bounds, direction and obligation in Deep Research.
+An isolated reviewer also checks each numbered claim against the actual observation for changes
+of subject, scope and meaning. Every number needs exactly one ordered decision and a reason.
+A failed claim overrides an overall approval. These judgments are model assessments, not proof.
+
 ## Reproduce
 
 ```powershell
