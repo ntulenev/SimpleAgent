@@ -341,5 +341,26 @@ public sealed class DeepResearchTests : WorkTestBase
         await host.StopAsync();
     }
 
+    [Fact]
+    public void RepeatedOriginsAndCopiesDoNotCountAsIndependent()
+    {
+        var ratings = ResearchSourceQuality.Assess(
+        [
+            new WorkSource("S1.1", "read_web_page", "https://a.example/one", "First report", ""),
+            new WorkSource("S1.2", "read_web_page", "https://b.example/two", "Second report", ""),
+            new WorkSource("S1.3", "read_web_page", "https://a.example/mirror", "Second  report", ""),
+            new WorkSource("S1.4", "read_file", "terms.txt", "Expires: 2020-06-30", "", true),
+            new WorkSource("S1.5", "web_search", "https://example.org", "A result", ""),
+            new WorkSource("S1.6", "read_file", "price.txt", "Valid through 2026-03-01", "", true)
+        ], new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero));
+        Assert.Single(ratings.Take(3).Select(rating => rating.Group).Distinct());
+        Assert.Equal("Unknown", ratings[0].Freshness);
+        Assert.Equal("Expired", ratings[3].Freshness);
+        Assert.False(ratings[3].Eligible);
+        Assert.False(ratings[4].Eligible);
+        Assert.True(ratings[5].Eligible);
+        Assert.Equal("Selected document", ratings[5].Authority);
+    }
+
     private static ResearchBrief Brief => new("Current year", "Verify prices", "English report");
 }
