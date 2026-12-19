@@ -130,5 +130,52 @@ public sealed class AgentTeamTests : WorkTestBase
         await host.StopAsync();
     }
 
+    [Fact]
+    public async Task ParallelTeamPersistsOrderedBuffersAndSkipsFinishedWorkersOnRestartAsync()
+    {
+        using var services = Storage(_root.FullName);
+        var repository = services.GetRequiredService<IWorkRepository>();
+        using var lease = services.GetRequiredService<IWorkLease>().Acquire("parallel");
+        var brief = TeamSetup.Research! with { MaxWorkers = 2 };
+        Assert.Throws<ArgumentException>(() => (brief with { MaxWorkers = 0 }).Validate());
+        var item = repository.Create(new WorkItem
+        {
+            Name = "parallel",
+            Goal = GOAL,
+            Model = "model",
+            Provider = "local",
+            Steps = ["Research", "+ [data] Math", "+ More", "Report"],
+            Parallel = true,
+            Research = brief,
+            Validate = true,
+            State = WorkState.Running,
+            Limits = new WorkOptions()
+        });
+        var parent = new WorkExecution(repository, item, null);
+        var second = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var timeout = new CancellationTokenSource(_parallelTimeout);
+        await WorkGraph.GatherAsync(parent, async (child, token) =>
+        {
+            child.BeginRequest();
+            if (child.Number == 1)
+            {
+                await second.Task.WaitAsync(token);
+            }
+            else
+            {
+                second.SetResult();
+            }
+            child.Record(7, 5, 2, 0, 0);
+            return ("draft", new WorkEvidence { Step = child.Number!.Value });
+        }, timeout.Token);
+        var resumed = new WorkExecution(repository, repository.Read(item.Name), null);
+        Assert.Equal([1, 2], resumed.Item.Buffered.Select(entry => entry.Evidence.Step).ToArray());
+        Assert.Empty(resumed.Item.AgentResults);
+        Assert.Equal(14, resumed.Item.Tokens);
+        Assert.Contains(resumed.Item.Timeline, row => row.Step == 2 && row.Role == AgentRole.DataAnalyst);
+        await WorkGraph.GatherAsync(resumed, (_, _) => throw new InvalidOperationException(), timeout.Token);
+        Assert.Equal(2, resumed.Item.Requests);
+    }
+
     private const string GOAL = "Compare totals";
 }
