@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.27.0-preview.5** Review coverage of individual questions and completion criteria.
+
 **v4.27.0-preview.4** Detect conflicting statements across evidence sources.
 
 **v4.27.0-preview.3** Assess source provenance, freshness and independence.

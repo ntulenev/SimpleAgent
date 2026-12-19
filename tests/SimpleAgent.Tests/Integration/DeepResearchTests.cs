@@ -202,13 +202,19 @@ public sealed class DeepResearchTests : WorkTestBase
     [InlineData("""{"ready":true,"assessment":"ok","tools":true}""")]
     public void AmbiguousReviewsCannotAuthorizeSynthesis(string text) => Assert.False(ResearchReview.Parse(text).Ready);
 
-    private static string ReviewResponse(bool ready, bool supported = true)
+    private static string ReviewResponse(bool ready, bool supported = true, int gap = 0)
     {
         var response = System.Text.Json.Nodes.JsonNode.Parse(PLAN)!;
         response["output"]![0]!["content"]![0]!["text"] = System.Text.Json.JsonSerializer.Serialize(new
         {
             ready,
             assessment = ready ? "Sufficient" : "Check totals",
+            coverage = Enumerable.Range(1, 3).Select(number => new
+            {
+                number,
+                passed = number != gap,
+                reason = "Check scope"
+            }),
             disputes = Array.Empty<object>(),
             claims = new[] { new { number = 1, passed = supported, reason = "Check scope" } }
         });
@@ -369,6 +375,7 @@ public sealed class DeepResearchTests : WorkTestBase
         const string review = """
             {"ready":true,"assessment":"ok",
              "claims":[{"number":1,"passed":true,"reason":"ok"},{"number":2,"passed":true,"reason":"ok"}],
+             "coverage":[],
              "disputes":[{"left":1,"right":2,"reason":"The same policy both grants and denies entry."}]}
             """;
         var verdict = ResearchReview.Parse(review, 2);
@@ -381,6 +388,28 @@ public sealed class DeepResearchTests : WorkTestBase
         var last = new ResearchFinding([2], other, "Admission", "Admission is not free.");
         Assert.Single(ResearchDispute.Opposing([first, last]));
         Assert.Empty(ResearchDispute.Opposing([first, last with { Quote = "Parking is not free" }]));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task MissingQuestionGoalOrCriterionBlocksSynthesisAsync(int gap)
+    {
+        using var host = Build(new ScriptedHandler(PLAN, Calculate(), Finding("found", "calculator", "6"),
+            ReviewResponse(true, gap: gap)));
+        await host.StartAsync();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        var plan = await engine.CreateAsync("partial", "Check totals", new WorkSetup { Research = Brief },
+            null, default);
+        var stopped = await engine.ResumeReviewedAsync(plan, false, null, default);
+        Assert.Equal(WorkState.NeedsReview, stopped.State);
+        Assert.False(stopped.Review!.Coverage[gap - 1].Passed);
+        Assert.Equal(gap == 1, stopped.Coverage!.Gaps.Contains(1));
+        var multiple = stopped with { Research = Brief with { Completion = "Verify prices\r\nCheck taxes" } };
+        Assert.Equal(4, ResearchRequirement.From(multiple).Length);
+        Assert.False((stopped.Review with { Ready = true }).Covers(multiple));
+        await host.StopAsync();
     }
 
     private static ResearchBrief Brief => new("Current year", "Verify prices", "English report");

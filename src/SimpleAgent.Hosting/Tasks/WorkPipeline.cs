@@ -31,7 +31,7 @@ internal sealed class WorkPipeline : IWorkPipeline
                 work.Save(expanded, boundary: true);
                 continue;
             }
-            if (work.Item.Research is not null && work.Item.Review?.Ready != true
+            if (work.Item.Research is not null && work.Item.Review?.Covers(work.Item) != true
                 && work.Item.Results.Length == work.Item.Steps.Length - 1)
             {
                 if (!WorkValidation.HasBudget(work.Item) || work.Item.Budget.Requests < REVIEW_AND_REPORT)

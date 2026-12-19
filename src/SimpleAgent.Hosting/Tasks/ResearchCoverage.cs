@@ -34,7 +34,8 @@ public sealed record ResearchCoverage(ImmutableArray<int> Supported, ImmutableAr
                 pending.Add(number);
             }
             else if (matched.Contains(number) && evidence is { Fulfilled: true, NeedsLookup: false }
-                && evidence.Questions.IsEmpty && evidence.Conflicts.IsEmpty)
+                && evidence.Questions.IsEmpty && evidence.Conflicts.IsEmpty
+                && item.Review?.Coverage.Any(row => row.Number == number && !row.Passed) != true)
             {
                 supported.Add(number);
             }

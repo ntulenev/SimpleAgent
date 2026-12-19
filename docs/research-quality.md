@@ -33,6 +33,14 @@ claim numbers. Invalid, duplicate or unbound pairs fail validation. A material u
 conflict blocks synthesis. Different periods, scopes and a faithfully reported disagreement
 requested by the user should be distinguished from contradictions.
 
+## Semantic coverage
+
+The reviewer must address each question, the overall goal and each completion criterion.
+Use one criterion per line. Beyond seven separate lines the remaining text forms a final group.
+A missing or partial answer blocks synthesis, even with a matched quote. An explicitly requested
+description of missing information can satisfy a criterion. Earlier saved tasks without itemized
+coverage are reviewed again before synthesis. Completed historical reports remain readable.
+
 ## Reproduce
 
 ```powershell
