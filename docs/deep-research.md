@@ -104,6 +104,8 @@ The export contains excerpts and may be sensitive. Choose a new local `.md` file
 
 ## Evaluation
 
+See the [research quality benchmark](research-quality.md) for paired evidence judgments.
+
 Run the offline scenarios from the repository root with the .NET SDK.
 
 ```powershell
