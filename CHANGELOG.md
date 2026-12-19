@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.28.0-preview.7** Route specialist requests through approved provider models.
+
 **v4.28.0-preview.6** Coordinate parallel specialists and resume ordered results.
 
 **v4.28.0-preview.5** Publish verified results to a shared research workspace.

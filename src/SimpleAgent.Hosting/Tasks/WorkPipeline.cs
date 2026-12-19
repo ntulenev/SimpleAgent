@@ -1,6 +1,7 @@
 using SimpleAgent.Logic;
 using SimpleAgent.Models.Documents;
 using SimpleAgent.Models.Runs;
+using SimpleAgent.Models.Teams;
 
 namespace SimpleAgent.Hosting;
 
@@ -42,7 +43,8 @@ internal sealed class WorkPipeline : IWorkPipeline
                         Error = "Insufficient budget for review, synthesis and critique."
                     });
                 }
-                using var reviewer = _planning.Create();
+                using var reviewer = _planning.Create(
+                    work.Item.Research?.Team == true ? AgentRole.Verifier : null);
                 var review = await WorkTelemetry.MeasureAsync("review",
                     () => ResearchReview.AssessAsync(reviewer, work, token));
                 work.Save(work.Item with
@@ -171,7 +173,8 @@ internal sealed class WorkPipeline : IWorkPipeline
                     work.Save(accepted with { State = WorkState.NeedsReview, Error = ResearchCorrection.NO_PROGRESS });
                     continue;
                 }
-                using var critic = _planning.Create();
+                using var critic = _planning.Create(
+                    work.Item.Research?.Team == true ? AgentRole.Critic : null);
                 var verdict = await WorkTelemetry.MeasureAsync("critique",
                     () => ResearchReview.AssessAsync(critic, work, token, draft));
                 if (!verdict.Ready)
@@ -209,7 +212,8 @@ internal sealed class WorkPipeline : IWorkPipeline
         work.Save(WorkTransitions.Reject(item, draft, decision), boundary: true);
         if (decision.Action == WorkAction.Replan && work.Item.Active)
         {
-            using var planner = _planning.Create();
+            using var planner = _planning.Create(
+                work.Item.Research?.Team == true ? AgentRole.Planner : null);
             var revised = await WorkTelemetry.MeasureAsync("replan",
                 () => WorkPlanner.PlanAsync(planner, work, token));
             work.Save(work.Item with

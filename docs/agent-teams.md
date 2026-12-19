@@ -48,6 +48,20 @@ preserving visibility boundaries. The scheduler accounts for remaining requests 
 allowance. Completed branches are checkpointed in step order. After cancellation or restart,
 the supervisor validates saved drafts before publishing them and skips already buffered work.
 
+## API model routing
+
+The API host can override individual models before creating a team. For example, set
+`SimpleAgent__Team__Routes__Writer__Model` to an available model ID. By default a role uses
+the original provider. To select a compatible provider, set that role's `ChatEndpoint` and
+its own `ChatApiKey` alongside `Model`. The usual HTTPS and loopback rules apply. Trust the
+destination with that role's inputs, including the brief for the planner and accepted evidence
+for the writer. Host configuration is the only source of routes.
+
+The task pins role, provider and model without credentials. A changed mapping blocks resumption.
+Demo, subscription and ordinary tasks stay on their primary client. Mixed-model research reports
+unknown costs for overridden requests and disallows a single-model USD ceiling. Request, token
+and tool accounting stays shared.
+
 ## Compatibility
 
 This feature is separate from the interactive [Team review](team-review.md) mode.

@@ -60,6 +60,14 @@ internal static class WorkInvariants
         {
             throw new InvalidDataException("Invalid saved strategy, result or approval.");
         }
+        if (item.AgentRoutes.IsDefault || !item.AgentRoutes.IsEmpty
+            && item.Research is not { Team: true, MaxUsd: null }
+            || item.AgentRoutes.Any(route => route is null || !Enum.IsDefined(route.Role)
+                || string.IsNullOrWhiteSpace(route.Model) || string.IsNullOrWhiteSpace(route.Provider))
+            || item.AgentRoutes.DistinctBy(route => route.Role).Count() != item.AgentRoutes.Length)
+        {
+            throw new InvalidDataException("Invalid saved specialist routes.");
+        }
         ValidateEvidence(item);
         ValidateUsage(item);
         if (!item.Steps.IsEmpty)

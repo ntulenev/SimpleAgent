@@ -11,7 +11,7 @@ namespace SimpleAgent.Hosting;
 internal sealed class WorkStepRunner : IWorkStepRunner
 {
     internal WorkStepRunner(IWorkRepository repository, IOptions<RunOptions> run, IAgentRegistry registry,
-        Func<IRunObserver, IOptions<RunOptions>, IAgentRunner> createRunner)
+        Func<IRunObserver, IOptions<RunOptions>, AgentRole?, IAgentRunner> createRunner)
     {
         ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(run);
@@ -42,7 +42,7 @@ internal sealed class WorkStepRunner : IWorkStepRunner
         bool web = item.Web && (profile is null || profile.Role == AgentRole.WebResearcher);
         var external = profile is null ? work.External : null;
         var options = item.Policy!.ForStep(budget, _run.MaxTurns, tools, external is not null, web);
-        var runner = _createRunner(work, Options.Create(options));
+        var runner = _createRunner(work, Options.Create(options), profile?.Role);
         string step = item.Steps[index];
         string? bound = WorkDocuments.Binding(item, step);
         if (profile is not null && bound is null)
@@ -106,5 +106,5 @@ internal sealed class WorkStepRunner : IWorkStepRunner
     private readonly IWorkRepository _repository;
     private readonly IAgentRegistry _registry;
     private readonly RunOptions _run;
-    private readonly Func<IRunObserver, IOptions<RunOptions>, IAgentRunner> _createRunner;
+    private readonly Func<IRunObserver, IOptions<RunOptions>, AgentRole?, IAgentRunner> _createRunner;
 }

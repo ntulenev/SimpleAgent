@@ -32,7 +32,7 @@ internal static class TeamSupervisor
         }
         if (reviewing)
         {
-            return item.Review?.Ready == true ? AgentRole.Critic : AgentRole.Verifier;
+            return item.Review?.Covers(item) == true ? AgentRole.Critic : AgentRole.Verifier;
         }
         return planning ? AgentRole.Planner : item.Assignments[step - 1].Role;
     }

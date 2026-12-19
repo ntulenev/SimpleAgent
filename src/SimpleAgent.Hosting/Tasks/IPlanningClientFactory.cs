@@ -1,4 +1,5 @@
 using Microsoft.Extensions.AI;
+using SimpleAgent.Models.Teams;
 
 namespace SimpleAgent.Hosting;
 
@@ -6,5 +7,6 @@ namespace SimpleAgent.Hosting;
 internal interface IPlanningClientFactory
 {
     /// <summary>Starts an independent, stateless planning scope.</summary>
-    IChatClient Create();
+    /// <param name="role">Selected specialist or null for a standard task.</param>
+    IChatClient Create(AgentRole? role);
 }

@@ -11,7 +11,8 @@ internal static class WorkFixture
 {
     internal static IHost Create(string root, ScriptedHandler handler, int requests = 24, bool priced = false,
         string? config = null, ISubscriptionProvider? codex = null, SimpleAgent.Logic.RunOptions? run = null,
-        SimpleAgent.Abstractions.IAttachmentLoader? loader = null) =>
+        SimpleAgent.Abstractions.IAttachmentLoader? loader = null,
+        IEnumerable<KeyValuePair<string, string?>>? routing = null) =>
         Composition.Build(Command.Parse(codex is null ? ["task", "start", "job", "Goal"]
             : ["chatgpt", "task", "start", "job", "Goal"]), new MemoryConfigurationSource
             {
@@ -19,7 +20,7 @@ internal static class WorkFixture
                 {
                     ["OPENAI_API_KEY"] = "fixture",
                     ["SimpleAgent:Tasks:McpConfig"] = config
-                }
+                }.Concat(routing ?? [])
             }, services =>
             {
                 services.AddSingleton<IOptions<MemoryOptions>>(Options.Create(new MemoryOptions { Root = root }));
