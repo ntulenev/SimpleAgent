@@ -3,6 +3,9 @@ namespace SimpleAgent.Hosting;
 /// <summary>Runs a saved research plan with a fresh harness session for each pending step.</summary>
 public interface IWorkEngine
 {
+    /// <summary>Gets specialist overrides to display before sending research data.</summary>
+    IReadOnlyList<AgentRoute> ConfiguredRoutes => [];
+
     /// <summary>Claims a compatible scheduled task. Engines without scheduling return no work.</summary>
     /// <param name="now">The UTC dispatch time.</param>
     /// <param name="token">Cancels the account check before a claim.</param>

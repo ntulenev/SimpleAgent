@@ -62,14 +62,17 @@ public static class AgentHost
         builder.Services.AddTransient<IWorkStepRunner>(sp => new WorkStepRunner(
             sp.GetRequiredService<IWorkRepository>(), sp.GetRequiredService<IOptions<RunOptions>>(),
             sp.GetRequiredService<IAgentRegistry>(),
-            (observer, options) => new AgentRunner(
-                new ResponsesClient(sp.GetRequiredService<Microsoft.Extensions.AI.IChatClient>(),
-                    sp.GetRequiredService<IOptions<OpenAiOptions>>(), sp.GetRequiredService<IResponseProgress>(),
-                    timeProvider),
-                sp.GetRequiredService<ILocalTools>(), observer, options,
-                sp.GetRequiredService<ILogger<AgentRunner>>(),
-                sp.GetRequiredService<IRunToolDispatcherFactory>(),
-                sp.GetRequiredService<SimpleAgent.Skills.ISkillLoader>())));
+            (observer, options, role) =>
+            {
+                var route = sp.GetRequiredService<ITeamRouter>().Resolve(role);
+                return new AgentRunner(
+                    new ResponsesClient(route.Client, route.Settings, sp.GetRequiredService<IResponseProgress>(),
+                        timeProvider),
+                    sp.GetRequiredService<ILocalTools>(), observer, options,
+                    sp.GetRequiredService<ILogger<AgentRunner>>(),
+                    sp.GetRequiredService<IRunToolDispatcherFactory>(),
+                    sp.GetRequiredService<SimpleAgent.Skills.ISkillLoader>());
+            }));
         var taskConfig = builder.Configuration.GetSection(TASK_SECTION)[TASK_MCP_CONFIG];
         builder.Services.AddOptions<WorkConnections>().Configure(options =>
         {
@@ -131,6 +134,18 @@ public static class AgentHost
             .Validate(o => o.TimeoutSeconds is >= 1 and <= OpenAiOptions.MAX_TIMEOUT_SECONDS,
                 $"SimpleAgent__TimeoutSeconds must be between 1 and {OpenAiOptions.MAX_TIMEOUT_SECONDS}.")
             .ValidateOnStart();
+
+        IConfiguration teamSettings = demo || codex is not null ? new ConfigurationBuilder().Build()
+            : builder.Configuration.GetSection(TEAM_SECTION);
+        builder.Services.AddOptions<TeamRoutingOptions>()
+            .Bind(teamSettings)
+            .Validate(options => options.IsValid, "Invalid specialist role, model or dedicated chat endpoint.")
+            .ValidateOnStart();
+        builder.Services.AddSingleton<ITeamRouter>(sp => new TeamRouter(
+            sp.GetRequiredService<IOptions<TeamRoutingOptions>>(), sp.GetRequiredService<IOptions<OpenAiOptions>>(),
+            sp.GetRequiredService<Microsoft.Extensions.AI.IChatClient>(),
+            options => ResponsesClient.CreateProvider(sp.GetRequiredService<IModelConnection>().Http, options,
+                sp.GetRequiredService<IResponseProgress>())));
 
         builder.Services.AddOptions<RunOptions>()
             .Bind(section)
@@ -456,6 +471,7 @@ public static class AgentHost
     private const string TASK_MCP_CONFIG = "McpConfig";
     private const string EMBEDDING_CLIENT = "memory-embeddings";
     internal const string SECTION = "SimpleAgent";
+    private const string TEAM_SECTION = SECTION + ":Team";
     private const string TASK_SECTION = SECTION + ":Tasks";
     private const string OTLP_ENDPOINT = "OTEL_EXPORTER_OTLP_ENDPOINT";
     internal const string OPERATIONS = "SimpleAgent.Operations";

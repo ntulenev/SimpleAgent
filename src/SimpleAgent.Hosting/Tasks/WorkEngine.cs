@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using SimpleAgent.Logic;
 using SimpleAgent.Models.Documents;
 using SimpleAgent.Models.Runs;
+using SimpleAgent.Models.Teams;
 using SimpleAgent.OpenAI;
 
 namespace SimpleAgent.Hosting;
@@ -23,10 +24,11 @@ internal sealed class WorkEngine : IWorkEngine
     /// <param name="resources">Verified input documents, memory and connector access.</param>
     /// <param name="skills">Reads and validates selected skill previews.</param>
     /// <param name="logger">Reports failed notifications without including task data.</param>
+    /// <param name="router">Trusted specialist providers.</param>
     /// <param name="planning">Creates an isolated client for each planning request.</param>
     public WorkEngine(IWorkRepository repository, IWorkLease lease, IWorkDispatcher dispatcher,
         IOptions<WorkOptions> limits, IOptions<OpenAiOptions> model, IPlanningClientFactory planning,
-        IOptions<RunOptions> run, IChatClient provider, IWorkPipeline pipeline,
+        IOptions<RunOptions> run, IChatClient provider, IWorkPipeline pipeline, ITeamRouter router,
         IWorkResources resources, SimpleAgent.Skills.ISkillLoader skills, ILogger<WorkEngine> logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
@@ -41,6 +43,8 @@ internal sealed class WorkEngine : IWorkEngine
         ArgumentNullException.ThrowIfNull(resources);
         ArgumentNullException.ThrowIfNull(pipeline);
         ArgumentNullException.ThrowIfNull(skills);
+        ArgumentNullException.ThrowIfNull(router);
+        _router = router;
         _planning = planning;
         _skills = skills;
         _logger = logger;
@@ -73,6 +77,11 @@ internal sealed class WorkEngine : IWorkEngine
         WorkItem.ValidateName(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(goal);
         ArgumentNullException.ThrowIfNull(setup);
+        var routes = setup.Research?.Team == true ? _router.Routes : [];
+        if (!routes.IsEmpty && setup.Research?.MaxUsd is not null)
+        {
+            throw new ArgumentException("Use one priced model for a research cost ceiling.");
+        }
         var limits = setup.Research?.Apply(_limits) ?? _limits;
         if (setup.Research is not null)
         {
@@ -111,6 +120,7 @@ internal sealed class WorkEngine : IWorkEngine
             AccountId = identity.AccountId,
             Limits = limits,
             Research = setup.Research,
+            AgentRoutes = routes,
             Policy = WorkExecutionPolicy.Capture(_run),
             Route = route,
             Parallel = setup.Parallel && !setup.Mcp || route?.Strategy == WorkStrategy.CheckedParallel,
@@ -153,6 +163,10 @@ internal sealed class WorkEngine : IWorkEngine
         using var lease = _lease.Acquire(name);
         var snapshot = _repository.Read(name);
         snapshot.RequireCurrent(expected);
+        if (snapshot.Research?.Team == true && !snapshot.AgentRoutes.SequenceEqual(_router.Routes))
+        {
+            throw new InvalidOperationException("Restore the original specialist model routes.");
+        }
         var target = Identity;
         if (snapshot.Model != target.Model || snapshot.Provider != target.Provider)
         {
@@ -239,7 +253,7 @@ internal sealed class WorkEngine : IWorkEngine
         }
         else if (item.State == WorkState.Planning)
         {
-            using var planner = _planning.Create();
+            using var planner = _planning.Create(item.Research?.Team == true ? AgentRole.Planner : null);
             var steps = await WorkTelemetry.MeasureAsync(item.Steps.IsEmpty ? "plan" : "replan",
                 () => WorkPlanner.PlanAsync(planner, work, token));
             work.Save(work.Item with
@@ -275,6 +289,9 @@ internal sealed class WorkEngine : IWorkEngine
             }
         }
     }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<AgentRoute> ConfiguredRoutes => _router.Routes;
 
     private ProviderIdentity Identity => ProviderIdentity.From(_provider, _model.Value);
     private async ValueTask<ProviderIdentity> ResolveOwnerAsync(CancellationToken token) =>
@@ -316,6 +333,7 @@ internal sealed class WorkEngine : IWorkEngine
     }
 
     private readonly SimpleAgent.Skills.ISkillLoader _skills;
+    private readonly ITeamRouter _router;
     private readonly IWorkResources _resources;
     private readonly ILogger<WorkEngine> _logger;
     private readonly IWorkLease _lease;

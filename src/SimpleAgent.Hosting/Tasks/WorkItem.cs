@@ -76,6 +76,9 @@ public sealed record WorkItem : WorkSnapshot
     /// <summary>Gets the optional Deep Research brief for this investigation.</summary>
     public ResearchBrief? Research { get; init; }
 
+    /// <summary>Gets the frozen non-secret provider overrides approved for this team.</summary>
+    public ImmutableArray<AgentRoute> AgentRoutes { get; init; } = [];
+
     /// <summary>Gets the lifetime budget chosen at creation.</summary>
     public required WorkOptions Limits { get; init; }
     /// <summary>Gets the approved source files.</summary>

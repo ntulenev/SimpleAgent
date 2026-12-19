@@ -1,5 +1,5 @@
 using Microsoft.Extensions.AI;
-using Microsoft.Extensions.Options;
+using SimpleAgent.Models.Teams;
 using SimpleAgent.OpenAI;
 
 namespace SimpleAgent.Hosting;
@@ -7,20 +7,20 @@ namespace SimpleAgent.Hosting;
 /// <summary>Scopes planning timeouts to one operation without disposing the shared transport.</summary>
 internal sealed class PlanningClientFactory : IPlanningClientFactory
 {
-    /// <summary>Captures the shared provider and validated settings.</summary>
-    /// <param name="provider">Shared research transport.</param>
-    /// <param name="options">Provider timeout and history settings.</param>
-    public PlanningClientFactory(IChatClient provider, IOptions<OpenAiOptions> options)
+    /// <summary>Captures the trusted host routing table.</summary>
+    /// <param name="router">The shared specialist providers.</param>
+    public PlanningClientFactory(ITeamRouter router)
     {
-        ArgumentNullException.ThrowIfNull(provider);
-        ArgumentNullException.ThrowIfNull(options);
-        _provider = provider;
-        _options = options;
+        ArgumentNullException.ThrowIfNull(router);
+        _router = router;
     }
 
     /// <inheritdoc/>
-    public IChatClient Create() => new PlanningChatClient(_provider, _options);
+    public IChatClient Create(AgentRole? role)
+    {
+        var route = _router.Resolve(role);
+        return new PlanningChatClient(route.Client, route.Settings);
+    }
 
-    private readonly IChatClient _provider;
-    private readonly IOptions<OpenAiOptions> _options;
+    private readonly ITeamRouter _router;
 }

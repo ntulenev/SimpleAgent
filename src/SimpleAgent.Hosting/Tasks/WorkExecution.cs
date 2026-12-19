@@ -122,7 +122,8 @@ internal sealed class WorkExecution : IRunObserver
             Input = input,
             Output = output,
             Total = tokens,
-            EstimatedUsd = Item.Limits.Estimate(input, output, tokens),
+            EstimatedUsd = Item.AgentRoutes.Any(route => route.Role == Item.Timeline[_position].Role)
+                ? null : Item.Limits.Estimate(input, output, tokens),
             Tools = searches,
             ToolErrors = errors
         };

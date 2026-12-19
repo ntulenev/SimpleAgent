@@ -177,5 +177,42 @@ public sealed class AgentTeamTests : WorkTestBase
         Assert.Equal(2, resumed.Item.Requests);
     }
 
+    [Fact]
+    public async Task ConfiguredProvidersArePinnedAndRoleModelsReachTheTransportAsync()
+    {
+        var settings = new Dictionary<string, string?>
+        {
+            ["SimpleAgent:Team:Routes:Planner:Model"] = "planner-model",
+            ["SimpleAgent:Team:Routes:Researcher:Model"] = "lookup-model",
+            ["SimpleAgent:Team:Routes:Writer:Model"] = "writer-model",
+            ["SimpleAgent:Team:Routes:Critic:Model"] = "critic-model",
+            ["SimpleAgent:Team:Routes:DocumentAnalyst:Model"] = "document-model",
+            ["SimpleAgent:Team:Routes:DocumentAnalyst:ChatEndpoint"] = "https://documents.example/v1/",
+            ["SimpleAgent:Team:Routes:DocumentAnalyst:ChatApiKey"] = "fixture-secret"
+        };
+        var handler = new ScriptedHandler(PLAN, Calculate(), Finding("found", "calculator", "6"),
+            DeepResearchTests.ReviewResponse(true), Finding("report", "S1.1", "6"),
+            DeepResearchTests.ReviewResponse(true));
+        using var host = WorkFixture.Create(_root.FullName, handler, routing: settings);
+        await host.StartAsync();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        var plan = await engine.CreateAsync("routes", GOAL, TeamSetup, null, default);
+        Assert.Equal(engine.ConfiguredRoutes.ToArray(), plan.AgentRoutes.ToArray());
+        var documents = plan.AgentRoutes.Single(route => route.Role == AgentRole.DocumentAnalyst);
+        Assert.Equal("https://documents.example/v1/", documents.Provider);
+        Assert.DoesNotContain("fixture-secret", System.Text.Json.JsonSerializer.Serialize(plan));
+        using var changed = Build(new ScriptedHandler());
+        await changed.StartAsync();
+        var other = changed.Services.GetRequiredService<IWorkEngine>();
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            other.ResumeReviewedAsync(plan, false, null, default));
+        await changed.StopAsync();
+        var completed = await engine.ResumeReviewedAsync(plan, false, null, default);
+        Assert.Equal(WorkState.Completed, completed.State);
+        Assert.Equal(["planner-model", "lookup-model", "lookup-model", "gpt-5.4-mini", "writer-model", "critic-model"],
+            handler.Requests.Select(payload => payload.GetProperty("model").GetString() ?? string.Empty).ToArray());
+        await host.StopAsync();
+    }
+
     private const string GOAL = "Compare totals";
 }
