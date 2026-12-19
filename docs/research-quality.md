@@ -41,6 +41,13 @@ A missing or partial answer blocks synthesis, even with a matched quote. An expl
 description of missing information can satisfy a criterion. Earlier saved tasks without itemized
 coverage are reviewed again before synthesis. Completed historical reports remain readable.
 
+## Confidence
+
+The report groups identical conclusions and lists their source IDs. Only matched, reviewed
+claims contribute eligible source groups. The labels distinguish pending, limited, contested,
+single-source and corroborated support. A conflict or failed assessment overrides the count.
+These are evidence strength categories. They are not calibrated probabilities of correctness.
+
 ## Reproduce
 
 ```powershell

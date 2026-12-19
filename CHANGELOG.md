@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.27.0-preview.6** Explain confidence for each research conclusion.
+
 **v4.27.0-preview.5** Review coverage of individual questions and completion criteria.
 
 **v4.27.0-preview.4** Detect conflicting statements across evidence sources.

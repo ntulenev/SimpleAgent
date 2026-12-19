@@ -234,6 +234,8 @@ public sealed class DeepResearchTests : WorkTestBase
         Assert.Equal(WorkState.NeedsReview, stopped.State);
         Assert.False(stopped.Review!.Ready);
         Assert.False(Assert.Single(stopped.Review.Claims).Passed);
+        Assert.Equal("Check scope", stopped.Error);
+        Assert.Equal(1, Assert.Single(stopped.Coverage!.Gaps));
         await host.StopAsync();
     }
 
@@ -409,6 +411,36 @@ public sealed class DeepResearchTests : WorkTestBase
         var multiple = stopped with { Research = Brief with { Completion = "Verify prices\r\nCheck taxes" } };
         Assert.Equal(4, ResearchRequirement.From(multiple).Length);
         Assert.False((stopped.Review with { Ready = true }).Covers(multiple));
+        await host.StopAsync();
+    }
+
+    [Fact]
+    public async Task ConfidenceRequiresBothSemanticSupportAndDistinctProvenanceAsync()
+    {
+        using var host = Build(new ScriptedHandler(PLAN));
+        await host.StartAsync();
+        var task = await host.Services.GetRequiredService<IWorkEngine>()
+            .CreateAsync("confidence", "Check", new WorkSetup { Research = Brief }, null, default);
+        var first = new WorkSource("S1.1", "reader", "a.txt", "Price: 25", "", true);
+        var last = new WorkSource("S1.2", "reader", "b.txt", "Price: 25 current", "", true);
+        var evidence = new WorkEvidence
+        {
+            Step = 1,
+            Sources = [first, last],
+            Claims = [new WorkClaim("Price 25", "25", "S1.1"), new WorkClaim("Price 25", "25", "S1.2")]
+        };
+        var pending = task with { Evidence = [evidence] };
+        Assert.Equal("Pending", Assert.Single(pending.Confidence).Level);
+        var review = new ResearchReview(true, "Matches")
+        {
+            Claims = [new ResearchJudgment(1, true, "ok"), new ResearchJudgment(2, true, "ok")]
+        };
+        var checkedTask = pending with { Review = review };
+        Assert.Equal("Corroborated", Assert.Single(checkedTask.Confidence).Level);
+        var copy = evidence with { Sources = [first, last with { Excerpt = first.Excerpt }] };
+        Assert.Equal("Single source", Assert.Single((checkedTask with { Evidence = [copy] }).Confidence).Level);
+        var disputed = review with { Disputes = [new ResearchDispute(1, 2, "Unclear")] };
+        Assert.Equal("Contested", Assert.Single((pending with { Review = disputed }).Confidence).Level);
         await host.StopAsync();
     }
 
