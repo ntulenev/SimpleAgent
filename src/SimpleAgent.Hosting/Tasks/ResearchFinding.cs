@@ -45,7 +45,8 @@ public sealed record ResearchFinding(ImmutableArray<int> Steps, WorkSource Sourc
                               .Distinct(StringComparer.OrdinalIgnoreCase).Skip(1).Any()
                           let ids = string.Join(", ", field.Select(x => x.Id).Distinct())
                           select $"Check differing values for {field.Key} in {ids}";
-        return [.. reported.Concat(differences).Distinct(StringComparer.OrdinalIgnoreCase)];
+        var opposite = ResearchDispute.Opposing(item.Findings);
+        return [.. reported.Concat(differences).Concat(opposite).Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
     private const char SEPARATOR = ':';
