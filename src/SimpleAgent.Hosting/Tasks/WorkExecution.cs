@@ -78,6 +78,7 @@ internal sealed class WorkExecution : IRunObserver
         {
             Number = Item.Requests + 1,
             Step = Number ?? Item.Results.Length + 1,
+            Role = TeamSupervisor.Role(Item, Number ?? Item.Results.Length + 1, planning, reviewing),
             Reviewing = reviewing,
             Planning = planning || reviewing
         };

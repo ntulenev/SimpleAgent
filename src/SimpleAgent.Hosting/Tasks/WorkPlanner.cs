@@ -38,6 +38,10 @@ internal static class WorkPlanner
             completed = item.History()
         }, PromptJson.Options);
         string original = item.Research is null ? INSTRUCTIONS : INSTRUCTIONS + ResearchQuestion.GUIDANCE;
+        if (item.Research?.Team == true)
+        {
+            original += TeamSupervisor.GUIDANCE;
+        }
         string instructions = original;
         while (true)
         {
