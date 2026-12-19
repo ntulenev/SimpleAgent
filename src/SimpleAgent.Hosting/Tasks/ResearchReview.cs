@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 using Microsoft.Extensions.AI;
 
@@ -8,15 +9,20 @@ namespace SimpleAgent.Hosting;
 /// <param name="Assessment">Reviewer rationale and outstanding limitations.</param>
 public sealed record ResearchReview(bool Ready, string Assessment)
 {
+    /// <summary>Gets individual semantic checks for the ordered evidence claims.</summary>
+    public ImmutableArray<ResearchJudgment> Claims { get; init; } = [];
+
     internal static async Task<ResearchReview> AssessAsync(IChatClient reviewer, WorkExecution work,
         CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(reviewer);
         ArgumentNullException.ThrowIfNull(work);
         var item = work.Item;
+        var claims = item.Evidence.SelectMany(entry => entry.Claims).ToArray();
         string context = JsonSerializer.Serialize(new
         {
             item.Goal,
+            claims = claims.Select((claim, index) => new { number = index + 1, claim }),
             item.Research,
             item.Questions,
             item.Coverage,
@@ -25,10 +31,10 @@ public sealed record ResearchReview(bool Ready, string Assessment)
         }, PromptJson.Options);
         var response = await WorkStructuredRequest.SendAsync(reviewer, work, context, INSTRUCTIONS, _format,
             token, reviewing: true);
-        return Parse(response.Text);
+        return Parse(response.Text, claims.Length);
     }
 
-    internal static ResearchReview Parse(string? message)
+    internal static ResearchReview Parse(string? message, int claimCount = 0)
     {
         if (message is not null)
         {
@@ -41,9 +47,14 @@ public sealed record ResearchReview(bool Ready, string Assessment)
                     && ready.ValueKind is JsonValueKind.True or JsonValueKind.False
                     && root.TryGetProperty(ASSESSMENT, out var text) && text.ValueKind == JsonValueKind.String
                     && text.GetString() is { Length: <= MAX_LENGTH } assessment
-                    && !string.IsNullOrWhiteSpace(assessment))
+                    && !string.IsNullOrWhiteSpace(assessment)
+                    && root.TryGetProperty(CLAIMS, out var judgments))
                 {
-                    return new(ready.GetBoolean(), assessment.Trim());
+                    var checks = ResearchJudgment.Read(judgments, claimCount);
+                    return new(ready.GetBoolean() && checks.All(check => check.Passed), assessment.Trim())
+                    {
+                        Claims = checks
+                    };
                 }
             }
             catch (JsonException)
@@ -54,7 +65,8 @@ public sealed record ResearchReview(bool Ready, string Assessment)
         return new(false, "Invalid review response. Review the evidence and retry.");
     }
 
-    private const int FIELD_COUNT = 2;
+    private const int FIELD_COUNT = 3;
+    private const string CLAIMS = "claims";
     internal const int MAX_LENGTH = 2000;
     private const string READY = "ready";
     private const string ASSESSMENT = "assessment";
@@ -65,13 +77,23 @@ public sealed record ResearchReview(bool Ready, string Assessment)
         "unsupported inferences and remaining uncertainty. A search title is not evidence. " +
         "Return ready=false for material gaps that prevent the requested deliverable. Allow explicitly " +
         "requested inconclusive results. Give concise reasons, source IDs and limitations in assessment. " +
-        "Use the language of the goal. Reply only with a JSON object with ready and assessment.";
+        "Use the language of the goal. " + CLAIM_CHECKS;
+    internal const string CLAIM_CHECKS =
+        "Return a claims array in the supplied order, one decision per number starting at one. " +
+        "Check whether the quote and recorded source actually entail the claim. Check subject, time period, " +
+        "units, negation, quantifiers and scope. Fail unsupported extrapolations and missing context. " +
+        "Each decision has number, passed and a concise reason (at most 400 characters).";
     private static readonly ChatResponseFormat _format = ChatResponseFormat.ForJsonSchema(
         JsonSerializer.SerializeToElement(new
         {
             type = "object",
             additionalProperties = false,
-            required = new[] { READY, ASSESSMENT },
-            properties = new { ready = new { type = "boolean" }, assessment = new { type = "string" } }
+            required = new[] { READY, ASSESSMENT, CLAIMS },
+            properties = new
+            {
+                ready = new { type = "boolean" },
+                assessment = new { type = "string" },
+                claims = ResearchJudgment.Schema
+            }
         }), "research_review");
 }

@@ -56,6 +56,10 @@ internal static class WorkValidation
             {
                 return new("Unmatched claim or quote");
             }
+            if (item.Research is not null && ResearchMeaning.Reversed(claim.Claim, claim.Quote))
+            {
+                return new("The claim reverses the period, bound or direction in the quoted evidence.");
+            }
             if (!WorkQuantities.Supported(claim, source))
             {
                 return new("Numeric claim differs from evidence");

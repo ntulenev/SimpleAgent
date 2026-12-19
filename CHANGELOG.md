@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.27.0-preview.2** Check claim meaning against quoted evidence.
+
 **v4.27.0-preview.1** Benchmark Deep Research judgments against labeled offline cases.
 
 **v4.26.0** Expose Deep Research controls and evaluate recovery and quality.
