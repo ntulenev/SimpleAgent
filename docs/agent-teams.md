@@ -74,6 +74,22 @@ A team using MCP runs serially. Only the researcher receives enabled, non-destru
 Each invocation requires an individual human decision through the existing approval channel.
 Ordinary questions still pause for a user reply. No team worker receives a report-writing tool.
 
+## Offline evaluation
+
+Compare identical scripted responses through ordinary Deep Research and a team. Both modes use
+one calculator call. The fixture charges $1 per million input tokens and $2 per million output tokens.
+
+| Scenario | Outcome in each mode | Model calls | Tokens | Estimated USD |
+| --- | --- | ---: | ---: | ---: |
+| Supported result | Published | 6 | 42 | 0.000054 |
+| Unsupported finding | Held before writing | 4 | 28 | 0.000036 |
+| Rejected report | Held after critique | 6 | 42 | 0.000054 |
+
+Run `dotnet test tests/SimpleAgent.Tests -c Release --filter FullyQualifiedName~AgentTeamEvaluationTests --logger "console;verbosity=detailed"`
+to see observed active elapsed time for each pair. The fixtures exercise routing and review behavior.
+They do not estimate live latency, provider prices or a quality improvement on real questions.
+`WorkItem.Metrics` also reports coverage and preserves unknown usage instead of treating it as zero.
+
 ## Compatibility
 
 This feature is separate from the interactive [Team review](team-review.md) mode.
