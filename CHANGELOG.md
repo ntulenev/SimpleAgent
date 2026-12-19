@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.28.0** Expose opt-in agent teams and execution details in SealBot.
+
 **v4.28.0-preview.9** Evaluate specialist teams against ordinary research.
 
 **v4.28.0-preview.8** Enforce nested budgets and task approval boundaries.

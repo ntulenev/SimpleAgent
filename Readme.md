@@ -100,6 +100,11 @@ Both demos run local tools with prerecorded or scripted model responses.
 Open SealBot’s **Agent dashboard → New task → Deep Research**. Give the agent a goal,
 scope and completion criteria. Review the proposed questions before running the plan.
 
+Enable **Use a specialist team** to assign independent questions to different workers.
+Open **Team** before approval to check roles, models and dependencies, then follow tool calls,
+token usage and accepted findings. [Specialist teams](docs/agent-teams.md) explains context
+boundaries, per-worker limits, optional API routes and the offline comparison.
+
 For example, compare two suppliers’ quotes using the same volume and delivery date.
 Attach the quotes, specify which fees to include and ask for a recommendation with missing
 terms called out. Inspect supporting excerpts and price differences in the dashboard.

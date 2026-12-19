@@ -125,6 +125,12 @@ original positions. After local validation a second isolated request reviews the
 Each correction reserves an attempt in the task checkpoint before another synthesis.
 The desktop and exporter build the citation index from saved observations on demand.
 
+[Specialist teams](agent-teams.md) use a single local supervisor. The approved plan determines
+role assignments. The registry restricts worker tools and the host resolves pinned routes.
+Each session reads only the inputs permitted for its role. The shared workspace projects
+accepted results from the existing checkpoint. Every model attempt is charged under the
+same execution lock, including concurrent branches and review requests.
+
 [WorkEngine](../src/SimpleAgent.Hosting/Tasks/WorkEngine.cs) checks ownership, holds the execution lease,
 opens verified resources and prepares the plan. [WorkPipeline](../src/SimpleAgent.Hosting/Tasks/WorkPipeline.cs)
 runs pending steps, selects local results or model calls and validates the evidence. Both use the same

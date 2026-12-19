@@ -66,6 +66,7 @@ public sealed class AgentTeamTests : WorkTestBase
         Assert.Equal([AgentRole.Planner, AgentRole.DataAnalyst, AgentRole.DataAnalyst, AgentRole.Verifier,
             AgentRole.Writer, AgentRole.Critic], done.Timeline.Select(entry => entry.Role!.Value).ToArray());
         Assert.Empty((done with { Research = null }).Assignments);
+        Assert.Equal(ToolNames.CALCULATOR, Assert.Single(done.Timeline.SelectMany(entry => entry.ToolNames)));
         Assert.Empty(approved.AgentResults);
         var published = store.Get(done.Name).AgentResults;
         Assert.Equal(done.Results.ToArray(), published.Select(result => result.Answer).ToArray());

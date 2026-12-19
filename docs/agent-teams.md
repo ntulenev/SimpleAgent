@@ -6,6 +6,32 @@ The supervisor owns one task. Each assignment identifies a worker by its one-bas
 within the reviewed plan, names a role and lists earlier dependencies. Accepted results reference
 the original evidence IDs. Workers cannot create another supervisor or delegate recursively.
 
+## Using SealBot
+
+Open **Agent dashboard → New task → Deep Research** and enable **Use a specialist team**.
+Choose the allowed inputs and prepare the plan. If API overrides are configured, SealBot
+asks for approval before sending the brief. In **Team**, inspect the instructions,
+dependencies and model routes before **Approve and run**. Use **Plan** to change pending steps.
+Follow tool names and charged attempts in **Team** and check quotations in **Evidence**.
+The dashboard includes control roles and the current assignments. **Timeline** retains earlier
+attempts across edits. Local formula steps use the host calculator without a model request.
+Legacy checkpoints may show counts without tool names.
+
+```mermaid
+flowchart TD
+    Plan[Planner] --> Human{Review plan}
+    Human -->|Edit| Human
+    Human -->|Approve| S[Local supervisor]
+    S --> A[Isolated workers]
+    A -->|Checked findings| B[(Task workspace)]
+    B --> V[Verifier]
+    V -->|Supported| W[Writer]
+    W --> C[Critic]
+    C -->|Accepted| R[Report and citations]
+    V -->|Gap| H[Human review]
+    C -->|Unresolved| H
+```
+
 ## Roles
 
 The supervisor dispatches work locally. The planner, verifier, writer and critic have no tools.

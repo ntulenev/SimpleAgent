@@ -290,6 +290,8 @@ internal static class WorkInvariants
             // Replanning can shorten the current plan. Earlier request numbers keep their original step.
             if (row.Role.HasValue != (item.Research?.Team == true)
                 || row.Role is { } role && (!Enum.IsDefined(role) || role == AgentRole.Supervisor)
+                || row.ToolNames.IsDefault || row.ToolNames.Length > row.Tools
+                || row.ToolNames.Any(string.IsNullOrWhiteSpace)
                 || row.Total < 0 || row.Number != prefix + index + 1 || row.Step is <= 0 or > WorkItem.MAX_STEPS
                 || row.EstimatedUsd is { } cost && (cost < 0
                     || cost != item.Limits.Estimate(row.Input, row.Output, row.Total))
