@@ -93,7 +93,8 @@ internal sealed class WorkStepRunner : IWorkStepRunner
         }
         if (profile is not null)
         {
-            task = task.WithToolCeiling(profile.Tools.Union(task.ExternalTools.Keys), tools);
+            work.SpecialistTools = profile.Tools.Union(task.ExternalTools.Keys);
+            task = task.WithToolCeiling(work.SpecialistTools, tools);
         }
         if (tools == 0)
         {

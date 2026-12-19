@@ -17,6 +17,10 @@ Choose [**Library**](library.md) beside the research modes to save a set of docu
 review a skill or use both together. The button shows the active library name. For larger collections,
 choose **Add folder** or enable **Local index**. [Preview search results](library.md#indexed-libraries)
 and inspect the retrieved passages below a live answer. Standard tasks use standard libraries.
+For [specialist teams](agent-teams.md), choose **Deep Research → Use a specialist team** in
+the task dashboard. Check assignments in **Team**, then approve the plan. The same panel
+shows usage, tool names, results and review decisions as the task progresses.
+
 [Deep Research](deep-research.md) can freeze selected matches from an indexed library.
 
 With [agentic retrieval](library.md#agentic-retrieval), expand **Library activity** after a tool call

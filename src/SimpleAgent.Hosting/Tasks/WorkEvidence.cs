@@ -171,6 +171,10 @@ public sealed record WorkEvidence
     /// <summary>Gets the resolved formula that produced the saved calculation.</summary>
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     internal WorkFormula? ExecutedFormula { get; init; }
+
+    /// <summary>Gets whether the host executed a checked formula without a provider request.</summary>
+    [JsonIgnore]
+    public bool LocalCalculation => ExecutedFormula is not null;
     /// <summary>Gets whether the host assembled the final answer entirely from accepted evidence.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool RenderedLocally { get; init; }

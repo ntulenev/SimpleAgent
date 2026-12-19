@@ -132,6 +132,7 @@ internal sealed class WorkExecution : IRunObserver
             Total = tokens,
             EstimatedUsd = Item.AgentRoutes.Any(route => route.Role == Item.Timeline[_position].Role)
                 ? null : Item.Limits.Estimate(input, output, tokens),
+            ToolNames = slot.Role.HasValue ? [.. Enumerable.Repeat(ToolNames.WEB, searches)] : [],
             Tools = searches,
             ToolErrors = errors
         };
@@ -183,11 +184,11 @@ internal sealed class WorkExecution : IRunObserver
         ArgumentNullException.ThrowIfNull(call);
         lock (_owner)
         {
-            StartTool();
+            StartTool(call.Name);
         }
     }
 
-    private void StartTool()
+    private void StartTool(string name)
     {
         if (Item.Budget.Tools <= 0)
         {
@@ -198,7 +199,9 @@ internal sealed class WorkExecution : IRunObserver
         {
             throw new AgentBudgetException();
         }
-        Save(Update(last with { Tools = last.Tools + 1 }) with { Tools = Item.Tools + 1 });
+        string identifier = SpecialistTools.Contains(name) ? name : UNAVAILABLE;
+        var names = last.Role.HasValue ? last.ToolNames.Add(identifier) : last.ToolNames;
+        Save(Update(last with { Tools = last.Tools + 1, ToolNames = names }) with { Tools = Item.Tools + 1 });
     }
 
     /// <inheritdoc/>
@@ -241,8 +244,10 @@ internal sealed class WorkExecution : IRunObserver
     internal IExternalTools? External { get; set; }
     internal SimpleAgent.Models.Documents.KnowledgeBase? Library { get; set; }
     internal WorkItem Item => _owner._item;
+    internal ImmutableHashSet<string> SpecialistTools { get; set; } = [];
     internal int? Number { get; }
     internal int? ToolAllowance { get; }
+    private const string UNAVAILABLE = "unavailable";
     private readonly List<ToolExecution> _reads = [];
     private WorkItem _item;
     private readonly WorkExecution _owner;

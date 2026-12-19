@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using SimpleAgent.Hosting;
+using SimpleAgent.Models.Teams;
 using Xunit;
 
 namespace SealBot.Tests;
@@ -482,10 +483,36 @@ public sealed class TasksTests : IDisposable
             Assert.True(model.Deep);
             Assert.Equal(System.Windows.Visibility.Visible, fields.Visibility);
             Assert.Equal("Prepare plan", model.StartLabel);
-            model.Selected = Example() with { Research = model.CreateSetup().Research };
+            Assert.False(model.CreateSetup().Research!.Team);
+            var overrideRoute = new AgentRoute(AgentRole.Planner, "responses", "planner-model");
+            model.Confirm = _ => false;
+            Assert.Throws<OperationCanceledException>(() => model.ConfirmRoutes([overrideRoute], null));
+            model.Confirm = prompt => prompt.Contains("planner-model");
+            model.ConfirmRoutes([overrideRoute], SynchronizationContext.Current);
+            window.AgentTeamToggle.SetCurrentValue(check, true);
+            window.Dispatcher.Invoke(() => { }, priority);
+            Assert.True(model.CreateSetup().Research!.Team);
+            model.Selected = Example() with
+            {
+                Research = model.CreateSetup().Research,
+                Timeline = [new WorkRequest { Step = 1, Role = AgentRole.Researcher, Total = 7,
+                    Tools = 1, ToolNames = ["calculator"] }],
+                AgentRoutes = [new AgentRoute(AgentRole.Researcher, "responses", "lookup-model")]
+            };
+            model.Section = "Team";
+            window.Dispatcher.Invoke(() => { }, priority);
+            Assert.Equal(System.Windows.Visibility.Visible, window.AgentTeamPanel.Visibility);
+            Assert.Contains("1/2 steps accepted", model.TeamSummary);
+            var worker = Assert.Single(model.Agents, entry => entry.Title.Contains("Researcher"));
+            Assert.Contains("lookup-model", worker.Route);
+            Assert.Contains("7 tokens", worker.Usage);
+            Assert.Equal("calculator", worker.Calls);
+            Assert.Equal("Receipt", worker.Result);
+            Assert.Equal("Accepted", worker.Status);
             model.Section = "Quality";
             window.Dispatcher.Invoke(() => { }, priority);
             Assert.Equal(System.Windows.Visibility.Visible, window.ResearchQualityPanel.Visibility);
+            Assert.Equal(System.Windows.Visibility.Collapsed, window.AgentTeamPanel.Visibility);
             model.Section = "Plan";
             window.Dispatcher.Invoke(() => { }, priority);
             Assert.Equal(System.Windows.Visibility.Collapsed, window.ResearchQualityPanel.Visibility);
@@ -504,6 +531,7 @@ public sealed class TasksTests : IDisposable
         var panel = new TasksViewModel(services.GetRequiredService<IWorkStore>(), Catalog,
             services.GetRequiredService<IWorkResultExporter>(), (_, _) => throw new InvalidOperationException());
         Assert.DoesNotContain("Quality", panel.Sections);
+        Assert.DoesNotContain("Team", panel.Sections);
         panel.Selected = Example() with
         {
             Research = new ResearchBrief("Selected files", "Check cost", "Summary"),
@@ -534,6 +562,7 @@ public sealed class TasksTests : IDisposable
         await panel.New.ExecuteAsync();
         Assert.Empty(panel.QualityRows);
         Assert.DoesNotContain("Quality", panel.Sections);
+        Assert.DoesNotContain("Team", panel.Sections);
     }
 
     private static WorkItem Example() => new()

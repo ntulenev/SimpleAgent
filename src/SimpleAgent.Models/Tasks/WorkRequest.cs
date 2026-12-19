@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using SimpleAgent.Models.Teams;
 
 namespace SimpleAgent.Hosting;
@@ -29,6 +30,8 @@ public sealed record WorkRequest
     public decimal? EstimatedUsd { get; init; }
     /// <summary>Gets the local and hosted tool attempts linked to this request.</summary>
     public int Tools { get; init; }
+    /// <summary>Gets specialist tool identifiers in attempt order, without arguments or outputs.</summary>
+    public ImmutableArray<string> ToolNames { get; init; } = [];
     /// <summary>Gets the number of observed failed tool results.</summary>
     public int ToolErrors { get; init; }
 }

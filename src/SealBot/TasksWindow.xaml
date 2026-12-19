@@ -129,6 +129,11 @@
                               Margin="0,0,0,8" Foreground="{DynamicResource Accent}"/>
                     <StackPanel x:Name="ResearchFields" Margin="0,0,0,12"
                                 Visibility="{Binding Deep, Converter={StaticResource Visible}}">
+                        <CheckBox x:Name="AgentTeamToggle" Content="Use a specialist team" IsChecked="{Binding Team}"
+                                  Margin="0,0,0,4" FontWeight="SemiBold"/>
+                        <TextBlock Text="Review assignments in Team before running. Configured specialist models may receive research data."
+                                   Visibility="{Binding Team, Converter={StaticResource Visible}}"
+                                   Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10"/>
                         <TextBlock Text="Scope and constraints"/>
                         <TextBox Text="{Binding Scope, UpdateSourceTrigger=PropertyChanged}" MaxLength="1000"
                                  AutomationProperties.Name="Research scope" TextWrapping="Wrap"/>
@@ -273,6 +278,53 @@
                             <TextBlock Text="{Binding Budget}" TextWrapping="Wrap"/>
                             <TextBlock Text="Latest result" Margin="0,16,0,6" FontWeight="SemiBold"/>
                             <TextBlock Text="{Binding Latest}" TextWrapping="Wrap" LineHeight="21"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                    <ScrollViewer x:Name="AgentTeamPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                                  Visibility="{Binding ShowTeam, Converter={StaticResource Visible}}">
+                        <StackPanel>
+                            <Border Background="{DynamicResource Surface}" CornerRadius="10" Padding="16">
+                                <StackPanel>
+                                    <TextBlock Text="Specialist team" Foreground="{DynamicResource Accent}"
+                                               FontWeight="SemiBold" FontSize="17"/>
+                                    <TextBlock Text="{Binding TeamSummary}" TextWrapping="Wrap" LineHeight="22"
+                                               Margin="0,6,0,0" AutomationProperties.Name="Team progress"/>
+                                </StackPanel>
+                            </Border>
+                            <ItemsControl ItemsSource="{Binding Agents}" AutomationProperties.Name="Team assignments">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1"
+                                                Padding="4,12">
+                                            <StackPanel>
+                                                <StackPanel.Resources>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="TextWrapping" Value="Wrap"/>
+                                                        <Setter Property="Margin" Value="0,4,0,0"/>
+                                                        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+                                                        <Style.Triggers>
+                                                            <Trigger Property="Text" Value="">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                            </Trigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </StackPanel.Resources>
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Status}"
+                                                               Foreground="{DynamicResource Accent}" Margin="8,0,0,0"/>
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
+                                                               TextWrapping="Wrap"/>
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding Detail}"/>
+                                                <TextBlock Text="{Binding Route}"/>
+                                                <TextBlock Text="{Binding Usage}"/>
+                                                <TextBlock Text="{Binding Calls}"/>
+                                                <TextBlock Text="{Binding Result}"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </StackPanel>
                     </ScrollViewer>
                     <ScrollViewer x:Name="ResearchQualityPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto"

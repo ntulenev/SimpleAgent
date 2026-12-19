@@ -185,6 +185,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         _name = item?.Name ?? string.Empty;
         _library = null;
         _deep = item?.Research is not null;
+        _team = item?.Research?.Team == true;
         if (item is null)
         {
             Scope = DEFAULT_SCOPE;
@@ -312,6 +313,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         {
             Research = Deep ? ResearchInputs.Read(Scope, Completion, Deliverable, Allowance, Ceiling) with
             {
+                Team = Team,
                 MaxCorrections = AllowCorrection ? ONE_CORRECTION : 0
             } : null,
             Parallel = Parallel,
@@ -359,9 +361,18 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         try
         {
             var setup = selected is null ? await PrepareAsync(CreateSetup(), goal, stop.Token) : null;
-            var result = await _schedule(engine => selected is null
-                ? engine.CreateAsync(name, goal, setup!, Show, stop.Token)
-                : engine.ResumeReviewedAsync(selected, replan, Show, stop.Token), stop.Token);
+            var result = await _schedule(engine =>
+            {
+                if (selected is not null)
+                {
+                    return engine.ResumeReviewedAsync(selected, replan, Show, stop.Token);
+                }
+                if (setup!.Research?.Team == true && engine.ConfiguredRoutes.Count > 0)
+                {
+                    ConfirmRoutes(engine.ConfiguredRoutes, ui);
+                }
+                return engine.CreateAsync(name, goal, setup, Show, stop.Token);
+            }, stop.Token);
             Select(result);
         }
         catch (Exception ex)
@@ -379,6 +390,26 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
             }
             Update();
             finished.TrySetResult();
+        }
+    }
+
+    internal void ConfirmRoutes(IReadOnlyList<AgentRoute> routes, SynchronizationContext? ui)
+    {
+        ArgumentNullException.ThrowIfNull(routes);
+        string list = string.Join("\n", routes.Select(route => $"{route.Role} · {route.Provider} · {route.Model}"));
+        string message = "Allow these models to receive research inputs, including the brief and evidence?\n\n" + list;
+        bool approved = false;
+        if (ui is null)
+        {
+            approved = Confirm?.Invoke(message) == true;
+        }
+        else
+        {
+            ui.Send(_ => approved = Confirm?.Invoke(message) == true, null);
+        }
+        if (!approved)
+        {
+            throw new OperationCanceledException();
         }
     }
 
@@ -424,6 +455,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
             if (_deep != value)
             {
                 _deep = value;
+                _team = false;
                 if (value)
                 {
                     Parallel = true;
@@ -434,6 +466,19 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
                 _library = null;
                 Project = null;
                 IncludeMemory = false;
+                Update();
+            }
+        }
+    }
+
+    public bool Team
+    {
+        get => _team;
+        set
+        {
+            if (_team != value)
+            {
+                _team = value;
                 Update();
             }
         }
@@ -521,7 +566,11 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
             $"{_item.Elapsed.TotalSeconds:N1}s · {TaskEvidenceView.Cost(_item.EstimatedUsd)}";
     public ChatCommand InspectSource { get; }
     public ChatCommand ClearFocus { get; }
-    public IReadOnlyList<string> Sections => Deep ? _researchSections : _sections;
+    public IReadOnlyList<string> Sections => _item?.Research?.Team == true ? _teamSections
+        : Deep ? _researchSections : _sections;
+    public bool ShowTeam => _item?.Research?.Team == true && Section == TEAM;
+    public IEnumerable<AgentRow> Agents => ShowTeam ? AgentRow.ForTask(_item!) : [];
+    public string TeamSummary => ShowTeam ? AgentRow.Summary(_item!) : string.Empty;
     public bool ShowQuality => Deep && Section == QUALITY;
     public string QualitySummary => ShowQuality ? QualityRow.Summary(_item) : string.Empty;
     public IEnumerable<QualityRow> QualityRows => ShowQuality ? QualityRow.ForTask(_item) : [];
@@ -639,6 +688,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
     private ProviderIdentity? _owner;
     private bool _deep;
     private ChatLibrary? _library;
+    private bool _team;
     private string _reply = string.Empty;
     private string _goal = string.Empty;
     private string[] _files = [];
@@ -648,8 +698,11 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
     private const string EVIDENCE = "Evidence";
     private const string TIMELINE = "Timeline";
     private const string REPORT = "Report";
+    private const string TEAM = "Team";
     private const string QUALITY = "Quality";
     private static readonly IReadOnlyList<string> _sections = [OVERVIEW, PLAN, EVIDENCE, FINDINGS, TIMELINE, REPORT];
+    private static readonly IReadOnlyList<string> _teamSections =
+        [OVERVIEW, PLAN, TEAM, QUALITY, EVIDENCE, FINDINGS, TIMELINE, REPORT];
     private static readonly IReadOnlyList<string> _researchSections =
         [OVERVIEW, PLAN, QUALITY, EVIDENCE, FINDINGS, TIMELINE, REPORT];
     private string _section = OVERVIEW;
