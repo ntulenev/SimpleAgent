@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SimpleAgent.Models.Teams;
 
 namespace SimpleAgent.Hosting;
 
@@ -7,6 +8,10 @@ internal static class WorkPromptBuilder
 {
     internal static string Build(WorkItem item, int index, string step, string? active, string? bound)
     {
+        if (item.Research?.Team == true && index + 1 < item.Steps.Length)
+        {
+            return Specialist(item, index);
+        }
         string context = JsonSerializer.Serialize(new
         {
             constraints = WorkConstraints.Read(item),
@@ -55,6 +60,28 @@ internal static class WorkPromptBuilder
         return INSTRUCTIONS + format + "\n" + context;
     }
 
+    private static string Specialist(WorkItem item, int index)
+    {
+        var assignment = item.Assignments[index];
+        bool publicOnly = assignment.Role == AgentRole.WebResearcher;
+        var visible = ResearchQuestion.ContextFor(item, index);
+        string context = JsonSerializer.Serialize(new
+        {
+            current = assignment.Instruction,
+            final = false,
+            requireEvidence = true,
+            goal = publicOnly ? null : item.Goal,
+            constraints = publicOnly ? null : item.Research?.Constraints,
+            decisions = publicOnly ? null : item.Replies.ToArray(),
+            rejected = publicOnly ? null : visible.PendingDraft,
+            evidence = publicOnly ? null : visible.History()
+        }, PromptJson.Options);
+        string guidance = publicOnly ? PUBLIC_READ : string.Empty;
+        return INSTRUCTIONS + LOOKUP + WorkEvidence.FORMAT + guidance + "\n" + context;
+    }
+
+    private const string PUBLIC_READ =
+        "\nRead the underlying public page for quotations. Search citations are leads only.";
     private const string LOOKUP =
         "This is an intermediate step. The goal is background only. Complete just current. " +
         "Use the active document directly if bound. Preserve exact decisive lines for later synthesis. " +

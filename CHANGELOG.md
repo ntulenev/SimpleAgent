@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.28.0-preview.4** Isolate specialist context and constrain handoffs.
+
 **v4.28.0-preview.3** Delegate reviewed research steps to bounded specialists.
 
 **v4.28.0-preview.2** Register specialist capabilities and tool restrictions.
