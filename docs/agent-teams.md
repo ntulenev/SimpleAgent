@@ -39,6 +39,15 @@ and calculated facts. Subsequent steps see only their permitted dependency group
 and parallel buffers stay outside the workspace. Markdown exports list each contributor and its
 source IDs. This uses the existing task store and report exporter without copying attachments.
 
+## Parallel work and recovery
+
+Enable `WorkSetup.Parallel` and prefix independent siblings with `+ ` in the reviewed plan.
+For example, `Read rates`, `+ [data] Check totals`, `Explain` joins two branches before the writer.
+`ResearchBrief.MaxWorkers` can lower host parallelism. A value of one serializes execution while
+preserving visibility boundaries. The scheduler accounts for remaining requests and splits tool
+allowance. Completed branches are checkpointed in step order. After cancellation or restart,
+the supervisor validates saved drafts before publishing them and skips already buffered work.
+
 ## Compatibility
 
 This feature is separate from the interactive [Team review](team-review.md) mode.

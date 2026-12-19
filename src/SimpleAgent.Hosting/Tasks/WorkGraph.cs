@@ -58,6 +58,10 @@ internal static class WorkGraph
         int width = item.Limits.MaxParallelism;
         if (item.Research is not null)
         {
+            if (item.Research.MaxWorkers is { } maximum)
+            {
+                width = Math.Min(width, maximum);
+            }
             // Reserve review, report and critique calls when sizing a parallel batch.
             const int reportRequests = 3;
             width = Math.Min(width, Math.Max(1, item.Budget.Requests - reportRequests));

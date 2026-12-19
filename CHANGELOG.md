@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.28.0-preview.6** Coordinate parallel specialists and resume ordered results.
+
 **v4.28.0-preview.5** Publish verified results to a shared research workspace.
 
 **v4.28.0-preview.4** Isolate specialist context and constrain handoffs.

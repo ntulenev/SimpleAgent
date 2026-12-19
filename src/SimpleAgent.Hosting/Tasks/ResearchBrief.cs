@@ -9,8 +9,15 @@ public sealed record ResearchBrief(string Constraints, string Completion, string
     /// <summary>Gets whether the supervisor should dispatch the approved plan to isolated specialists.</summary>
     public bool Team { get; init; }
 
+    /// <summary>Gets the optional fan-out limit within the host's maximum parallelism.</summary>
+    public int? MaxWorkers { get; init; }
+
     internal void Validate()
     {
+        if (MaxWorkers is { } width && (!Team || width is < 1 or > WorkItem.MAX_STEPS))
+        {
+            throw new ArgumentException("Choose a team size between one and the task step limit.");
+        }
         foreach (string field in new[] { Constraints, Completion, Deliverable })
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(field);

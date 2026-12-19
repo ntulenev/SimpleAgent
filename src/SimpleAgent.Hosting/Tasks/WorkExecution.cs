@@ -38,7 +38,12 @@ internal sealed class WorkExecution : IRunObserver
     {
         lock (_owner)
         {
-            _owner.Save(Item with { Buffered = Item.Buffered.Add(result) });
+            var buffered = Item.Buffered.Add(result);
+            if (Item.Research?.Team == true)
+            {
+                buffered = [.. buffered.OrderBy(draft => draft.Evidence.Step)];
+            }
+            _owner.Save(Item with { Buffered = buffered });
         }
     }
 
