@@ -152,6 +152,10 @@ public sealed record WorkItem : WorkSnapshot
     [JsonIgnore]
     public ImmutableArray<AgentResult> AgentResults => TeamWorkspace.Publish(this);
 
+    /// <summary>Gets comparable research measurements when this is an investigation.</summary>
+    [JsonIgnore]
+    public ResearchMetrics? Metrics => ResearchMetrics.Measure(this);
+
     /// <summary>Gets the dependency stages of the current plan in order.</summary>
     [JsonIgnore]
     public string Graph => string.Concat(Steps.Select((step, index) =>

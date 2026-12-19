@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.28.0-preview.9** Evaluate specialist teams against ordinary research.
+
 **v4.28.0-preview.8** Enforce nested budgets and task approval boundaries.
 
 **v4.28.0-preview.7** Route specialist requests through approved provider models.
