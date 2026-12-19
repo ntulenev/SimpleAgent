@@ -22,7 +22,8 @@ public sealed record ResearchConfidence(string Claim, ImmutableArray<SourceId> S
         var quality = item.SourceQuality.ToDictionary(source => source.Id);
         var observations = item.Evidence.SelectMany(entry => entry.Sources).ToDictionary(source => source.Key);
         var claims = item.Evidence.SelectMany(entry => entry.Claims).ToArray();
-        var rows = item.Review?.Claims ?? [];
+        var rows = (item.Review?.Claims ?? ImmutableArray<ResearchJudgment>.Empty)
+            .AddRange(item.Critique?.Claims ?? ImmutableArray<ResearchJudgment>.Empty);
         var disputed = item.Review?.Disputes.SelectMany(pair => new[] { pair.Left, pair.Right }).ToHashSet() ?? [];
         var result = ImmutableArray.CreateBuilder<ResearchConfidence>();
         foreach (var group in claims.Index().GroupBy(pair => pair.Item.Claim.Trim(), StringComparer.Ordinal))

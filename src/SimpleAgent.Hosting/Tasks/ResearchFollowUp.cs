@@ -35,7 +35,7 @@ internal static class ResearchFollowUp
         && item.State == WorkState.Running && item.Replans < brief.MaxReplans
         && item.Budget.Requests >= MIN_REQUESTS && WorkValidation.HasBudget(item);
 
-    private const int MIN_REQUESTS = 3; // Follow-up, independent review and report.
+    private const int MIN_REQUESTS = 4; // Follow-up, review, report and critique.
     private const string PREFIX = "Cross-check";
     private const string RECONCILE = PREFIX +
         " the flagged values against existing sources. Cite the differences, their scope and any uncertainty.";

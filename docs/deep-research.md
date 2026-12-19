@@ -31,7 +31,9 @@ flowchart TD
     E --> G{Independent review}
     G -->|Blocked| C
     G -->|Ready| H[Synthesis and local validation]
-    H -->|Accepted| I[Report with cited excerpts]
+    H -->|Accepted| J{Final critique}
+    J -->|Approved| I[Report with cited excerpts]
+    J -->|Blocked| C
     H -->|Unresolved| C
 ```
 
@@ -80,8 +82,8 @@ Coverage measures evidence availability. It cannot certify the truth of a claim.
 
 Before writing the report, the host may insert one targeted cross-check per uncovered question
 or one comparison of disputed values. It preserves accepted answers, the final instruction,
-approved inputs and permissions. It never follows up its own follow-up. At least three requests
-must remain for a check, review and report. Model-proposed changes after validation conflicts
+approved inputs and permissions. It never follows up its own follow-up. At least four requests
+must remain for a check, review, report and final critique. Model-proposed changes after validation conflicts
 pause for human review, including unchanged proposals. Prior replans count against the automatic
 allowance. Explicit manual replanning still requires approval and uses the same lifetime budget.
 

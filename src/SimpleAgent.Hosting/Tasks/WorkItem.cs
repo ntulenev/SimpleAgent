@@ -94,6 +94,9 @@ public sealed record WorkItem : WorkSnapshot
     /// <summary>Gets the independent pre-report evidence review, when performed.</summary>
     public ResearchReview? Review { get; init; }
 
+    /// <summary>Gets the independent final critique for a published research report.</summary>
+    public ResearchReview? Critique { get; init; }
+
     /// <summary>Gets the rejected draft of the pending step, separate from approved history.</summary>
     public WorkDraft? PendingDraft { get; init; }
     /// <summary>Gets explicit user decisions in chronological order.</summary>

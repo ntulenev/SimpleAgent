@@ -15,7 +15,7 @@ internal static class WorkStructuredRequest
         var request = new ChatOptions
         {
             ResponseFormat = format,
-            MaxOutputTokens = OUTPUT_LIMIT
+            MaxOutputTokens = reviewing ? (int)Math.Min(REVIEW_LIMIT, work.Item.Budget.Tokens) : OUTPUT_LIMIT
         };
         work.BeginRequest(planning: true, reviewing: reviewing);
         ChatResponse reply;
@@ -40,5 +40,6 @@ internal static class WorkStructuredRequest
         return PlanningChatClient.ReadPlan(reply);
     }
 
+    private const int REVIEW_LIMIT = 8192;
     private const int OUTPUT_LIMIT = 2_048;
 }

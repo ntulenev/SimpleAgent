@@ -48,6 +48,14 @@ claims contribute eligible source groups. The labels distinguish pending, limite
 single-source and corroborated support. A conflict or failed assessment overrides the count.
 These are evidence strength categories. They are not calibrated probabilities of correctness.
 
+## Final report critic
+
+After local validation, an isolated tool-free call audits the entire candidate report,
+including omissions outside the declared claims. It uses the configured model and the same
+durable request, time and token budget. The host checks complete claim and requirement
+decisions again. Only approved reports are published. Rejected drafts remain separate from
+committed evidence. The report includes both assessments. Older completed tasks are unchanged.
+
 ## Reproduce
 
 ```powershell

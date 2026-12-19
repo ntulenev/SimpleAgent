@@ -63,6 +63,7 @@ internal static class WorkInvariants
             WorkGraph.Validate(item, item.Steps);
         }
         ValidateBuffer(item);
+        ValidateJudgments(item);
         if (item.Replies.Any(reply => reply.Step <= 0 || reply.Step > item.Steps.Length
             || reply.Step > item.Results.Length + 1 || string.IsNullOrWhiteSpace(reply.Question)
             || string.IsNullOrWhiteSpace(reply.Answer) || reply.Answer.Length > WorkItem.MAX_GOAL_LENGTH))
@@ -77,6 +78,28 @@ internal static class WorkInvariants
             || item.State == WorkState.WaitingForInput && string.IsNullOrWhiteSpace(item.Question))
         {
             throw new InvalidDataException("The saved task state does not match the plan.");
+        }
+    }
+
+    private static void ValidateJudgments(WorkItem item)
+    {
+        if (item.Review is null && item.Critique is null && item.PendingDraft?.Critique is null)
+        {
+            return;
+        }
+        int count = ResearchRequirement.From(item).Length;
+        int claims = item.Evidence.Where(entry => entry.Step < item.Steps.Length).Sum(entry => entry.Claims.Length);
+        // Earlier checkpoints only had a summary or claim checks. Reassess them before synthesis.
+        if (item.Review is { } review && (review.Coverage.IsDefault || review.Claims.IsDefault
+                || review.Disputes.IsDefault || !review.Coverage.IsEmpty && !review.ValidFor(claims, count))
+            || item.Critique is { } final && (item.Research is null || item.State != WorkState.Completed
+                || !final.Ready || item.Evidence.LastOrDefault() is not { } last || last.Step != item.Steps.Length
+                || !final.ValidFor(last.Claims.Length, count))
+            || item.PendingDraft?.Critique is { } rejected && (item.Research is null || rejected.Ready
+                || item.PendingDraft.Evidence.Step != item.Steps.Length
+                || !rejected.ValidFor(item.PendingDraft.Evidence.Claims.Length, count)))
+        {
+            throw new InvalidDataException("Research judgments do not match the reviewed material.");
         }
     }
 
