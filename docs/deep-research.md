@@ -39,6 +39,8 @@ flowchart TD
     H -->|Unresolved| C
 ```
 
+See [specialist teams](agent-teams.md) for role-based execution.
+
 ## Questions and dependencies
 
 The planner receives the brief and available inputs. A valid plan contains distinct questions
