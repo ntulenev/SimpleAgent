@@ -28,8 +28,8 @@ Every step starts a fresh session. Local investigators receive the goal, constra
 and preceding dependency groups. Only the researcher receives the library. Only a bound document reader
 receives an ordinary attachment. Public workers get the approved step text, without the goal, project notes,
 decisions, drafts or prior findings. Inspect public instructions for sensitive text before approval.
-The writer and reviewers can read the brief and committed evidence. Specialist sessions omit skills
-and external connectors.
+The writer and reviewers can read the brief and committed evidence. Specialist sessions omit skills.
+Only the local researcher can use explicitly enabled task connectors.
 
 ## Shared workspace
 
@@ -61,6 +61,18 @@ The task pins role, provider and model without credentials. A changed mapping bl
 Demo, subscription and ordinary tasks stay on their primary client. Mixed-model research reports
 unknown costs for overridden requests and disallows a single-model USD ceiling. Request, token
 and tool accounting stays shared.
+
+## Budgets and approval
+
+The task's existing request, token, tool and elapsed-time limits remain authoritative. Within them,
+`AgentRequests` (default 8), `AgentTools` (default 12) and `AgentTokens` (default remaining task tokens)
+limit each worker position. Planner, verifier and critic each have their own cumulative allowance.
+Edits and restarts retain previous charges. Investigation calls reserve space for review, writing
+and critique. Token usage is reported after a response. An overrun is charged and stops publication.
+
+A team using MCP runs serially. Only the researcher receives enabled, non-destructive functions.
+Each invocation requires an individual human decision through the existing approval channel.
+Ordinary questions still pause for a user reply. No team worker receives a report-writing tool.
 
 ## Compatibility
 

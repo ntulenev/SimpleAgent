@@ -37,11 +37,16 @@ internal sealed class WorkStepRunner : IWorkStepRunner
         }
         int index = work.Number is { } number ? number - 1 : item.Results.Length;
         var profile = item.Research?.Team == true ? _registry.Resolve(item.Assignments[index].Role) : null;
+        if (profile is not null)
+        {
+            budget = TeamBudget.Remaining(item, index + 1, profile.Role);
+            TeamBudget.Require(budget);
+        }
         item = ResearchQuestion.ContextFor(item, index);
-        int tools = work.ToolAllowance ?? budget.Tools;
+        int tools = Math.Min(work.ToolAllowance ?? budget.Tools, budget.Tools);
         bool web = item.Web && (profile is null || profile.Role == AgentRole.WebResearcher);
-        var external = profile is null ? work.External : null;
-        var options = item.Policy!.ForStep(budget, _run.MaxTurns, tools, external is not null, web);
+        var external = profile is null || profile.Role == AgentRole.Researcher ? work.External : null;
+        var options = item.Policy!.ForStep(item.Budget, _run.MaxTurns, tools, external is not null, web);
         var runner = _createRunner(work, Options.Create(options), profile?.Role);
         string step = item.Steps[index];
         string? bound = WorkDocuments.Binding(item, step);
@@ -79,12 +84,16 @@ internal sealed class WorkStepRunner : IWorkStepRunner
         if (!extract && external is { } connected && tools > 0)
         {
             var definitions = connected.Definitions.Where(tool => !tool.Destructive).ToArray();
+            if (profile is not null)
+            {
+                definitions = [.. definitions.Select(tool => tool with { RequiresApproval = true })];
+            }
             task = task.WithExternalTools(definitions);
             consent = new WorkConsent(work, _repository, definitions);
         }
         if (profile is not null)
         {
-            task = task.RestrictTools(profile.Tools.Contains, tools);
+            task = task.WithToolCeiling(profile.Tools.Union(task.ExternalTools.Keys), tools);
         }
         if (tools == 0)
         {

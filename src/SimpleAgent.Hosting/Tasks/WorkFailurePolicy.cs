@@ -5,6 +5,10 @@ internal static class WorkFailurePolicy
 {
     internal static WorkItem Apply(WorkItem item, Exception error, string phase, int start, bool timedOut)
     {
+        if (error is AgentBudgetException && item.State != WorkState.Cancelled)
+        {
+            return item with { State = WorkState.NeedsReview, Error = error.Message, Failure = null };
+        }
         bool review = item.Validate && (timedOut || !WorkValidation.HasBudget(item))
             && item.State != WorkState.Cancelled;
         if (!review && item.State == WorkState.Planning && phase == WorkFailure.STEP)
