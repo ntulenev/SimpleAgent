@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.28.0-preview.5** Publish verified results to a shared research workspace.
+
 **v4.28.0-preview.4** Isolate specialist context and constrain handoffs.
 
 **v4.28.0-preview.3** Delegate reviewed research steps to bounded specialists.

@@ -31,6 +31,14 @@ decisions, drafts or prior findings. Inspect public instructions for sensitive t
 The writer and reviewers can read the brief and committed evidence. Specialist sessions omit skills
 and external connectors.
 
+## Shared workspace
+
+`WorkItem.AgentResults` projects committed answers and their original claim references from the
+task snapshot. Resolve each reference against `WorkItem.Evidence` to inspect quotes, file reads
+and calculated facts. Subsequent steps see only their permitted dependency groups. Rejected drafts
+and parallel buffers stay outside the workspace. Markdown exports list each contributor and its
+source IDs. This uses the existing task store and report exporter without copying attachments.
+
 ## Compatibility
 
 This feature is separate from the interactive [Team review](team-review.md) mode.

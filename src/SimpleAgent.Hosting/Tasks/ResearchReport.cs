@@ -73,6 +73,15 @@ internal static class ResearchReport
         {
             AppendText(report, $"Final critique · {critique.Assessment}");
         }
+        if (!item.AgentResults.IsEmpty)
+        {
+            report.AppendLine().AppendLine("## Specialist contributions");
+            foreach (var entry in item.AgentResults)
+            {
+                string ids = string.Join(", ", entry.Sources.Select(id => id.Value));
+                AppendText(report, $"{entry.Assignment.Id.Step} · {entry.Assignment.Role} · {ids}");
+            }
+        }
         return report.ToString();
     }
 
