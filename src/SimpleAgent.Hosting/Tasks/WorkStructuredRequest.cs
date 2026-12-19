@@ -12,10 +12,19 @@ internal static class WorkStructuredRequest
         string instructions, ChatResponseFormat format, CancellationToken token,
         bool reviewing = false)
     {
+        int output = reviewing ? (int)Math.Min(REVIEW_LIMIT, work.Item.Budget.Tokens) : OUTPUT_LIMIT;
+        if (work.Item.Research?.Team == true)
+        {
+            int step = work.Item.Results.Length + 1;
+            var role = TeamSupervisor.Role(work.Item, step, true, reviewing);
+            var remaining = TeamBudget.Remaining(work.Item, step, role);
+            TeamBudget.Require(remaining);
+            output = (int)Math.Min(output, remaining.Tokens);
+        }
         var request = new ChatOptions
         {
             ResponseFormat = format,
-            MaxOutputTokens = reviewing ? (int)Math.Min(REVIEW_LIMIT, work.Item.Budget.Tokens) : OUTPUT_LIMIT
+            MaxOutputTokens = output
         };
         work.BeginRequest(planning: true, reviewing: reviewing);
         ChatResponse reply;

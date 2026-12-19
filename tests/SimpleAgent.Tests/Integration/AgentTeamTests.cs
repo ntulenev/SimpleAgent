@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using SimpleAgent.Abstractions;
 using SimpleAgent.Hosting;
@@ -211,6 +212,102 @@ public sealed class AgentTeamTests : WorkTestBase
         Assert.Equal(WorkState.Completed, completed.State);
         Assert.Equal(["planner-model", "lookup-model", "lookup-model", "gpt-5.4-mini", "writer-model", "critic-model"],
             handler.Requests.Select(payload => payload.GetProperty("model").GetString() ?? string.Empty).ToArray());
+        await host.StopAsync();
+    }
+
+    [Fact]
+    public async Task BudgetChargesSurviveRestartAndPreventFurtherWorkerCallsAsync()
+    {
+        var handler = new ScriptedHandler(PLAN, Calculate());
+        using var host = Build(handler);
+        await host.StartAsync();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        var setup = TeamSetup with
+        {
+            Research = TeamSetup.Research! with { AgentRequests = 1, AgentTools = 1, AgentTokens = 20 }
+        };
+        var task = await engine.CreateAsync("limited", GOAL, setup, null, default);
+        var stopped = await engine.ResumeReviewedAsync(task, false, null, default);
+        Assert.Equal(WorkState.NeedsReview, stopped.State);
+        Assert.Equal(2, stopped.Requests);
+        Assert.Equal(1, stopped.Tools);
+        Assert.Equal(14, stopped.Tokens);
+        Assert.Empty(stopped.AgentResults);
+        await host.StopAsync();
+        var empty = new ScriptedHandler();
+        using var next = Build(empty);
+        await next.StartAsync();
+        var retry = await next.Services.GetRequiredService<IWorkEngine>()
+            .ResumeReviewedAsync(stopped, false, null, default);
+        Assert.Equal(WorkState.NeedsReview, retry.State);
+        Assert.Empty(empty.Requests);
+        Assert.Equal(2, retry.Requests);
+        await next.StopAsync();
+    }
+
+    [Fact]
+    public async Task TeamResearcherRequiresFreshConnectorDecisionAsync()
+    {
+        using var limit = new CancellationTokenSource(_mcpTimeout);
+        await using var server = ResearchMcp.Http.Program.Build(["--urls", "http://127.0.0.1:0"]);
+        await server.StartAsync(limit.Token);
+        var endpoint = new Uri(new Uri(Assert.Single(server.Urls)), ResearchMcp.Http.Program.MCP_PATH);
+        string config = Path.Combine(_root.FullName, "team-tools.json");
+        await File.WriteAllTextAsync(config, JsonSerializer.Serialize(new
+        {
+            mcpServers = new
+            {
+                sample = new { url = endpoint, requireApproval = true, tools = new[] { "summarize_numbers" } }
+            }
+        }));
+        var handler = new ScriptedHandler(PLAN, ResponseFrames.Complete("call",
+            ResponseFrames.Call("a", "mcp_1_sample_summarize_numbers", """{"values":[12,1,8,3]}""")),
+            ResponseFrames.Complete("done", ResponseFrames.Message("""{"fulfilled":true}""")));
+        using var host = WorkFixture.Create(_root.FullName, handler, config: config);
+        await host.StartAsync();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        var task = await engine.CreateAsync("consent", GOAL, TeamSetup with { Mcp = true }, null, limit.Token);
+        var decisions = new List<Guid>();
+        var result = await engine.ResumeReviewedAsync(task, false, snapshot =>
+        {
+            if (snapshot.Approval is { } approval)
+            {
+                decisions.Add(approval.Id);
+                host.Services.GetRequiredService<IWorkStore>().Decide(snapshot.Name, approval.Id, false);
+            }
+        }, limit.Token);
+        Assert.Contains("mcp_1_sample_summarize_numbers", handler.Requests[1].GetProperty("tools").GetRawText());
+        Assert.Single(decisions);
+        Assert.Null(result.Approval);
+        Assert.Equal(WorkState.NeedsReview, result.State);
+        Assert.Empty(result.AgentResults);
+        Assert.Equal(1, result.Tools);
+        Assert.Equal(1, result.Timeline.Sum(entry => entry.ToolErrors));
+        await host.StopAsync();
+    }
+
+    [Fact]
+    public void TurnChangesCannotGrantAdditionalToolsOrReopenClosedAllowance()
+    {
+        var task = new SimpleAgent.Models.Runs.AgentTask(GOAL, true, null);
+        var analyst = task.WithToolCeiling([ToolNames.CALCULATOR], 1);
+        Assert.Equal(ToolNames.CALCULATOR, Assert.Single(analyst.WithUserClarification(true).Tools));
+        var exhausted = analyst.WithToolCeiling([ToolNames.CALCULATOR], 0);
+        Assert.Empty(exhausted.WithUserClarification(true).RestrictTools(_ => true, 1).Tools);
+    }
+
+    [Fact]
+    public async Task TokenOverrunIsChargedAndHoldsThePlanBeforeDelegationAsync()
+    {
+        using var host = Build(new ScriptedHandler(PLAN));
+        await host.StartAsync();
+        var setup = TeamSetup with { Research = TeamSetup.Research! with { AgentTokens = 6 } };
+        var task = await host.Services.GetRequiredService<IWorkEngine>()
+            .CreateAsync("overrun", GOAL, setup, null, default);
+        Assert.Equal(WorkState.NeedsReview, task.State);
+        Assert.Equal(7, task.Tokens);
+        Assert.Equal(1, task.Requests);
+        Assert.Empty(task.AgentResults);
         await host.StopAsync();
     }
 

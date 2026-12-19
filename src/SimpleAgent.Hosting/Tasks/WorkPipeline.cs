@@ -96,6 +96,11 @@ internal sealed class WorkPipeline : IWorkPipeline
                         boundary: true);
                     continue;
                 }
+                if (current.Research?.Team == true && TeamBudget.Remaining(current, current.Results.Length + 1,
+                    AgentRole.DataAnalyst).Tools == 0)
+                {
+                    throw new AgentBudgetException();
+                }
                 if (current.Budget.Tools > 0)
                 {
                     work.Save(current with { Tools = current.Tools + 1 });

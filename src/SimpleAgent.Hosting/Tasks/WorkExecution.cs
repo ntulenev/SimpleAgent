@@ -79,11 +79,17 @@ internal sealed class WorkExecution : IRunObserver
         {
             throw new InvalidOperationException("The saved request or token budget is exhausted.");
         }
+        int step = Number ?? Item.Results.Length + 1;
+        var role = TeamSupervisor.Role(Item, step, planning, reviewing);
+        if (role.HasValue)
+        {
+            TeamBudget.Require(TeamBudget.Remaining(Item, step, role));
+        }
         var request = new WorkRequest
         {
             Number = Item.Requests + 1,
-            Step = Number ?? Item.Results.Length + 1,
-            Role = TeamSupervisor.Role(Item, Number ?? Item.Results.Length + 1, planning, reviewing),
+            Step = step,
+            Role = role,
             Reviewing = reviewing,
             Planning = planning || reviewing
         };
@@ -116,7 +122,9 @@ internal sealed class WorkExecution : IRunObserver
             input = input is >= 0 ? input : null;
             output = output is >= 0 ? output : null;
         }
-        var request = Item.Timeline[_position] with
+        var slot = Item.Timeline[_position];
+        var remaining = TeamBudget.Remaining(Item, slot.Step, slot.Role);
+        var request = slot with
         {
             Duration = Stopwatch.GetElapsedTime(_started),
             Input = input,
@@ -135,6 +143,10 @@ internal sealed class WorkExecution : IRunObserver
             Tokens = missing ? Item.Tokens : checked(Item.Tokens + tokens!.Value),
             Tools = checked(Item.Tools + searches)
         }, false, _position);
+        if (!missing && slot.Role.HasValue && (tokens > remaining.Tokens || searches > remaining.Tools))
+        {
+            throw new AgentBudgetException();
+        }
         if (missing && !failed)
         {
             throw new InvalidDataException("The provider omitted valid usage required for task budgeting.");
@@ -182,6 +194,10 @@ internal sealed class WorkExecution : IRunObserver
             throw new InvalidOperationException("The saved tool budget is exhausted.");
         }
         var last = Item.Timeline[_position];
+        if (last.Role.HasValue && TeamBudget.Remaining(Item, last.Step, last.Role).Tools == 0)
+        {
+            throw new AgentBudgetException();
+        }
         Save(Update(last with { Tools = last.Tools + 1 }) with { Tools = Item.Tools + 1 });
     }
 

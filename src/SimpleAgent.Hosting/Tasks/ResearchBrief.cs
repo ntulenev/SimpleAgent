@@ -12,8 +12,22 @@ public sealed record ResearchBrief(string Constraints, string Completion, string
     /// <summary>Gets the optional fan-out limit within the host's maximum parallelism.</summary>
     public int? MaxWorkers { get; init; }
 
+    /// <summary>Gets the lifetime model call limit per worker slot or control role.</summary>
+    public int? AgentRequests { get; init; }
+
+    /// <summary>Gets the cumulative token limit per worker slot or control role.</summary>
+    public long? AgentTokens { get; init; }
+
+    /// <summary>Gets the lifetime tool limit per worker slot, including failed attempts.</summary>
+    public int? AgentTools { get; init; }
+
     internal void Validate()
     {
+        if (AgentRequests <= 0 || AgentTokens <= 0 || AgentTools < 0
+            || !Team && (AgentRequests.HasValue || AgentTokens.HasValue || AgentTools.HasValue))
+        {
+            throw new ArgumentException("Team requests and tokens must be positive. Tools can be zero.");
+        }
         if (MaxWorkers is { } width && (!Team || width is < 1 or > WorkItem.MAX_STEPS))
         {
             throw new ArgumentException("Choose a team size between one and the task step limit.");

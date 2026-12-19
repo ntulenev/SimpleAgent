@@ -251,6 +251,7 @@ public sealed class AgentTask
         selected.IsBackgroundStep = IsBackgroundStep;
         selected.PreviousReviewedAnswer = PreviousReviewedAnswer;
         selected.RestoredChat = RestoredChat;
+        selected._ceiling = _ceiling;
         selected.ProjectMemory = ProjectMemory;
         selected.SkillInstructions = SkillInstructions;
         selected.Passages = Passages;
@@ -330,6 +331,14 @@ public sealed class AgentTask
         }
 
         return WithExternalBindings(ExternalTools.AddRange(external));
+    }
+
+    internal AgentTask WithToolCeiling(ImmutableHashSet<string> allowed, int remaining)
+    {
+        ArgumentNullException.ThrowIfNull(allowed);
+        var task = RestrictTools(allowed.Contains, remaining);
+        task._ceiling = remaining == 0 ? [] : _ceiling?.Intersect(allowed) ?? allowed;
+        return task;
     }
 
     /// <summary>Applies an additional filter to the current turn without granting new capabilities.</summary>
@@ -468,8 +477,10 @@ public sealed class AgentTask
     /// <summary>Gets the one document the user supplied.</summary>
     public Attachment? Attachment { get; }
     /// <summary>Gets the tool names used by both the provider and the trace.</summary>
-    public ImmutableArray<string> Tools => IsFinalTurn ? [] : _tools;
+    public ImmutableArray<string> Tools => IsFinalTurn ? []
+        : _ceiling is null ? _tools : [.. _tools.Where(_ceiling.Contains)];
 
     private const int RESERVED_TURNS = 2; // One processing turn and the final answer.
+    private ImmutableHashSet<string>? _ceiling;
     private ImmutableArray<string> _tools;
 }
