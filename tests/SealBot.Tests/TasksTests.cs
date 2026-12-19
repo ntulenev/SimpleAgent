@@ -427,6 +427,9 @@ public sealed class TasksTests : IDisposable
         Assert.True(setup.Parallel && setup.PlanOnly && setup.Validate);
         Assert.Equal(0.5m, setup.Research?.MaxUsd);
         Assert.Equal(1, setup.Research?.MaxReplans);
+        Assert.Equal(1, setup.Research?.MaxCorrections);
+        panel.AllowCorrection = false;
+        Assert.Equal(0, panel.CreateSetup().Research?.MaxCorrections);
         panel.Ceiling = "0,50";
         await panel.Start.ExecuteAsync();
         Assert.False(dispatched);
@@ -479,12 +482,59 @@ public sealed class TasksTests : IDisposable
             Assert.True(model.Deep);
             Assert.Equal(System.Windows.Visibility.Visible, fields.Visibility);
             Assert.Equal("Prepare plan", model.StartLabel);
+            model.Selected = Example() with { Research = model.CreateSetup().Research };
+            model.Section = "Quality";
+            window.Dispatcher.Invoke(() => { }, priority);
+            Assert.Equal(System.Windows.Visibility.Visible, window.ResearchQualityPanel.Visibility);
+            model.Section = "Plan";
+            window.Dispatcher.Invoke(() => { }, priority);
+            Assert.Equal(System.Windows.Visibility.Collapsed, window.ResearchQualityPanel.Visibility);
         }
         finally
         {
             window.Close();
         }
     });
+
+    [Fact]
+    public async Task QualityPanelLinksFailedJudgmentsToTheRightSourceAsync()
+    {
+        using var services = AgentHost.RegisterStorage(new ServiceCollection()
+            .AddSingleton(Options.Create(new WorkOptions { Root = _root.FullName }))).BuildServiceProvider();
+        var panel = new TasksViewModel(services.GetRequiredService<IWorkStore>(), Catalog,
+            services.GetRequiredService<IWorkResultExporter>(), (_, _) => throw new InvalidOperationException());
+        Assert.DoesNotContain("Quality", panel.Sections);
+        panel.Selected = Example() with
+        {
+            Research = new ResearchBrief("Selected files", "Check cost", "Summary"),
+            Review = new ResearchReview(false, "Missing currency")
+            {
+                Claims = [new ResearchJudgment(1, false, "Period changed")]
+            },
+            Evidence =
+            [
+                new WorkEvidence
+                {
+                    Step = 1,
+                    Sources = [new WorkSource("S1.1", "reader", "terms.txt", "Monthly fee", "", true)],
+                    Claims = [new WorkClaim("Annual fee", "Monthly fee", "S1.1")]
+                }
+            ]
+        };
+        panel.Section = "Quality";
+        Assert.True(panel.ShowQuality);
+        Assert.Contains("0/1 claims supported", panel.QualitySummary);
+        Assert.Contains("tokens", panel.QualityBudget);
+        var failed = Assert.Single(panel.QualityRows, row => row.Label.Contains("Unsupported"));
+        Assert.True(failed.Attention);
+        Assert.Equal("Period changed", failed.Explanation);
+        await panel.InspectSource.ExecuteAsync(failed.Reference);
+        Assert.True(panel.ShowEvidence);
+        Assert.Equal("Monthly fee", Assert.Single(panel.Observations).Excerpt);
+        await panel.New.ExecuteAsync();
+        Assert.Empty(panel.QualityRows);
+        Assert.DoesNotContain("Quality", panel.Sections);
+    }
 
     private static WorkItem Example() => new()
     {

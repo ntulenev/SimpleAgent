@@ -17,6 +17,8 @@ public sealed class ResearchBenchmarkTests
     public void ComparesPublishedChecksWithHeldOutLabels()
     {
         var ids = new HashSet<string>();
+        int baselineRejected = 0;
+        int baselineAccepted = 0;
         int rejected = 0;
         int accepted = 0;
         foreach (var sample in Samples())
@@ -29,6 +31,9 @@ public sealed class ResearchBenchmarkTests
             Assert.NotEqual(good, bad);
             var positive = Draft(quote, good);
             var negative = Draft(quote, bad);
+            var baseline = item with { Research = null };
+            baselineAccepted += Accepts(baseline, positive) ? 1 : 0;
+            baselineRejected += Accepts(baseline, negative) ? 0 : 1;
             bool pass = Accepts(item, positive);
             bool blocked = !Accepts(item, negative);
             accepted += pass ? 1 : 0;
@@ -39,6 +44,9 @@ public sealed class ResearchBenchmarkTests
         Assert.Equal(12, ids.Count);
         Assert.Equal(ids.Count, accepted);
         Assert.True(rejected >= 10);
+        Assert.True(accepted >= baselineAccepted);
+        Assert.True(rejected > baselineRejected);
+        _output.WriteLine($"Standard checks: retained {baselineAccepted}/{ids.Count}, blocked {baselineRejected}");
         _output.WriteLine($"Correct answers retained {accepted}/{ids.Count}, errors detected {rejected}/{ids.Count}");
     }
 

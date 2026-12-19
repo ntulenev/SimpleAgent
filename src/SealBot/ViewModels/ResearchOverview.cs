@@ -38,7 +38,7 @@ internal static class ResearchOverview
         if (item.Review is { } review)
         {
             string status = review.Ready ? "Ready" : "Action needed";
-            lines.Add($"Evidence review · {status} · {review.Assessment}");
+            lines.Add($"Evidence review · {status} · {review.Explanation}");
         }
         return string.Join(Environment.NewLine, lines);
     }

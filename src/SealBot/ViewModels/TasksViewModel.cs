@@ -521,7 +521,13 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
             $"{_item.Elapsed.TotalSeconds:N1}s · {TaskEvidenceView.Cost(_item.EstimatedUsd)}";
     public ChatCommand InspectSource { get; }
     public ChatCommand ClearFocus { get; }
-    public IReadOnlyList<string> Sections { get; } = [OVERVIEW, PLAN, EVIDENCE, FINDINGS, TIMELINE, REPORT];
+    public IReadOnlyList<string> Sections => Deep ? _researchSections : _sections;
+    public bool ShowQuality => Deep && Section == QUALITY;
+    public string QualitySummary => ShowQuality ? QualityRow.Summary(_item) : string.Empty;
+    public IEnumerable<QualityRow> QualityRows => ShowQuality ? QualityRow.ForTask(_item) : [];
+    public string QualityBudget => _item is not { } item ? string.Empty
+        : $"Remaining · {item.Remaining.Requests} requests · {item.Remaining.Tools} tool calls · " +
+            $"{item.Remaining.Tokens:N0} tokens";
     public string Section
     {
         get => _section;
@@ -556,6 +562,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
     {
         WorkState.Completed => "Report ready",
         WorkState.WaitingForInput => "Your input is needed",
+        WorkState.NeedsReview when _item.PendingDraft?.Critique is not null => "Inspect the critique in Quality",
         WorkState.NeedsReview when _item.Review is { Ready: false } => "Review evidence gaps before resuming",
         WorkState.NeedsReview => "Review the pending draft in Plan",
         WorkState.Cancelled => "Task cancelled",
@@ -641,6 +648,10 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
     private const string EVIDENCE = "Evidence";
     private const string TIMELINE = "Timeline";
     private const string REPORT = "Report";
+    private const string QUALITY = "Quality";
+    private static readonly IReadOnlyList<string> _sections = [OVERVIEW, PLAN, EVIDENCE, FINDINGS, TIMELINE, REPORT];
+    private static readonly IReadOnlyList<string> _researchSections =
+        [OVERVIEW, PLAN, QUALITY, EVIDENCE, FINDINGS, TIMELINE, REPORT];
     private string _section = OVERVIEW;
     private string? _focus;
     private WorkItem? _item;
