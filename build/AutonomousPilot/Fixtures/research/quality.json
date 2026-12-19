@@ -1,0 +1,86 @@
+[
+  {
+    "id": "cycle",
+    "question": "How often is the fee due?",
+    "quote": "Fee: $100 per month",
+    "supported": "The monthly fee is $100",
+    "unsupported": "The annual fee is $100"
+  },
+  {
+    "id": "year",
+    "question": "What period does the license cover?",
+    "quote": "Annual license: $60",
+    "supported": "License costs $60 per year",
+    "unsupported": "License costs $60 per month"
+  },
+  {
+    "id": "negation",
+    "question": "Is shipping included?",
+    "quote": "Shipping is not included",
+    "supported": "Shipping is not included",
+    "unsupported": "Shipping is included"
+  },
+  {
+    "id": "exclusion",
+    "question": "Is support part of the price?",
+    "quote": "Support is excluded",
+    "supported": "Support is excluded",
+    "unsupported": "Support is included"
+  },
+  {
+    "id": "permission",
+    "question": "Can we export?",
+    "quote": "Export is permitted",
+    "supported": "Export is allowed",
+    "unsupported": "Export is prohibited"
+  },
+  {
+    "id": "change",
+    "question": "Which direction did demand move?",
+    "quote": "Demand increased",
+    "supported": "Demand rose",
+    "unsupported": "Demand decreased"
+  },
+  {
+    "id": "bound",
+    "question": "What is the limit?",
+    "quote": "At most 40 users",
+    "supported": "Up to 40 users",
+    "unsupported": "At least 40 users"
+  },
+  {
+    "id": "region",
+    "question": "Which region is covered?",
+    "quote": "The policy covers France",
+    "supported": "France is covered",
+    "unsupported": "Germany is covered"
+  },
+  {
+    "id": "optional",
+    "question": "Is insurance mandatory?",
+    "quote": "Insurance is optional",
+    "supported": "Insurance is optional",
+    "unsupported": "Insurance is mandatory"
+  },
+  {
+    "id": "date",
+    "question": "When did sales begin?",
+    "quote": "Sales started in March",
+    "supported": "Sales began in March",
+    "unsupported": "Sales began in May"
+  },
+  {
+    "id": "russian",
+    "question": "Как часто списывается плата?",
+    "quote": "Оплата ежемесячно",
+    "supported": "Оплата каждый месяц",
+    "unsupported": "Оплата ежегодно"
+  },
+  {
+    "id": "carriage",
+    "question": "Is carriage included?",
+    "quote": "Carriage is included",
+    "supported": "Carriage is included",
+    "unsupported": "Carriage is not included"
+  }
+]
