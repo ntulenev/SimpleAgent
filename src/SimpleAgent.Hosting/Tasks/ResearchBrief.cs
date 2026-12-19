@@ -21,6 +21,10 @@ public sealed record ResearchBrief(string Constraints, string Completion, string
         {
             throw new ArgumentException("Invalid research project context.");
         }
+        if (MaxCorrections is < 0 or > CORRECTION_LIMIT)
+        {
+            throw new ArgumentException("Choose zero to two report corrections.");
+        }
         if (MaxReplans is < 0 or > REPLAN_LIMIT || MaxUsd is <= 0)
         {
             throw new ArgumentException("Choose a positive cost ceiling and zero to three replans.");
@@ -73,6 +77,10 @@ public sealed record ResearchBrief(string Constraints, string Completion, string
     /// <summary>Gets the optional estimated model cost ceiling in US dollars.</summary>
     public decimal? MaxUsd { get; init; }
 
+    /// <summary>Gets the authorized lifetime rewrite allowance. Older tasks have none.</summary>
+    public int MaxCorrections { get; init; }
+
+    private const int CORRECTION_LIMIT = 2;
     internal const int CONTEXT_LIMIT = 6000;
     private const int FIELD_LIMIT = 1000;
     private const int DEFAULT_REPLANS = 2;

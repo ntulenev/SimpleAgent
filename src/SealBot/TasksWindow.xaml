@@ -155,6 +155,8 @@
                         </Grid>
                         <TextBlock Text="A budget requires configured token prices. The last call can exceed the estimate."
                                    TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+                        <CheckBox Content="Allow one report rewrite and another review within the budget"
+                                  Margin="0,10,0,0" IsChecked="{Binding AllowCorrection}" Foreground="{DynamicResource Ink}"/>
                         <TextBlock Text="Project evidence (optional)" Margin="0,8,0,0"/>
                         <ComboBox ItemsSource="{Binding Projects}" SelectedItem="{Binding Project}"
                                   DisplayMemberPath="Name" AutomationProperties.Name="Research project"/>

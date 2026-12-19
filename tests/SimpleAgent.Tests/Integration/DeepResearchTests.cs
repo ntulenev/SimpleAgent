@@ -470,5 +470,62 @@ public sealed class DeepResearchTests : WorkTestBase
         await host.StopAsync();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RewritesRejectedReportOnceAndStopsOnNoProgressAsync(bool improved)
+    {
+        string revised = improved ? "Verified total 6" : "Total 6";
+        var handler = new ScriptedHandler(PLAN, Calculate(), Finding("found", "calculator", "6"),
+            ReviewResponse(true), Finding("draft", "S1.1", "6"), ReviewResponse(false),
+            Finding("rewrite", "S1.1", "6", revised), ReviewResponse(true));
+        using var host = Build(handler);
+        await host.StartAsync();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        var plan = await engine.CreateAsync("correct", "Check totals",
+            new WorkSetup { Research = Brief with { MaxCorrections = 1 } }, null, default);
+        var result = await engine.ResumeReviewedAsync(plan, false, null, default);
+        var saved = host.Services.GetRequiredService<IWorkStore>().Get(result.Name);
+        Assert.Equal(1, saved.Corrections);
+        Assert.Equal(1, saved.Rejections);
+        Assert.Equal(improved ? 8 : 7, saved.Requests);
+        Assert.Contains("Revise the rejected report", handler.Requests[6].ToString());
+        if (improved)
+        {
+            Assert.Equal(WorkState.Completed, saved.State);
+            Assert.Equal(revised, saved.Results[^1]);
+            Assert.Null(saved.PendingDraft);
+        }
+        else
+        {
+            Assert.Equal(WorkState.NeedsReview, saved.State);
+            Assert.Single(saved.Results);
+            Assert.Equal(ResearchCorrection.NO_PROGRESS, saved.Error);
+        }
+        await host.StopAsync();
+    }
+
+    [Theory]
+    [InlineData(7, false)]
+    [InlineData(14, true)]
+    public async Task CorrectionsRequireFeedbackAndBudgetForBothCallsAsync(int requests, bool malformed)
+    {
+        string verdict = malformed ? PLAN : ReviewResponse(false);
+        var handler = new ScriptedHandler(PLAN, Calculate(), Finding("found", "calculator", "6"),
+            ReviewResponse(true), Finding("draft", "S1.1", "6"), verdict);
+        using var host = Build(handler, requests);
+        await host.StartAsync();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        var plan = await engine.CreateAsync("limited", "Check totals",
+            new WorkSetup { Research = Brief with { MaxCorrections = 1 } }, null, default);
+        var stopped = await engine.ResumeReviewedAsync(plan, false, null, default);
+        Assert.Equal(WorkState.NeedsReview, stopped.State);
+        Assert.Equal(6, stopped.Requests);
+        Assert.Equal(0, stopped.Corrections);
+        Assert.False(stopped.PendingDraft?.Critique?.Ready);
+        Assert.Throws<InvalidDataException>(() => WorkInvariants.Validate(stopped with { Corrections = 2 }));
+        await host.StopAsync();
+    }
+
     private static ResearchBrief Brief => new("Current year", "Verify prices", "English report");
 }

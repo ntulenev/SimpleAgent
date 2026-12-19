@@ -9,6 +9,11 @@ internal static class WorkInvariants
 {
     internal static void Validate(WorkItem item)
     {
+        if (item.Corrections < 0 || item.Corrections > (item.Research?.MaxCorrections ?? 0)
+            || item.Corrections > item.Rejections)
+        {
+            throw new InvalidDataException("Invalid research correction count.");
+        }
         if (item.Review is { } review && (item.Research is null || string.IsNullOrWhiteSpace(review.Assessment)
             || review.Assessment.Length > ResearchReview.MAX_LENGTH
             || item.State == WorkState.Completed && !review.Ready))
