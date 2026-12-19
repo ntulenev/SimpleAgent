@@ -21,6 +21,17 @@ public sealed record ResearchCoverage(ImmutableArray<int> Supported, ImmutableAr
         }
         var matched = item.Findings.Where(finding => finding.Quote is not null)
             .SelectMany(finding => finding.Steps).ToHashSet();
+        var judgments = item.Review?.Claims ?? [];
+        var disputes = item.Review?.Disputes ?? [];
+        var disputed = disputes.SelectMany(pair => new[] { pair.Left, pair.Right }).ToHashSet();
+        var steps = item.Evidence.SelectMany(entry => entry.Claims.Select(_ => entry.Step)).ToArray();
+        foreach (var row in judgments)
+        {
+            if ((!row.Passed || disputed.Contains(row.Number)) && row.Number > 0 && row.Number <= steps.Length)
+            {
+                matched.Remove(steps[row.Number - 1]);
+            }
+        }
         var supported = ImmutableArray.CreateBuilder<int>();
         var pending = ImmutableArray.CreateBuilder<int>();
         var gaps = ImmutableArray.CreateBuilder<int>();
@@ -45,7 +56,8 @@ public sealed record ResearchCoverage(ImmutableArray<int> Supported, ImmutableAr
             }
         }
         return new(supported.ToImmutable(), pending.ToImmutable(), gaps.ToImmutable(),
-            [.. item.Discrepancies.Concat(draft?.Conflicts ?? []).Distinct()],
+            [.. item.Discrepancies.Concat(draft?.Conflicts ?? []).Concat(disputes.Select(pair => pair.Reason))
+                .Distinct()],
             [.. item.Evidence.SelectMany(entry => entry.Assumptions).Distinct()], draft?.Questions ?? []);
     }
 }

@@ -30,6 +30,15 @@ internal static class ResearchReport
             AppendText(report, $"{source.Tool} · {source.Origin}");
             AppendText(report, claim.Quote);
         }
+        if (!item.Confidence.IsEmpty)
+        {
+            report.AppendLine().AppendLine("## Evidence strength");
+            foreach (var rating in item.Confidence)
+            {
+                string ids = string.Join(", ", rating.Sources.Select(id => id.Value));
+                AppendText(report, $"{rating.Claim} · {rating.Level} · {rating.Reason} · {ids}");
+            }
+        }
         var links = sources.Values.Where(source => source.Tool == ToolNames.WEB)
             .Select(source => source.Origin).Distinct().ToArray();
         if (links.Length > 0)

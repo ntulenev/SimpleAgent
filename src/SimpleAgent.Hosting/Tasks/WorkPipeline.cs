@@ -49,7 +49,7 @@ internal sealed class WorkPipeline : IWorkPipeline
                 {
                     Review = review,
                     State = review.Ready ? WorkState.Running : WorkState.NeedsReview,
-                    Error = review.Ready ? null : review.Assessment
+                    Error = review.Ready ? null : review.Explanation
                 }, boundary: true);
                 continue;
             }

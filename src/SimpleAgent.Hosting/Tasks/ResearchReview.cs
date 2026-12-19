@@ -18,6 +18,10 @@ public sealed record ResearchReview(bool Ready, string Assessment)
     /// <summary>Gets semantic coverage decisions in the host-defined requirement order.</summary>
     public ImmutableArray<ResearchJudgment> Coverage { get; init; } = [];
 
+    internal string Explanation => Ready ? Assessment
+        : Claims.Concat(Coverage).FirstOrDefault(check => !check.Passed)?.Reason
+            ?? Disputes.FirstOrDefault()?.Reason ?? Assessment;
+
     internal bool Covers(WorkItem item) => Ready && !Coverage.IsDefaultOrEmpty
         && Coverage.Length == ResearchRequirement.From(item).Length && Coverage.All(row => row.Passed)
         && Claims.Length == item.Evidence.Where(entry => entry.Step < item.Steps.Length)

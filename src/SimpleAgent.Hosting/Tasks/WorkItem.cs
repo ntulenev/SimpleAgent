@@ -127,6 +127,10 @@ public sealed record WorkItem : WorkSnapshot
     public ImmutableArray<ResearchSourceQuality> SourceQuality => Research is null ? []
         : ResearchSourceQuality.Assess(Evidence.SelectMany(entry => entry.Sources), Updated);
 
+    /// <summary>Gets evidence strength and limiting factors for research conclusions.</summary>
+    [JsonIgnore]
+    public ImmutableArray<ResearchConfidence> Confidence => ResearchConfidence.Assess(this);
+
     /// <summary>Gets the dependency stages of the current plan in order.</summary>
     [JsonIgnore]
     public string Graph => string.Concat(Steps.Select((step, index) =>

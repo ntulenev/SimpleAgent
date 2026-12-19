@@ -15,6 +15,7 @@ internal static class WorkPromptBuilder
             coverage = item.Coverage,
             sourceQuality = item.Research is null ? null : item.SourceQuality.ToArray(),
             review = item.Review,
+            confidence = item.Research is null ? null : item.Confidence.ToArray(),
             current = step,
             activeDocument = active,
             boundDocument = bound,
