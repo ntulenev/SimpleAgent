@@ -26,6 +26,7 @@ internal static class WorkGraph
                 WorkFormula.Parse(item, steps, index);
             }
         }
+        TeamSupervisor.Validate(item, steps);
         if (item.Parallel && (Concurrent(steps[0]) || Concurrent(steps[^1])
             || steps.Any(step => Concurrent(step) && string.IsNullOrWhiteSpace(step[PREFIX.Length..]))))
         {

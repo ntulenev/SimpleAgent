@@ -6,6 +6,9 @@ namespace SimpleAgent.Hosting;
 /// <param name="Deliverable">Requested audience, language and report format.</param>
 public sealed record ResearchBrief(string Constraints, string Completion, string Deliverable)
 {
+    /// <summary>Gets whether the supervisor should dispatch the approved plan to isolated specialists.</summary>
+    public bool Team { get; init; }
+
     internal void Validate()
     {
         foreach (string field in new[] { Constraints, Completion, Deliverable })

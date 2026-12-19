@@ -9,12 +9,14 @@ namespace SimpleAgent.Hosting;
 /// <summary>Applies the saved policy, selects inputs and runs an isolated agent for one step.</summary>
 internal sealed class WorkStepRunner : IWorkStepRunner
 {
-    internal WorkStepRunner(IWorkRepository repository, IOptions<RunOptions> run,
+    internal WorkStepRunner(IWorkRepository repository, IOptions<RunOptions> run, IAgentRegistry registry,
         Func<IRunObserver, IOptions<RunOptions>, IAgentRunner> createRunner)
     {
         ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(createRunner);
+        ArgumentNullException.ThrowIfNull(registry);
+        _registry = registry;
         _repository = repository;
         _run = run.Value;
         _createRunner = createRunner;
@@ -33,6 +35,7 @@ internal sealed class WorkStepRunner : IWorkStepRunner
             throw new InvalidOperationException("Task budget exhausted.");
         }
         int index = work.Number is { } number ? number - 1 : item.Results.Length;
+        var profile = item.Research?.Team == true ? _registry.Resolve(item.Assignments[index].Role) : null;
         item = ResearchQuestion.ContextFor(item, index);
         int tools = work.ToolAllowance ?? budget.Tools;
         var options = item.Policy!.ForStep(budget, _run.MaxTurns, tools, work.External is not null, item.Web);
@@ -45,6 +48,10 @@ internal sealed class WorkStepRunner : IWorkStepRunner
         bool direct = item.Route?.Strategy == WorkStrategy.Single;
         string question = direct ? item.Goal : extract ? WorkFactCodec.Question(item, step, bound!)
             : WorkPromptBuilder.Build(item, index, step, selected ?? available.FirstOrDefault()?.Name, bound);
+        if (profile is not null)
+        {
+            question = profile.Instructions + "\n" + question;
+        }
         var task = extract ? AgentTask.ForExtraction(question, available.Single())
             : available.Count == 0 ? new AgentTask(question, item.Web, null)
             : AgentTask.ForChat(question, available, null);
@@ -68,6 +75,10 @@ internal sealed class WorkStepRunner : IWorkStepRunner
             task = task.WithExternalTools(definitions);
             consent = new WorkConsent(work, _repository, definitions);
         }
+        if (profile is not null)
+        {
+            task = task.RestrictTools(profile.Tools.Contains, tools);
+        }
         if (tools == 0)
         {
             task = task.RestrictTools(_ => false, 0);
@@ -76,7 +87,7 @@ internal sealed class WorkStepRunner : IWorkStepRunner
         {
             task = task.WithHostValidation();
         }
-        var mode = !extract && item.UseWorkflow ? ResearchMode.Workflow : ResearchMode.Single;
+        var mode = profile is null && !extract && item.UseWorkflow ? ResearchMode.Workflow : ResearchMode.Single;
         var result = await runner.RunAsync(task.ForBackgroundStep().WithMode(mode), token, work.External, consent);
         if (result.Answer.Length > WorkItem.MAX_RESULT)
         {
@@ -86,6 +97,7 @@ internal sealed class WorkStepRunner : IWorkStepRunner
     }
 
     private readonly IWorkRepository _repository;
+    private readonly IAgentRegistry _registry;
     private readonly RunOptions _run;
     private readonly Func<IRunObserver, IOptions<RunOptions>, IAgentRunner> _createRunner;
 }

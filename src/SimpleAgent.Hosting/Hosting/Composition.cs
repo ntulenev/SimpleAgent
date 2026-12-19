@@ -61,6 +61,7 @@ public static class AgentHost
         builder.Services.AddTransient<IWorkEngine, WorkEngine>();
         builder.Services.AddTransient<IWorkStepRunner>(sp => new WorkStepRunner(
             sp.GetRequiredService<IWorkRepository>(), sp.GetRequiredService<IOptions<RunOptions>>(),
+            sp.GetRequiredService<IAgentRegistry>(),
             (observer, options) => new AgentRunner(
                 new ResponsesClient(sp.GetRequiredService<Microsoft.Extensions.AI.IChatClient>(),
                     sp.GetRequiredService<IOptions<OpenAiOptions>>(), sp.GetRequiredService<IResponseProgress>(),

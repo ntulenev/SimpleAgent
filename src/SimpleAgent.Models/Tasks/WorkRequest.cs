@@ -1,8 +1,12 @@
+using SimpleAgent.Models.Teams;
+
 namespace SimpleAgent.Hosting;
 
 /// <summary>Content-free accounting for one attempted planning or research request.</summary>
 public sealed record WorkRequest
 {
+    /// <summary>Gets the responsibility charged by a supervised investigation.</summary>
+    public AgentRole? Role { get; init; }
     /// <summary>Gets the sequence number across all attempts.</summary>
     public int Number { get; init; }
     /// <summary>Gets whether this was a tool-free evidence review.</summary>

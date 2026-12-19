@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json.Serialization;
+using SimpleAgent.Models.Teams;
 
 namespace SimpleAgent.Hosting;
 
@@ -139,6 +140,10 @@ public sealed record WorkItem : WorkSnapshot
     /// <summary>Gets evidence strength and limiting factors for research conclusions.</summary>
     [JsonIgnore]
     public ImmutableArray<ResearchConfidence> Confidence => ResearchConfidence.Assess(this);
+
+    /// <summary>Gets the specialist assignments for the current plan.</summary>
+    [JsonIgnore]
+    public ImmutableArray<AgentAssignment> Assignments => TeamSupervisor.Assign(this);
 
     /// <summary>Gets the dependency stages of the current plan in order.</summary>
     [JsonIgnore]

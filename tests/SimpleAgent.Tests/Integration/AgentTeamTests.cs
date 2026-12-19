@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using SimpleAgent.Abstractions;
+using SimpleAgent.Hosting;
 using SimpleAgent.Models.Tasks;
 using SimpleAgent.Models.Teams;
 using SimpleAgent.Models.Tools;
@@ -44,6 +45,33 @@ public sealed class AgentTeamTests : WorkTestBase
         Assert.Throws<ArgumentOutOfRangeException>(() => registry.Resolve((AgentRole)100));
         await host.StopAsync();
     }
+
+    [Fact]
+    public async Task SupervisorDispatchesReviewedAssignmentsAndChargesEachRoleAsync()
+    {
+        using var host = Build(new ScriptedHandler(PLAN, Calculate(), Finding("found", "calculator", "6"),
+            DeepResearchTests.ReviewResponse(true), Finding("report", "S1.1", "6"),
+            DeepResearchTests.ReviewResponse(true)));
+        await host.StartAsync();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        var plan = await engine.CreateAsync("roles", GOAL, TeamSetup, null, default);
+        Assert.Equal(WorkState.Paused, plan.State);
+        var store = host.Services.GetRequiredService<IWorkStore>();
+        Assert.ThrowsAny<InvalidDataException>(() => store.Edit(plan, ["[web] Search", "Report"]));
+        var approved = store.Edit(plan, ["[data] Compute", "Report"]);
+        Assert.Equal(1, Assert.Single(approved.Assignments[1].Dependencies).Step);
+        var done = await engine.ResumeReviewedAsync(approved, false, null, default);
+        Assert.Equal(WorkState.Completed, done.State);
+        Assert.Equal([AgentRole.Planner, AgentRole.DataAnalyst, AgentRole.DataAnalyst, AgentRole.Verifier,
+            AgentRole.Writer, AgentRole.Critic], done.Timeline.Select(entry => entry.Role!.Value).ToArray());
+        Assert.Empty((done with { Research = null }).Assignments);
+        await host.StopAsync();
+    }
+
+    private static WorkSetup TeamSetup => new()
+    {
+        Research = new ResearchBrief("Local sources", "Verify totals", "Summary") { Team = true }
+    };
 
     private const string GOAL = "Compare totals";
 }

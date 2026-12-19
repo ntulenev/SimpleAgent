@@ -234,7 +234,7 @@ internal sealed record WorkFormula(ArithmeticOperation Operation,
 
     private const int MAX_DIGITS = 28;
     private const char DELIMITER = '|';
-    private const string PREFIX = "[calc:";
+    internal const string PREFIX = "[calc:";
     private static readonly Regex _number = new(@"\A[+-]?[0-9]+(?:\.[0-9]+)?\z", RegexOptions.NonBacktracking);
     private static readonly Regex _formula = new(
         @"\A\[calc:(?<op>add|subtract|multiply|divide) (?<left>F(?<leftStep>[1-8])\.[1-8]) " +

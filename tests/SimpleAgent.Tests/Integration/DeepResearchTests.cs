@@ -202,7 +202,7 @@ public sealed class DeepResearchTests : WorkTestBase
     [InlineData("""{"ready":true,"assessment":"ok","tools":true}""")]
     public void AmbiguousReviewsCannotAuthorizeSynthesis(string text) => Assert.False(ResearchReview.Parse(text).Ready);
 
-    private static string ReviewResponse(bool ready, bool supported = true, int gap = 0)
+    internal static string ReviewResponse(bool ready, bool supported = true, int gap = 0)
     {
         var response = System.Text.Json.Nodes.JsonNode.Parse(PLAN)!;
         response["output"]![0]!["content"]![0]!["text"] = System.Text.Json.JsonSerializer.Serialize(new
