@@ -25,6 +25,14 @@ Explicit ISO dates after “expires”, “valid until” or “valid through”
 at the UTC task checkpoint. Unknown dates remain unknown. Expired records and search leads
 do not count as direct corroboration. Historical records can still be relevant to historical claims.
 
+## Conflicts
+
+Literal negation pairs join the field-value comparison as signals for an automatic cross-check.
+The reviewer compares meaning across paraphrases and identifies unresolved conflicts by both
+claim numbers. Invalid, duplicate or unbound pairs fail validation. A material unresolved
+conflict blocks synthesis. Different periods, scopes and a faithfully reported disagreement
+requested by the user should be distinguished from contradictions.
+
 ## Reproduce
 
 ```powershell

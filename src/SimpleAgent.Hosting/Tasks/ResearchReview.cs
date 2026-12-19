@@ -12,6 +12,9 @@ public sealed record ResearchReview(bool Ready, string Assessment)
     /// <summary>Gets individual semantic checks for the ordered evidence claims.</summary>
     public ImmutableArray<ResearchJudgment> Claims { get; init; } = [];
 
+    /// <summary>Gets unresolved conflicts between numbered claims.</summary>
+    public ImmutableArray<ResearchDispute> Disputes { get; init; } = [];
+
     internal static async Task<ResearchReview> AssessAsync(IChatClient reviewer, WorkExecution work,
         CancellationToken token)
     {
@@ -49,11 +52,15 @@ public sealed record ResearchReview(bool Ready, string Assessment)
                     && root.TryGetProperty(ASSESSMENT, out var text) && text.ValueKind == JsonValueKind.String
                     && text.GetString() is { Length: <= MAX_LENGTH } assessment
                     && !string.IsNullOrWhiteSpace(assessment)
-                    && root.TryGetProperty(CLAIMS, out var judgments))
+                    && root.TryGetProperty(CLAIMS, out var judgments)
+                    && root.TryGetProperty(DISPUTES, out var pairs))
                 {
                     var checks = ResearchJudgment.Read(judgments, claimCount);
-                    return new(ready.GetBoolean() && checks.All(check => check.Passed), assessment.Trim())
+                    var disputes = ResearchDispute.Read(pairs, claimCount);
+                    bool approved = ready.GetBoolean() && checks.All(check => check.Passed) && disputes.IsEmpty;
+                    return new(approved, assessment.Trim())
                     {
+                        Disputes = disputes,
                         Claims = checks
                     };
                 }
@@ -66,7 +73,8 @@ public sealed record ResearchReview(bool Ready, string Assessment)
         return new(false, "Invalid review response. Review the evidence and retry.");
     }
 
-    private const int FIELD_COUNT = 3;
+    private const int FIELD_COUNT = 4;
+    private const string DISPUTES = "disputes";
     private const string CLAIMS = "claims";
     internal const int MAX_LENGTH = 2000;
     private const string READY = "ready";
@@ -86,17 +94,22 @@ public sealed record ResearchReview(bool Ready, string Assessment)
         "Return a claims array in the supplied order, one decision per number starting at one. " +
         "Check whether the quote and recorded source actually entail the claim. Check subject, time period, " +
         "units, negation, quantifiers and scope. Fail unsupported extrapolations and missing context. " +
-        "Each decision has number, passed and a concise reason (at most 400 characters).";
+        "Each decision has number, passed and a concise reason (at most 400 characters). " +
+        "Compare claims for contradictory meaning even across paraphrases. Align time, subject and scope. " +
+        "Return unresolved material contradictions as disputes (left and right claim numbers in ascending " +
+        "order, reason up to 400 characters). Return [] if none. Do not flag different scopes or a " +
+        "disagreement explicitly requested and accurately described as such.";
     private static readonly ChatResponseFormat _format = ChatResponseFormat.ForJsonSchema(
         JsonSerializer.SerializeToElement(new
         {
             type = "object",
             additionalProperties = false,
-            required = new[] { READY, ASSESSMENT, CLAIMS },
+            required = new[] { READY, ASSESSMENT, CLAIMS, DISPUTES },
             properties = new
             {
                 ready = new { type = "boolean" },
                 assessment = new { type = "string" },
+                disputes = ResearchDispute.Schema,
                 claims = ResearchJudgment.Schema
             }
         }), "research_review");

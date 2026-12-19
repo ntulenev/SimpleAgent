@@ -209,6 +209,7 @@ public sealed class DeepResearchTests : WorkTestBase
         {
             ready,
             assessment = ready ? "Sufficient" : "Check totals",
+            disputes = Array.Empty<object>(),
             claims = new[] { new { number = 1, passed = supported, reason = "Check scope" } }
         });
         return response.ToJsonString();
@@ -360,6 +361,26 @@ public sealed class DeepResearchTests : WorkTestBase
         Assert.False(ratings[4].Eligible);
         Assert.True(ratings[5].Eligible);
         Assert.Equal("Selected document", ratings[5].Authority);
+    }
+
+    [Fact]
+    public void ConflictsRequireRealDistinctClaimReferences()
+    {
+        const string review = """
+            {"ready":true,"assessment":"ok",
+             "claims":[{"number":1,"passed":true,"reason":"ok"},{"number":2,"passed":true,"reason":"ok"}],
+             "disputes":[{"left":1,"right":2,"reason":"The same policy both grants and denies entry."}]}
+            """;
+        var verdict = ResearchReview.Parse(review, 2);
+        Assert.False(verdict.Ready);
+        Assert.Single(verdict.Disputes);
+        Assert.Empty(ResearchReview.Parse(review.Replace("right\":2", "right\":3"), 2).Disputes);
+        var source = new WorkSource("S1.1", "reader", "terms", "Admission is free", "");
+        var other = source with { Id = "S2.1" };
+        var first = new ResearchFinding([1], source, "Admission", source.Excerpt);
+        var last = new ResearchFinding([2], other, "Admission", "Admission is not free.");
+        Assert.Single(ResearchDispute.Opposing([first, last]));
+        Assert.Empty(ResearchDispute.Opposing([first, last with { Quote = "Parking is not free" }]));
     }
 
     private static ResearchBrief Brief => new("Current year", "Verify prices", "English report");
