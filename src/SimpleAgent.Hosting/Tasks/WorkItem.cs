@@ -122,6 +122,11 @@ public sealed record WorkItem : WorkSnapshot
     [JsonIgnore]
     public ResearchCoverage? Coverage => ResearchCoverage.Analyze(this);
 
+    /// <summary>Gets source provenance, freshness and groups of related observations.</summary>
+    [JsonIgnore]
+    public ImmutableArray<ResearchSourceQuality> SourceQuality => Research is null ? []
+        : ResearchSourceQuality.Assess(Evidence.SelectMany(entry => entry.Sources), Updated);
+
     /// <summary>Gets the dependency stages of the current plan in order.</summary>
     [JsonIgnore]
     public string Graph => string.Concat(Steps.Select((step, index) =>

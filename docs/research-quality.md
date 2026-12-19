@@ -15,6 +15,16 @@ An isolated reviewer also checks each numbered claim against the actual observat
 of subject, scope and meaning. Every number needs exactly one ordered decision and a reason.
 A failed claim overrides an overall approval. These judgments are model assessments, not proof.
 
+## Source quality
+
+Each observation retains its ID. Repeated hosts, document origins and whitespace-normalized
+copies share a support group, including transitive copies. This conservative grouping can
+miss syndicated paraphrases. Separate groups alone do not prove editorial independence.
+The reviewer considers source authority for the specific question. No domain is inherently trusted.
+Explicit ISO dates after “expires”, “valid until” or “valid through” provide a freshness signal
+at the UTC task checkpoint. Unknown dates remain unknown. Expired records and search leads
+do not count as direct corroboration. Historical records can still be relevant to historical claims.
+
 ## Reproduce
 
 ```powershell

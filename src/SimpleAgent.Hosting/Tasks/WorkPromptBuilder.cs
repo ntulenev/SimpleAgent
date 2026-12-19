@@ -13,6 +13,7 @@ internal static class WorkPromptBuilder
             goal = item.Goal,
             brief = item.Research,
             coverage = item.Coverage,
+            sourceQuality = item.Research is null ? null : item.SourceQuality.ToArray(),
             review = item.Review,
             current = step,
             activeDocument = active,
