@@ -145,6 +145,10 @@ public sealed record WorkItem : WorkSnapshot
     [JsonIgnore]
     public ImmutableArray<AgentAssignment> Assignments => TeamSupervisor.Assign(this);
 
+    /// <summary>Gets committed handoffs and their original claim references.</summary>
+    [JsonIgnore]
+    public ImmutableArray<AgentResult> AgentResults => TeamWorkspace.Publish(this);
+
     /// <summary>Gets the dependency stages of the current plan in order.</summary>
     [JsonIgnore]
     public string Graph => string.Concat(Steps.Select((step, index) =>
@@ -154,7 +158,8 @@ public sealed record WorkItem : WorkSnapshot
     /// <summary>Gets the measured evidence for steps created with structured task support.</summary>
     public ImmutableArray<WorkEvidence> Evidence { get; init; } = [];
 
-    internal object History() => Steps.Zip(Results, (step, result) => new { step, result })
+    internal object History() => Research?.Team == true ? TeamWorkspace.Handoffs(this)
+        : Steps.Zip(Results, (step, result) => new { step, result })
         .Select((entry, index) => new
         {
             entry.step,
