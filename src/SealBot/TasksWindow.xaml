@@ -132,8 +132,9 @@
                         <TextBlock Text="Scope and constraints"/>
                         <TextBox Text="{Binding Scope, UpdateSourceTrigger=PropertyChanged}" MaxLength="1000"
                                  AutomationProperties.Name="Research scope" TextWrapping="Wrap"/>
-                        <TextBlock Text="Completion criteria" Margin="0,8,0,0"/>
+                        <TextBlock Text="Completion criteria · one per line" Margin="0,8,0,0"/>
                         <TextBox Text="{Binding Completion, UpdateSourceTrigger=PropertyChanged}" MaxLength="1000"
+                                 AcceptsReturn="True" MaxLines="5" VerticalScrollBarVisibility="Auto"
                                  AutomationProperties.Name="Completion criteria" TextWrapping="Wrap"/>
                         <TextBlock Text="Deliverable" Margin="0,8,0,0"/>
                         <TextBox Text="{Binding Deliverable, UpdateSourceTrigger=PropertyChanged}" MaxLength="1000"
@@ -272,6 +273,47 @@
                             <TextBlock Text="{Binding Budget}" TextWrapping="Wrap"/>
                             <TextBlock Text="Latest result" Margin="0,16,0,6" FontWeight="SemiBold"/>
                             <TextBlock Text="{Binding Latest}" TextWrapping="Wrap" LineHeight="21"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                    <ScrollViewer x:Name="ResearchQualityPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                                  Visibility="{Binding ShowQuality, Converter={StaticResource Visible}}">
+                        <StackPanel>
+                            <Border Background="{DynamicResource Surface}" CornerRadius="10" Padding="16">
+                                <StackPanel>
+                                    <TextBlock Text="Research quality" Foreground="{DynamicResource Accent}"
+                                               FontWeight="SemiBold" FontSize="17"/>
+                                    <TextBlock Text="{Binding QualitySummary}" TextWrapping="Wrap" LineHeight="22"
+                                               Margin="0,6" AutomationProperties.Name="Quality summary"/>
+                                    <TextBlock Text="{Binding QualityBudget}" Foreground="{DynamicResource Muted}"
+                                               TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                            <ItemsControl ItemsSource="{Binding QualityRows}" AutomationProperties.Name="Review checks">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1"
+                                                Padding="4,12">
+                                            <DockPanel>
+                                                <Button Content="{Binding Reference}" DockPanel.Dock="Right"
+                                                        CommandParameter="{Binding Reference}" Margin="8,0,0,0"
+                                                        VerticalAlignment="Center" ToolTip="Inspect source"
+                                                        Visibility="{Binding Linked, Converter={StaticResource Visible}}"
+                                                        Command="{Binding DataContext.InspectSource,
+                                                            RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource Accent}"/>
+                                                    <TextBlock Text="Check this item" FontWeight="SemiBold"
+                                                               Visibility="{Binding Attention, Converter={StaticResource Visible}}"/>
+                                                    <TextBlock Text="{Binding Subject}" TextWrapping="Wrap" Margin="0,4"/>
+                                                    <TextBlock Text="{Binding Explanation}" TextWrapping="Wrap"
+                                                               Foreground="{DynamicResource Muted}"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </StackPanel>
                     </ScrollViewer>
                     <DockPanel Grid.Row="1" Visibility="{Binding ShowEvidence, Converter={StaticResource Visible}}">

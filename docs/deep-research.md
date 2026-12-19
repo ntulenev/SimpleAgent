@@ -33,6 +33,8 @@ flowchart TD
     G -->|Ready| H[Synthesis and local validation]
     H -->|Accepted| J{Final critique}
     J -->|Approved| I[Report with cited excerpts]
+    J -->|Needs changes and budget permits| K[Rewrite report]
+    K --> H
     J -->|Blocked| C
     H -->|Unresolved| C
 ```
@@ -87,6 +89,14 @@ must remain for a check, review, report and final critique. Model-proposed chang
 pause for human review, including unchanged proposals. Prior replans count against the automatic
 allowance. Explicit manual replanning still requires approval and uses the same lifetime budget.
 
+## Quality checks
+
+See [research quality and evaluation](research-quality.md) for the itemized decisions.
+Select **Quality** to inspect source groups, disputed claims, criteria, evidence strength,
+rewrites and remaining capacity. Select a source ID to open its excerpt in **Evidence**.
+The optional rewrite allowance is saved when you prepare the plan. A rewrite needs at
+least two remaining requests and consumes the original task budget.
+
 ## Independent evidence review
 
 Before synthesis a separate, tool-free request to the same configured model checks the goal,
@@ -97,7 +107,7 @@ answering a question invalidates it. The review cannot grant permissions or bypa
 
 ## Report
 
-The final model call receives the review and the verified history. It writes the requested
+The synthesis call receives the review and the verified history. It writes the requested
 summary, comparison, recommendations and limitations. Local validation still checks quotations,
 numeric support and required documents. SealBot and Markdown export append the same claim index
 from observed source IDs, tool names, origins and literal excerpts. Search leads, assumptions,

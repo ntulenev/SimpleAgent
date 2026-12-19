@@ -65,6 +65,29 @@ both synthesis and another critique. It passes local validation again. Missing f
 text and citations, exhausted limits or a human decision stop automatic correction.
 An explicit restart does not reset the allowance or increase the original permissions.
 
+## Quality panel
+
+Open a saved Deep Research task in the SealBot dashboard and choose **Quality**. The first
+section shows the latest review, supported claims, question coverage, eligible source
+groups, reported conflicts, rewrite count and remaining resources. The rows below separate
+the report critique from the evidence review. Open an ID to see the captured excerpt.
+A missing review means the item has not been assessed. Historic reports are not regraded.
+
+## Comparison
+
+The paired offline suite compares standard local validation with the additional research
+checks on exactly the same claims and quotes. The local rules were developed using this
+fixture. The figures measure regression behavior, not generalization to unseen questions.
+
+| Local checks | Correct retained | Incorrect rejected |
+| --- | ---: | ---: |
+| Standard | 12 / 12 | 0 / 12 |
+| Deep Research | 12 / 12 | 10 / 12 |
+
+Country and month substitutions are the two errors that still pass local validation.
+Semantic reviews address these questions separately. Scripted responses verify the workflow
+and failure handling only. No live model or provider was used for this comparison.
+
 ## Reproduce
 
 ```powershell

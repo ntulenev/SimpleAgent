@@ -120,6 +120,9 @@ the remaining calls in the batch can still run. The final turn is reserved for a
 The host derives questions, source links and coverage from committed steps. Parallel workers
 receive the previous dependency groups. The execution ledger remains shared. A bounded check
 can extend the pending plan. A tool-free review precedes synthesis and local claim validation.
+[Quality checks](research-quality.md) bind per-claim and per-requirement judgments to their
+original positions. After local validation a second isolated request reviews the draft.
+Each correction reserves an attempt in the task checkpoint before another synthesis.
 The desktop and exporter build the citation index from saved observations on demand.
 
 [WorkEngine](../src/SimpleAgent.Hosting/Tasks/WorkEngine.cs) checks ownership, holds the execution lease,

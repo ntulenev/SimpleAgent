@@ -105,6 +105,10 @@ Attach the quotes, specify which fees to include and ask for a recommendation wi
 terms called out. Inspect supporting excerpts and price differences in the dashboard.
 A separate evidence review runs before the agent writes the [report with citations](docs/deep-research.md).
 
+In **Quality**, open a source ID to compare a claim with the recorded excerpt. Review the
+evidence strength and outstanding questions before exporting. A [final critique](docs/research-quality.md)
+checks the written report. You can allow one revision and a second critique within the task budget.
+
 <a name="trace-a-saved-task-back-to-its-sources"></a>
 
 ## Verify and schedule saved tasks

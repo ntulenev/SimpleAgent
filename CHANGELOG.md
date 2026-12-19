@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.27.0** Show research quality and compare benchmark results.
+
 **v4.27.0-preview.8** Correct rejected reports within durable retry limits.
 
 **v4.27.0-preview.7** Critique final reports before publication.

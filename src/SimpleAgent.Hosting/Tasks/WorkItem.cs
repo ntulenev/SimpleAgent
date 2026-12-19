@@ -51,6 +51,9 @@ public sealed record WorkItem : WorkSnapshot
         }
     }
 
+    internal (int Requests, int Tools, long Tokens) Remaining =>
+        (Math.Max(0, Budget.Requests), Budget.Tools, Math.Max(0, Budget.Tokens));
+
     internal WorkBudget Budget => new(Limits.MaxRequests, Requests,
         Math.Min(Limits.MaxTokens, Policy?.MaxTokens ?? Limits.MaxTokens), Tokens,
         WorkBudget.ToolLimit(Limits.MaxTools, Policy?.Permissions.MaxToolCalls), Tools);
