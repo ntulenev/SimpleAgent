@@ -56,6 +56,15 @@ durable request, time and token budget. The host checks complete claim and requi
 decisions again. Only approved reports are published. Rejected drafts remain separate from
 committed evidence. The report includes both assessments. Older completed tasks are unchanged.
 
+## Bounded corrections
+
+SealBot offers one automatic rewrite on new investigations. Clear the checkbox to stop on the
+first critique. The host supports up to two, with zero for older saved tasks. Before rewriting,
+it records the rejected draft, feedback and consumed allowance. A revision needs capacity for
+both synthesis and another critique. It passes local validation again. Missing feedback, unchanged
+text and citations, exhausted limits or a human decision stop automatic correction.
+An explicit restart does not reset the allowance or increase the original permissions.
+
 ## Reproduce
 
 ```powershell

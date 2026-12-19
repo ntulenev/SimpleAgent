@@ -192,6 +192,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
             Deliverable = DEFAULT_REPORT;
             Ceiling = string.Empty;
             Allowance = DEFAULT_ALLOWANCE;
+            AllowCorrection = true;
         }
         Project = null;
         IncludeMemory = false;
@@ -309,7 +310,10 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         }
         return new WorkSetup
         {
-            Research = Deep ? ResearchInputs.Read(Scope, Completion, Deliverable, Allowance, Ceiling) : null,
+            Research = Deep ? ResearchInputs.Read(Scope, Completion, Deliverable, Allowance, Ceiling) with
+            {
+                MaxCorrections = AllowCorrection ? ONE_CORRECTION : 0
+            } : null,
             Parallel = Parallel,
             Files = _files,
             Mcp = Mcp,
@@ -435,6 +439,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
         }
     }
 
+    public bool AllowCorrection { get; set; } = true;
     public string Allowance { get; set; } = DEFAULT_ALLOWANCE;
     public string Ceiling { get; set; } = string.Empty;
     public string Scope { get; set; } = DEFAULT_SCOPE;
@@ -613,6 +618,7 @@ internal sealed class TasksViewModel : INotifyPropertyChanged
 
     internal ILibraryCatalog Libraries { get; }
 
+    private const int ONE_CORRECTION = 1;
     private const string DEFAULT_ALLOWANCE = "2";
     private const string DEFAULT_SCOPE = "Use approved sources only";
     private const string DEFAULT_COMPLETION = "Support each conclusion with evidence or state the gap";

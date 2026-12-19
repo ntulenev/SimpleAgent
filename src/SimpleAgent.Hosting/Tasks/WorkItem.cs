@@ -94,6 +94,9 @@ public sealed record WorkItem : WorkSnapshot
     /// <summary>Gets the independent pre-report evidence review, when performed.</summary>
     public ResearchReview? Review { get; init; }
 
+    /// <summary>Gets the lifetime number of automatic report rewrites reserved so far.</summary>
+    public int Corrections { get; init; }
+
     /// <summary>Gets the independent final critique for a published research report.</summary>
     public ResearchReview? Critique { get; init; }
 

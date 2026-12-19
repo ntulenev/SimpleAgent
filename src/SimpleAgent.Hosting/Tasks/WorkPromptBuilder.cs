@@ -31,6 +31,10 @@ internal static class WorkPromptBuilder
         if (item.Research is not null && index + 1 == item.Steps.Length)
         {
             stage += ResearchReport.SYNTHESIS;
+            if (item.PendingDraft?.Critique is not null)
+            {
+                stage += ResearchCorrection.GUIDANCE;
+            }
         }
         bool template = WorkTemplate.Available(item, index + 1);
         if (item.Research is not null)

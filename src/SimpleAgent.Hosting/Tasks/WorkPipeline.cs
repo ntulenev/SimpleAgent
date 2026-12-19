@@ -166,18 +166,17 @@ internal sealed class WorkPipeline : IWorkPipeline
                     }, boundary: true);
                     continue;
                 }
+                if (ResearchCorrection.Repeated(accepted, draft))
+                {
+                    work.Save(accepted with { State = WorkState.NeedsReview, Error = ResearchCorrection.NO_PROGRESS });
+                    continue;
+                }
                 using var critic = _planning.Create();
                 var verdict = await WorkTelemetry.MeasureAsync("critique",
                     () => ResearchReview.AssessAsync(critic, work, token, draft));
                 if (!verdict.Ready)
                 {
-                    work.Save(work.Item with
-                    {
-                        State = WorkState.NeedsReview,
-                        Error = verdict.Assessment,
-                        Rejections = work.Item.Rejections + 1,
-                        PendingDraft = draft with { Reason = verdict.Assessment, Critique = verdict }
-                    }, boundary: true);
+                    work.Save(ResearchCorrection.Reject(work.Item, draft, verdict), boundary: true);
                     continue;
                 }
                 accepted = work.Item with { Critique = verdict };
