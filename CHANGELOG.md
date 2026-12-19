@@ -2,6 +2,8 @@
 
 [Back to SimpleAgent](Readme.md)
 
+**v4.28.0-preview.2** Register specialist capabilities and tool restrictions.
+
 **v4.28.0-preview.1** Define immutable specialist assignments and result contracts.
 
 **v4.27.0** Show research quality and compare benchmark results.

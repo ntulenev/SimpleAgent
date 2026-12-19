@@ -52,6 +52,7 @@ public static class AgentHost
         var apiKey = builder.Configuration[API_KEY_VARIABLE];
         RegisterMemory(builder);
         RegisterTasks(builder);
+        builder.Services.AddSingleton<IAgentRegistry, AgentRegistry>();
         builder.Services.AddSingleton<ILocalRecall, MemoryStore>();
         RegisterSkills(builder.Services);
         builder.Services.AddTransient<IWorkResources, WorkResources>();

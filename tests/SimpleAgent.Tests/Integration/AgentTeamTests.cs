@@ -1,5 +1,8 @@
+using Microsoft.Extensions.DependencyInjection;
+using SimpleAgent.Abstractions;
 using SimpleAgent.Models.Tasks;
 using SimpleAgent.Models.Teams;
+using SimpleAgent.Models.Tools;
 using Xunit;
 
 namespace SimpleAgent.Tests;
@@ -22,6 +25,24 @@ public sealed class AgentTeamTests : WorkTestBase
         Assert.Throws<ArgumentException>(() => new AgentAssignment(new(1), AgentRole.Researcher, GOAL, [new(1)]));
         Assert.Throws<ArgumentOutOfRangeException>(() => new AgentAssignment(new(1), AgentRole.Supervisor, GOAL, []));
         Assert.Throws<ArgumentOutOfRangeException>(() => new AgentId(0));
+    }
+
+    [Fact]
+    public async Task RegisteredProfilesDenyWritesAndSeparateNetworkAccessAsync()
+    {
+        using var host = Build(new ScriptedHandler(PLAN));
+        await host.StartAsync();
+        var registry = host.Services.GetRequiredService<IAgentRegistry>();
+        foreach (var role in Enum.GetValues<AgentRole>())
+        {
+            var profile = registry.Resolve(role);
+            Assert.Equal(role, profile.Role);
+            Assert.DoesNotContain(ToolNames.WRITE_REPORT, profile.Tools);
+            Assert.Equal(role == AgentRole.WebResearcher, profile.Tools.Contains(ToolNames.WEB));
+        }
+        Assert.Empty(registry.Resolve(AgentRole.Writer).Tools);
+        Assert.Throws<ArgumentOutOfRangeException>(() => registry.Resolve((AgentRole)100));
+        await host.StopAsync();
     }
 
     private const string GOAL = "Compare totals";
