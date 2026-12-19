@@ -254,7 +254,7 @@ public sealed class DeepResearchTests : WorkTestBase
     public async Task ExportsReviewedReportWithObservedSourceAndQuoteAsync()
     {
         using var host = Build(new ScriptedHandler(PLAN, Calculate(), Finding("found", "calculator", "6"),
-            ReviewResponse(true), Finding("report", "S1.1", "6")));
+            ReviewResponse(true), Finding("report", "S1.1", "6"), ReviewResponse(true)));
         await host.StartAsync();
         var engine = host.Services.GetRequiredService<IWorkEngine>();
         var plan = await engine.CreateAsync("report", "Check totals", new WorkSetup { Research = Brief },
@@ -262,8 +262,11 @@ public sealed class DeepResearchTests : WorkTestBase
         Assert.Throws<InvalidOperationException>(() => plan.FinalResult);
         var done = await engine.ResumeReviewedAsync(plan, false, null, default);
         Assert.Equal(WorkState.Completed, done.State);
-        Assert.Equal(5, done.Requests);
-        Assert.Equal(35, done.Tokens);
+        Assert.Equal(6, done.Requests);
+        Assert.Equal(42, done.Tokens);
+        Assert.True(done.Critique?.Ready);
+        Assert.Contains("Final critique", done.FinalResult);
+        Assert.True(done.Timeline[^1].Reviewing);
         Assert.True(done.Review?.Ready);
         Assert.Contains("Sufficient", done.FinalResult);
         Assert.Contains("### S1.1", done.FinalResult);
@@ -292,7 +295,7 @@ public sealed class DeepResearchTests : WorkTestBase
                 conflict = "",
                 needsLookup = false
             }))),
-            ReviewResponse(true), Finding("last", "S1.1", row, row));
+            ReviewResponse(true), Finding("last", "S1.1", row, row), ReviewResponse(true));
         using var host = Build(handler);
         await host.StartAsync();
         var engine = host.Services.GetRequiredService<IWorkEngine>();
@@ -300,7 +303,10 @@ public sealed class DeepResearchTests : WorkTestBase
             null, default);
         var done = await engine.ResumeReviewedAsync(plan, false, null, default);
         Assert.Equal(WorkState.Completed, done.State);
-        var review = handler.Requests[^2];
+        var review = handler.Requests[^3];
+        var critique = handler.Requests[^1];
+        Assert.Contains("Independently audit", critique.ToString());
+        Assert.False(critique.TryGetProperty("tools", out var criticTools) && criticTools.GetArrayLength() > 0);
         Assert.Contains("research_review", review.ToString());
         Assert.False(review.TryGetProperty("tools", out var tools) && tools.GetArrayLength() > 0);
         Assert.Contains("east.txt", done.FinalResult);
@@ -441,6 +447,26 @@ public sealed class DeepResearchTests : WorkTestBase
         Assert.Equal("Single source", Assert.Single((checkedTask with { Evidence = [copy] }).Confidence).Level);
         var disputed = review with { Disputes = [new ResearchDispute(1, 2, "Unclear")] };
         Assert.Equal("Contested", Assert.Single((pending with { Review = disputed }).Confidence).Level);
+        await host.StopAsync();
+    }
+
+    [Fact]
+    public async Task RejectedFinalCritiqueCannotPublishAnOtherwiseValidAnswerAsync()
+    {
+        using var host = Build(new ScriptedHandler(PLAN, Calculate(), Finding("found", "calculator", "6"),
+            ReviewResponse(true), Finding("report", "S1.1", "6"), ReviewResponse(false)));
+        await host.StartAsync();
+        var engine = host.Services.GetRequiredService<IWorkEngine>();
+        var plan = await engine.CreateAsync("critic", "Check totals", new WorkSetup { Research = Brief },
+            null, default);
+        var stopped = await engine.ResumeReviewedAsync(plan, false, null, default);
+        Assert.Equal(WorkState.NeedsReview, stopped.State);
+        Assert.Null(stopped.Critique);
+        Assert.False(stopped.PendingDraft?.Critique?.Ready);
+        Assert.Single(stopped.Results);
+        Assert.Throws<InvalidOperationException>(() => stopped.FinalResult);
+        Assert.Equal("Check totals", host.Services.GetRequiredService<IWorkStore>()
+            .Get(stopped.Name).PendingDraft?.Critique?.Assessment);
         await host.StopAsync();
     }
 

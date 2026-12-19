@@ -39,7 +39,7 @@ internal sealed class WorkPipeline : IWorkPipeline
                     return work.Save(work.Item with
                     {
                         State = WorkState.NeedsReview,
-                        Error = "Insufficient budget for independent review and synthesis."
+                        Error = "Insufficient budget for review, synthesis and critique."
                     });
                 }
                 using var reviewer = _planning.Create();
@@ -152,7 +152,37 @@ internal sealed class WorkPipeline : IWorkPipeline
             {
                 continue;
             }
-            work.Save(WorkTransitions.Accept(work.Item, result.Answer, result.Evidence), boundary: true);
+            var accepted = work.Item;
+            if (accepted.Research is not null && result.Evidence.Step == accepted.Steps.Length)
+            {
+                var draft = new WorkDraft(result.Answer, result.Evidence, string.Empty);
+                if (!WorkValidation.HasBudget(accepted) || accepted.State != WorkState.Running)
+                {
+                    work.Save(accepted with
+                    {
+                        State = accepted.State == WorkState.Pausing ? WorkState.Paused : WorkState.NeedsReview,
+                        Error = "Final critique required before publication.",
+                        PendingDraft = draft with { Reason = "Awaiting final critique" }
+                    }, boundary: true);
+                    continue;
+                }
+                using var critic = _planning.Create();
+                var verdict = await WorkTelemetry.MeasureAsync("critique",
+                    () => ResearchReview.AssessAsync(critic, work, token, draft));
+                if (!verdict.Ready)
+                {
+                    work.Save(work.Item with
+                    {
+                        State = WorkState.NeedsReview,
+                        Error = verdict.Assessment,
+                        Rejections = work.Item.Rejections + 1,
+                        PendingDraft = draft with { Reason = verdict.Assessment, Critique = verdict }
+                    }, boundary: true);
+                    continue;
+                }
+                accepted = work.Item with { Critique = verdict };
+            }
+            work.Save(WorkTransitions.Accept(accepted, result.Answer, result.Evidence), boundary: true);
         }
         return work.Item;
     }
@@ -197,7 +227,7 @@ internal sealed class WorkPipeline : IWorkPipeline
         return false;
     }
 
-    private const int REVIEW_AND_REPORT = 2;
+    private const int REVIEW_AND_REPORT = 3;
     private readonly IWorkStepRunner _steps;
     private readonly IPlanningClientFactory _planning;
 }

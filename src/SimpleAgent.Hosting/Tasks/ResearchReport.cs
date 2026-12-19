@@ -69,6 +69,10 @@ internal static class ResearchReport
         {
             AppendText(report, $"Evidence review · {review.Assessment}");
         }
+        if (item.Critique is { } critique)
+        {
+            AppendText(report, $"Final critique · {critique.Assessment}");
+        }
         return report.ToString();
     }
 
